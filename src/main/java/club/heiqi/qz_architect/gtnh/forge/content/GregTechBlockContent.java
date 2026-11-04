@@ -121,7 +121,11 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             : identity.equals("gregtech:gt.blockstones") ? "gregtech.common.blocks.BlockStones"
             : identity.equals("gregtech:gt.blockgranites") ? "gregtech.common.blocks.BlockGranites"
             : identity.equals("gregtech:gt.blockconcretes") ? "gregtech.common.blocks.BlockConcretes"
-            : identity.equals("gregtech:gt.blockreinforced") ? "gregtech.common.blocks.BlockReinforced" : "";
+            : identity.equals("gregtech:gt.blockreinforced") ? "gregtech.common.blocks.BlockReinforced"
+            : identity.equals("gregtech:gt.blockcasings8") ? "gregtech.common.blocks.BlockCasings8"
+            : identity.equals("gregtech:gt.blockcasings11") ? "gregtech.common.blocks.BlockCasings11"
+            : identity.equals("gregtech:gt.blockcasings13") ? "gregtech.common.blocks.BlockCasings13"
+            : identity.equals("gregtech:gt.blockcasings.bec") ? "gregtech.common.blocks.BlockCasingsBEC" : "";
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {

@@ -28,7 +28,7 @@ public final class GregTechBlockAppearance {
         if (!GregTechBlockContent.supportsBlock(identity, block))
             throw new VanillaBlockAppearance.Unavailable("GT普通方块宿主类型不符合265定义");
         if (!identity.equals("gregtech:gt.blockglass1") && !identity.equals("gregtech:gt.blocktintedglass")
-            && !identity.equals("gregtech:gt.block.longdistancepipe")) {
+            && !identity.equals("gregtech:gt.block.longdistancepipe") && !identity.startsWith("gregtech:gt.blockcasings")) {
             // 储存块、石材和强化块的265定义使用普通块模型；此公开入口只输出自有网格。
             AppearanceMesh mesh = models.vanilla(part, cell, terrain);
             if (mesh == null) throw new VanillaBlockAppearance.Unavailable("GT普通方块缺少已实现的静态形状");

@@ -25,7 +25,9 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         "gregtech:gt.blockmetal7", "gregtech:gt.blockmetal8", "gregtech:gt.blockmetal9", "gregtech:gt.blockmetal10",
         "gregtech:gt.blockgem1", "gregtech:gt.blockgem2", "gregtech:gt.blockgem3",
         "gregtech:gt.blockstones", "gregtech:gt.blockgranites", "gregtech:gt.blockconcretes",
-        "gregtech:gt.blockreinforced")));
+        "gregtech:gt.blockreinforced",
+        "gregtech:gt.blockcasings8", "gregtech:gt.blockcasings11", "gregtech:gt.blockcasings13",
+        "gregtech:gt.blockcasings.bec")));
 
     public static Set<String> identities() { return IDENTITIES; }
 
