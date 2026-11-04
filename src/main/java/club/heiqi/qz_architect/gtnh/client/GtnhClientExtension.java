@@ -14,18 +14,30 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         available = cpw.mods.fml.common.Loader.isModLoaded("malisisdoors");
         gregtech = cpw.mods.fml.common.Loader.isModLoaded("gregtech");
         if (available) club.heiqi.qz_architect.client.PreviewStructures.register(GtnhPreviewStructures::new);
-        if (gregtech) GregTechBlockResources.install();
+        if (gregtech) {
+            GregTechBlockResources.install();
+            // 首轮图集拼接前声明纹理与CPU模型资源，投影工作台随后只消费快照。
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechEntityAppearance.install();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.install();
+        }
     }
     public void appearance(VanillaBlockAppearance models) {
         if (available) MalisisDoorsAppearance.install(models);
-        if (gregtech) GregTechBlockAppearance.install(models);
+        if (gregtech) {
+            GregTechBlockAppearance.install(models);
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectAppearance.install(models);
+        }
     }
     public void publishResources() {
         if (available) MalisisDoorsResources.publish();
-        if (gregtech) GregTechBlockResources.publish();
+        if (gregtech) {
+            GregTechBlockResources.publish();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.publish();
+        }
     }
     public long revision() {
         return Math.addExact(available ? MalisisDoorsResources.revision() : 0,
-            gregtech ? GregTechBlockResources.revision() : 0);
+            gregtech ? Math.addExact(GregTechBlockResources.revision(),
+                club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.revision()) : 0);
     }
 }

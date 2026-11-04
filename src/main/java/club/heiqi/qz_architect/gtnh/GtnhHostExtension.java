@@ -67,6 +67,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         }
         if (Loader.isModLoaded("gregtech")) {
             GregTechBlockContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.install();
             ForgeCaptureSource.registerSnapshot(ForgeGregTechMachines.HOST, "qz:gregtech", null, new ForgeCaptureSource.BlockSnapshot() { public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); } });
             ForgeBlockContent.registerHostIdentity(ForgeGregTechMachines.HOST, "qz:gregtech", null, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE);
             ForgeSourceInput.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, "qz:gregtech", null, new ForgeSourceInput.SourceAdapter() {
@@ -81,12 +82,18 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
     }
     @Override public void loadComplete() {
         ForgeGregTechMachines.initialize();
-        if (Loader.isModLoaded("gregtech")) GregTechBlockContent.publish();
+        if (Loader.isModLoaded("gregtech")) {
+            GregTechBlockContent.publish();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
+        }
     }
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
         if (Loader.isModLoaded("gregtech")) {
             GregTechCaptureAdapter.register(blocks.registry());
             GregTechBlockContent.capture(blocks.registry());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install(entities);
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.capture(blocks.registry());
         }
         if (Loader.isModLoaded("malisisdoors")) MalisisDoorsCaptureAdapter.register(blocks.registry());
         if (Loader.isModLoaded("etfuturum")) entities.registry().register(ForgeEtFuturumBoatHost.BOAT_ID, "qz:etfuturum_boat", null, new ForgeEtFuturumBoatInput());
