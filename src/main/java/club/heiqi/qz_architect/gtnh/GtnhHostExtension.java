@@ -20,6 +20,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechFrameContent;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsStateCodec;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeEtFuturumBoatInput;
@@ -38,6 +40,7 @@ import cpw.mods.fml.common.Loader;
 
 /** 目标存在性只约束宿主能力；语义由独立服务提供者无条件安装。 */
 public final class GtnhHostExtension implements ArchitectHostExtension {
+    private GregTechFrameContent frames;
     @Override public void initialize(Object mod) {
         ContentSemantics.registerInput("gtnh:legacy-beacon", "qz:gtnh", null, new ContentSemantics.InputMapper() {
             public boolean accepts(ContentRecord record) { return ForgeBeaconReplacement.legacy(record); }
@@ -68,6 +71,8 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         if (Loader.isModLoaded("gregtech")) {
             GregTechBlockContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.install();
             ForgeCaptureSource.registerSnapshot(ForgeGregTechMachines.HOST, "qz:gregtech", null, new ForgeCaptureSource.BlockSnapshot() { public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); } });
             ForgeBlockContent.registerHostIdentity(ForgeGregTechMachines.HOST, "qz:gregtech", null, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE);
@@ -88,15 +93,39 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                     club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.publish(
                         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.snapshot());
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.coordinatePublication(
-                    ForgeGregTechMachines::publishCoverTable);
+                    this::publishCoverTable);
                 ForgeGregTechMachines.initialize(covers);
+                ContentSemantics.Capability capability = ContentSemantics.snapshot().capability(GregTechFrameSemantics.CONTRACT);
+                if (capability instanceof GregTechFrameSemantics) {
+                    frames = GregTechFrameContent.prepare((GregTechFrameSemantics) capability, covers);
+                    ForgeBlockContent.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null, frames);
+                    ForgeSourceInput.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null, frames);
+                    GregTechFrameContent captured = frames;
+                    ForgeCaptureSource.registerSnapshot(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null,
+                        new ForgeCaptureSource.BlockSnapshot() {
+                            public String machine(TileEntity tile) throws IOException { return captured.machineName(tile); }
+                        });
+                }
             } catch (IOException failure) {
                 throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
             }
             GregTechBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.publish();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
+        }
+    }
+    /** 物品映射变更只重发原生表，纯能力仍由各自盖板依赖快照交付。 */
+    private void publishCoverTable(club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers) {
+        ForgeGregTechMachines.publishCoverTable(covers);
+        synchronized (ForgeBlockContent.class) {
+            if (frames == null || !GregTechFrameSemantics.PROVIDER.equals(ForgeBlockContent.provider(GregTechFrameSemantics.CONTRACT))) return;
+            GregTechFrameContent replacement = frames.withCoverTable(covers);
+            ForgeBlockContent.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, GregTechFrameSemantics.PROVIDER, replacement);
+            // 历史SOURCE不解析当前盖板ID；新捕获已绑定content adapter，保留独立来源能力所有者。
+            frames = replacement;
         }
     }
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
@@ -104,6 +133,12 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             GregTechCaptureAdapter.register(blocks.registry());
             GregTechBlockContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks.registry());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.capture(blocks.registry());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.capture(blocks.registry());
+            ForgeBlockContent.Adapter frame = ForgeBlockContent.snapshot().adapter(GregTechFrameSemantics.CONTRACT);
+            if (frame instanceof GregTechFrameContent)
+                blocks.registry().register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null,
+                    ((GregTechFrameContent) frame)::capture);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install(entities);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.capture(blocks.registry());
         }

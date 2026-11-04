@@ -1,6 +1,10 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import club.heiqi.qz_architect.core.content.ContentSemantics;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
@@ -14,6 +18,10 @@ public final class GregTechCoverProfiles {
         String problem(SemanticValue configuration);
         SemanticValue transform(SemanticValue configuration, SpatialTransform transform);
     }
+    /** prepare只构造纯能力并校验全部owner；返回的提交仅发布已准备的纯注册，不进入Forge。 */
+    public interface Dependent {
+        Runnable prepare(Snapshot next);
+    }
     public static final class Snapshot {
         private final ContentRegistry<Profile> profiles;
         private Snapshot(ContentRegistry<Profile> profiles) { this.profiles = profiles.snapshot(); }
@@ -22,7 +30,9 @@ public final class GregTechCoverProfiles {
     }
     private static ContentRegistry<Profile> registry = new ContentRegistry<>("gregtech:cover_configuration");
     private static final Snapshot DEFAULTS;
-    private static Consumer<Snapshot> changed = next -> {};
+    private static final ContentRegistry<Dependent> DEPENDENTS = new ContentRegistry<>("gregtech:cover_dependents");
+    private static final Set<String> DEPENDENT_NAMES = new LinkedHashSet<>();
+    private static final String LEGACY_CALLBACK = "legacy_callback", LEGACY_PROVIDER = "qz:gregtech-cover-legacy";
     static {
         registry.register(DECORATIVE, "qz:gregtech", null, new Passage());
         registry.register(CRAFTING, "qz:gregtech", null, new Empty());
@@ -32,16 +42,34 @@ public final class GregTechCoverProfiles {
     private GregTechCoverProfiles() {}
     public static Snapshot defaults() { return DEFAULTS; }
     public static Snapshot snapshot() { synchronized (ContentSemantics.class) { return new Snapshot(registry); } }
-    /** 仅MetaSemantics安装纯Java变更通知；必须先预验所属cap，再重发共享同一快照的纯能力。 */
+    public static void registerDependent(String identity, String provider, String replaces, Dependent dependent) {
+        synchronized (ContentSemantics.class) {
+            DEPENDENTS.register(identity, provider, replaces, dependent);
+            DEPENDENT_NAMES.add(identity);
+        }
+    }
+    /** 兼容单个旧Consumer；新发布者使用named dependent，在prepare预验owner，提交只执行已准备纯注册。 */
     public static void onChange(Consumer<Snapshot> listener) {
-        synchronized (ContentSemantics.class) { changed = Objects.requireNonNull(listener); }
+        Objects.requireNonNull(listener);
+        synchronized (ContentSemantics.class) {
+            registerDependent(LEGACY_CALLBACK, LEGACY_PROVIDER, DEPENDENTS.provider(LEGACY_CALLBACK) == null ? null : LEGACY_PROVIDER,
+                next -> () -> listener.accept(next));
+        }
     }
     public static void register(String identity, String provider, String replaces, Profile profile) {
         synchronized (ContentSemantics.class) {
             ContentRegistry<Profile> next = registry.snapshot();
             next.register(identity, provider, replaces, profile);
-            // 通知只组合核心纯能力，不能调用Forge；发布预验失败时保留当前注册。
-            changed.accept(new Snapshot(next));
+            Snapshot candidate = new Snapshot(next);
+            ContentRegistry<Dependent> fixedDependents = DEPENDENTS.snapshot();
+            List<String> names = new ArrayList<>(DEPENDENT_NAMES);
+            List<Runnable> commits = new ArrayList<>(names.size());
+            // 全部准备通过后才发布；预期owner冲突必须在prepare抛出，此时cap与profile均未变。
+            for (String name : names) {
+                Runnable commit = fixedDependents.find(name).prepare(candidate);
+                if (commit != null) commits.add(commit);
+            }
+            for (Runnable commit : commits) commit.run();
             registry = next;
         }
     }

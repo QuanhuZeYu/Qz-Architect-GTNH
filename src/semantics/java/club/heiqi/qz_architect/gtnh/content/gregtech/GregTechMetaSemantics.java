@@ -23,9 +23,10 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         synchronized (ContentSemantics.class) {
             if (published == null) {
                 publish(GregTechMetaProfiles.snapshot(), GregTechCoverProfiles.snapshot());
-                GregTechCoverProfiles.onChange(next -> {
+                GregTechCoverProfiles.registerDependent("gregtech:meta_covers", "qz:gregtech-meta", null, next -> {
                     validatePublication();
-                    publish(published.profiles, next);
+                    club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> fixedProfiles = published.profiles;
+                    return () -> publish(fixedProfiles, next);
                 });
             }
         }

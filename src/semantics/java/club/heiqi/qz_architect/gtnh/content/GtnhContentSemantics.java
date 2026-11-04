@@ -121,6 +121,26 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEntitySemantics.install();
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEffectSemantics().install();
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPadSemantics().install();
+        new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOreSemantics().install();
+        new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaterialBlockSemantics().install();
+        installFrames();
+    }
+
+    /** 各盖板依赖先准备并核对所有者，全部通过后才发布下一份纯能力。 */
+    private static void installFrames() {
+        String identity = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics.CONTRACT;
+        String provider = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics.PROVIDER;
+        ContentSemantics.register(identity, provider, null,
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics.prepare(
+                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.snapshot()));
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.registerDependent(
+            identity, provider, null, next -> {
+                if (!provider.equals(ContentSemantics.provider(identity)))
+                    throw new IllegalStateException("GT框架盖板更新不能覆盖已接管的纯能力：" + identity);
+                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics prepared =
+                    club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics.prepare(next);
+                return () -> ContentSemantics.register(identity, provider, provider, prepared);
+            });
     }
 
     /** 旧正式记录允许省略缺省字段；解释时显式化，保证目标与宿主观察共享比较语义。 */
