@@ -11,6 +11,8 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import gregtech.api.enums.ItemList;
+import gregtech.api.enums.Materials;
+import gregtech.common.blocks.BlockMetal;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
@@ -60,8 +62,29 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         Map<String, Mutable> parts = new LinkedHashMap<>();
         for (String identity : GregTechBlockSemantics.identities()) {
             Block block = registered(identity);
-            if (block != null && expectedClass(identity).equals(block.getClass().getName()))
-                parts.put(identity, new Mutable(block));
+            if (block == null || !supportsBlock(identity, block)) continue;
+            Mutable table = new Mutable(block);
+            if (block instanceof BlockMetal) {
+                table.namedParts = false;
+                Materials[] materials = ((BlockMetal) block).mMats;
+                for (int meta = 0; meta < materials.length && meta < 16; meta++) {
+                    Materials material = materials[meta];
+                    if (material != null && material.mMetaItemSubID > 0 && material.mHasParentMod)
+                        table.add(meta, "gregtech:" + material.getInternalName());
+                }
+            } else if (identity.equals("gregtech:gt.blockstones") || identity.equals("gregtech:gt.blockgranites")
+                || identity.equals("gregtech:gt.blockconcretes")) {
+                table.namedParts = false;
+                String[] materials = identity.endsWith("blockstones") ? new String[] { "MARBLE", "BASALT" }
+                    : identity.endsWith("blockgranites") ? new String[] { "GRANITE_BLACK", "GRANITE_RED" }
+                    : new String[] { "CONCRETE_DARK", "CONCRETE_LIGHT" };
+                // 265 Textures.BlockIcons 三个数组的实际命名部件；世界编码只留在此表。
+                String[] finishes = { "STONE", "COBBLE", "COBBLE_MOSSY", "BRICKS", "BRICKS_CRACKED",
+                    "BRICKS_MOSSY", "BRICKS_CHISELED", "SMOOTH" };
+                for (int meta = 0; meta < 16; meta++)
+                    table.add(meta, "gregtech:" + materials[meta / 8] + "_" + finishes[meta % 8]);
+            }
+            parts.put(identity, table);
         }
         for (ItemList part : ItemList.values()) {
             if (!part.hasBeenSet()) continue;
@@ -72,7 +95,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             String identity = (String) Block.blockRegistry.getNameForObject(block);
             Mutable table = parts.get(identity);
             int meta = stack.getItemDamage();
-            if (table == null || table.block != block || meta < 0 || meta > 15) continue;
+            if (table == null || !table.namedParts || table.block != block || meta < 0 || meta > 15) continue;
             table.add(meta, "gregtech:" + part.name());
         }
         Map<String, Table> next = new LinkedHashMap<>();
@@ -86,10 +109,19 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
         return mod != null && "5.09.54.265".equals(mod.getVersion());
     }
+    public static boolean supportsBlock(String identity, Block block) {
+        return GregTechBlockSemantics.identities().contains(identity) && block != null
+            && expectedClass(identity).equals(block.getClass().getName());
+    }
     private static String expectedClass(String identity) {
+        if (identity.matches("gregtech:gt.block(?:metal|gem)[0-9]+")) return "gregtech.common.blocks.BlockMetal";
         return identity.equals("gregtech:gt.blockglass1") ? "gregtech.common.blocks.BlockGlass1"
             : identity.equals("gregtech:gt.blocktintedglass") ? "gregtech.common.blocks.BlockTintedIndustrialGlass"
-            : identity.equals("gregtech:gt.block.longdistancepipe") ? "gregtech.api.items.BlockLongDistancePipe" : "";
+            : identity.equals("gregtech:gt.block.longdistancepipe") ? "gregtech.api.items.BlockLongDistancePipe"
+            : identity.equals("gregtech:gt.blockstones") ? "gregtech.common.blocks.BlockStones"
+            : identity.equals("gregtech:gt.blockgranites") ? "gregtech.common.blocks.BlockGranites"
+            : identity.equals("gregtech:gt.blockconcretes") ? "gregtech.common.blocks.BlockConcretes"
+            : identity.equals("gregtech:gt.blockreinforced") ? "gregtech.common.blocks.BlockReinforced" : "";
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {
@@ -123,7 +155,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         return table == null ? null : table.names.get(SemanticFields.text(state, "variant"));
     }
     public int encode(SemanticValue state) {
-        Entry entry = GregTechBlockSemantics.problem(identity, state).isEmpty() ? entry(state) : null;
+        Entry entry = problem(state).isEmpty() ? entry(state) : null;
         return entry == null ? -1 : entry.meta;
     }
     public java.util.List<Material> materials(Interpretation value) throws IOException {
@@ -139,20 +171,25 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         final SemanticValue state;
         Entry(int meta, String variant) {
             this.meta = meta;
-            state = SemanticValue.properties(SemanticValue.property("variant", SemanticValue.text(variant)),
+            SemanticValue value = SemanticValue.properties(SemanticValue.property("variant", SemanticValue.text(variant)),
                 SemanticValue.property("block_entity", SemanticValue.bool(false)),
                 SemanticValue.property("semantic_complete", SemanticValue.bool(true)));
+            state = value;
         }
     }
     private static final class Mutable {
         final Block block;
+        boolean namedParts = true;
         final Map<Integer, Entry> entries = new LinkedHashMap<>();
         final Map<String, Entry> names = new LinkedHashMap<>();
         Mutable(Block block) { this.block = block; }
         void add(int meta, String variant) {
             // 多个 ItemList 别名指向同一部件时，固定使用声明顺序中的首个命名，读回与捕获一致。
             Entry entry = entries.get(meta);
-            if (entry == null) { entry = new Entry(meta, variant); entries.put(meta, entry); }
+            if (entry == null) {
+                entry = new Entry(meta, variant);
+                entries.put(meta, entry);
+            }
             names.put(SemanticFields.text(entry.state, "variant"), entry);
         }
         Table freeze() { return new Table(block, entries, names); }

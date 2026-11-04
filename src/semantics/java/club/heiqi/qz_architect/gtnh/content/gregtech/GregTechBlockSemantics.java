@@ -19,7 +19,13 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 普通方块只保存命名部件、材料和矿石事实；物品形式与世界编码由宿主发布。 */
 public final class GregTechBlockSemantics implements ContentSemanticsProvider {
     private static final Set<String> IDENTITIES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "gregtech:gt.blockglass1", "gregtech:gt.blocktintedglass", "gregtech:gt.block.longdistancepipe")));
+        "gregtech:gt.blockglass1", "gregtech:gt.blocktintedglass", "gregtech:gt.block.longdistancepipe",
+        "gregtech:gt.blockmetal1", "gregtech:gt.blockmetal2", "gregtech:gt.blockmetal3",
+        "gregtech:gt.blockmetal4", "gregtech:gt.blockmetal5", "gregtech:gt.blockmetal6",
+        "gregtech:gt.blockmetal7", "gregtech:gt.blockmetal8", "gregtech:gt.blockmetal9", "gregtech:gt.blockmetal10",
+        "gregtech:gt.blockgem1", "gregtech:gt.blockgem2", "gregtech:gt.blockgem3",
+        "gregtech:gt.blockstones", "gregtech:gt.blockgranites", "gregtech:gt.blockconcretes",
+        "gregtech:gt.blockreinforced")));
 
     public static Set<String> identities() { return IDENTITIES; }
 
@@ -58,12 +64,13 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
     }
 
     private static Interpretation resolve(ContentRecord record) throws IOException {
-        String problem = problem(record.contract, record.value);
-        String variant = SemanticFields.text(record.value, "variant");
+        SemanticValue state = record.value;
+        String problem = problem(record.contract, state);
+        String variant = SemanticFields.text(state, "variant");
         String material = record.contract + "/" + (variant == null ? "unknown" : variant);
-        return new Interpretation(record.contract, record.value, false,
+        return new Interpretation(record.contract, state, false,
             variant == null ? Collections.emptyList() : Collections.singletonList(new Material(material, 0, 1)),
-            Collections.emptyList(), null, null, false, problem, record.value, new int[] { 1, 2, 3 },
+            Collections.emptyList(), null, null, false, problem, state, new int[] { 1, 2, 3 },
             ContentSemantics.components(record), SemanticValue.properties(), problem.isEmpty());
     }
 }

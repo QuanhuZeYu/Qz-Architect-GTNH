@@ -9,6 +9,7 @@ import club.heiqi.qz_architect.client.appearance.BlockAccess;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.client.appearance.VanillaGhostGeometry;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBlockSemantics;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
 
 /** GT 普通方块的自有网格；只读取块定义与当前图标，不调用原模组绘制器。 */
 public final class GregTechBlockAppearance {
@@ -16,15 +17,23 @@ public final class GregTechBlockAppearance {
     public static void install(VanillaBlockAppearance models) {
         GregTechBlockResources.install();
         for (String identity : GregTechBlockSemantics.identities())
-            models.registry().register(identity, "qz:gregtech-block", null, GregTechBlockAppearance::compile);
+            models.registry().register(identity, "qz:gregtech-block", null,
+                (part, cell, terrain) -> compile(models, part, cell, terrain));
     }
-    private static AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
+    private static AppearanceMesh compile(VanillaBlockAppearance models, PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
         BlockAccess.State state = AppearanceStates.resolve(part.blockContent, cell.record);
         if (state == null) throw new VanillaBlockAppearance.Unavailable("GT普通方块缺少当前宿主命名编码");
         Block block = state.block;
         String identity = (String) Block.blockRegistry.getNameForObject(block);
-        if (!GregTechBlockSemantics.identities().contains(identity) || !block.getClass().getName().startsWith("gregtech."))
+        if (!GregTechBlockContent.supportsBlock(identity, block))
             throw new VanillaBlockAppearance.Unavailable("GT普通方块宿主类型不符合265定义");
+        if (!identity.equals("gregtech:gt.blockglass1") && !identity.equals("gregtech:gt.blocktintedglass")
+            && !identity.equals("gregtech:gt.block.longdistancepipe")) {
+            // 储存块、石材和强化块的265定义使用普通块模型；此公开入口只输出自有网格。
+            AppearanceMesh mesh = models.vanilla(part, cell, terrain);
+            if (mesh == null) throw new VanillaBlockAppearance.Unavailable("GT普通方块缺少已实现的静态形状");
+            return mesh;
+        }
         BlockAccess access = new BlockAccess(part, terrain);
         int x = Math.toIntExact(cell.x), y = Math.toIntExact(cell.y), z = Math.toIntExact(cell.z);
         // 265 的复制方块材质固定白色调制，玻璃透明度来自图集纹理。
