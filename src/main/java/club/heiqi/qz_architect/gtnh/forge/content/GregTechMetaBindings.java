@@ -11,6 +11,7 @@ import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
@@ -31,6 +32,9 @@ public final class GregTechMetaBindings {
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID, "qz:gregtech", null, new GregTechMultiblockBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID);
+        REGISTRY.register(GregTechHatchProfiles.APPEARANCE_ID, "qz:gregtech", null, GregTechHatchBindings.appearance()); IDS.add(GregTechHatchProfiles.APPEARANCE_ID);
+        REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidOutput()); IDS.add(GregTechHatchProfiles.FLUID_OUTPUT_ID);
+        REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.itemOutput()); IDS.add(GregTechHatchProfiles.ITEM_OUTPUT_ID);
     }
     private GregTechMetaBindings() {}
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */

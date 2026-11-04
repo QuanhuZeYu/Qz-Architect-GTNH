@@ -25,6 +25,9 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
         REGISTRY.register(GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentProfile());
         REGISTRY.register(GregTechMultiblockProfile.ID, "qz:gregtech", null, new GregTechMultiblockProfile());
+        REGISTRY.register(GregTechHatchProfiles.APPEARANCE_ID, "qz:gregtech", null, GregTechHatchProfiles.APPEARANCE);
+        REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_OUTPUT);
+        REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.ITEM_OUTPUT);
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}

@@ -22,6 +22,7 @@ import gregtech.api.render.TextureFactory;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
@@ -29,29 +30,44 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
-        INPUT = HATCH + "InputBus", TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
+        INPUT = HATCH + "InputBus", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
+        TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
+    private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2;
     private static final Map<Integer, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
+    private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
     private static long resourceRevision = Long.MIN_VALUE;
-    private static Abi abi;
 
     private GregTechHatchTextures() {}
 
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, int color, int facing) {
-        SemanticValue profile = GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS);
-        if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS)
-            || !"tier_default".equals(SemanticFields.text(profile, "hatch_appearance")))
-            throw gap("输入总线缺少正式tier_default机壳配置");
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
-        if (!INPUT.equals(type.getName())) throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
+        final int kind;
+        if (INPUT.equals(type.getName())) {
+            kind = INPUT_KIND;
+            // 已实测的InputBus沿原五字段profile，不迁移其机壳或typed库存资格。
+            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS);
+            if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS)
+                || !GregTechHatchProfiles.TIER_DEFAULT.equals(SemanticFields.text(profile, "hatch_appearance")))
+                throw gap("输入总线缺少正式tier_default机壳配置");
+        } else if (OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
+            kind = OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
+            String specific = kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
+            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
+            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !definition.profiles.has(specific)
+                || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty()
+                || GregTechMetaProfiles.values(state, specific) == null)
+                throw gap("标准输出仓缺少固定配置与tier_default机壳上下文");
+        } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
         int tier;
         try {
-            if (abi == null || abi.type != type) abi = new Abi(type);
+            Abi abi = ABIS.get(type);
+            if (abi == null) { abi = new Abi(type); ABIS.put(type, abi); }
             tier = abi.tier.getByte(prototype);
         } catch (ReflectiveOperationException | SecurityException error) {
-            throw gap("265标准InputBus材质ABI不可用：" + error.getClass().getSimpleName());
+            throw gap("265标准Hatch材质ABI不可用：" + error.getClass().getSimpleName());
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
         long revision = GregTechMachineResources.revision();
@@ -60,15 +76,15 @@ final class GregTechHatchTextures {
             resourceRevision = revision;
         }
         boolean indicators = GregTechMachineResources.hatchIndicators();
-        return side -> layers(tier, color, facing == side, side, indicators, revision);
+        return side -> layers(kind, tier, color, facing == side, side, indicators, revision);
     }
 
-    private static synchronized List<GregTechMachineTextures.Layer> layers(int tier, int color, boolean front, int side,
+    private static synchronized List<GregTechMachineTextures.Layer> layers(int kind, int tier, int color, boolean front, int side,
         boolean indicators, long revision) {
         if (side < 0 || side > 5) throw new IllegalArgumentException("Hatch材质面超出六侧");
         if (revision != GregTechMachineResources.revision()) throw gap("资源代次已变化，等待重编译");
-        // tier、染色、实际六侧和前面资格均有固定有限域，缓存只持有本轮图集的不可变面层。
-        int key = ((tier * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0);
+        // 三个精确族、等级、染色、六侧、前面及指示开关均进入有限键，避免不同口型或开关串层。
+        int key = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
         List<GregTechMachineTextures.Layer> result = LAYERS.get(key);
         if (result != null) return result;
         Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS;
@@ -77,16 +93,24 @@ final class GregTechHatchTextures {
         Object background = casings[tier][color + 1];
         Object[] textures;
         if (!front) textures = new Object[] { background };
-        else {
+        else if (kind == INPUT_KIND) {
             if (Textures.BlockIcons.OVERLAY_PIPE_COLORS == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS.length != 17)
                 throw gap("原生输入管口颜色表缺失");
             if (Textures.BlockIcons.OVERLAY_PIPE_IN == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1] == null
                 || indicators && Textures.BlockIcons.ITEM_IN_SIGN == null) throw gap("原生输入管口或指示图标容器缺失");
-            // 两个活动分支相同；颜色与朝向来自正式状态，不调用会读取live base的getTextures方法。
             Object input = TextureFactory.of(Textures.BlockIcons.OVERLAY_PIPE_IN),
                 tint = TextureFactory.of(Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1]);
             textures = indicators ? new Object[] { background, input, tint, TextureFactory.of(Textures.BlockIcons.ITEM_IN_SIGN) }
                 : new Object[] { background, input, tint };
+        } else {
+            // 265两种输出仓active/inactive相同：机壳、输出口、可选item/fluid标记；输出口没有输入染色层。
+            if (Textures.BlockIcons.OVERLAY_PIPE_OUT == null || indicators && (kind == ITEM_OUTPUT_KIND
+                ? Textures.BlockIcons.ITEM_OUT_SIGN == null : Textures.BlockIcons.FLUID_OUT_SIGN == null))
+                throw gap("原生输出管口或指示图标容器缺失");
+            Object outlet = TextureFactory.of(Textures.BlockIcons.OVERLAY_PIPE_OUT);
+            textures = indicators ? new Object[] { background, outlet, kind == ITEM_OUTPUT_KIND
+                ? TextureFactory.of(Textures.BlockIcons.ITEM_OUT_SIGN) : TextureFactory.of(Textures.BlockIcons.FLUID_OUT_SIGN) }
+                : new Object[] { background, outlet };
         }
         result = GregTechMachineTextures.layers(textures, side);
         if (revision != GregTechMachineResources.revision()) throw gap("材质准备期间资源代次已变化");
@@ -94,12 +118,10 @@ final class GregTechHatchTextures {
         return result;
     }
 
-    /** 只缓存声明和等级字段；不调用材质/绘制回调，也不创建或修改原生TE。 */
+    /** 只缓存声明和final byte等级字段；不调用材质/绘制回调，也不创建或修改原生TE。 */
     private static final class Abi {
-        final Class<?> type;
         final Field tier;
         Abi(Class<?> type) throws ReflectiveOperationException {
-            this.type = type;
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
@@ -112,9 +134,9 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            require(type, "getTexturesActive", INPUT, textureArray, texture);
-            require(type, "getTexturesInactive", INPUT, textureArray, texture);
-            require(type, "isFacingValid", INPUT, boolean.class, ForgeDirection.class);
+            require(type, "getTexturesActive", type.getName(), textureArray, texture);
+            require(type, "getTexturesInactive", type.getName(), textureArray, texture);
+            require(type, "isFacingValid", type.getName(), boolean.class, ForgeDirection.class);
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         }
@@ -133,6 +155,6 @@ final class GregTechHatchTextures {
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
-        return new VanillaBlockAppearance.Unavailable("GT输入总线外观：" + reason);
+        return new VanillaBlockAppearance.Unavailable("GT标准仓外观：" + reason);
     }
 }

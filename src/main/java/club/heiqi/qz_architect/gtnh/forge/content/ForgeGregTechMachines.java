@@ -204,6 +204,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) == null
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("真空冷冻机需要固定绑定的完整姿态与标准模式配置");
+        if (GregTechHatchBindings.outputPrototype(value.prototype())) {
+            String required = GregTechHatchBindings.requiredProfiles(value, state);
+            if (!required.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(required);
+        }
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
