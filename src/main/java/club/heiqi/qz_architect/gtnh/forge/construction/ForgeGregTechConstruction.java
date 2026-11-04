@@ -92,12 +92,19 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     }
 
     public static Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
+        Outcome local = GregTechCoverConstruction.executeLocal(world, p, action, content, machines.coverTable(), actor, true, live);
+        if (local != null) return local;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean()) return unchanged("GT安装授权已失效");
         EntityPlayer player = null;
         for (Object candidate : world.playerEntities)
             if (candidate instanceof EntityPlayer && actor.equals(((EntityPlayer) candidate).getUniqueID())) player = (EntityPlayer) candidate;
         if (player == null || player.isDead || player.worldObj != world) return unchanged("GT安装玩家已失效");
         ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
+        try {
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
+        } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         net.minecraft.item.ItemStack stack = machine.stack();
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
@@ -122,6 +129,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             ForgeGregTechMachines.from(content).configureBound(tile, action.state);
+            GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])

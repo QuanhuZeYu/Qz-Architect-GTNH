@@ -44,12 +44,13 @@ import cpw.mods.fml.common.ModContainer;
 public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     public static final String HOST = "gregtech:gt.blockmachines";
     private static final String API = "gregtech.api.GregTechAPI", BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
-    private static final ForgeGregTechMachines MISSING = new ForgeGregTechMachines(null, Collections.emptyMap(), null, null);
+    private static final ForgeGregTechMachines MISSING = new ForgeGregTechMachines(null, Collections.emptyMap(), null, null, null);
     private static ForgeGregTechMachines published;
     private static boolean assembling;
     private final Object[] registry;
     private final Map<String, Definition> machines;
     private final GregTechMetaBindings.Catalog bindings;
+    private final GregTechCoverContent.Snapshot covers;
     private final club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics boundCapability;
     private volatile BoundCache recent;
     private static final class BoundCache {
@@ -58,10 +59,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         BoundCache(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability, ForgeGregTechMachines adapter) { this.capability = capability; this.adapter = adapter; }
     }
     private ForgeGregTechMachines(Object[] registry, Map<String, Definition> machines, GregTechMetaBindings.Catalog bindings,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability) {
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability, GregTechCoverContent.Snapshot covers) {
         this.registry = registry;
         this.machines = Collections.unmodifiableMap(new HashMap<>(machines));
-        this.bindings = bindings; this.boundCapability = capability;
+        this.bindings = bindings; this.boundCapability = capability; this.covers = covers;
     }
     @Override public ForgeBlockContent.Adapter snapshot(String identity, club.heiqi.qz_architect.core.content.ContentSemantics semantics) {
         club.heiqi.qz_architect.core.content.ContentSemantics.Capability capability = semantics.capability(identity);
@@ -81,24 +82,33 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
     }
     private ForgeGregTechMachines compose(GregTechMetaBindings.Catalog catalog, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability) {
+        GregTechCoverContent.Snapshot fixed = capability == null ? covers : GregTechCoverContent.rebind(covers, capability.coverProfiles());
         Map<String, Definition> values = new HashMap<>();
         for (Map.Entry<String, Definition> entry : machines.entrySet())
-            values.put(entry.getKey(), new Definition(entry.getValue(), catalog.compose(entry.getValue().prototype)));
-        return new ForgeGregTechMachines(registry, values, catalog, capability);
+            values.put(entry.getKey(), new Definition(entry.getValue(), catalog.compose(entry.getValue().prototype), fixed));
+        return new ForgeGregTechMachines(registry, values, catalog, capability, fixed);
     }
 
     public static ForgeGregTechMachines unavailable() { return MISSING; }
 
     /** FML加载完成是GT构造注册的发布边界；后继替换仍经ForgeBlockContent.register使现有缓存失效。 */
+    /** 兼容旧入口；正式生命周期使用initialize(table)，原生表探测不在Forge锁内执行。 */
     public static void initialize() {
+        synchronized (ForgeBlockContent.class) { if (published != null) return; }
+        try { initialize(GregTechCoverContent.publish(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.snapshot())); }
+        catch (IOException failure) { throw new IllegalStateException("GT盖板表初始化失败", failure); }
+    }
+
+    public static void initialize(GregTechCoverContent.Snapshot table) {
+        java.util.Objects.requireNonNull(table);
         synchronized (ForgeBlockContent.class) {
             if (assembling) throw new IllegalStateException("GT配置发布不能递归装配");
             assembling = true;
-            try { initializeLocked(); } finally { assembling = false; }
+            try { initializeLocked(table); } finally { assembling = false; }
         }
     }
 
-    private static void initializeLocked() {
+    private static void initializeLocked(GregTechCoverContent.Snapshot table) {
         ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
         if (mod == null || !"5.09.54.265".equals(mod.getVersion())) return;
         if (published != null) return;
@@ -121,10 +131,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
                 if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                values.put(name, new Definition(prototypes, id, type, prototype, key, catalog));
+                values.put(name, new Definition(prototypes, id, type, prototype, key, catalog, table));
             }
             for (String name : duplicate) values.remove(name);
-            publish(new ForgeGregTechMachines(prototypes, values, catalog, null), true);
+            publish(new ForgeGregTechMachines(prototypes, values, catalog, null, table), true);
 
         } catch (ReflectiveOperationException | IOException error) {
             throw new IllegalStateException("读取GT普通机器注册快照失败", cause(error));
@@ -139,12 +149,33 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private static ForgeGregTechMachines recomposeLocked(GregTechMetaBindings.Catalog catalog) {
         ForgeGregTechMachines previous = published;
         if (previous == null) return null;
+        validateHostOwners();
+        return previous.compose(catalog, null);
+    }
+    /** 只更新宿主原生表；纯profile变更由业务snapshot绑定，不互调注册信号。 */
+    public static void publishCoverTable(GregTechCoverContent.Snapshot table) {
+        java.util.Objects.requireNonNull(table);
+        synchronized (ForgeBlockContent.class) {
+            if (published == null) throw new IllegalStateException("GT机器表尚未初始化");
+            if (assembling) throw new IllegalStateException("GT盖板表不能递归发布");
+            assembling = true;
+            try {
+                validateHostOwners();
+                Map<String, Definition> values = new HashMap<>();
+                for (Map.Entry<String, Definition> entry : published.machines.entrySet())
+                    values.put(entry.getKey(), new Definition(entry.getValue(), entry.getValue().profiles, table));
+                publish(new ForgeGregTechMachines(published.registry, values, published.bindings, null, table), false);
+            } finally { assembling = false; }
+        }
+    }
+    private static void validateHostOwners() {
         for (String contract : new String[] {club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE}) {
             String owner = contract.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE) ? "qz:gregtech" : "qz:gregtech-meta";
             if (!owner.equals(ForgeBlockContent.provider(contract))) throw new IllegalStateException("GT配置重发布不能覆盖已接管内容能力：" + contract);
         }
-        return previous.compose(catalog, null);
     }
+    public GregTechCoverContent.Snapshot coverTable() { return covers; }
+
     static void publishReplacement(ForgeGregTechMachines value) { if (value != null) publish(value, false); }
     private static void publish(ForgeGregTechMachines value, boolean first) {
         for (String contract : new String[] {club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE})
@@ -165,7 +196,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition value = machines.get(SemanticFields.text(state, "machine"));
         if (value == null || registry == null || registry[value.id] != value.prototype)
             throw new ForgeBlockContent.HostEncodingGap("当前GT注册表没有唯一且有效的普通机器构造");
-        String problem = value.profiles.problem(state);
+        String problem = value.profiles.problem(state, covers.profiles);
         if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
@@ -179,6 +210,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         try {
             GregTechMetaContent.resources(value, state);
             value.profiles.preflight(value, state, null);
+            GregTechCoverContent.encode(state, covers);
         }
         catch (IOException invalid) { throw new ForgeBlockContent.HostEncodingGap(invalid.getMessage()); }
         return value;
@@ -186,7 +218,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     public List<Material> materials(Interpretation content) throws IOException {
         Definition value = definition(content.state);
-        return Collections.singletonList(new Material(value.item.identity, value.item.damage, 1, value.item.tag()));
+        List<Material> materials = new ArrayList<>();
+        materials.add(new Material(value.item.identity, value.item.damage, 1, value.item.tag()));
+        materials.addAll(GregTechCoverContent.materials(content.state, covers));
+        return Collections.unmodifiableList(materials);
     }
 
     public String problemState(SemanticValue state) {
@@ -216,8 +251,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final boolean pipe;
         public final int circuitSlot;
         public final GregTechMetaBindings.Snapshot profiles;
+        public final GregTechCoverContent.Snapshot covers;
 
-        Definition(Object[] registry, int id, int baseType, Object prototype, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog) throws ReflectiveOperationException {
+        Definition(Object[] registry, int id, int baseType, Object prototype, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
             this.id = id;
             this.baseType = baseType;
@@ -228,13 +264,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.circuitSlot = prototype instanceof gregtech.api.interfaces.IConfigurationCircuitSupport
                 && ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).allowSelectCircuit()
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
-            this.profiles = catalog.compose(prototype);
+            this.profiles = catalog.compose(prototype); this.covers = covers;
         }
 
-        private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles) {
+        private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
             this.registry = previous.registry; this.id = previous.id; this.baseType = previous.baseType;
             this.prototype = previous.prototype; this.item = previous.item; this.family = previous.family;
-            this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles;
+            this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -323,7 +359,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return definition.family.equals("basic") ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE
             : definition.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
     }
-    public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return GregTechMetaContent.capture(machines.get(name), name, data, slots); }
+    public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return captureBound(name, data, slots, true); }
+    public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException { return GregTechMetaContent.capture(machines.get(name), name, data, slots, fresh); }
     public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state)); }
     public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines); }
 
@@ -357,8 +394,34 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) { return GregTechMetaContent.inventory(tile, owner); }
     @Override public String installationIdentity(String identity) { return HOST; }
     @Override public boolean customInstallation() { return true; }
+    @Override public boolean customInstallation(club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode) { return mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.SURVIVAL; }
+    @Override public boolean canConfigure(club.heiqi.qz_architect.core.construction.ConstructionData.Actual before,
+        club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
+        if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
+            || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {
+            String current = SemanticFields.text(before.state, "machine"), desired = SemanticFields.text(before.target.interpretation.state, "machine");
+            return current != null && current.equals(desired) && problemState(before.target.interpretation.state).isEmpty();
+        }
+        if (mode != club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.SURVIVAL) return false;
+        club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan local =
+            club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction.local(before, mode, false, covers);
+        return local != null && local.action != null;
+    }
+    @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata) throws IOException {
+        Definition machine = definition(state);
+        if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
+            ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
+            throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
+        GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
+        writeState(state, fresh, machine);
+        return true;
+    }
     @Override public String problem(SemanticValue state) { return problemState(state); }
-    @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) { return new club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction((club.heiqi.qz_architect.core.construction.ConstructionCapability) delegate, content); }
+    @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
+        club.heiqi.qz_architect.core.construction.ConstructionCapability machine = new club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction((club.heiqi.qz_architect.core.construction.ConstructionCapability) delegate, content);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
+    }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException { return club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.execute(world, p, action, content, actor, live); }
     @Override public boolean ownerMatches(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionData.Target target, ForgeBlockContent content, java.util.UUID actor) throws IOException { return club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.ownerMatches(world, p, target, content, actor); }
     @Override public Interpretation observe(ForgeBlockContent content, String host, int metadata, TileEntity tile, Interpretation target) throws IOException {
@@ -371,20 +434,22 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
     @Override public void writeTag(ForgeBlockContent content, Interpretation value, NBTTagCompound tag, club.heiqi.qz_architect.core.space.SpatialTransform transform, long x, long y, long z) throws IOException {
-        SemanticValue state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(value.state);
-        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) {
-            ForgeGregTechMachines.Definition machine = definition(state);
-            tag.setInteger("mID", machine.id);
-            writeDirection(tag, state, "facing", "mFacing", true);
-            writeDirection(tag, state, "main_facing", "mMainFacing", false);
-            for (String[] mapping : new String[][] { { "work_allowed", "mWorks" },
-                { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
-                { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
-                if (SemanticFields.get(state, mapping[0]) != null) tag
-                    .setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
-            GregTechMetaCodec.write(state, tag, machine);
-        }
+        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) writeState(value.state, tag, definition(value.state));
     }
+    /** 正式目标覆盖声明维度；fresh来自当前TE，实物库存与未声明维度继续保留。 */
+    private void writeState(SemanticValue state, NBTTagCompound tag, Definition machine) throws IOException {
+        state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
+        tag.setInteger("mID", machine.id);
+        writeDirection(tag, state, "facing", "mFacing", true);
+        writeDirection(tag, state, "main_facing", "mMainFacing", false);
+        for (String[] mapping : new String[][] { { "work_allowed", "mWorks" },
+            { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
+            { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
+            if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
+        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
+        GregTechMetaCodec.write(state, tag, machine);
+    }
+
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {
         String identity = value.identity;
         if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(identity)) {
@@ -400,7 +465,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 "mDisableFilter", "mDisableMultiStack", "mRedstoneSided", "mStrongRedstone", "mColor",
                 "mStoredEnergy", "mStoredSteam", "mFluid", "mFluidOut", "mOutputFluid",
                 "mConnections", "mDisableInput", "mLastReceivedFrom",
-                "Inventory");
+                "Inventory", "gt.covers");
             List<String> fluids = new ArrayList<>();
             for (Object key : tag.func_150296_c()) if (tag.hasKey((String) key, 10)) {
                 NBTTagCompound fluid = tag.getCompoundTag((String) key);

@@ -93,6 +93,7 @@ public final class GregTechMachineAppearance {
         try {
             Prepared prepared = prepare(part, cell);
             for (int side = 0; side < 6; side++) prepared.layers(side);
+            GregTechCoverAppearance.prepare(prepared.state, false, prepared.host.coverTable(), Integer.MAX_VALUE);
             return GregTechMachineResources.contextProblem();
         } catch (VanillaBlockAppearance.Unavailable gap) { return gap.getMessage(); }
     }
@@ -116,9 +117,18 @@ public final class GregTechMachineAppearance {
         }
         if (maximumFaces < 0 || count > maximumFaces)
             throw new VanillaBlockAppearance.BudgetUnavailable("GT机器真实材质层超过当前共享面预算；需要" + count + "面，可用" + maximumFaces + "面");
+        // 附件只有六侧合计面数；隐藏侧保守计入预算，实际只追加可见侧。
+        GregTechCoverAppearance.Prepared covers = GregTechCoverAppearance.prepare(prepared.state, false,
+            prepared.host.coverTable(), maximumFaces - (int) count);
+        count += covers.faceCount();
+        if (count > maximumFaces)
+            throw new VanillaBlockAppearance.BudgetUnavailable("GT机器主体与盖板超过当前共享面预算；需要" + count + "面，可用" + maximumFaces + "面");
         AppearanceMesh.Builder output = AppearanceMesh.builder();
-        for (int side = 0; side < 6; side++) if (faces[side] != null)
-            for (GregTechMachineTextures.Layer layer : faces[side]) layer.append(output, side);
+        for (int side = 0; side < 6; side++) if (faces[side] != null) {
+            if (!covers.replacesSide(side))
+                for (GregTechMachineTextures.Layer layer : faces[side]) layer.append(output, side);
+            covers.append(output, side);
+        }
         return output.build();
     }
 
@@ -134,14 +144,15 @@ public final class GregTechMachineAppearance {
         int color = SemanticFields.integer(state, "color", -1);
         if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
         boolean active = active(state);
+        ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
         ForgeGregTechMachines.Definition definition;
-        try { definition = ForgeGregTechMachines.from(part.blockContent).definition(state); }
+        try { definition = host.definition(state); }
         catch (ForgeBlockContent.HostEncodingGap error) { throw gap(error.getMessage()); }
         BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
         if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
-        return new Prepared(machine(part.blockContent, definition), main, output, color, active);
+        return new Prepared(machine(part.blockContent, definition), host, state, main, output, color, active);
     }
 
     private static boolean active(SemanticValue state) {
@@ -237,10 +248,14 @@ public final class GregTechMachineAppearance {
 
     private static final class Prepared {
         final Machine machine;
+        final ForgeGregTechMachines host;
+        final SemanticValue state;
         final int main, output, color;
         final boolean active;
-        Prepared(Machine machine, int main, int output, int color, boolean active) {
+        Prepared(Machine machine, ForgeGregTechMachines host, SemanticValue state, int main, int output, int color, boolean active) {
             this.machine = machine;
+            this.host = host;
+            this.state = state;
             this.main = main;
             this.output = output;
             this.color = color;

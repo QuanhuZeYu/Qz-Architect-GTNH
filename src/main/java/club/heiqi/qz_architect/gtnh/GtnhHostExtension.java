@@ -82,8 +82,17 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         GtnhBeaconAdapter.install();
     }
     @Override public void loadComplete() {
-        ForgeGregTechMachines.initialize();
         if (Loader.isModLoaded("gregtech")) {
+            try {
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers =
+                    club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.publish(
+                        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.snapshot());
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.coordinatePublication(
+                    ForgeGregTechMachines::publishCoverTable);
+                ForgeGregTechMachines.initialize(covers);
+            } catch (IOException failure) {
+                throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
+            }
             GregTechBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install();

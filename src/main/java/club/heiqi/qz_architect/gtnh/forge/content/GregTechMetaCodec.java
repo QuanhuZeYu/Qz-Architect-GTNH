@@ -33,6 +33,7 @@ public final class GregTechMetaCodec {
         if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
             tag.setTag(GregTechMetaContent.tankField(definition, fluid.getKey()), fluidTag(fluid.getValue()));
         definition.profiles.write(definition, state, tag);
+        if (SemanticFields.get(state, "covers") != null) tag.setTag("gt.covers", GregTechCoverContent.encodeForRestore(state, definition.covers));
     }
 
     static NBTTagCompound fluidTag(SemanticValue fluid) throws IOException {

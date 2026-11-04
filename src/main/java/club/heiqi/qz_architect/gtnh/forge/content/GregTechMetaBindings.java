@@ -87,10 +87,10 @@ public final class GregTechMetaBindings {
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
         }
-        String problem(SemanticValue state) { return SemanticFields.get(state, "family") == null
-            ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics)
-            : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.problem(state, semantics); }
-        String sourceProblem(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.sourceProblem(state, semantics); }
+        String problem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return SemanticFields.get(state, "family") == null
+            ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics, covers)
+            : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.problem(state, semantics, covers); }
+        String sourceProblem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.sourceProblem(state, semantics, covers); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
         Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
             SemanticValue profiles = SemanticValue.properties();

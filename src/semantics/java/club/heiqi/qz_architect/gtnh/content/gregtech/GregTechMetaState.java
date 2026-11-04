@@ -40,7 +40,7 @@ public final class GregTechMetaState {
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
                 state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
         }
-        return GregTechMetaResources.normalize(GregTechMetaProfiles.normalize(state));
+        return GregTechCoverState.normalize(GregTechMetaResources.normalize(GregTechMetaProfiles.normalize(state)));
     }
 
     public static SemanticValue mask(int bits) {
@@ -57,7 +57,9 @@ public final class GregTechMetaState {
 
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform) { return transform(state, transform, GregTechMetaProfiles.defaults()); }
 
-    public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return transform(state, transform, profiles, GregTechMetaSemantics.defaultCoverProfiles()); }
+
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
         state = normalize(state);
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null) return null;
@@ -92,10 +94,14 @@ public final class GregTechMetaState {
             next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
-        return GregTechMetaProfiles.transform(next, transform, profiles);
+        next = GregTechMetaProfiles.transform(next, transform, profiles);
+        if (next == null || !GregTechCoverState.problem(next, covers).isEmpty()) return null;
+        return GregTechCoverState.transform(next, transform, covers);
     }
 
-    public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+    public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+        String coverProblem = GregTechCoverState.problem(state, covers);
+        if (!coverProblem.isEmpty()) return coverProblem;
         String profileProblem = GregTechMetaProfiles.problem(state, profiles);
         if (!profileProblem.isEmpty()) return profileProblem;
         String resourceProblem = GregTechMetaResources.problem(state);

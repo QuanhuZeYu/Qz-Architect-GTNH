@@ -57,10 +57,10 @@ public final class GregTechMetaContent {
         String contract = ForgeGregTechMachines.from(content).contractBound(name);
         if (contract == null) return null;
         club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.Adapter adapter = content.adapter(contract);
-        return adapter instanceof ForgeGregTechMachines ? ((ForgeGregTechMachines) adapter).captureBound(name, data, slots) : null;
+        return adapter instanceof ForgeGregTechMachines ? ((ForgeGregTechMachines) adapter).captureBound(name, data, slots, false) : null;
     }
 
-    static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots) throws IOException {
+    static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
         if (definition == null) return null;
         SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
@@ -94,6 +94,10 @@ public final class GregTechMetaContent {
         }
         state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
+        String previous = SemanticFields.text(state, "semantic_gap");
+        state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
+        String coverGap = SemanticFields.text(state, "semantic_gap");
+        if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
         return GregTechMetaState.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
     }
 
@@ -105,9 +109,11 @@ public final class GregTechMetaContent {
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
         ForgeGregTechMachines.Definition definition = definitions.get(name);
-        SemanticValue state = capture(definition, name, data, ((net.minecraft.inventory.IInventory) tile).getSizeInventory());
+        SemanticValue state = capture(definition, name, data, ((net.minecraft.inventory.IInventory) tile).getSizeInventory(), true);
         if (state == null) return null;
-        String problem = definition.profiles.sourceProblem(state);
+        try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
+        catch (ForgeBlockContent.HostEncodingGap coverGap) { state = gap(state, coverGap.getMessage()); }
+        String problem = definition.profiles.sourceProblem(state, definition.covers.profiles);
         if (!problem.isEmpty()) state = gap(state, problem);
         return SemanticFields.without(state, "inventory", "properties");
     }

@@ -17,7 +17,7 @@ public final class GregTechCaptureAdapter {
             if (contract == null || cell.nbt == null) return null;
             club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.Adapter selected = content.adapter(contract);
             if (!(selected instanceof ForgeGregTechMachines)) return null;
-            SemanticValue state = ((ForgeGregTechMachines) selected).captureBound(cell.machineName, NbtSnapshot.decode(cell.nbt), cell.inventorySlots);
+            SemanticValue state = ((ForgeGregTechMachines) selected).captureBound(cell.machineName, NbtSnapshot.decode(cell.nbt), cell.inventorySlots, true);
             if (state == null) return null;
             RecordRef ref = assembler.content(contract, state);
             // 完整来源独立保留；正式配置、资源与六侧状态由内容职责解释。

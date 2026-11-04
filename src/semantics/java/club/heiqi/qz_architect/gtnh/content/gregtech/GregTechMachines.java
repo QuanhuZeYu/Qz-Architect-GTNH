@@ -16,14 +16,16 @@ public final class GregTechMachines {
 
     public static String problem(SemanticValue state) { return problem(state, GregTechMetaProfiles.defaults()); }
 
-    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return problem(state, profiles, GregTechMetaSemantics.defaultCoverProfiles()); }
+
+    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
         state = GregTechMetaState.normalize(state);
-        String common = GregTechMetaState.commonProblem(state, profiles);
+        String common = GregTechMetaState.commonProblem(state, profiles, covers);
         if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
             if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "resources", "properties",
                 "block_entity", "semantic_complete", "semantic_gap", "material_gap", "source", "color", "redstone_outputs",
-                "strong_redstone", "profiles").contains(field))
+                "strong_redstone", "profiles", "covers").contains(field))
                 return "GT含未声明的正式扩展配置：" + field;
         String machine = SemanticFields.text(state, "machine");
         if (machine == null || machine.isEmpty()) return "GT机器缺少命名构造身份";
@@ -40,7 +42,7 @@ public final class GregTechMachines {
         if (fluids == null) return "GT机器尚未声明流体状态";
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
         if (!fluidProblem.isEmpty()) return fluidProblem;
-        return sourceProblem(GregTechMetaProfiles.remainingSource(state, profiles));
+        return sourceProblem(GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers));
     }
 
     /** 来源只校验已声明的持久字段；运行量不作为可免费安装资源，未知配置不能借原生默认洗白。 */
@@ -100,7 +102,7 @@ public final class GregTechMachines {
         target = GregTechMetaState.normalize(target);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
             "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
-            "strong_redstone"))
+            "strong_redstone", "covers"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
         return GregTechMetaProfiles.observation(GregTechMetaResources.observation(observed, target), target);
     }

@@ -153,6 +153,8 @@ final class GregTechMachineTextures {
         private final IIcon icon;
         private final int rgb;
         Layer(IIcon icon, int rgb) { this.icon = icon; this.rgb = rgb; }
+        IIcon icon() { return icon; }
+        int rgb() { return rgb; }
         void append(AppearanceMesh.Builder output, int side) {
             float[] color = VanillaGhostGeometry.color(rgb);
             float shade = VanillaGhostGeometry.shade(side);
