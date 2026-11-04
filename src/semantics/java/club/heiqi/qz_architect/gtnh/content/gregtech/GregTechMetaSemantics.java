@@ -43,10 +43,11 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     public static String problem(SemanticValue state) {
+        state = GregTechMetaState.normalize(state);
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
-            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "fluids", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source", "stored_energy", "stored_steam").contains(key)) return "GT含未声明的正式扩展配置：" + key;
+            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "resources", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
         String common = GregTechMetaState.commonProblem(state);
         if (!common.isEmpty()) return common;
         String family = SemanticFields.text(state, "family");
@@ -54,8 +55,9 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         boolean pipe = !family.equals("machine");
         for (String key : Arrays.asList("connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"))
             if (!pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
-        for (String key : Arrays.asList("facing", "stored_energy", "stored_steam"))
-            if (pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
+        if (pipe && SemanticFields.get(state, "facing") != null) return "GT管线不支持主体朝向";
+        for (String key : Arrays.asList("stored_energy", "stored_steam"))
+            if (pipe && GregTechMetaResources.resource(state, key) != null) return "GT正式资源超出当前能力族：" + family + "/" + key;
         for (String key : Arrays.asList("input_disabled", "last_received_sides"))
             if (!family.equals("fluid_pipe") && SemanticFields.get(state, key) != null) return "GT正式配置需要流体管能力：" + key;
         if (!family.equals("item_pipe") && SemanticFields.get(state, "last_received_facing") != null) return "GT正式配置需要物品管能力";
@@ -67,8 +69,9 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (work != null && work.type != SemanticValue.Type.BOOLEAN) return "GT工作许可不是BOOLEAN";
         SemanticValue facing = SemanticFields.get(state, "facing");
         if (facing != null && (facing.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(facing.text()))) return "GT朝向不可表达";
-        SemanticValue fluids = SemanticFields.get(state, "fluids");
-        if (fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty())) return "GT流体恢复尚缺少资源施工能力";
+        SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
+        String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
+        if (!fluidProblem.isEmpty()) return fluidProblem;
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers != null && (covers.type != SemanticValue.Type.LIST || !covers.list().isEmpty())) return "GT盖板配置与材料安装尚未支持";
         return sourceProblem(state);

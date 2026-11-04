@@ -59,7 +59,6 @@ public final class GregTechMetaContent {
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
                 SemanticValue.property("family", SemanticValue.text(definition.family)));
         state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(data));
-        state = GregTechMetaState.normalize(state);
         if (!definition.pipe && !definition.family.equals("basic") && data.hasKey("mFacing", 2)) {
             int side = data.getShort("mFacing");
             if (side >= 0 && side < 6) state = SemanticFields.with(state, "facing", SemanticValue.text(GregTechMetaState.SIDES.get(side)));
@@ -108,7 +107,7 @@ public final class GregTechMetaContent {
         }
         state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
-        return SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true));
+        return GregTechMetaState.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
     }
 
     public static SemanticValue observe(TileEntity tile) throws IOException {
@@ -159,6 +158,37 @@ public final class GregTechMetaContent {
             if (last != null) meta.getClass().getField("mLastReceivedFrom").set(meta, last.equals("none") ? ForgeDirection.UNKNOWN : ForgeDirection.valueOf(last.toUpperCase(java.util.Locale.ROOT)));
         }
         tile.markDirty();
+    }
+
+    /** 宿主资源映射核当前持久槽、命名流体和原型容量，不承担生存供给。 */
+    static void resources(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
+        for (String key : new String[] {"stored_energy", "stored_steam"}) {
+            SemanticValue amount = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
+            if (amount != null && amount.bits() > 0 && amount.bits() > definition.resourceCapacity(key))
+                throw new ForgeBlockContent.HostEncodingGap("GT目标资源超过原型容量或缺少承载能力：" + key);
+        }
+        SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
+        if (fluids == null) return;
+        for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
+            tankField(definition, tank.getKey());
+            String name = SemanticFields.text(tank.getValue(), "fluid");
+            if (net.minecraftforge.fluids.FluidRegistry.getFluid(name) == null)
+                throw new ForgeBlockContent.HostEncodingGap("宿主缺少流体：" + name);
+            long capacity = definition.resourceCapacity("fluid");
+            if (capacity <= 0 || SemanticFields.integer(tank.getValue(), "amount", -1) > capacity)
+                throw new ForgeBlockContent.HostEncodingGap("GT目标流体超过原型槽容量或缺少承载能力：" + tank.getKey());
+            GregTechMetaCodec.fluidTag(tank.getValue());
+        }
+    }
+
+    static String tankField(ForgeGregTechMachines.Definition definition, String tank) throws IOException {
+        if (definition.family.equals("basic")) {
+            if (tank.equals("input")) return "mFluid";
+            if (tank.equals("output")) return "mFluidOut";
+            if (tank.equals("recipe_output")) return "mOutputFluid";
+        }
+        if (definition.family.equals("fluid_pipe") && tank.equals("channel_0")) return "mFluid";
+        throw new ForgeBlockContent.HostEncodingGap("GT原型未声明流体持久槽：" + tank);
     }
 
     /** 与 GT 265 配置包共用合法电路集合；完整数值和 NBT 必须对应集合中的实际成员。 */

@@ -12,6 +12,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 public final class GregTechMetaCodec {
     private GregTechMetaCodec() {}
     public static void write(SemanticValue state, NBTTagCompound tag) throws IOException {
+        state = GregTechMetaState.normalize(state);
         if (SemanticFields.get(state, "color") != null) tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
         if (outputs != null) {
@@ -25,9 +26,12 @@ public final class GregTechMetaCodec {
         String last = SemanticFields.text(state, "last_received_facing");
         if (last != null) tag.setByte("mLastReceivedFrom", (byte) (last.equals("none") ? 6 : GregTechMetaState.SIDES.indexOf(last)));
         for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
-            SemanticValue value = SemanticFields.get(state, field[0]);
+            SemanticValue value = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, field[0]);
             if (value != null) tag.setLong(field[1], value.bits());
         }
+        SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
+        if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
+            tag.setTag(GregTechMetaContent.tankField(GregTechMetaContent.definition(SemanticFields.text(state, "machine")), fluid.getKey()), fluidTag(fluid.getValue()));
         SemanticValue ghost = SemanticFields.get(state, "ghost_circuit");
         if (ghost != null && SemanticFields.get(ghost, "item") != null) {
             NBTTagList items = tag.getTagList("Inventory", 10);
@@ -37,5 +41,14 @@ public final class GregTechMetaCodec {
             items.appendTag(item);
             tag.setTag("Inventory", items);
         }
+    }
+
+    static NBTTagCompound fluidTag(SemanticValue fluid) throws IOException {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setString("FluidName", SemanticFields.text(fluid, "fluid"));
+        tag.setInteger("Amount", SemanticFields.integer(fluid, "amount", -1));
+        SemanticValue extra = SemanticFields.get(fluid, "tag");
+        if (extra != null) tag.setTag("Tag", club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt.compound(extra));
+        return tag;
     }
 }

@@ -1,0 +1,142 @@
+package club.heiqi.qz_architect.gtnh.content.gregtech;
+
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+
+/** resources 是正式资源的唯一权威；旧字段仅在输入正常化时解释。 */
+public final class GregTechMetaResources {
+    private static final java.util.List<String> KEYS = Arrays.asList("fluids", "stored_energy", "stored_steam");
+    private GregTechMetaResources() {}
+
+    public static SemanticValue normalize(SemanticValue state) {
+        if (state == null || state.type != SemanticValue.Type.PROPERTIES) return state;
+        SemanticValue value = SemanticFields.get(state, "resources");
+        if (value != null && value.type != SemanticValue.Type.PROPERTIES)
+            return SemanticFields.with(SemanticFields.without(state, "fluids", "stored_energy", "stored_steam"), "semantic_gap", SemanticValue.text("GT正式resources不是compound"));
+        Map<String, SemanticValue> resources = new TreeMap<>();
+        if (value != null) resources.putAll(value.propertyValues());
+        for (String key : KEYS) {
+            SemanticValue legacy = SemanticFields.get(state, key);
+            SemanticValue declared = resources.get(key);
+            if (key.equals("fluids")) {
+                if (legacy != null) legacy = legacyFluids(legacy, SemanticFields.text(state, "family"));
+            }
+            if (declared != null && legacy != null && !declared.equals(legacy))
+                state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT资源新旧字段冲突：" + key));
+            if (declared == null && legacy != null) resources.put(key, legacy);
+        }
+        // 来源是旧输入的缺省资料；显式正式资源优先，来源备份保持原样。
+        SemanticValue source = SemanticFields.get(state, "properties");
+        for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
+            SemanticValue legacy = SemanticFields.get(source, field[1]);
+            if (value == null && !resources.containsKey(field[0]) && legacy != null) resources.put(field[0], legacy);
+        }
+        state = SemanticFields.without(state, "fluids", "stored_energy", "stored_steam");
+        return value == null && resources.isEmpty() ? state : SemanticFields.with(state, "resources", SemanticFields.value(resources));
+    }
+
+    /** 旧合同的宿主槽名和流体NBT字段在这里一次转换，后续只消费命名资源。 */
+    private static SemanticValue legacyFluids(SemanticValue fluids, String family) {
+        if (fluids.type != SemanticValue.Type.PROPERTIES) return fluids;
+        Map<String, SemanticValue> tanks = new TreeMap<>();
+        for (Map.Entry<String, SemanticValue> entry : fluids.propertyValues().entrySet()) {
+            String tank = entry.getKey();
+            if (tank.equals("mFluid")) tank = "fluid_pipe".equals(family) ? "channel_0" : "input";
+            else if (tank.equals("mFluidOut")) tank = "output";
+            else if (tank.equals("mOutputFluid")) tank = "recipe_output";
+            SemanticValue fluid = entry.getValue();
+            if (fluid.type == SemanticValue.Type.PROPERTIES) {
+                Map<String, SemanticValue> fields = new TreeMap<>();
+                for (Map.Entry<String, SemanticValue> field : fluid.propertyValues().entrySet()) {
+                    String name = field.getKey();
+                    if (name.equals("FluidName")) name = "fluid";
+                    else if (name.equals("Amount")) name = "amount";
+                    else if (name.equals("Tag")) name = "tag";
+                    if (fields.put(name, field.getValue()) != null)
+                        return SemanticValue.text("GT旧流体资料包含冲突别名");
+                }
+                fluid = SemanticFields.value(fields);
+            }
+            if (tanks.put(tank, fluid) != null) return SemanticValue.text("GT旧流体资料包含冲突槽名");
+        }
+        return SemanticFields.value(tanks);
+    }
+
+    public static String legacyFluidProblem(SemanticValue fluid) {
+        return fluidsProblem(legacyFluids(SemanticValue.properties(SemanticValue.property("input", fluid)), null));
+    }
+
+    public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
+        observed = normalize(observed);
+        SemanticValue wanted = SemanticFields.get(normalize(target), "resources");
+        SemanticValue current = SemanticFields.get(observed, "resources");
+        if (wanted == null) return SemanticFields.without(observed, "resources");
+        if (current == null || current.type != SemanticValue.Type.PROPERTIES) return observed;
+        Map<String, SemanticValue> fields = new TreeMap<>(current.propertyValues());
+        fields.keySet().retainAll(wanted.propertyValues().keySet());
+        return SemanticFields.with(observed, "resources", SemanticFields.value(fields));
+    }
+
+    public static SemanticValue resource(SemanticValue state, String key) {
+        return SemanticFields.get(SemanticFields.get(normalize(state), "resources"), key);
+    }
+
+    public static String problem(SemanticValue state) {
+        SemanticValue resources = SemanticFields.get(state, "resources");
+        if (resources == null) return "";
+        if (resources.type != SemanticValue.Type.PROPERTIES) return "GT正式resources不是compound";
+        for (String key : resources.propertyValues().keySet())
+            if (!KEYS.contains(key)) return "GT含未声明的正式资源：" + key;
+        for (String key : Arrays.asList("stored_energy", "stored_steam")) {
+            SemanticValue value = SemanticFields.get(resources, key);
+            if (value != null && (value.type != SemanticValue.Type.LONG || value.bits() < 0)) return "GT能源状态类型或数量错误：" + key;
+        }
+        return fluidsProblem(SemanticFields.get(resources, "fluids"));
+    }
+
+    public static String fluidsProblem(SemanticValue fluids) {
+        if (fluids == null) return "";
+        if (fluids.type != SemanticValue.Type.PROPERTIES) return "GT流体状态不是命名槽位compound";
+        for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
+            if (tank.getKey().isEmpty()) return "GT流体槽位名为空";
+            String problem = fluidProblem(tank.getValue());
+            if (!problem.isEmpty()) return tank.getKey() + ":" + problem;
+        }
+        return "";
+    }
+
+    public static String fluidProblem(SemanticValue fluid) {
+        if (fluid == null || fluid.type != SemanticValue.Type.PROPERTIES) return "GT流体不是compound";
+        String identity = SemanticFields.text(fluid, "fluid");
+        SemanticValue amount = SemanticFields.get(fluid, "amount");
+        if (identity == null || identity.isEmpty() || amount == null || amount.type != SemanticValue.Type.INT || amount.bits() < 0)
+            return "GT流体缺少命名身份或非负INT数量";
+        SemanticValue tag = SemanticFields.get(fluid, "tag");
+        if (tag != null && tag.type != SemanticValue.Type.PROPERTIES) return "GT流体tag不是compound";
+        for (String field : fluid.propertyValues().keySet())
+            if (!Arrays.asList("fluid", "amount", "tag").contains(field)) return "GT流体含未声明的扩展配置：" + field;
+        return "";
+    }
+
+    /** 只比较目标已经声明的资源，Actual自然保留完整resources子树。 */
+    public static String mismatch(SemanticValue target, SemanticValue observed) {
+        for (String key : KEYS) {
+            SemanticValue desired = resource(target, key);
+            if (desired != null && !Objects.equals(desired, resource(observed, key))) return key;
+        }
+        return "";
+    }
+
+    public static String contents(SemanticValue state) {
+        for (String key : Arrays.asList("stored_energy", "stored_steam")) {
+            SemanticValue value = resource(state, key);
+            if (value != null && value.bits() > 0) return key;
+        }
+        SemanticValue fluids = resource(state, "fluids");
+        return fluids != null && fluids.type == SemanticValue.Type.PROPERTIES && !fluids.propertyValues().isEmpty() ? "fluids" : "";
+    }
+}

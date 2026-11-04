@@ -111,7 +111,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         String family = SemanticFields.text(state, "family");
         if (family == null ? !value.family.equals("basic") : !value.family.equals(family))
             throw new ForgeBlockContent.HostEncodingGap("GT原型能力族与正式状态不符");
-        try { GregTechMetaContent.circuit(value, SemanticFields.get(state, "ghost_circuit")); }
+        try {
+            GregTechMetaContent.resources(value, state);
+            GregTechMetaContent.circuit(value, SemanticFields.get(state, "ghost_circuit"));
+        }
         catch (IOException invalid) { throw new ForgeBlockContent.HostEncodingGap(invalid.getMessage()); }
         return value;
     }
@@ -172,6 +175,21 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             return registry[id] == prototype && meta != null && meta.getClass() == prototype.getClass()
                 && prototype.getClass().getMethod("getMetaName").invoke(prototype).equals(meta.getClass().getMethod("getMetaName").invoke(meta));
+        }
+
+        long resourceCapacity(String key) throws IOException {
+            String method = key.equals("stored_energy") ? "maxEUStore" : key.equals("stored_steam") ? "maxSteamStore" : "getCapacity";
+            try {
+                long capacity = ((Number) prototype.getClass().getMethod(method).invoke(prototype)).longValue();
+                if (family.equals("fluid_pipe") && method.equals("getCapacity")) {
+                    int channels = prototype.getClass().getField("mPipeAmount").getInt(prototype);
+                    if (channels <= 0) throw new IOException("GT管线没有可用流体通道");
+                    capacity /= channels;
+                }
+                return capacity;
+            } catch (ReflectiveOperationException error) {
+                throw new ForgeBlockContent.HostEncodingGap("GT原型未声明资源容量能力：" + key);
+            }
         }
 
         /** 自定义连接和默认模式回调由其专属适配器承担。 */
@@ -279,7 +297,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 "mFluidTransfer",
                 "mAllowInputFromOutputSide",
                 "mDisableFilter", "mDisableMultiStack", "mRedstoneSided", "mStrongRedstone", "mColor",
-                "mStoredEnergy", "mStoredSteam", "mConnections", "mDisableInput", "mLastReceivedFrom",
+                "mStoredEnergy", "mStoredSteam", "mFluid", "mFluidOut", "mOutputFluid",
+                "mConnections", "mDisableInput", "mLastReceivedFrom",
                 "Inventory");
             List<String> fluids = new ArrayList<>();
             for (Object key : tag.func_150296_c()) if (tag.hasKey((String) key, 10)) {

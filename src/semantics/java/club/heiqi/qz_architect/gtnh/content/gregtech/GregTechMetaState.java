@@ -40,12 +40,7 @@ public final class GregTechMetaState {
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
                 state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
         }
-        for (String[] mapping : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
-            SemanticValue value = SemanticFields.get(raw, mapping[1]);
-            if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.LONG)
-                state = SemanticFields.with(state, mapping[0], value);
-        }
-        return state;
+        return GregTechMetaResources.normalize(state);
     }
 
     public static SemanticValue mask(int bits) {
@@ -99,6 +94,10 @@ public final class GregTechMetaState {
     }
 
     public static String commonProblem(SemanticValue state) {
+        String resourceProblem = GregTechMetaResources.problem(state);
+        if (!resourceProblem.isEmpty()) return resourceProblem;
+        String gap = SemanticFields.text(state, "semantic_gap");
+        if (gap != null) return gap;
         SemanticValue color = SemanticFields.get(state, "color");
         if (color != null && (color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15)) return "GT染色索引无效";
         SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
@@ -116,11 +115,6 @@ public final class GregTechMetaState {
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (SemanticValue side : sides.list())
                 if (side.type != SemanticValue.Type.TEXT || !SIDES.contains(side.text()) || !seen.add(side.text())) return "GT侧面集合重复或未知：" + key;
-        }
-        for (String key : Arrays.asList("stored_energy", "stored_steam")) {
-            SemanticValue value = SemanticFields.get(state, key);
-            if (value != null && (value.type != SemanticValue.Type.LONG || value.bits() < 0)) return "GT能源状态类型或数量错误：" + key;
-            if (value != null && value.bits() != 0) return "GT能源恢复尚缺少资源施工能力：" + key;
         }
         return "";
     }

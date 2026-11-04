@@ -17,6 +17,8 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
+import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
@@ -47,8 +49,14 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         try {
             List<Material> exact = content.materials(actual.target.interpretation);
             Result result = plan.result.material == null ? plan.result : new Result(plan.result.status, exact.get(0), plan.result.reason);
+            if (mode == Mode.SURVIVAL && (plan.action != null || result.status == Status.SATISFIED || result.status == Status.CONFLICT)) {
+                SemanticValue observed = actual.state;
+                String problem = survivalResources(actual.target.interpretation.state, observed,
+                    plan.action != null && plan.action.operation == Operation.INSTALL);
+                if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
+            }
             if (plan.action == null) return new Plan(result, null);
-            if (mode == Mode.SURVIVAL) {
+            if (mode == Mode.SURVIVAL && plan.action.operation == Operation.INSTALL) {
                 String problem = ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state).placementProblem();
                 if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
             }
@@ -73,7 +81,9 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!machine.pipe && (Boolean) tile.getClass().getMethod("privateAccess").invoke(tile)
                 && (actor == null || !actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)))) return false;
             Interpretation observed = content.observeContent(ForgeGregTechMachines.HOST, machine.baseType, tile, target.interpretation);
-            return observed.semanticComplete && observed.problem.isEmpty() && target.interpretation.comparisonState().equals(observed.comparisonState());
+            return observed.semanticComplete && observed.problem.isEmpty()
+                && GregTechMetaResources.mismatch(target.interpretation.state, observed.state).isEmpty()
+                && target.interpretation.comparisonState().equals(observed.comparisonState());
         } catch (ForgeBlockContent.HostEncodingGap gap) {
             return false;
         } catch (ReflectiveOperationException error) {
@@ -92,6 +102,10 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity oldTile = world.getTileEntity(p[0], p[1], p[2]);
+        SemanticValue resourceState = oldTile == null ? null
+            : club.heiqi.qz_architect.gtnh.forge.content.GregTechMetaContent.observe(oldTile);
+        String resourceProblem = survivalResources(action.state, resourceState, true);
+        if (!resourceProblem.isEmpty()) return unchanged(resourceProblem);
         if (oldTile != null || !before.isReplaceable(world, p[0], p[1], p[2])) return unchanged("GT安装保留不可替换现场");
         if (!live.getAsBoolean()) return unchanged("GT写入前授权已失效");
         boolean accepted;
@@ -118,6 +132,19 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             return unknown("GT安装后的配置或读回异常", ForgeGregTechMachines.cause(error));
         }
         return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT机器安装完成");
+    }
+
+    /** 资源比较独立于主体comparisonState；此处没有能源或流体供给者。 */
+    private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing) {
+        if (installing) {
+            String retained = GregTechMetaResources.contents(observed);
+            if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
+            String required = GregTechMetaResources.contents(target);
+            if (!required.isEmpty()) return "GT生存恢复缺少资源供给能力：" + required;
+            return "";
+        }
+        String mismatch = GregTechMetaResources.mismatch(target, observed);
+        return mismatch.isEmpty() ? "" : "GT生存资源与目标不符，尚无供给或迁移能力：" + mismatch;
     }
 
     private static Outcome unchanged(String reason) {

@@ -19,9 +19,9 @@ public final class GregTechMachines {
         String common = GregTechMetaState.commonProblem(state);
         if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
-            if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "fluids", "properties",
+            if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "resources", "properties",
                 "block_entity", "semantic_complete", "semantic_gap", "material_gap", "source", "color", "redstone_outputs",
-                "strong_redstone", "stored_energy", "stored_steam", "ghost_circuit").contains(field))
+                "strong_redstone", "ghost_circuit").contains(field))
                 return "GT含未声明的正式扩展配置：" + field;
         String machine = SemanticFields.text(state, "machine");
         if (machine == null || machine.isEmpty()) return "GT机器缺少命名构造身份";
@@ -42,9 +42,10 @@ public final class GregTechMachines {
                     || SemanticFields.text(item, "identity") == null || SemanticFields.integer(item, "count", -1) != 1) return "GT幽灵电路配置不完整";
             }
         }
-        SemanticValue fluids = SemanticFields.get(state, "fluids");
-        if (fluids == null || fluids.type != SemanticValue.Type.PROPERTIES) return "GT机器尚未声明空流体状态";
-        if (!fluids.propertyValues().isEmpty()) return "GT机器流体安装尚未支持，保留来源流体";
+        SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
+        if (fluids == null) return "GT机器尚未声明流体状态";
+        String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
+        if (!fluidProblem.isEmpty()) return fluidProblem;
         return sourceProblem(SemanticFields.get(state, "properties"));
     }
 
@@ -64,7 +65,7 @@ public final class GregTechMachines {
             } else if (key.equals("mFacing")) {
                 if (value.type != SemanticValue.Type.SHORT) return "GT来源mFacing不是SHORT";
             } else if (key.equals("mStoredEnergy") || key.equals("mStoredSteam")) {
-                if (value.type != SemanticValue.Type.LONG) return "GT来源能量类型错误：" + key;
+                if (value.type != SemanticValue.Type.LONG || value.bits() < 0) return "GT来源能量类型或数量错误：" + key;
             } else if (key.equals("mColor") || key.equals("mStrongRedstone")) {
                 if (value.type != SemanticValue.Type.BYTE || (key.equals("mColor") ? value.bits() < 0 || value.bits() > 16 : value.bits() < 0 || value.bits() > 63)) return "GT侧面或染色编码无效：" + key;
             } else if (Arrays.asList("mOtherUpgrades", "mLockUpgrade", "mMuffler", "mBatteries", "mLiBatteries",
@@ -89,10 +90,8 @@ public final class GregTechMachines {
             } else if (Arrays.asList("mFluid", "mOutputFluid", "mFluidOut").contains(key)) {
                 if (value.type != SemanticValue.Type.PROPERTIES) return "GT来源流体不是compound";
                 if (!value.propertyValues().isEmpty()) {
-                    SemanticValue amount = SemanticFields.get(value, "Amount");
-                    if (SemanticFields.text(value, "FluidName") == null || amount == null || amount.type != SemanticValue.Type.INT || amount.bits() < 0) return "GT来源流体缺少命名身份或数量";
-                    for (String fluidKey : value.propertyValues().keySet())
-                        if (!Arrays.asList("FluidName", "Amount", "Tag").contains(fluidKey)) return "GT流体含未声明的扩展配置：" + fluidKey;
+                    String fluidProblem = GregTechMetaResources.legacyFluidProblem(value);
+                    if (!fluidProblem.isEmpty()) return fluidProblem;
                 }
             } else if (key.equals("shutDownReason")) {
                 if (value.type != SemanticValue.Type.PROPERTIES) return "GT停机原因属性类型错误";
@@ -107,8 +106,8 @@ public final class GregTechMachines {
         target = GregTechMetaState.normalize(target);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
             "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
-            "strong_redstone", "stored_energy", "stored_steam", "ghost_circuit"))
+            "strong_redstone", "ghost_circuit"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
-        return observed;
+        return GregTechMetaResources.observation(observed, target);
     }
 }
