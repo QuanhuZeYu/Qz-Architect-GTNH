@@ -47,6 +47,7 @@ public final class GregTechMachineAppearance {
     private static final Map<ForgeBlockContent, Snapshot> SNAPSHOTS = new WeakHashMap<>();
     private static long resourceRevision = Long.MIN_VALUE;
     private static boolean transformsInstalled;
+    private static final VanillaBlockAppearance.Renderer PIPE_RENDERER = GregTechPipeAppearance.renderer();
 
     private GregTechMachineAppearance() {}
 
@@ -54,17 +55,26 @@ public final class GregTechMachineAppearance {
         GregTechMachineResources.install();
         VanillaBlockAppearance.Renderer renderer = new VanillaBlockAppearance.Renderer() {
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
-                return GregTechMachineAppearance.compile(part, cell, terrain, Integer.MAX_VALUE);
+                return pipe(part, cell) ? PIPE_RENDERER.compile(part, cell, terrain)
+                    : GregTechMachineAppearance.compile(part, cell, terrain, Integer.MAX_VALUE);
             }
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
-                return GregTechMachineAppearance.compile(part, cell, terrain, maximumFaces);
+                return pipe(part, cell) ? PIPE_RENDERER.compile(part, cell, terrain, maximumFaces)
+                    : GregTechMachineAppearance.compile(part, cell, terrain, maximumFaces);
             }
             public String problem(PreviewPart part, PreviewPart.Cell cell) {
-                return GregTechMachineAppearance.problem(part, cell);
+                return pipe(part, cell) ? PIPE_RENDERER.problem(part, cell) : GregTechMachineAppearance.problem(part, cell);
             }
         };
         for (String identity : IDENTITIES) models.registry().register(identity, PROVIDER, null, renderer);
         installTransforms();
+    }
+
+    /** 内容族来自同一part的正式解释，连接及外观资格由对应提供者分别核对。 */
+    private static boolean pipe(PreviewPart part, PreviewPart.Cell cell) {
+        Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
+        String family = value == null ? null : SemanticFields.text(value.state, "family");
+        return "cable".equals(family) || "fluid_pipe".equals(family) || "item_pipe".equals(family);
     }
 
     private static synchronized void installTransforms() {
