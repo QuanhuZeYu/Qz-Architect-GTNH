@@ -155,8 +155,10 @@ final class GregTechMachineTextures {
         private final IIcon icon;
         private final int rgb;
         private final boolean emissive;
+        private final Uv uv;
         Layer(IIcon icon, int rgb) { this(icon, rgb, false); }
-        Layer(IIcon icon, int rgb, boolean emissive) { this.icon = icon; this.rgb = rgb; this.emissive = emissive; }
+        Layer(IIcon icon, int rgb, boolean emissive) { this(icon, rgb, emissive, null); }
+        Layer(IIcon icon, int rgb, boolean emissive, Uv uv) { this.icon = icon; this.rgb = rgb; this.emissive = emissive; this.uv = uv; }
         IIcon icon() { return icon; }
         int rgb() { return rgb; }
         /** GT发光层使用明度1与最高亮度；宿主关闭固定光照及lightmap，直接回放此顶点颜色。 */
@@ -164,8 +166,47 @@ final class GregTechMachineTextures {
         void append(AppearanceMesh.Builder output, int side) {
             float[] color = VanillaGhostGeometry.color(rgb);
             float shade = shade(side);
+            if (uv != null) {
+                // 自有完整cube的有向四角，绕序独立于UV镜像；不调用RenderBlocks或改变图集sprite。
+                int normal = side / 2, sAxis = normal == 0 ? 0 : normal == 1 ? 0 : 2, tAxis = normal == 0 ? 2 : 1;
+                int[][] corners = (side == 0 || side == 3 || side == 4)
+                    ? new int[][] {{0, 0}, {1, 0}, {1, 1}, {0, 1}} : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+                int normalAxis = normal == 0 ? 1 : normal == 1 ? 2 : 0;
+                for (int[] corner : corners) {
+                    int[] point = new int[3]; point[normalAxis] = side % 2; point[sAxis] = corner[0]; point[tAxis] = corner[1];
+                    output.vertex(point[0], point[1], point[2], icon.getInterpolatedU(16 * uv.u(corner[0], corner[1])),
+                        icon.getInterpolatedV(16 * uv.v(corner[0], corner[1])), color[0] * shade, color[1] * shade, color[2] * shade, 1);
+                }
+                return;
+            }
             VanillaGhostGeometry.boundedFace(output, side, icon, 0, 0, 0, 0, 0, 0, 1, 1, 1,
                 color[0] * shade, color[1] * shade, color[2] * shade);
+        }
+    }
+
+    /** MIT；归一化四角的六系数仿射映射。表是UV数学事实，不复制第三方渲染实现。 */
+    static final class Uv {
+        private final int a, b, c, d, e, f;
+        private Uv(int a, int b, int c, int d, int e, int f) { this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f; }
+        double u(double s, double t) { return a * s + b * t + c; }
+        double v(double s, double t) { return d * s + e * t + f; }
+        static Uv extended(int side, int rotation, boolean horizontal, boolean fixedBottom) {
+            if (side < 0 || side > 5 || rotation < 0 || rotation > 3) throw gap("扩展UV的面或旋转无效");
+            // 顺序为NORMAL/CW/UD/CCW；原生uvRotate的数值是0/1/3/2，不能直接当作此索引。
+            int[][] table;
+            if (side == 0) table = new int[][] {{1,0,0,0,1,0}, {0,-1,1,1,0,0}, {-1,0,1,0,-1,1}, {0,1,0,-1,0,1}};
+            else if (side == 1) table = new int[][] {{1,0,0,0,1,0}, {0,1,0,-1,0,1}, {-1,0,1,0,-1,1}, {0,-1,1,1,0,0}};
+            else if (side == 2 || side == 5) table = new int[][] {{-1,0,1,0,-1,1}, {0,1,0,1,0,0}, {1,0,0,0,1,0}, {0,-1,1,-1,0,1}};
+            else table = new int[][] {{1,0,0,0,-1,1}, {0,-1,1,-1,0,1}, {-1,0,1,0,1,0}, {0,1,0,1,0,0}};
+            int[] m = table[rotation];
+            boolean flipU = rotation % 2 == 0 ? horizontal : side == 2 || side == 5;
+            boolean flipV = rotation % 2 != 0 && horizontal;
+            // 已装Hodgepodge2.7.221 FaceYNegUV字节码：全部旋转的底面U补为1-U。
+            // GT fixedBottom=false时由GTIconFlipped补同一反转；两种运行组合的最终UV相同。
+            if (side == 0) { if (fixedBottom) { m[0] = -m[0]; m[1] = -m[1]; m[2] = 1 - m[2]; } else flipU = !flipU; }
+            if (flipU) { m[0] = -m[0]; m[1] = -m[1]; m[2] = 1 - m[2]; }
+            if (flipV) { m[3] = -m[3]; m[4] = -m[4]; m[5] = 1 - m[5]; }
+            return new Uv(m[0], m[1], m[2], m[3], m[4], m[5]);
         }
     }
 
