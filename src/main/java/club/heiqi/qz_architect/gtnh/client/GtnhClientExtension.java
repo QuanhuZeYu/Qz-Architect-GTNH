@@ -26,6 +26,7 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         if (available) MalisisDoorsAppearance.install(models);
         if (gregtech) {
             GregTechBlockAppearance.install(models);
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechPadAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineAppearance.install(models);
         }

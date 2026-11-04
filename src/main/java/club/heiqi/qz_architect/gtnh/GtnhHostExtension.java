@@ -67,6 +67,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         }
         if (Loader.isModLoaded("gregtech")) {
             GregTechBlockContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.install();
             ForgeCaptureSource.registerSnapshot(ForgeGregTechMachines.HOST, "qz:gregtech", null, new ForgeCaptureSource.BlockSnapshot() { public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); } });
             ForgeBlockContent.registerHostIdentity(ForgeGregTechMachines.HOST, "qz:gregtech", null, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE);
@@ -84,6 +85,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         ForgeGregTechMachines.initialize();
         if (Loader.isModLoaded("gregtech")) {
             GregTechBlockContent.publish();
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
         }
@@ -92,6 +94,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         if (Loader.isModLoaded("gregtech")) {
             GregTechCaptureAdapter.register(blocks.registry());
             GregTechBlockContent.capture(blocks.registry());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install(entities);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.capture(blocks.registry());
         }

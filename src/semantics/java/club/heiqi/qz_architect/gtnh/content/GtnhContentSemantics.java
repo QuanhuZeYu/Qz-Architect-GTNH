@@ -120,6 +120,7 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.install();
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEntitySemantics.install();
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEffectSemantics().install();
+        new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPadSemantics().install();
     }
 
     /** 旧正式记录允许省略缺省字段；解释时显式化，保证目标与宿主观察共享比较语义。 */
