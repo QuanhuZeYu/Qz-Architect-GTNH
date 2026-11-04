@@ -115,6 +115,10 @@ public final class GregTechActiveCasingContent implements ForgeBlockContent.Adap
         if (!invalid.isEmpty()) throw gap(invalid);
         return Collections.singletonList(new Material(table.itemName, entry(value.state).meta, 1));
     }
+    @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(
+        club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
+        return GregTechPlacementMaterials.wrap(delegate, content);
+    }
     @Override public boolean requiresSource() { return false; }
     @Override public SemanticValue decode(String contract, int metadata) {
         Entry entry = identity.equals(contract) ? table.entries.get(metadata) : null;

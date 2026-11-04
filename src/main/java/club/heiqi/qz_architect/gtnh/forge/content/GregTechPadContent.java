@@ -95,6 +95,10 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
         Table table = current;
         return table == null ? Collections.emptyMap() : Collections.singletonMap(IDENTITY, table.entries.size());
     }
+    @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(
+        club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
+        return GregTechPlacementMaterials.wrap(delegate, content);
+    }
     public boolean requiresSource() { return false; }
     public SemanticValue decode(String identity, int metadata) {
         if (!IDENTITY.equals(identity)) return null;
