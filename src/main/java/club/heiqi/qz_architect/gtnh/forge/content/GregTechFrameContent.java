@@ -209,7 +209,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     }
     public RecordRef capture(ForgeCaptureSource.Cell cell, ContentAssembler assembler) throws IOException {
         SemanticValue state = extras(cell.identity, decode(cell.identity, cell.metadata), cell.nbt == null ? null : NbtSnapshot.decode(cell.nbt), true, cell.x, cell.y, cell.z);
-        if (state == null) state = gap(SemanticValue.properties(), "GT框架来源metadata没有命名材料绑定");
+        if (state == null) state = gap(SemanticValue.properties(), table.problem.isEmpty() ? "GT框架来源metadata没有命名材料绑定" : table.problem);
         if (SemanticFields.flag(state, "block_entity") && !Objects.equals(cell.machineName, SemanticFields.text(state, "machine")))
             state = gap(state, "GT框架捕获时实际MTE名称与材料不符");
         VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
@@ -273,7 +273,8 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     public ItemStack stack(Binding binding) throws IOException {
         validate(binding);
         ItemStack stack = new ItemStack(table.item, 1, binding.slot);
-        if (((Number) table.abi.call(table.abi.metadata, table.item, stack.getItemDamage())).intValue() != binding.slot || stack.hasTagCompound())
+        // Minecraft方法走编译期虚调用，由reobf处理生产映射；物品精确类型仍由固定绑定核对。
+        if (table.item.getMetadata(stack.getItemDamage()) != binding.slot || stack.hasTagCompound())
             throw gap("GT框架成品材料编码不符");
         return stack;
     }
@@ -346,7 +347,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     private static final class Abi {
         static final String ROOT = "gregtech.api.metatileentity.", FRAME = ROOT + "implementations.MTEFrame", BASE = ROOT + "BaseMetaPipeEntity";
         final Class<?> frameType, baseType, blockType, itemType;
-        final Method name, material, base, meta, id, stack, metadata, place, spawn, color, enable, disable, strong, redstone;
+        final Method name, material, base, meta, id, stack, place, spawn, color, enable, disable, strong, redstone;
         final Field registry, materials, baseConnections, frameConnections;
         Abi(ClassLoader loader) throws ReflectiveOperationException, IOException {
             frameType = Class.forName(FRAME, false, loader); baseType = Class.forName(BASE, false, loader);
@@ -358,7 +359,6 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             material = method(frameType, "getMaterial", FRAME); base = method(frameType, "getBaseMetaTileEntity", ROOT + "MetaPipeEntity");
             meta = method(baseType, "getMetaTileEntity", BASE); id = method(baseType, "getMetaTileID", BASE);
             stack = method(blockType, "getStackForm", blockType.getName(), int.class, int.class);
-            metadata = method(itemType, "getMetadata", itemType.getName(), int.class);
             place = method(itemType, "placeBlockAt", ItemBlock.class.getName(), ItemStack.class, EntityPlayer.class, World.class,
                 int.class, int.class, int.class, int.class, float.class, float.class, float.class, int.class);
             spawn = method(blockType, "spawnFrameEntity", blockType.getName(), World.class, EntityPlayer.class, int.class, int.class, int.class);
@@ -370,7 +370,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             if (name.getReturnType() != String.class || material.getReturnType() != Materials.class || id.getReturnType() != int.class
                 || !base.getReturnType().getName().equals("gregtech.api.interfaces.tileentity.IGregTechTileEntity")
                 || !meta.getReturnType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")
-                || stack.getReturnType() != ItemStack.class || metadata.getReturnType() != int.class || place.getReturnType() != boolean.class
+                || stack.getReturnType() != ItemStack.class || place.getReturnType() != boolean.class
                 || spawn.getReturnType() != baseType || color.getReturnType() != byte.class || enable.getReturnType() != void.class
                 || disable.getReturnType() != void.class || strong.getReturnType() != void.class || redstone.getReturnType() != void.class
                 || baseConnections.getType() != byte.class || frameConnections.getType() != byte.class
