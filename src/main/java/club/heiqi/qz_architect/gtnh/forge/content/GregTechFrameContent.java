@@ -229,17 +229,31 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         String problem = problem(target.state);
         return !problem.isEmpty() ? problem : metadata != encode(target.state) || provider != target.tileEntity ? "GT框架原生承载与目标不符" : "";
     }
-    /** 创造恢复和公共configure只编码正式字段；生存附件由原生attach生命周期受理。 */
+    /** 完整替换编码单独裁决；同TE配置沿prepare/after，生存附件沿原生attach受理。 */
     @Override public void writeTag(ForgeBlockContent content, Interpretation target, NBTTagCompound tag, SpatialTransform transform, long x, long y, long z) throws IOException {
+        GregTechCoverContent.preflightPipeReplacement(target.state, covers);
         write(target.state, tag, true);
     }
     @Override public void clearProjected(NBTTagCompound tag, Interpretation target) {
         for (String key : new String[] {"mID", "mColor", "mWorks", "mConnections", "mStrongRedstone", "mRedstoneSided", "Inventory"}) tag.removeTag(key);
         if (SemanticFields.get(target.state, "covers") != null) tag.removeTag("gt.covers");
     }
+    /** 同一现场TE的配置；正式UI替换TE不经过此生命周期。 */
     @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata) throws IOException {
         if (tile == null || table.abi == null || tile.getClass() != table.abi.baseType || metadata != encode(state)) throw gap("GT框架configure载体与目标不符");
+        GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
         write(state, fresh, true); return true;
+    }
+    @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
+        if (metadata != encode(state)) throw gap("GT框架恢复前metadata不符");
+        return GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
+    }
+    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+        if (token == null) return;
+        if (!(token instanceof GregTechCoverContent.RestoreToken)) throw gap("GT框架恢复token类型不符");
+        Binding expected = binding(state);
+        if (metadata != encode(state) || !expected.machine.equals(machineName(tile))) throw gap("GT框架读取后固定原型不符");
+        GregTechCoverContent.afterRestore(this, tile, expected.prototype, state, metadata, covers, (GregTechCoverContent.RestoreToken) token);
     }
     private void write(SemanticValue state, NBTTagCompound tag, boolean attachments) throws IOException {
         Binding binding = binding(state);

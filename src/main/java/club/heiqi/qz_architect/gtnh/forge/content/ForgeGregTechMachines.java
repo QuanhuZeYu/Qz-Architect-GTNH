@@ -437,6 +437,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
         GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
+        // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
+        GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
         writeState(state, fresh, machine);
         return true;
     }
@@ -444,7 +446,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         definition.profiles.preflight(definition, state, meta);
     }
 
-    /** token只绑定本适配器、目标与TE；原生读取会更换MTE，不能保留旧MTE作为写后接收者。 */
+    /** 仅同TE配置的token；原生读取会更换内部MTE，不能保留旧MTE或用于完整替换。 */
     private static final class ConfigurationToken {
         final ForgeGregTechMachines owner;
         final Definition definition;
@@ -458,6 +460,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
+        GregTechCoverContent.RestoreToken pipe = GregTechCoverContent.prepareRestore(this, tile, desired.prototype(), state, metadata, covers);
+        if (pipe != null) return pipe;
         if (!GregTechAlignmentBinding.isVacuum(desired.prototype())) return null;
         try {
             // 新建载体允许尚未绑定MTE；既有同类控制器必须先通过空闲与真实limits预检。
@@ -469,6 +473,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof GregTechCoverContent.RestoreToken) {
+            Definition desired = definition(state);
+            try { if (!desired.matches(tile)) throw new IOException("管道原生读取后的固定定义不符"); }
+            catch (ReflectiveOperationException failure) { throw new IOException("管道读取后身份ABI失败", cause(failure)); }
+            GregTechCoverContent.afterRestore(this, tile, desired.prototype(), state, metadata, covers, (GregTechCoverContent.RestoreToken) token);
+            return;
+        }
         if (!(token instanceof ConfigurationToken)) throw new IOException("GT创造配置token类型不符");
         ConfigurationToken prepared = (ConfigurationToken) token;
         if (prepared.owner != this || prepared.tile != tile || prepared.metadata != metadata || !prepared.state.equals(state))
@@ -512,7 +523,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
     @Override public void writeTag(ForgeBlockContent content, Interpretation value, NBTTagCompound tag, club.heiqi.qz_architect.core.space.SpatialTransform transform, long x, long y, long z) throws IOException {
-        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) writeState(value.state, tag, definition(value.state));
+        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) {
+            Definition machine = definition(value.state);
+            // 正式UI完整替换另有新旧TE生命周期，不能借同TE配置token宣称刷新已完成。
+            if (machine.pipe) GregTechCoverContent.preflightPipeReplacement(value.state, covers);
+            writeState(value.state, tag, machine);
+        }
     }
     /** 正式目标覆盖声明维度；fresh来自当前TE，实物库存与未声明维度继续保留。 */
     private void writeState(SemanticValue state, NBTTagCompound tag, Definition machine) throws IOException {

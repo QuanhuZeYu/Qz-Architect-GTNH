@@ -8,20 +8,42 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 四种命名通行策略不保存当前工作状态；管线派生锁恢复尚无统一回调时显式保留缺口。 */
+/** 四种命名通行策略只保存配置；确切电缆和框架沿原生入口刷新派生锁。 */
 public final class GregTechControlCoverBindings {
     private GregTechControlCoverBindings() {}
 
     public static GregTechCoverBindings.Binding shutter() {
-        return GregTechCoverBindings.standard("gregtech.common.covers.CoverShutter", 0, true, new ShutterData(),
-            new GregTechCoverBindings.Hooks() {
-                @Override public void preflightPrototype(Object prototype) throws IOException {
-                    if (inherits(prototype, "gregtech.api.metatileentity.MetaPipeEntity")) throw pipeGap();
-                }
-                @Override public void preflightCarrier(Object host) throws IOException {
-                    if (inherits(host, "gregtech.api.metatileentity.BaseMetaPipeEntity")) throw pipeGap();
-                }
-            });
+        return new GregTechCoverBindings.Binding() {
+            @Override public String implementation() { return "gregtech.common.covers.CoverShutter"; }
+            @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
+                GregTechPipeCoverHandling pipes = new GregTechPipeCoverHandling(facts.nativeType.getClassLoader());
+                GregTechCoverBindings.Prepared delegate = GregTechCoverBindings.standard(implementation(), 0, true, new ShutterData(), new GregTechCoverBindings.Hooks() {
+                    @Override public void preflightPrototype(Object prototype) throws IOException { pipes.prototype(prototype); }
+                    @Override public void preflightCarrier(Object host) throws IOException { pipes.preflightCarrier(host); }
+                    @Override public void afterApply(Object host) throws IOException { pipes.afterApply(host); }
+                }).prepare(facts);
+                return delegate == null ? null : new ShutterPrepared(delegate, pipes);
+            }
+        };
+    }
+
+    /** 与当前Prepared一同固定ABI；恢复不另建能力表或保留旧MTE。 */
+    static GregTechPipeCoverHandling pipes(GregTechCoverBindings.Prepared prepared) throws IOException {
+        if (!(prepared instanceof ShutterPrepared)) throw gap("当前快门绑定未声明已核管道恢复能力");
+        return ((ShutterPrepared) prepared).pipes;
+    }
+    private static final class ShutterPrepared implements GregTechCoverBindings.Prepared {
+        final GregTechCoverBindings.Prepared delegate;
+        final GregTechPipeCoverHandling pipes;
+        ShutterPrepared(GregTechCoverBindings.Prepared delegate, GregTechPipeCoverHandling pipes) { this.delegate = delegate; this.pipes = pipes; }
+        @Override public String implementation() { return delegate.implementation(); }
+        @Override public int minimumTickRate() { return delegate.minimumTickRate(); }
+        @Override public SemanticValue decode(NBTBase data) throws IOException { return delegate.decode(data); }
+        @Override public NBTBase encode(SemanticValue configuration) throws IOException { return delegate.encode(configuration); }
+        @Override public Object create(net.minecraft.item.ItemStack item, net.minecraftforge.common.util.ForgeDirection side, Object host) throws IOException { return delegate.create(item, side, host); }
+        @Override public void preflightPrototype(Object prototype) throws IOException { delegate.preflightPrototype(prototype); }
+        @Override public void preflightCarrier(Object host) throws IOException { delegate.preflightCarrier(host); }
+        @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
     }
 
     private static final class ShutterData implements GregTechCoverBindings.Data {
@@ -38,11 +60,5 @@ public final class GregTechControlCoverBindings {
         }
     }
 
-    private static boolean inherits(Object object, String name) {
-        if (object == null) return false;
-        for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) if (type.getName().equals(name)) return true;
-        return false;
-    }
-    private static ForgeBlockContent.HostEncodingGap pipeGap() { return gap("快门管线派生锁尚无完整恢复回调，保留现场"); }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

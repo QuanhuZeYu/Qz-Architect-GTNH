@@ -22,6 +22,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryMaterialItems;
@@ -254,7 +255,7 @@ public final class GregTechCoverContent {
             int nativeId = ((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue();
             Bound binding = snapshot.find(nativeId);
             if (binding == null || !exactClass(cover, binding)) throw gap("现场盖板不在当前固定准入快照内");
-            // 未接通管线原生恢复后锁刷新前，Shutter现场也不能被通用创造恢复静默移除。
+            // 固定Prepared同时核载体刷新能力；未知管道不能借现场观察绕过准入。
             binding.prepared.preflightCarrier(tile);
             NBTTagCompound saved = (NBTTagCompound) invoke(cover, "writeToNBT", new Class<?>[] { NBTTagCompound.class }, new NBTTagCompound());
             SemanticValue item = namedItem(binding.registration.identity, nativeId >>> 16);
@@ -324,6 +325,77 @@ public final class GregTechCoverContent {
         }
         return result;
     }
+    /** 完整替换尚未接通旧新TE生命周期；按固定Prepared实现身份拒绝管道快门目标。 */
+    static void preflightPipeReplacement(SemanticValue state, Snapshot snapshot) throws IOException {
+        SemanticValue values = covers(state, snapshot);
+        if (values != null) for (SemanticValue cover : values.propertyValues().values())
+            if ("gregtech.common.covers.CoverShutter".equals(binding(cover, snapshot).prepared.implementation()))
+                throw gap("管道快门完整替换恢复尚缺原生写前与写后刷新生命周期");
+    }
+
+    /** 仅同TE配置：原生NBT读取会替换内部MTE；token不用于正式UI的跨TE完整替换。 */
+    static final class RestoreToken {
+        final Object owner, prototype;
+        final TileEntity tile;
+        final net.minecraft.world.World world;
+        final net.minecraft.block.Block block;
+        final int x, y, z, metadata;
+        final Snapshot snapshot;
+        final SemanticValue state, expectedCovers;
+        final GregTechCoverBindings.Prepared prepared;
+        final GregTechPipeCoverHandling pipes;
+        RestoreToken(Object owner, TileEntity tile, Object prototype, SemanticValue state, int metadata,
+            Snapshot snapshot, SemanticValue expectedCovers, GregTechCoverBindings.Prepared prepared, GregTechPipeCoverHandling pipes) {
+            this.owner = owner; this.tile = tile; this.prototype = prototype; this.state = state; this.metadata = metadata;
+            this.snapshot = snapshot; this.expectedCovers = expectedCovers; this.prepared = prepared; this.pipes = pipes;
+            world = tile.getWorldObj(); x = tile.xCoord; y = tile.yCoord; z = tile.zCoord; block = world.getBlock(x, y, z);
+        }
+    }
+    static RestoreToken prepareRestore(Object owner, TileEntity tile, Object prototype, SemanticValue state,
+        int metadata, Snapshot snapshot) throws IOException {
+        if (!GregTechPipeCoverHandling.isPipe(tile)) return null;
+        SemanticValue desired = covers(state, snapshot), before = observe(tile, snapshot);
+        // covers缺席表示保留fresh中的现场附件；显式空covers才是清除意图。
+        SemanticValue expected = desired == null ? before : desired;
+        GregTechCoverBindings.Prepared selected = null;
+        for (String side : GregTechCoverState.SIDES) {
+            SemanticValue old = SemanticFields.get(before, side), next = SemanticFields.get(expected, side);
+            boolean wasShutter = shutter(old), willShutter = shutter(next);
+            if (wasShutter && (!willShutter || !SemanticFields.get(old, "item").equals(SemanticFields.get(next, "item"))))
+                throw gap("管道快门移除或异类替换尚无单格图恢复合同");
+            if (willShutter) {
+                if (old != null && (!wasShutter || !SemanticFields.get(old, "item").equals(SemanticFields.get(next, "item"))))
+                    throw gap("管道现场异类盖板不能替换为快门");
+                Bound binding = binding(next, snapshot);
+                binding.prepared.preflightPrototype(prototype);
+                selected = binding.prepared;
+            }
+        }
+        if (selected == null) return null;
+        GregTechPipeCoverHandling pipes = GregTechControlCoverBindings.pipes(selected);
+        pipes.beforeRestore(tile, prototype, state);
+        if (tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata)
+            throw gap("管道配置前现场metadata与目标不符");
+        return new RestoreToken(owner, tile, prototype, state, metadata, snapshot, expected, selected, pipes);
+    }
+    static void afterRestore(Object owner, TileEntity tile, Object prototype, SemanticValue state,
+        int metadata, Snapshot snapshot, RestoreToken token) throws IOException {
+        if (token == null) return;
+        if (token.owner != owner || token.tile != tile || token.prototype != prototype || token.snapshot != snapshot
+            || token.metadata != metadata || !token.state.equals(state) || token.world != tile.getWorldObj()
+            || token.x != tile.xCoord || token.y != tile.yCoord || token.z != tile.zCoord
+            || token.world.getBlock(token.x, token.y, token.z) != token.block
+            || token.world.getBlockMetadata(token.x, token.y, token.z) != metadata)
+            throw gap("管道恢复token、目标或原世界格子已变化");
+        token.pipes.afterRestore(tile, prototype, state);
+        if (!token.expectedCovers.equals(observe(tile, snapshot))) throw gap("管道原生读取后的盖板正式状态不符");
+        // 生存与创造共用固定Prepared的写后入口；不扫描getInfoData来修复或验证锁。
+        token.prepared.afterApply(tile);
+    }
+    private static boolean shutter(SemanticValue value) {
+        return value != null && GregTechCoverControlProfiles.SHUTTER.equals(SemanticFields.text(value, "profile"));
+    }
+
     public static int nativeId(SemanticValue cover, Snapshot snapshot) throws IOException {
         Bound binding = binding(cover, snapshot);
         int damage = SemanticFields.integer(SemanticFields.get(cover, "item"), "damage", -1);
