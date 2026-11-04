@@ -84,12 +84,10 @@ final class GregTechMachineTextures {
         if (!(rawContainer instanceof IIconContainer)) throw gap("GTRenderedTexture图标容器ABI无效");
         IIconContainer container = (IIconContainer) rawContainer;
         IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
-        // 可选资源用INVISIBLE_ICON声明不存在；不存在的发光层无需全亮backend。
+        // 可选资源用INVISIBLE_ICON声明不存在；不可见层无需生成面。
         if (base == Textures.InvisibleIcon.INVISIBLE_ICON && (overlay == null || overlay == Textures.InvisibleIcon.INVISIBLE_ICON)) return;
-        if (Boolean.TRUE.equals(field(texture, "glow"))) {
-            if (!GregTechMachineResources.glowEnabled()) return;
-            throw gap("有效GTRenderedTexture.glow需要独立全亮光照通道，当前AppearanceMesh尚未表达");
-        }
+        boolean emissive = Boolean.TRUE.equals(field(texture, "glow"));
+        if (emissive && !GregTechMachineResources.glowEnabled()) return;
         if (Boolean.TRUE.equals(field(texture, "useExtFacing")))
             throw gap("GTRenderedTexture.useExtFacing需要原生对齐上下文，首批标准朝向材质尚未表达");
         if (!TextureMap.locationBlocksTexture.equals(container.getTextureFile()))
@@ -103,8 +101,8 @@ final class GregTechMachineTextures {
         // 265 setupColor只消费RGB，第四通道不影响世界材质alpha；alpha来自图集像素。
         int rgb = (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
         // 标准材质底面U=1-x：原版底面U=x，GT翻转与Hodgepodge修复恰好互补。
-        add(output, base, side == 0, rgb, "GTRenderedTexture基底");
-        if (overlay != null) add(output, overlay, side == 0, 0xFFFFFF, "GTRenderedTexture白色overlay");
+        add(output, base, side == 0, rgb, emissive, "GTRenderedTexture基底");
+        if (overlay != null) add(output, overlay, side == 0, 0xFFFFFF, emissive, "GTRenderedTexture白色overlay");
     }
 
     private static void copied(Object texture, int side, List<Layer> output) {
@@ -123,9 +121,13 @@ final class GregTechMachineTextures {
     }
 
     private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, String source) {
+        add(output, icon, flipU, rgb, false, source);
+    }
+
+    private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, boolean emissive, String source) {
         if (icon == Textures.InvisibleIcon.INVISIBLE_ICON) return;
         IIcon current = GregTechMachineResources.icon(icon, source);
-        output.add(new Layer(flipU ? new MirroredIcon(current) : current, rgb));
+        output.add(new Layer(flipU ? new MirroredIcon(current) : current, rgb, emissive));
     }
 
     private static Object[] array(Object owner, String name) {
@@ -152,12 +154,16 @@ final class GregTechMachineTextures {
     static final class Layer {
         private final IIcon icon;
         private final int rgb;
-        Layer(IIcon icon, int rgb) { this.icon = icon; this.rgb = rgb; }
+        private final boolean emissive;
+        Layer(IIcon icon, int rgb) { this(icon, rgb, false); }
+        Layer(IIcon icon, int rgb, boolean emissive) { this.icon = icon; this.rgb = rgb; this.emissive = emissive; }
         IIcon icon() { return icon; }
         int rgb() { return rgb; }
+        /** GT发光层使用明度1与最高亮度；宿主关闭固定光照及lightmap，直接回放此顶点颜色。 */
+        float shade(int actualNormal) { return emissive ? 1F : VanillaGhostGeometry.shade(actualNormal); }
         void append(AppearanceMesh.Builder output, int side) {
             float[] color = VanillaGhostGeometry.color(rgb);
-            float shade = VanillaGhostGeometry.shade(side);
+            float shade = shade(side);
             VanillaGhostGeometry.boundedFace(output, side, icon, 0, 0, 0, 0, 0, 0, 1, 1, 1,
                 color[0] * shade, color[1] * shade, color[2] * shade);
         }

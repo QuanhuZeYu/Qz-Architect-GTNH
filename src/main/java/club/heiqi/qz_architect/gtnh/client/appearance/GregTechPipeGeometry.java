@@ -98,7 +98,7 @@ final class GregTechPipeGeometry {
         }
         void append(AppearanceMesh.Builder output, GregTechMachineTextures.Layer layer) {
             float[] rgb = VanillaGhostGeometry.color(layer.rgb());
-            float shade = VanillaGhostGeometry.shade(normal);
+            float shade = layer.shade(normal);
             // blockFace按整格坐标裁剪UV；西/东翻U后与265标准材质的z/1-z一致。
             // Layer的icon已带标准底面补偿，不能在本层再次补偿。
             VanillaGhostGeometry.blockFace(output, normal, layer.icon(), 0, 0, 0,

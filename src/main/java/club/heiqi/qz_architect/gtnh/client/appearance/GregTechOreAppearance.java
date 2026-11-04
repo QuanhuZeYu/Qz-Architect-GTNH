@@ -32,7 +32,7 @@ public final class GregTechOreAppearance {
     private GregTechOreAppearance() {}
 
     public static void install(VanillaBlockAppearance models) {
-        // 共享GTBlockResources代次；不保留sprite或mesh缓存，每次编译取本轮已发布图集。
+        // 共享方块图集与机器显示选项代次；不保留sprite或mesh缓存，每次编译取当前资料。
         GregTechBlockResources.install();
         VanillaBlockAppearance.Renderer renderer = new VanillaBlockAppearance.Renderer() {
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
@@ -79,6 +79,7 @@ public final class GregTechOreAppearance {
     }
 
     private static AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+        long revision = resourceRevision();
         List<Layer> layers = layers(definition(part, cell));
         boolean[] visible = new boolean[6];
         BlockAccess access = terrain ? new BlockAccess(part, true) : null;
@@ -94,13 +95,30 @@ public final class GregTechOreAppearance {
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         for (int side = 0; side < visible.length; side++) if (visible[side])
             for (Layer layer : layers) layer.append(output, side);
-        return output.build();
+        AppearanceMesh mesh = output.build();
+        requireRevision(revision);
+        return mesh;
+    }
+
+    private static long resourceRevision() {
+        return Math.addExact(GregTechMachineResources.revision(), GregTechBlockResources.revision());
+    }
+
+    private static void requireRevision(long revision) {
+        if (revision != resourceRevision()) throw gap("矿石图集或发光选项在外观采样期间变化");
     }
 
     private static List<Layer> layers(GregTechOreContent.Definition definition) {
+        long revision = resourceRevision();
         List<Layer> result = new ArrayList<>();
         // GTBlockOre.getTextures明确使用stoneType.getTexture(0)，六侧共享同一基底图标。
-        result.add(new Layer(icon(definition.substrate.getIcon(0), "基底"), 0xFFFFFF));
+        result.add(new Layer(icon(definition.substrate.getIcon(0), "基底"), 0xFFFFFF, false));
+        boolean emissive = definition.material.hasGlowingOre();
+        // 原生关闭glow时跳过整个前景材质，包含白色overlay；基底始终保留普通面明暗。
+        if (emissive && !GregTechMachineResources.glowEnabled()) {
+            requireRevision(revision);
+            return result;
+        }
         IIconContainer container = definition.material.mIconSet.getOreTexture(definition.substrate, definition.small);
         if (container == null || !TextureMap.locationBlocksTexture.equals(container.getTextureFile())) throw gap("矿粒不在当前方块图集");
         if (container.getIconPasses() != 1 || container.getRenderIconPass() != 0
@@ -108,14 +126,13 @@ public final class GregTechOreAppearance {
         IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
         boolean hasBase = base != null && base != Textures.InvisibleIcon.INVISIBLE_ICON;
         boolean hasOverlay = overlay != null && overlay != Textures.InvisibleIcon.INVISIBLE_ICON;
-        if (definition.material.hasGlowingOre() && (hasBase || hasOverlay))
-            throw gap("发光矿粒需要独立全亮光照通道，当前AppearanceMesh尚未表达");
         short[] rgba = definition.material.mRGBa;
         if (rgba == null || rgba.length != 4) throw gap("矿物颜色不是四通道");
         int rgb = (rgba[0] & 255) << 16 | (rgba[1] & 255) << 8 | rgba[2] & 255;
         // 265 GTRenderedTexture只把RGB用于模型调制，透明度来自图集像素，overlay固定白色。
-        if (hasBase) result.add(new Layer(icon(base, "矿粒"), rgb));
-        if (hasOverlay) result.add(new Layer(icon(overlay, "矿粒overlay"), 0xFFFFFF));
+        if (hasBase) result.add(new Layer(icon(base, "矿粒"), rgb, emissive));
+        if (hasOverlay) result.add(new Layer(icon(overlay, "矿粒overlay"), 0xFFFFFF, emissive));
+        requireRevision(revision);
         return result;
     }
 
@@ -131,10 +148,12 @@ public final class GregTechOreAppearance {
     private static final class Layer {
         final IIcon icon;
         final int rgb;
-        Layer(IIcon icon, int rgb) { this.icon = icon; this.rgb = rgb; }
+        final boolean emissive;
+        Layer(IIcon icon, int rgb, boolean emissive) { this.icon = icon; this.rgb = rgb; this.emissive = emissive; }
         void append(AppearanceMesh.Builder output, int side) {
             float[] color = VanillaGhostGeometry.color(rgb);
-            float shade = VanillaGhostGeometry.shade(side);
+            // 自有backend关闭GL_LIGHTING与lightmap，未衰减的顶点RGB直接表达原生全亮层。
+            float shade = emissive ? 1F : VanillaGhostGeometry.shade(side);
             // stone与矿粒均由265 stdOrient材质给出：底面U=1-x，其余面沿共同cube约定。
             VanillaGhostGeometry.boundedFace(output, side, side == 0 ? new BottomIcon(icon) : icon,
                 0, 0, 0, 0, 0, 0, 1, 1, 1, color[0] * shade, color[1] * shade, color[2] * shade);
