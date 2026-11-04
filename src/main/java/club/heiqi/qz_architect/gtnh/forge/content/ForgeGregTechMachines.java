@@ -198,6 +198,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             throw new ForgeBlockContent.HostEncodingGap("当前GT注册表没有唯一且有效的普通机器构造");
         String problem = value.profiles.problem(state, covers.profiles);
         if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+        if (GregTechAlignmentBinding.isVacuum(value.prototype)
+            && (!value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID)
+                || !value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID)
+                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) == null
+                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
+            throw new ForgeBlockContent.HostEncodingGap("真空冷冻机需要固定绑定的完整姿态与标准模式配置");
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
@@ -367,6 +373,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException {
         state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+        // 先校验固定profile和现场空闲边界，再改任何共同字段。
+        definition.profiles.preflight(definition, state, meta);
         String main = SemanticFields.text(state, "main_facing");
         if (main != null && !Boolean.TRUE.equals(meta.getClass().getMethod("setMainFacing", ForgeDirection.class).invoke(meta, direction(main))))
             throw new IllegalStateException("GT原生主朝向配置未受理");
@@ -399,6 +407,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.canConfigure(before, mode, content, ForgeGregTechMachines::preflightProfiles)) return true;
         if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {
             String current = SemanticFields.text(before.state, "machine"), desired = SemanticFields.text(before.target.interpretation.state, "machine");
             return current != null && current.equals(desired) && problemState(before.target.interpretation.state).isEmpty();
@@ -417,12 +426,61 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         writeState(state, fresh, machine);
         return true;
     }
+    private static void preflightProfiles(Definition definition, SemanticValue state, Object meta) throws IOException {
+        definition.profiles.preflight(definition, state, meta);
+    }
+
+    /** token只绑定本适配器、目标与TE；原生读取会更换MTE，不能保留旧MTE作为写后接收者。 */
+    private static final class ConfigurationToken {
+        final ForgeGregTechMachines owner;
+        final Definition definition;
+        final TileEntity tile;
+        final SemanticValue state;
+        final int metadata;
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
+            this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
+        }
+    }
+
+    @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
+        Definition desired = definition(state);
+        if (!GregTechAlignmentBinding.isVacuum(desired.prototype())) return null;
+        try {
+            // 新建载体允许尚未绑定MTE；既有同类控制器必须先通过空闲与真实limits预检。
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            preflightProfiles(desired, state, GregTechAlignmentBinding.isVacuum(meta) ? meta : null);
+            return new ConfigurationToken(this, desired, tile, state, metadata);
+        } catch (ReflectiveOperationException error) { throw new IOException("GT创造配置前置身份读取失败", cause(error)); }
+    }
+
+    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+        if (token == null) return;
+        if (!(token instanceof ConfigurationToken)) throw new IOException("GT创造配置token类型不符");
+        ConfigurationToken prepared = (ConfigurationToken) token;
+        if (prepared.owner != this || prepared.tile != tile || prepared.metadata != metadata || !prepared.state.equals(state))
+            throw new IOException("GT创造配置目标或载体已变化");
+        try {
+            if (!prepared.definition.matches(tile) || tile.getWorldObj() == null
+                || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
+                throw new IOException("GT原生读取后的控制器或世界引用不符");
+            // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
+            configure(tile, state, prepared.definition);
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
+            tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
+        } catch (ReflectiveOperationException error) { throw new IOException("GT原生读取后配置刷新失败", cause(error)); }
+    }
+
     @Override public String problem(SemanticValue state) { return problemState(state); }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
         club.heiqi.qz_architect.core.construction.ConstructionCapability machine = new club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction((club.heiqi.qz_architect.core.construction.ConstructionCapability) delegate, content);
-        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
+        club.heiqi.qz_architect.core.construction.ConstructionCapability attachments = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction(attachments, content, ForgeGregTechMachines::preflightProfiles);
     }
-    @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException { return club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.execute(world, p, action, content, actor, live); }
+    @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException {
+        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome local = club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.executeLocal(world, p, action, content, actor, live, ForgeGregTechMachines::preflightProfiles);
+        return local == null ? club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.execute(world, p, action, content, actor, live) : local;
+    }
     @Override public boolean ownerMatches(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionData.Target target, ForgeBlockContent content, java.util.UUID actor) throws IOException { return club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.ownerMatches(world, p, target, content, actor); }
     @Override public Interpretation observe(ForgeBlockContent content, String host, int metadata, TileEntity tile, Interpretation target) throws IOException {
         SemanticValue machine = observeBound(tile);

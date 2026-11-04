@@ -29,6 +29,8 @@ public final class GregTechMetaBindings {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID, "qz:gregtech", null, new GregTechMultiblockBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID);
     }
     private GregTechMetaBindings() {}
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */

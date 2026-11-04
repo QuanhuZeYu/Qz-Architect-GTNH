@@ -23,6 +23,8 @@ public final class GregTechMetaProfiles {
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
+        REGISTRY.register(GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentProfile());
+        REGISTRY.register(GregTechMultiblockProfile.ID, "qz:gregtech", null, new GregTechMultiblockProfile());
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}
@@ -43,7 +45,7 @@ public final class GregTechMetaProfiles {
 
     public static SemanticValue normalize(SemanticValue state) {
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
-        if (legacy == null) return state;
+        if (legacy == null) return GregTechAlignmentProfile.normalize(state);
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles != null && profiles.type != SemanticValue.Type.PROPERTIES)
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT配置profiles不是compound"));
@@ -51,7 +53,7 @@ public final class GregTechMetaProfiles {
         if (current != null && !current.equals(legacy))
             state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT新旧电路配置冲突"));
         if (current == null) profiles = SemanticFields.with(profiles, CIRCUIT, legacy);
-        return SemanticFields.with(SemanticFields.without(state, "ghost_circuit"), "profiles", profiles);
+        return GregTechAlignmentProfile.normalize(SemanticFields.with(SemanticFields.without(state, "ghost_circuit"), "profiles", profiles));
     }
     public static SemanticValue values(SemanticValue state, String id) { return SemanticFields.get(SemanticFields.get(normalize(state), "profiles"), id); }
 

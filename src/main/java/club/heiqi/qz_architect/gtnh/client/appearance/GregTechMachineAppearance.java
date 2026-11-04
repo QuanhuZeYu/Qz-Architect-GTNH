@@ -150,6 +150,9 @@ public final class GregTechMachineAppearance {
         if (!basic && !GregTechContracts.META_TILE.equals(value.identity))
             throw gap("当前标准cube材质尚未声明该正式合同：" + value.identity);
         SemanticValue state = GregTechMetaState.normalize(value.state);
+        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) != null)
+            throw gap("控制器forward/up/mirrored尚缺自有材质编码");
         int color = SemanticFields.integer(state, "color", -1);
         if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
         ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
