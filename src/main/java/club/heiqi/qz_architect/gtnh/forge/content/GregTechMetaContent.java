@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -219,9 +220,9 @@ public final class GregTechMetaContent {
     public static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) {
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if (meta == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
+            if (!(meta instanceof IInventory) || !(tile instanceof IInventory)) return null;
             return new ForgeInventoryConstruction.Access() {
-                final net.minecraft.inventory.IInventory inventory = (net.minecraft.inventory.IInventory) tile;
+                final IInventory inventory = (IInventory) tile;
                 private Object call(String name, Class<?>[] types, Object... args) {
                     try { return meta.getClass().getMethod(name, types).invoke(meta, args); }
                     catch (ReflectiveOperationException error) { throw new IllegalStateException("GT库存能力调用失败：" + name, ForgeGregTechMachines.cause(error)); }
@@ -247,7 +248,8 @@ public final class GregTechMetaContent {
                 }
                 public void set(int slot, ItemStack item) {
                     if (!accepts(slot, item) || item.stackSize > limit(slot, item)) throw new IllegalArgumentException("GT槽拒绝目标物品或堆叠数量");
-                    call("setInventorySlotContents", new Class<?>[] {int.class, ItemStack.class}, slot, item);
+                    // 原生setter经reobf映射；保留MTE直接写槽，避免载体统一化物品。
+                    ((IInventory) meta).setInventorySlotContents(slot, item);
                     tile.markDirty();
                 }
             };

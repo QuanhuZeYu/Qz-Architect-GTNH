@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -35,14 +36,14 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
     }
     public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         GregTechMetaContent.circuit(definition, values);
-        if (meta != null && (!(meta instanceof IConfigurationCircuitSupport) || !((IConfigurationCircuitSupport) meta).allowSelectCircuit()
+        if (meta != null && (!(meta instanceof IInventory) || !(meta instanceof IConfigurationCircuitSupport) || !((IConfigurationCircuitSupport) meta).allowSelectCircuit()
             || ((IConfigurationCircuitSupport) meta).getCircuitSlot() != definition.circuitSlot))
             throw new ForgeBlockContent.HostEncodingGap("GT现场未开放目标配置电路槽");
     }
     public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
-        try { meta.getClass().getMethod("setInventorySlotContents", int.class, ItemStack.class).invoke(meta, definition.circuitSlot, GregTechMetaContent.circuit(definition, values)); }
-        catch (ReflectiveOperationException error) { throw new IOException("GT配置电路写入失败", ForgeGregTechMachines.cause(error)); }
+        // 已装GT265的原生setter为func_70299_a；编译期接口绑定交给reobf处理。
+        ((IInventory) meta).setInventorySlotContents(definition.circuitSlot, GregTechMetaContent.circuit(definition, values));
     }
     public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         ItemStack selected = GregTechMetaContent.circuit(definition, values);
