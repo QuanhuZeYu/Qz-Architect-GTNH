@@ -36,6 +36,7 @@ public final class GregTechCoverProfiles {
     static {
         registry.register(DECORATIVE, "qz:gregtech", null, new Passage());
         registry.register(CRAFTING, "qz:gregtech", null, new Empty());
+        registry.register(GregTechCoverControlProfiles.SHUTTER, "qz:gregtech", null, GregTechCoverControlProfiles.shutter());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。
         DEFAULTS = new Snapshot(registry);
     }
