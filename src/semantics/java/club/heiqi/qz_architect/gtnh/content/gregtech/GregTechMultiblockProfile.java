@@ -50,12 +50,16 @@ public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Pro
         }
         SemanticValue eut = SemanticFields.get(source, "mEUt");
         if (eut != null && ((eut.type != SemanticValue.Type.INT && eut.type != SemanticValue.Type.LONG) || eut.bits() != 0)) return "GT首批不恢复运行中配方EU/t";
-        for (String key : Arrays.asList("mLastWorkingTick", "recipesDone")) {
-            SemanticValue value = SemanticFields.get(source, key);
-            if (value != null && (value.type != SemanticValue.Type.LONG || value.bits() != 0)) return "GT首批控制器含非默认工作历史：" + key;
+        SemanticValue recipes = SemanticFields.get(source, "recipesDone");
+        if (recipes != null && (recipes.type != SemanticValue.Type.LONG || recipes.bits() != 0))
+            return "GT首批控制器含非默认工作历史：recipesDone";
+        // 未形成结构的stopMachine也会更新last；两时钟只留properties供观察，不是配方完成量。
+        // 共同comparisonState排除properties，安装由binding写零时钟，不复制来源的调度相位。
+        SemanticValue total = SemanticFields.get(source, "mTotalRunTime"), last = SemanticFields.get(source, "mLastWorkingTick");
+        if (total != null || last != null) {
+            if (total == null || last == null || total.type != SemanticValue.Type.LONG || last.type != SemanticValue.Type.LONG
+                || total.bits() < 0 || last.bits() < 0 || last.bits() > total.bits()) return "GT控制器调度时钟需要0≤last≤total的完整LONG对";
         }
-        SemanticValue total = SemanticFields.get(source, "mTotalRunTime");
-        if (total != null && (total.type != SemanticValue.Type.LONG || total.bits() < 0)) return "GT控制器调度时钟不是非负LONG";
         for (String key : Arrays.asList("inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents", "voidExcess")) {
             SemanticValue value = SemanticFields.get(source, key);
             if (value != null && (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 1)) return "GT多方块来源开关编码无效：" + key;

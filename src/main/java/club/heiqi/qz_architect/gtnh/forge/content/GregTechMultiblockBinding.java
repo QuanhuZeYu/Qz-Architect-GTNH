@@ -83,6 +83,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         tag.setLong("mEUt", 0L);
         for (String key : new String[] {"mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mPollution", "mRuntime", "lastParallel", "mOutputItemsLength", "mOutputFluidsLength"}) tag.setInteger(key, 0);
         for (String key : new String[] {"mWrench", "mScrewdriver", "mSoftMallet", "mHardHammer", "mSolderingTool", "mCrowbar", "usesTurbine"}) tag.setBoolean(key, false);
+        // 来源时钟与空闲诊断仅作只读观察；新机从零调度相位和none诊断开始，由原生tick重建。
         tag.setBoolean("canBeMuffled", true); tag.setLong("mTotalRunTime", 0L); tag.setLong("mLastWorkingTick", 0L); tag.setLong("recipesDone", 0L);
         NBTTagCompound result = new NBTTagCompound(); result.setBoolean("success", false); result.setString("key", "none"); result.setBoolean("persistsOnShutdown", false);
         tag.setString("checkRecipeResultID", "simple_result"); tag.setTag("checkRecipeResult", result);
