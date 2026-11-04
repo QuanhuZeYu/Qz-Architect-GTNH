@@ -80,7 +80,7 @@ public final class GregTechMachineAppearance {
     private static synchronized void installTransforms() {
         if (transformsInstalled) return;
         for (String identity : IDENTITIES)
-            AppearanceTransforms.registry().register(identity, PROVIDER, null, GregTechMachineAppearance::transform);
+            AppearanceTransforms.registry().register(identity, PROVIDER, AppearanceTransforms.registry().find(identity) == null ? null : "qz:vanilla", GregTechMachineAppearance::transform);
         transformsInstalled = true;
     }
 

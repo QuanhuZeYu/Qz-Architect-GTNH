@@ -55,7 +55,7 @@ public final class GregTechOreAppearance {
     private static synchronized void installTransforms() {
         if (transformsInstalled) return;
         for (String identity : GregTechOreSemantics.identities())
-            AppearanceTransforms.registry().register(identity, GregTechOreSemantics.PROVIDER, null, GregTechOreAppearance::transform);
+            AppearanceTransforms.registry().register(identity, GregTechOreSemantics.PROVIDER, AppearanceTransforms.registry().find(identity) == null ? null : "qz:vanilla", GregTechOreAppearance::transform);
         transformsInstalled = true;
     }
 

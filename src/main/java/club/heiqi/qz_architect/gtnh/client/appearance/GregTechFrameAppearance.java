@@ -36,7 +36,7 @@ public final class GregTechFrameAppearance {
                 catch (VanillaBlockAppearance.Unavailable gap) { return gap.getMessage(); }
             }
         });
-        AppearanceTransforms.registry().register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null, GregTechFrameAppearance::transform);
+        AppearanceTransforms.registry().register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, AppearanceTransforms.registry().find(GregTechFrameSemantics.CONTRACT) == null ? null : "qz:vanilla", GregTechFrameAppearance::transform);
     }
     private static AppearanceTransforms.Result transform(PreviewPart part, PreviewPart.Key key, ContentRecord record, SpatialTransform transform) {
         Interpretation before = part.contentStates.get(key);

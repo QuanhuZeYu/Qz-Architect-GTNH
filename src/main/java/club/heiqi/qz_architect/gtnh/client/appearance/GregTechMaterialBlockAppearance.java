@@ -47,7 +47,7 @@ public final class GregTechMaterialBlockAppearance {
     private static synchronized void installTransforms() {
         if (transformsInstalled) return;
         for (String identity : GregTechMaterialBlockSemantics.identities())
-            AppearanceTransforms.registry().register(identity, GregTechMaterialBlockSemantics.PROVIDER, null,
+            AppearanceTransforms.registry().register(identity, GregTechMaterialBlockSemantics.PROVIDER, AppearanceTransforms.registry().find(identity) == null ? null : "qz:vanilla",
                 GregTechMaterialBlockAppearance::transform);
         transformsInstalled = true;
     }

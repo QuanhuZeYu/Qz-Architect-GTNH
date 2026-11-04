@@ -40,7 +40,7 @@ public final class GregTechEffectAppearance {
                     return value == null ? "GT特效缺少正式外观状态" : GregTechEffectAppearance.problem(value.identity, value.state);
                 }
             });
-            AppearanceTransforms.registry().register(identity, GregTechEffectSemantics.PROVIDER, null, GregTechEffectAppearance::transform);
+            AppearanceTransforms.registry().register(identity, GregTechEffectSemantics.PROVIDER, AppearanceTransforms.registry().find(identity) == null ? null : "qz:vanilla", GregTechEffectAppearance::transform);
         }
     }
     /** 成功网格保持可见，静态外观差距经共同预览提示与覆盖报告反馈。 */

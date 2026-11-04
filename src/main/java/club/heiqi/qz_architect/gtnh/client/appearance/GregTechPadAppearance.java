@@ -33,7 +33,7 @@ public final class GregTechPadAppearance {
                 return GregTechPadAppearance.compile(part, cell, maximumFaces);
             }
         });
-        AppearanceTransforms.registry().register(GregTechPadSemantics.IDENTITY, GregTechPadSemantics.PROVIDER, null,
+        AppearanceTransforms.registry().register(GregTechPadSemantics.IDENTITY, GregTechPadSemantics.PROVIDER, AppearanceTransforms.registry().find(GregTechPadSemantics.IDENTITY) == null ? null : "qz:vanilla",
             GregTechPadAppearance::transform);
     }
     private static AppearanceTransforms.Result transform(PreviewPart part, PreviewPart.Key key, ContentRecord record,

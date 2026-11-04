@@ -44,7 +44,7 @@ public final class GregTechActiveCasingAppearance {
         };
         for (String identity : GregTechActiveCasingSemantics.identities()) {
             models.registry().register(identity, GregTechActiveCasingSemantics.PROVIDER, null, renderer);
-            AppearanceTransforms.registry().register(identity, GregTechActiveCasingSemantics.PROVIDER, null, GregTechActiveCasingAppearance::transform);
+            AppearanceTransforms.registry().register(identity, GregTechActiveCasingSemantics.PROVIDER, AppearanceTransforms.registry().find(identity) == null ? null : "qz:vanilla", GregTechActiveCasingAppearance::transform);
         }
     }
     private static AppearanceTransforms.Result transform(PreviewPart part, PreviewPart.Key key, ContentRecord record, SpatialTransform transform) {
