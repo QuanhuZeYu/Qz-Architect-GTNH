@@ -125,7 +125,14 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             : identity.equals("gregtech:gt.blockcasings8") ? "gregtech.common.blocks.BlockCasings8"
             : identity.equals("gregtech:gt.blockcasings11") ? "gregtech.common.blocks.BlockCasings11"
             : identity.equals("gregtech:gt.blockcasings13") ? "gregtech.common.blocks.BlockCasings13"
-            : identity.equals("gregtech:gt.blockcasings.bec") ? "gregtech.common.blocks.BlockCasingsBEC" : "";
+            : identity.equals("gregtech:gt.blockcasings.bec") ? "gregtech.common.blocks.BlockCasingsBEC"
+            : identity.equals("gregtech:gt.blockcasings2") ? "gregtech.common.blocks.BlockCasings2"
+            : identity.equals("gregtech:gt.blockcasings3") ? "gregtech.common.blocks.BlockCasings3"
+            : identity.equals("gregtech:gt.blockcasings4") ? "gregtech.common.blocks.BlockCasings4"
+            : identity.equals("gregtech:gt.blockcasings9") ? "gregtech.common.blocks.BlockCasings9"
+            : identity.equals("gregtech:gt.blockcasings10") ? "gregtech.common.blocks.BlockCasings10"
+            : identity.equals("gregtech:gt.blockcasings12") ? "gregtech.common.blocks.BlockCasings12"
+            : identity.equals("gregtech:gt.blockcasings.cyclotron_coils") ? "gregtech.common.blocks.BlockCyclotronCoils" : "";
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {
@@ -143,7 +150,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         // 共同来源投影会补齐 complete；正式记录显式声明的缺口须跨宿主装载保持。
         if (SemanticFields.get(state, "semantic_complete") != null && !SemanticFields.flag(state, "semantic_complete"))
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT普通方块正式状态明确不完整"));
-        return state;
+        return GregTechBlockSemantics.defaults(identity, state);
     }
     public SemanticValue decode(String identity, int metadata) {
         Entry entry = table == null ? null : table.entries.get(metadata);
@@ -151,7 +158,10 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     }
     public SemanticValue observe(int metadata, NBTTagCompound data) { return decode(identity, metadata); }
     public String problem(SemanticValue state) {
+        state = GregTechBlockSemantics.defaults(identity, state);
         String problem = GregTechBlockSemantics.problem(identity, state);
+        String axis = SemanticFields.text(state, "axis");
+        if (problem.isEmpty() && axis != null && !axis.equals("y")) return "GT宿主无法编码该机壳的倾斜固有轴";
         return !problem.isEmpty() ? problem : table == null ? "当前GT宿主缺少5.09.54.265目标编码或方块ABI"
             : entry(state) == null ? "当前GT宿主未发布该命名部件或材料" : "";
     }
@@ -173,12 +183,12 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     private static final class Entry {
         final int meta;
         final SemanticValue state;
-        Entry(int meta, String variant) {
+        Entry(int meta, String variant, String identity) {
             this.meta = meta;
             SemanticValue value = SemanticValue.properties(SemanticValue.property("variant", SemanticValue.text(variant)),
                 SemanticValue.property("block_entity", SemanticValue.bool(false)),
                 SemanticValue.property("semantic_complete", SemanticValue.bool(true)));
-            state = value;
+            state = GregTechBlockSemantics.defaults(identity, value);
         }
     }
     private static final class Mutable {
@@ -191,7 +201,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             // 多个 ItemList 别名指向同一部件时，固定使用声明顺序中的首个命名，读回与捕获一致。
             Entry entry = entries.get(meta);
             if (entry == null) {
-                entry = new Entry(meta, variant);
+                entry = new Entry(meta, variant, (String) Block.blockRegistry.getNameForObject(block));
                 entries.put(meta, entry);
             }
             names.put(SemanticFields.text(entry.state, "variant"), entry);

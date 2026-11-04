@@ -27,16 +27,38 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         "gregtech:gt.blockstones", "gregtech:gt.blockgranites", "gregtech:gt.blockconcretes",
         "gregtech:gt.blockreinforced",
         "gregtech:gt.blockcasings8", "gregtech:gt.blockcasings11", "gregtech:gt.blockcasings13",
-        "gregtech:gt.blockcasings.bec")));
+        "gregtech:gt.blockcasings.bec",
+        "gregtech:gt.blockcasings2", "gregtech:gt.blockcasings3", "gregtech:gt.blockcasings4",
+        "gregtech:gt.blockcasings9", "gregtech:gt.blockcasings10", "gregtech:gt.blockcasings12",
+        "gregtech:gt.blockcasings.cyclotron_coils")));
 
     public static Set<String> identities() { return IDENTITIES; }
+
+    private static boolean axial(String identity, String variant) {
+        if (identity.equals("gregtech:gt.blockcasings.cyclotron_coils")) return true;
+        if (identity.equals("gregtech:gt.blockcasings3")) return Arrays.asList(
+            "gregtech:Casing_Firebox_Bronze", "gregtech:Casing_Firebox_Steel",
+            "gregtech:Casing_Firebox_TungstenSteel").contains(variant);
+        if (identity.equals("gregtech:gt.blockcasings4")) return "gregtech:Casing_Firebox_Titanium".equals(variant);
+        if (identity.equals("gregtech:gt.blockcasings9")) return "gregtech:WoodenCasing".equals(variant);
+        if (identity.equals("gregtech:gt.blockcasings10")) return Arrays.asList(
+            "gregtech:Compressor_Pipe_Casing", "gregtech:Casing_Reinforced_Wood").contains(variant);
+        return identity.equals("gregtech:gt.blockcasings12") && "gregtech:FirewallProjectionNanochipCasing".equals(variant);
+    }
+
+    /** 这些部件的顶部与底部相同，只有无向固有轴；缺省记录与新捕获共用命名规则。 */
+    public static SemanticValue defaults(String identity, SemanticValue state) {
+        return state != null && state.type == SemanticValue.Type.PROPERTIES
+            && axial(identity, SemanticFields.text(state, "variant")) && SemanticFields.get(state, "axis") == null
+                ? SemanticFields.with(state, "axis", SemanticValue.text("y")) : state;
+    }
 
     public void install() {
         ContentSemantics.Capability capability = new ContentSemantics.Capability() {
             public Interpretation interpret(ContentRecord record) throws IOException { return resolve(record); }
             public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
                 SpatialTransform transform) throws IOException {
-                return SpatialState.transform(state, transform);
+                return SpatialState.transform(defaults(identity, state), transform);
             }
         };
         for (String identity : IDENTITIES) ContentSemantics.register(identity, "qz:gregtech-block", null, capability);
@@ -51,11 +73,18 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         if (SemanticFields.flag(state, "block_entity")) return "普通方块合同不承载块实体配置";
         if (SemanticFields.get(state, "semantic_complete") != null && !SemanticFields.flag(state, "semantic_complete"))
             return "GT普通方块正式状态明确不完整";
+        SemanticValue gapValue = SemanticFields.get(state, "semantic_gap");
+        if (gapValue != null && gapValue.type != SemanticValue.Type.TEXT) return "GT普通方块缺口字段类型不符";
         String gap = SemanticFields.text(state, "semantic_gap");
-        if (gap != null) return gap;
+        if (gap != null && !gap.isEmpty()) return gap;
         for (java.util.Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
             String key = field.getKey();
             if (key.equals("variant") || key.equals("semantic_gap")) continue;
+            if (key.equals("axis") && axial(identity, variant)) {
+                String axis = SemanticFields.text(state, "axis");
+                if (!"x".equals(axis) && !"y".equals(axis) && !"z".equals(axis)) return "GT机壳固有轴缺少命名方向";
+                continue;
+            }
             if (key.equals("block_entity") || key.equals("semantic_complete")) {
                 if (field.getValue().type != SemanticValue.Type.BOOLEAN) return "GT普通方块布尔字段类型不符：" + key;
                 continue;
@@ -66,7 +95,7 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
     }
 
     private static Interpretation resolve(ContentRecord record) throws IOException {
-        SemanticValue state = record.value;
+        SemanticValue state = defaults(record.contract, record.value);
         String problem = problem(record.contract, state);
         String variant = SemanticFields.text(state, "variant");
         String material = record.contract + "/" + (variant == null ? "unknown" : variant);
