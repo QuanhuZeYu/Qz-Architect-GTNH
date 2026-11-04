@@ -18,10 +18,10 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 @SideOnly(Side.CLIENT)
 public final class GregTechMachineResources {
     private static final GregTechMachineResources EVENTS = new GregTechMachineResources();
-    private static boolean installed, stitching, pending, optionsKnown, glow, fixedBottom, anaglyph;
+    private static boolean installed, stitching, pending, optionsKnown, glow, fixedBottom, anaglyph, hatchIndicators;
     private static long revision;
     private static TextureMap atlas;
-    private static Field proxyField, glowField, fixedBottomField;
+    private static Field proxyField, glowField, fixedBottomField, hatchIndicatorsField;
     private static Class<?> proxyType;
 
     private GregTechMachineResources() {}
@@ -71,6 +71,7 @@ public final class GregTechMachineResources {
 
     static synchronized boolean glowEnabled() { observeOptions(); return glow; }
     static synchronized boolean fixedBottom() { observeOptions(); return fixedBottom; }
+    static synchronized boolean hatchIndicators() { observeOptions(); return hatchIndicators; }
 
     static String contextProblem() {
         return "当前预览显示机器自身材质，机组额外覆盖层尚未捕获"
@@ -94,15 +95,22 @@ public final class GregTechMachineResources {
             if (proxyType != proxy.getClass()) {
                 glowField = proxy.getClass().getField("mRenderGlowTextures");
                 fixedBottomField = proxy.getClass().getField("fixedBottomFaceUV");
+                hatchIndicatorsField = proxy.getClass().getField("mRenderIndicatorsOnHatch");
+                if (hatchIndicatorsField.getType() != boolean.class
+                    || !hatchIndicatorsField.getDeclaringClass().getName().equals("gregtech.common.GTProxy"))
+                    throw new NoSuchFieldException("mRenderIndicatorsOnHatch声明不符");
                 proxyType = proxy.getClass();
             }
             boolean nextGlow = glowField.getBoolean(proxy);
             boolean nextFixed = fixedBottomField.getBoolean(proxy);
             boolean nextAnaglyph = Minecraft.getMinecraft().gameSettings.anaglyph;
-            if (!optionsKnown || glow != nextGlow || fixedBottom != nextFixed || anaglyph != nextAnaglyph) {
+            boolean nextIndicators = hatchIndicatorsField.getBoolean(proxy);
+            if (!optionsKnown || glow != nextGlow || fixedBottom != nextFixed || anaglyph != nextAnaglyph
+                || hatchIndicators != nextIndicators) {
                 glow = nextGlow;
                 fixedBottom = nextFixed;
                 anaglyph = nextAnaglyph;
+                hatchIndicators = nextIndicators;
                 optionsKnown = true;
                 revision++;
             }

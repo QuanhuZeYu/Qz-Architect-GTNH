@@ -6,6 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.IntFunction;
 
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
@@ -33,7 +34,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /**
- * MIT；GTNH2.9.0/GT5.09.54.265的BasicMachine自有材质网格。
+ * MIT；GTNH2.9.0/GT5.09.54.265的BasicMachine与已声明InputBus共用标准cube网格。
  * 只读取同一ForgeBlockContent快照的Definition原型；标准cube来自公共渲染定义，未知覆写逐项拒绝。
  * 客户端外部覆盖层与资源包CTM的范围由problem公开报告，主控覆盖统计须合并该结果。
  */
@@ -145,15 +146,12 @@ public final class GregTechMachineAppearance {
     private static Prepared prepare(PreviewPart part, PreviewPart.Cell cell) {
         Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
         if (value == null || !value.semanticComplete) throw gap("缺少完整共同正式内容状态");
-        if (!GregTechContracts.BASIC_MACHINE.equals(value.identity))
-            throw gap("当前材质家族仅支持MTEBasicMachine，正式合同为" + value.identity);
+        boolean basic = GregTechContracts.BASIC_MACHINE.equals(value.identity);
+        if (!basic && !GregTechContracts.META_TILE.equals(value.identity))
+            throw gap("当前标准cube材质尚未声明该正式合同：" + value.identity);
         SemanticValue state = GregTechMetaState.normalize(value.state);
-        int main = direction(state, "main_facing"), output = direction(state, "facing");
-        if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
-        if (main == output) throw gap("主面与输出面不能相同");
         int color = SemanticFields.integer(state, "color", -1);
         if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
-        boolean active = active(state);
         ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
@@ -162,7 +160,19 @@ public final class GregTechMachineAppearance {
         if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
-        return new Prepared(machine(part.blockContent, definition), host, state, main, output, color, active);
+        if (!basic) return new Prepared(host, state,
+            GregTechHatchTextures.prepare(definition, state, color, direction(state, "facing")));
+        int main = direction(state, "main_facing"), output = direction(state, "facing");
+        if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
+        if (main == output) throw gap("主面与输出面不能相同");
+        boolean active = active(state);
+        Machine machine = machine(part.blockContent, definition);
+        return new Prepared(host, state, side -> {
+            // getTexture的水平主面分支；showPipeFacing准入声明为常量true。
+            int row = side == main ? 2 : side == output ? (side == 0 ? 8 : side == 1 ? 10 : 12)
+                : side == 0 ? 6 : side == 1 ? 4 : 0;
+            return machine.layers(row + (active ? 0 : 1), color + 1, side);
+        });
     }
 
     private static boolean active(SemanticValue state) {
@@ -257,25 +267,14 @@ public final class GregTechMachineAppearance {
     }
 
     private static final class Prepared {
-        final Machine machine;
         final ForgeGregTechMachines host;
         final SemanticValue state;
-        final int main, output, color;
-        final boolean active;
-        Prepared(Machine machine, ForgeGregTechMachines host, SemanticValue state, int main, int output, int color, boolean active) {
-            this.machine = machine;
+        final IntFunction<List<GregTechMachineTextures.Layer>> faces;
+        Prepared(ForgeGregTechMachines host, SemanticValue state, IntFunction<List<GregTechMachineTextures.Layer>> faces) {
             this.host = host;
             this.state = state;
-            this.main = main;
-            this.output = output;
-            this.color = color;
-            this.active = active;
+            this.faces = faces;
         }
-        List<GregTechMachineTextures.Layer> layers(int side) {
-            // getTexture(290..322)的水平主面分支；showPipeFacing的准入声明为常量true。
-            int row = side == main ? 2 : side == output ? (side == 0 ? 8 : side == 1 ? 10 : 12)
-                : side == 0 ? 6 : side == 1 ? 4 : 0;
-            return machine.layers(row + (active ? 0 : 1), color + 1, side);
-        }
+        List<GregTechMachineTextures.Layer> layers(int side) { return faces.apply(side); }
     }
 }
