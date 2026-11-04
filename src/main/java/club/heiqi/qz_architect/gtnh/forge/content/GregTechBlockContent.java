@@ -132,7 +132,11 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             : identity.equals("gregtech:gt.blockcasings9") ? "gregtech.common.blocks.BlockCasings9"
             : identity.equals("gregtech:gt.blockcasings10") ? "gregtech.common.blocks.BlockCasings10"
             : identity.equals("gregtech:gt.blockcasings12") ? "gregtech.common.blocks.BlockCasings12"
-            : identity.equals("gregtech:gt.blockcasings.cyclotron_coils") ? "gregtech.common.blocks.BlockCyclotronCoils" : "";
+            : identity.equals("gregtech:gt.blockcasings.cyclotron_coils") ? "gregtech.common.blocks.BlockCyclotronCoils"
+            : identity.equals("gregtech:gt.blockcasings6") ? "gregtech.common.blocks.BlockCasings6"
+            : identity.equals("gregtech:gt.blockcasings14") ? "gregtech.common.blocks.BlockCasings14"
+            : identity.equals("gregtech:gt.blockcasingsNH") ? "gregtech.common.blocks.BlockCasingsNH"
+            : identity.equals("gregtech:gt.blockfencemetal") ? "gregtech.common.blocks.BlockFenceMetal" : "";
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {
@@ -162,6 +166,8 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         String problem = GregTechBlockSemantics.problem(identity, state);
         String axis = SemanticFields.text(state, "axis");
         if (problem.isEmpty() && axis != null && !axis.equals("y")) return "GT宿主无法编码该机壳的倾斜固有轴";
+        String up = SemanticFields.text(state, "up");
+        if (problem.isEmpty() && up != null && !up.equals("up")) return "GT宿主无法编码该方块的倾斜或倒置上方";
         return !problem.isEmpty() ? problem : table == null ? "当前GT宿主缺少5.09.54.265目标编码或方块ABI"
             : entry(state) == null ? "当前GT宿主未发布该命名部件或材料" : "";
     }

@@ -30,7 +30,9 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         "gregtech:gt.blockcasings.bec",
         "gregtech:gt.blockcasings2", "gregtech:gt.blockcasings3", "gregtech:gt.blockcasings4",
         "gregtech:gt.blockcasings9", "gregtech:gt.blockcasings10", "gregtech:gt.blockcasings12",
-        "gregtech:gt.blockcasings.cyclotron_coils")));
+        "gregtech:gt.blockcasings.cyclotron_coils",
+        "gregtech:gt.blockcasings6", "gregtech:gt.blockcasings14", "gregtech:gt.blockcasingsNH",
+        "gregtech:gt.blockfencemetal")));
 
     public static Set<String> identities() { return IDENTITIES; }
 
@@ -46,11 +48,24 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         return identity.equals("gregtech:gt.blockcasings12") && "gregtech:FirewallProjectionNanochipCasing".equals(variant);
     }
 
-    /** 这些部件的顶部与底部相同，只有无向固有轴；缺省记录与新捕获共用命名规则。 */
+    private static boolean upright(String identity, String variant) {
+        if (identity.equals("gregtech:gt.blockcasings6") || identity.equals("gregtech:gt.blockfencemetal")) return true;
+        if (identity.equals("gregtech:gt.blockcasings14")) return Arrays.asList(
+            "gregtech:CasingHearth", "gregtech:CasingFridge").contains(variant);
+        return identity.equals("gregtech:gt.blockcasingsNH") && Arrays.asList(
+            "gregtech:Casing_UEV", "gregtech:Casing_UIV", "gregtech:Casing_UMV",
+            "gregtech:Casing_UXV", "gregtech:Casing_MAXV").contains(variant);
+    }
+
+    /** 原生部件声明固有轴或上方，围栏连接由目标邻格重算；缺省记录与新捕获共用命名规则。 */
     public static SemanticValue defaults(String identity, SemanticValue state) {
-        return state != null && state.type == SemanticValue.Type.PROPERTIES
-            && axial(identity, SemanticFields.text(state, "variant")) && SemanticFields.get(state, "axis") == null
-                ? SemanticFields.with(state, "axis", SemanticValue.text("y")) : state;
+        if (state == null || state.type != SemanticValue.Type.PROPERTIES) return state;
+        String variant = SemanticFields.text(state, "variant");
+        if (axial(identity, variant) && SemanticFields.get(state, "axis") == null)
+            state = SemanticFields.with(state, "axis", SemanticValue.text("y"));
+        if (upright(identity, variant) && SemanticFields.get(state, "up") == null)
+            state = SemanticFields.with(state, "up", SemanticValue.text("up"));
+        return state;
     }
 
     public void install() {
@@ -83,6 +98,12 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
             if (key.equals("axis") && axial(identity, variant)) {
                 String axis = SemanticFields.text(state, "axis");
                 if (!"x".equals(axis) && !"y".equals(axis) && !"z".equals(axis)) return "GT机壳固有轴缺少命名方向";
+                continue;
+            }
+            if (key.equals("up") && upright(identity, variant)) {
+                String up = SemanticFields.text(state, "up");
+                if (!Arrays.asList("down", "up", "north", "south", "west", "east").contains(up))
+                    return "GT普通方块固有上方缺少命名方向";
                 continue;
             }
             if (key.equals("block_entity") || key.equals("semantic_complete")) {
