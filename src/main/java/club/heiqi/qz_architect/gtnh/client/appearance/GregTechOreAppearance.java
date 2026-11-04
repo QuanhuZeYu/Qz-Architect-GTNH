@@ -44,7 +44,8 @@ public final class GregTechOreAppearance {
             public String problem(PreviewPart part, PreviewPart.Cell cell) {
                 try { layers(definition(part, cell)); }
                 catch (VanillaBlockAppearance.Unavailable missing) { return missing.getMessage(); }
-                return "当前显示矿石自身图集材质；外部RenderOverlay与资源包连接纹理尚无对应上下文";
+                return "当前显示矿石自身图集材质；原生不透明/透明分批与跨块透明面排序尚未完整复现"
+                    + "；外部RenderOverlay与资源包连接纹理尚无对应上下文";
             }
         };
         for (String identity : GregTechOreSemantics.identities())
@@ -121,8 +122,12 @@ public final class GregTechOreAppearance {
         }
         IIconContainer container = definition.material.mIconSet.getOreTexture(definition.substrate, definition.small);
         if (container == null || !TextureMap.locationBlocksTexture.equals(container.getTextureFile())) throw gap("矿粒不在当前方块图集");
-        if (container.getIconPasses() != 1 || container.getRenderIconPass() != 0
-            || !container.canRenderInPass(0) || container.canRenderInPass(1)) throw gap("矿粒要求当前网格尚未表达的多pass材质");
+        // getIconPasses是图标数量，getRenderIconPass是世界不透明/透明pass，可由现有图层表达。
+        int iconPasses = container.getIconPasses();
+        if (iconPasses != 1) throw gap("矿粒图标pass数量尚未支持：" + iconPasses);
+        int worldPass = container.getRenderIconPass();
+        if ((worldPass != 0 && worldPass != 1) || !container.canRenderInPass(worldPass)
+            || container.canRenderInPass(worldPass ^ 1)) throw gap("矿粒世界pass不是独占的不透明或透明层：" + worldPass);
         IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
         boolean hasBase = base != null && base != Textures.InvisibleIcon.INVISIBLE_ICON;
         boolean hasOverlay = overlay != null && overlay != Textures.InvisibleIcon.INVISIBLE_ICON;
