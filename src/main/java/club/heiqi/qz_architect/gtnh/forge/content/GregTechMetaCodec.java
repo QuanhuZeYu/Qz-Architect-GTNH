@@ -25,6 +25,8 @@ public final class GregTechMetaCodec {
                 | (field[0].equals("connections") ? SemanticFields.integer(state, "connection_flags", 0) : 0)));
         String last = SemanticFields.text(state, "last_received_facing");
         if (last != null) tag.setByte("mLastReceivedFrom", (byte) (last.equals("none") ? 6 : GregTechMetaState.SIDES.indexOf(last)));
+        // profile先清理来源并编码命名配置；存储资源由正式resources独占，须在其后写回。
+        definition.profiles.write(definition, state, tag);
         for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
             SemanticValue value = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, field[0]);
             if (value != null) tag.setLong(field[1], value.bits());
@@ -32,7 +34,6 @@ public final class GregTechMetaCodec {
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
             tag.setTag(GregTechMetaContent.tankField(definition, fluid.getKey()), fluidTag(fluid.getValue()));
-        definition.profiles.write(definition, state, tag);
         if (SemanticFields.get(state, "covers") != null) tag.setTag("gt.covers", GregTechCoverContent.encodeForRestore(state, definition.covers));
     }
 
