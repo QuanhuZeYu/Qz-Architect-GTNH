@@ -1,0 +1,22 @@
+// Add any additional repositories for your dependencies here.
+
+repositories {
+    mavenCentral()
+    if (!project.hasProperty("architectRepository")) throw new GradleException("须显式提供 -ParchitectRepository=<Maven URI>")
+    def architect = maven { name = "Architect"; url = uri(project.property("architectRepository")) }
+    exclusiveContent { forRepositories(architect); filter { includeGroup("asia.quanhuzeyu.architect") } }
+    // Railcraft正式版先发布dev资产；限定命名空间，避免将无POM的release误当Maven传递依赖。
+    ivy {
+        name = "GTNHRuntimeReleases"
+        url = "https://github.com/GTNewHorizons"
+        patternLayout {
+            artifact("[module]/releases/download/[revision]/[artifact]-[revision](-[classifier]).[ext]")
+        }
+        metadataSources { artifact() }
+        content { includeGroup("gtnh-release") }
+    }
+    maven {
+        name = 'JitPack'
+        url = 'https://jitpack.io'
+    }
+}
