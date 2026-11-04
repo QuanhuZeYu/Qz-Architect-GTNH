@@ -40,14 +40,18 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     }
 
     @Override public Result compare(ContentRecord target, Actual actual, Mode mode) { return plan(target, actual, mode, false).result; }
-    @Override public Plan plan(ContentRecord target, Actual actual, Mode mode, boolean force) { return adapt(delegate.plan(target, actual, mode, force), actual); }
-    @Override public Plan planStatic(ContentRecord target, Actual actual, Mode mode, boolean force) { return adapt(delegate.planStatic(target, actual, mode, force), actual); }
+    @Override public Plan plan(ContentRecord target, Actual actual, Mode mode, boolean force) { return adapt(delegate.plan(target, actual, mode, force), actual, mode); }
+    @Override public Plan planStatic(ContentRecord target, Actual actual, Mode mode, boolean force) { return adapt(delegate.planStatic(target, actual, mode, force), actual, mode); }
 
-    private Plan adapt(Plan plan, Actual actual) {
+    private Plan adapt(Plan plan, Actual actual, Mode mode) {
         try {
             List<Material> exact = content.materials(actual.target.interpretation);
             Result result = plan.result.material == null ? plan.result : new Result(plan.result.status, exact.get(0), plan.result.reason);
             if (plan.action == null) return new Plan(result, null);
+            if (mode == Mode.SURVIVAL) {
+                String problem = ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state).placementProblem();
+                if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
+            }
             if (plan.action.placements.size() != 1) return new Plan(Result.of(Status.UNSUPPORTED, "GT仅支持单体普通机器"), null);
             return new Plan(result, new Action(plan.action.operation, plan.action.placements, plan.action.force,
                 plan.action.materials.isEmpty() ? Collections.emptyList() : exact, plan.action.returned));
@@ -59,14 +63,14 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     }
 
     public static boolean ownerMatches(WorldServer world, int[] p, Target target, ForgeBlockContent content, UUID actor) throws IOException {
-        if (target.interpretation == null || !GregTechContracts.BASIC_MACHINE.equals(target.interpretation.identity)) return true;
+        if (target.interpretation == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.interpretation.identity)) return true;
         if (!target.interpretation.semanticComplete || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])))) return false;
         try {
             ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(target.interpretation.state);
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (world.getBlockMetadata(p[0], p[1], p[2]) != machine.baseType || !machine.matches(tile)) return false;
             // privateAccess/getOwnerUuid均只读；playerOwnsThis会给无主机赋主，不能作为查询。
-            if ((Boolean) tile.getClass().getMethod("privateAccess").invoke(tile)
+            if (!machine.pipe && (Boolean) tile.getClass().getMethod("privateAccess").invoke(tile)
                 && (actor == null || !actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)))) return false;
             Interpretation observed = content.observeContent(ForgeGregTechMachines.HOST, machine.baseType, tile, target.interpretation);
             return observed.semanticComplete && observed.problem.isEmpty() && target.interpretation.comparisonState().equals(observed.comparisonState());
@@ -92,6 +96,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         if (!live.getAsBoolean()) return unchanged("GT写入前授权已失效");
         boolean accepted;
         try { accepted = machine.place(stack, player, world, p); }
+        catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException | RuntimeException error) { return unknown("GT官方安装异常，保留预扣", ForgeGregTechMachines.cause(error)); }
         if (!accepted) {
             if (before == world.getBlock(p[0], p[1], p[2]) && metadata == world.getBlockMetadata(p[0], p[1], p[2])
@@ -106,8 +111,8 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile))
-                || !player.getDisplayName().equals(tile.getClass().getMethod("getOwnerName").invoke(tile))
+                || !machine.pipe && (!actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile))
+                    || !player.getDisplayName().equals(tile.getClass().getMethod("getOwnerName").invoke(tile)))
                 || !ownerMatches(world, p, action.target, content, actor)) return unknown("GT安装配置或当前玩家归属读回不符", null);
         } catch (ReflectiveOperationException | RuntimeException | IOException error) {
             return unknown("GT安装后的配置或读回异常", ForgeGregTechMachines.cause(error));

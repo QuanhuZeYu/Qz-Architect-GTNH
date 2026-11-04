@@ -1,0 +1,170 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+
+import gregtech.api.enums.ItemList;
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.content.ContentRegistry;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBlockSemantics;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
+import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
+
+/** GT265 普通方块编码。每个适配器固定一份发布快照，数字只存在于宿主边界。 */
+public final class GregTechBlockContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
+    private static final String PROVIDER = "qz:gregtech-block";
+    private static volatile Map<String, Table> tables = Collections.emptyMap();
+    private static volatile long revision;
+    private static boolean installed;
+    private final String identity;
+    private final Table table;
+
+    private GregTechBlockContent(String identity, Table table) { this.identity = identity; this.table = table; }
+
+    public static synchronized void install() {
+        if (installed) return;
+        for (String identity : GregTechBlockSemantics.identities()) register(identity, null, null);
+        installed = true;
+    }
+    private static void register(String identity, Table table, String replaces) {
+        GregTechBlockContent adapter = new GregTechBlockContent(identity, table);
+        ForgeBlockContent.register(identity, PROVIDER, replaces, adapter);
+        ForgeSourceInput.register(identity, PROVIDER, replaces, adapter);
+    }
+
+    public static void capture(ContentRegistry<VanillaCaptureAdapter.Capability> registry) {
+        for (String identity : GregTechBlockSemantics.identities()) registry.register(identity, PROVIDER, null,
+            (cell, assembler) -> {
+                SemanticValue state = ForgeSourceInput.capture(cell);
+                VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
+                return assembler.content(identity, state);
+            });
+    }
+
+    /** 仅由已确认加载 GT 的 loadComplete 生命周期调用，不读取本地化名称。 */
+    public static synchronized void publish() {
+        if (!supportedHost()) return;
+        Map<String, Mutable> parts = new LinkedHashMap<>();
+        for (String identity : GregTechBlockSemantics.identities()) {
+            Block block = registered(identity);
+            if (block != null && expectedClass(identity).equals(block.getClass().getName()))
+                parts.put(identity, new Mutable(block));
+        }
+        for (ItemList part : ItemList.values()) {
+            if (!part.hasBeenSet()) continue;
+            ItemStack stack = part.getInternalStack_unsafe();
+            if (stack == null || stack.getItem() == null || stack.hasTagCompound()) continue;
+            Block block = Block.getBlockFromItem(stack.getItem());
+            if (block == null) continue;
+            String identity = (String) Block.blockRegistry.getNameForObject(block);
+            Mutable table = parts.get(identity);
+            int meta = stack.getItemDamage();
+            if (table == null || table.block != block || meta < 0 || meta > 15) continue;
+            table.add(meta, "gregtech:" + part.name());
+        }
+        Map<String, Table> next = new LinkedHashMap<>();
+        for (Map.Entry<String, Mutable> entry : parts.entrySet()) next.put(entry.getKey(), entry.getValue().freeze());
+        tables = Collections.unmodifiableMap(next);
+        for (String identity : GregTechBlockSemantics.identities()) register(identity, tables.get(identity), PROVIDER);
+        revision++;
+    }
+
+    public static boolean supportedHost() {
+        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
+        return mod != null && "5.09.54.265".equals(mod.getVersion());
+    }
+    private static String expectedClass(String identity) {
+        return identity.equals("gregtech:gt.blockglass1") ? "gregtech.common.blocks.BlockGlass1"
+            : identity.equals("gregtech:gt.blocktintedglass") ? "gregtech.common.blocks.BlockTintedIndustrialGlass"
+            : identity.equals("gregtech:gt.block.longdistancepipe") ? "gregtech.api.items.BlockLongDistancePipe" : "";
+    }
+    public static long revision() { return revision; }
+    public static Map<String, Integer> coverage() {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Table> entry : tables.entrySet()) result.put(entry.getKey(), entry.getValue().entries.size());
+        return Collections.unmodifiableMap(result);
+    }
+    private static Block registered(String identity) {
+        Object block = Block.blockRegistry.getObject(identity);
+        return block instanceof Block && identity.equals(Block.blockRegistry.getNameForObject(block)) ? (Block) block : null;
+    }
+    public boolean requiresSource() { return false; }
+    public SemanticValue extras(String identity, SemanticValue state, NBTTagCompound data, boolean located,
+        long x, long y, long z) {
+        // 共同来源投影会补齐 complete；正式记录显式声明的缺口须跨宿主装载保持。
+        if (SemanticFields.get(state, "semantic_complete") != null && !SemanticFields.flag(state, "semantic_complete"))
+            return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT普通方块正式状态明确不完整"));
+        return state;
+    }
+    public SemanticValue decode(String identity, int metadata) {
+        Entry entry = table == null ? null : table.entries.get(metadata);
+        return entry == null ? null : entry.state;
+    }
+    public SemanticValue observe(int metadata, NBTTagCompound data) { return decode(identity, metadata); }
+    public String problem(SemanticValue state) {
+        String problem = GregTechBlockSemantics.problem(identity, state);
+        return !problem.isEmpty() ? problem : table == null ? "当前GT宿主缺少5.09.54.265目标编码或方块ABI"
+            : entry(state) == null ? "当前GT宿主未发布该命名部件或材料" : "";
+    }
+    private Entry entry(SemanticValue state) {
+        return table == null ? null : table.names.get(SemanticFields.text(state, "variant"));
+    }
+    public int encode(SemanticValue state) {
+        Entry entry = GregTechBlockSemantics.problem(identity, state).isEmpty() ? entry(state) : null;
+        return entry == null ? -1 : entry.meta;
+    }
+    public java.util.List<Material> materials(Interpretation value) throws IOException {
+        Entry entry = entry(value.state);
+        Item item = table == null ? null : Item.getItemFromBlock(table.block);
+        String name = item == null ? null : (String) Item.itemRegistry.getNameForObject(item);
+        if (entry == null || name == null) throw new ForgeBlockContent.HostEncodingGap("GT普通方块物品形式未发布：" + identity);
+        return Collections.singletonList(new Material(name, entry.meta, 1));
+    }
+
+    private static final class Entry {
+        final int meta;
+        final SemanticValue state;
+        Entry(int meta, String variant) {
+            this.meta = meta;
+            state = SemanticValue.properties(SemanticValue.property("variant", SemanticValue.text(variant)),
+                SemanticValue.property("block_entity", SemanticValue.bool(false)),
+                SemanticValue.property("semantic_complete", SemanticValue.bool(true)));
+        }
+    }
+    private static final class Mutable {
+        final Block block;
+        final Map<Integer, Entry> entries = new LinkedHashMap<>();
+        final Map<String, Entry> names = new LinkedHashMap<>();
+        Mutable(Block block) { this.block = block; }
+        void add(int meta, String variant) {
+            // 多个 ItemList 别名指向同一部件时，固定使用声明顺序中的首个命名，读回与捕获一致。
+            Entry entry = entries.get(meta);
+            if (entry == null) { entry = new Entry(meta, variant); entries.put(meta, entry); }
+            names.put(SemanticFields.text(entry.state, "variant"), entry);
+        }
+        Table freeze() { return new Table(block, entries, names); }
+    }
+    private static final class Table {
+        final Block block;
+        final Map<Integer, Entry> entries;
+        final Map<String, Entry> names;
+        Table(Block block, Map<Integer, Entry> entries, Map<String, Entry> names) {
+            this.block = block;
+            this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
+            this.names = Collections.unmodifiableMap(new LinkedHashMap<>(names));
+        }
+    }
+}

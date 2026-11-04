@@ -19,6 +19,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCaptureAdapter;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsStateCodec;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeEtFuturumBoatInput;
@@ -65,6 +66,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 ForgeBlockContent.register(definition.identity, "qz:malisisdoors", "qz:forge", new MalisisBlockAdapter(definition.identity, true, true));
         }
         if (Loader.isModLoaded("gregtech")) {
+            GregTechBlockContent.install();
             ForgeCaptureSource.registerSnapshot(ForgeGregTechMachines.HOST, "qz:gregtech", null, new ForgeCaptureSource.BlockSnapshot() { public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); } });
             ForgeBlockContent.registerHostIdentity(ForgeGregTechMachines.HOST, "qz:gregtech", null, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE);
             ForgeSourceInput.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, "qz:gregtech", null, new ForgeSourceInput.SourceAdapter() {
@@ -77,9 +79,15 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         });
         GtnhBeaconAdapter.install();
     }
-    @Override public void loadComplete() { ForgeGregTechMachines.initialize(); }
+    @Override public void loadComplete() {
+        ForgeGregTechMachines.initialize();
+        if (Loader.isModLoaded("gregtech")) GregTechBlockContent.publish();
+    }
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
-        if (Loader.isModLoaded("gregtech")) GregTechCaptureAdapter.register(blocks.registry());
+        if (Loader.isModLoaded("gregtech")) {
+            GregTechCaptureAdapter.register(blocks.registry());
+            GregTechBlockContent.capture(blocks.registry());
+        }
         if (Loader.isModLoaded("malisisdoors")) MalisisDoorsCaptureAdapter.register(blocks.registry());
         if (Loader.isModLoaded("etfuturum")) entities.registry().register(ForgeEtFuturumBoatHost.BOAT_ID, "qz:etfuturum_boat", null, new ForgeEtFuturumBoatInput());
     }

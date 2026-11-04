@@ -117,6 +117,7 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
             if (!definition.contract.startsWith("minecraft:"))
                 ContentSemantics.register(definition.contract, "qz:malisisdoors", null, capability);
         ContentSemantics.register(GregTechContracts.BASIC_MACHINE, "qz:gregtech", null, capability);
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.install();
     }
 
     /** 旧正式记录允许省略缺省字段；解释时显式化，保证目标与宿主观察共享比较语义。 */

@@ -9,15 +9,19 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 普通单方块机以构造名、朝向和公开配置自足表达；库存独立施工，流体尚无安装工作。 */
 public final class GregTechMachines {
     public static final List<String> CONFIGURATION = Arrays.asList("facing", "main_facing", "work_allowed",
-        "auto_output_items", "auto_output_fluids", "input_from_output_side");
+        "auto_output_items", "auto_output_fluids", "input_from_output_side", "filter_disabled", "multi_stack_disabled");
     private static final List<String> DIRECTIONS = Arrays.asList("down", "up", "north", "south", "west", "east");
 
     private GregTechMachines() {}
 
     public static String problem(SemanticValue state) {
+        state = GregTechMetaState.normalize(state);
+        String common = GregTechMetaState.commonProblem(state);
+        if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
             if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "fluids", "properties",
-                "block_entity", "semantic_complete", "semantic_gap", "material_gap", "source").contains(field))
+                "block_entity", "semantic_complete", "semantic_gap", "material_gap", "source", "color", "redstone_outputs",
+                "strong_redstone", "stored_energy", "stored_steam", "ghost_circuit").contains(field))
                 return "GT含未声明的正式扩展配置：" + field;
         String machine = SemanticFields.text(state, "machine");
         if (machine == null || machine.isEmpty()) return "GT机器缺少命名构造身份";
@@ -29,6 +33,15 @@ public final class GregTechMachines {
             } else if (value.type != SemanticValue.Type.BOOLEAN) return "GT机器配置不是BOOLEAN：" + key;
         }
         if (SemanticFields.get(state, "facing") == null) return "GT机器缺少正式输出朝向";
+        SemanticValue ghost = SemanticFields.get(state, "ghost_circuit");
+        if (ghost != null) {
+            if (ghost.type != SemanticValue.Type.PROPERTIES) return "GT幽灵电路不是compound";
+            if (!ghost.propertyValues().isEmpty()) {
+                SemanticValue item = SemanticFields.get(ghost, "item");
+                if (ghost.propertyValues().size() != 2 || SemanticFields.integer(ghost, "slot", -1) < 0 || item == null
+                    || SemanticFields.text(item, "identity") == null || SemanticFields.integer(item, "count", -1) != 1) return "GT幽灵电路配置不完整";
+            }
+        }
         SemanticValue fluids = SemanticFields.get(state, "fluids");
         if (fluids == null || fluids.type != SemanticValue.Type.PROPERTIES) return "GT机器尚未声明空流体状态";
         if (!fluids.propertyValues().isEmpty()) return "GT机器流体安装尚未支持，保留来源流体";
@@ -52,10 +65,12 @@ public final class GregTechMachines {
                 if (value.type != SemanticValue.Type.SHORT) return "GT来源mFacing不是SHORT";
             } else if (key.equals("mStoredEnergy") || key.equals("mStoredSteam")) {
                 if (value.type != SemanticValue.Type.LONG) return "GT来源能量类型错误：" + key;
-            } else if (Arrays.asList("mColor", "mOtherUpgrades", "mLockUpgrade", "mMuffler", "mBatteries", "mLiBatteries",
-                "mStrongRedstone", "mInputDisabled", "mOutputDisabled").contains(key)) {
+            } else if (key.equals("mColor") || key.equals("mStrongRedstone")) {
+                if (value.type != SemanticValue.Type.BYTE || (key.equals("mColor") ? value.bits() < 0 || value.bits() > 16 : value.bits() < 0 || value.bits() > 63)) return "GT侧面或染色编码无效：" + key;
+            } else if (Arrays.asList("mOtherUpgrades", "mLockUpgrade", "mMuffler", "mBatteries", "mLiBatteries",
+                "mInputDisabled", "mOutputDisabled").contains(key)) {
                 if (value.type != SemanticValue.Type.BYTE || value.bits() != 0) return "GT未支持的非默认配置或类型：" + key;
-            // 过滤与多堆叠由当前施工人的native偏好初始化；只核布尔域，不宣称复制来源偏好。
+            // 过滤与多堆叠已提升为正式配置，并由施工及读回共同消费。
             } else if (Arrays.asList("mWasShutdown", "mActive", "mWorks", "mRedstone", "mFluidTransfer", "mItemTransfer",
                 "mAllowInputFromOutputSide", "mDisableFilter", "mDisableMultiStack").contains(key)) {
                 if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1) return "GT来源布尔类型错误：" + key;
@@ -72,7 +87,13 @@ public final class GregTechMachines {
                     return "GT来源列表类型错误：" + key;
                 if (key.equals("gt.covers") && !values.list().isEmpty()) return "GT盖板安装尚未支持";
             } else if (Arrays.asList("mFluid", "mOutputFluid", "mFluidOut").contains(key)) {
-                if (value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().isEmpty()) return "GT机器流体安装尚未支持";
+                if (value.type != SemanticValue.Type.PROPERTIES) return "GT来源流体不是compound";
+                if (!value.propertyValues().isEmpty()) {
+                    SemanticValue amount = SemanticFields.get(value, "Amount");
+                    if (SemanticFields.text(value, "FluidName") == null || amount == null || amount.type != SemanticValue.Type.INT || amount.bits() < 0) return "GT来源流体缺少命名身份或数量";
+                    for (String fluidKey : value.propertyValues().keySet())
+                        if (!Arrays.asList("FluidName", "Amount", "Tag").contains(fluidKey)) return "GT流体含未声明的扩展配置：" + fluidKey;
+                }
             } else if (key.equals("shutDownReason")) {
                 if (value.type != SemanticValue.Type.PROPERTIES) return "GT停机原因属性类型错误";
             } else return "GT来源含未声明的扩展配置：" + key;
@@ -82,7 +103,11 @@ public final class GregTechMachines {
 
     /** 旧记录未声明的配置维度保持原生默认，现场比较只消费同一已声明维度。 */
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
-        for (String key : CONFIGURATION)
+        observed = GregTechMetaState.normalize(observed);
+        target = GregTechMetaState.normalize(target);
+        for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
+            "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
+            "strong_redstone", "stored_energy", "stored_steam", "ghost_circuit"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
         return observed;
     }

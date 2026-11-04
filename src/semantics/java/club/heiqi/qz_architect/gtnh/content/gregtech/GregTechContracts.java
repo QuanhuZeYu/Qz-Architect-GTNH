@@ -10,6 +10,8 @@ package club.heiqi.qz_architect.gtnh.content.gregtech;
 public final class GregTechContracts {
 
     public static final String BASIC_MACHINE = "gregtech:basic_machine";
+    public static final String META_TILE = "gregtech:meta_tile";
+    public static final String META_PIPE = "gregtech:meta_pipe";
 
     private GregTechContracts() {}
 }

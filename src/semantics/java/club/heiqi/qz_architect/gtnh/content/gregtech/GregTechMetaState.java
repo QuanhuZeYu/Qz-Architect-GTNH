@@ -1,0 +1,127 @@
+package club.heiqi.qz_architect.gtnh.content.gregtech;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.space.SpatialState;
+import club.heiqi.qz_architect.core.space.SpatialTransform;
+
+/** GT 六侧状态使用命名方向；world NBT 编码仅归宿主。 */
+public final class GregTechMetaState {
+    public static final List<String> SIDES = Arrays.asList("down", "up", "north", "south", "west", "east");
+    public static final String[][] FLAGS = {{"work_allowed", "mWorks"}, {"auto_output_items", "mItemTransfer"},
+        {"auto_output_fluids", "mFluidTransfer"}, {"input_from_output_side", "mAllowInputFromOutputSide"},
+        {"filter_disabled", "mDisableFilter"}, {"multi_stack_disabled", "mDisableMultiStack"}};
+    private GregTechMetaState() {}
+
+    /** 旧 basic 记录从已保存的来源属性提升配置，保留来源本身。 */
+    public static SemanticValue normalize(SemanticValue state) {
+        SemanticValue raw = SemanticFields.get(state, "properties");
+        for (String[] flag : FLAGS) {
+            SemanticValue value = SemanticFields.get(raw, flag[1]);
+            if (SemanticFields.get(state, flag[0]) == null && value != null && value.type == SemanticValue.Type.BYTE
+                && (value.bits() == 0 || value.bits() == 1))
+                state = SemanticFields.with(state, flag[0], SemanticValue.bool((value.bits() != 0) ^ flag[0].equals("work_allowed")));
+        }
+        SemanticValue color = SemanticFields.get(raw, "mColor");
+        if (SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
+            state = SemanticFields.with(state, "color", SemanticValue.intValue((int) color.bits() - 1));
+        SemanticValue redstone = SemanticFields.get(raw, "mRedstoneSided");
+        if (SemanticFields.get(state, "redstone_outputs") == null && redstone != null && redstone.type == SemanticValue.Type.BYTES && redstone.bytes().length == 6) {
+            List<SemanticValue.Property> fields = new ArrayList<>();
+            byte[] values = redstone.bytes();
+            for (int i = 0; i < 6; i++) fields.add(SemanticValue.property(SIDES.get(i), SemanticValue.intValue(values[i])));
+            state = SemanticFields.with(state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
+        }
+        for (String[] mapping : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}}) {
+            SemanticValue value = SemanticFields.get(raw, mapping[1]);
+            if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
+                state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
+        }
+        for (String[] mapping : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
+            SemanticValue value = SemanticFields.get(raw, mapping[1]);
+            if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.LONG)
+                state = SemanticFields.with(state, mapping[0], value);
+        }
+        return state;
+    }
+
+    public static SemanticValue mask(int bits) {
+        List<SemanticValue> sides = new ArrayList<>();
+        for (int i = 0; i < 6; i++) if ((bits & (1 << i)) != 0) sides.add(SemanticValue.text(SIDES.get(i)));
+        return SemanticValue.list(sides);
+    }
+
+    public static int bits(SemanticValue sides) {
+        int bits = 0;
+        if (sides != null) for (SemanticValue side : sides.list()) bits |= 1 << SIDES.indexOf(side.text());
+        return bits;
+    }
+
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform) {
+        state = normalize(state);
+        SemanticValue next = SpatialState.transform(state, transform);
+        if (next == null) return null;
+        for (String key : Arrays.asList("main_facing", "last_received_facing")) {
+            String side = SemanticFields.text(state, key);
+            if (side != null && !side.equals("none")) {
+                String target = SpatialState.direction(side, transform);
+                if (target == null) return null;
+                next = SemanticFields.with(next, key, SemanticValue.text(target));
+            }
+        }
+        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled", "last_received_sides")) {
+            SemanticValue sides = SemanticFields.get(state, key);
+            if (sides == null) continue;
+            List<SemanticValue> values = new ArrayList<>();
+            for (SemanticValue side : sides.list()) {
+                String target = SpatialState.direction(side.text(), transform);
+                if (target == null) return null;
+                values.add(SemanticValue.text(target));
+            }
+            values.sort((a, b) -> Integer.compare(SIDES.indexOf(a.text()), SIDES.indexOf(b.text())));
+            next = SemanticFields.with(next, key, SemanticValue.list(values));
+        }
+        SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
+        if (redstone != null) {
+            List<SemanticValue.Property> values = new ArrayList<>();
+            for (String side : redstone.propertyValues().keySet()) {
+                String target = SpatialState.direction(side, transform);
+                if (target == null) return null;
+                values.add(SemanticValue.property(target, SemanticFields.get(redstone, side)));
+            }
+            next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
+        }
+        // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
+        return next;
+    }
+
+    public static String commonProblem(SemanticValue state) {
+        SemanticValue color = SemanticFields.get(state, "color");
+        if (color != null && (color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15)) return "GT染色索引无效";
+        SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
+        if (redstone != null) {
+            if (redstone.type != SemanticValue.Type.PROPERTIES || redstone.propertyValues().size() != 6) return "GT六侧红石状态不完整";
+            for (String side : SIDES) {
+                SemanticValue strength = SemanticFields.get(redstone, side);
+                if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT红石强度无效：" + side;
+            }
+        }
+        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled", "last_received_sides")) {
+            SemanticValue sides = SemanticFields.get(state, key);
+            if (sides == null) continue;
+            if (sides.type != SemanticValue.Type.LIST) return "GT侧面集合无效：" + key;
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (SemanticValue side : sides.list())
+                if (side.type != SemanticValue.Type.TEXT || !SIDES.contains(side.text()) || !seen.add(side.text())) return "GT侧面集合重复或未知：" + key;
+        }
+        for (String key : Arrays.asList("stored_energy", "stored_steam")) {
+            SemanticValue value = SemanticFields.get(state, key);
+            if (value != null && (value.type != SemanticValue.Type.LONG || value.bits() < 0)) return "GT能源状态类型或数量错误：" + key;
+            if (value != null && value.bits() != 0) return "GT能源恢复尚缺少资源施工能力：" + key;
+        }
+        return "";
+    }
+}

@@ -1,58 +1,23 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
-import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
-import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
-import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
-
-
-
-import java.util.ArrayList;
-
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.RecordRef;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
+import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-/** GT 与原版共用捕获扩展入口；此适配器解释宿主已确认身份的 BasicMachine。 */
+/** basic 与共享 MTE 表使用同一捕获链，身份来自宿主线程确认的命名原型。 */
 public final class GregTechCaptureAdapter {
-
     private GregTechCaptureAdapter() {}
-
     public static void register(ContentRegistry<VanillaCaptureAdapter.Capability> capture) {
-        capture.register("gregtech:gt.blockmachines", "qz:gregtech", null, (cell, assembler) -> {
-            SemanticValue properties = GregTechCapture.basicMachine(cell.machineName, cell.nbt);
-            if (properties == null) return null;
-            net.minecraft.nbt.NBTTagCompound data = NbtSnapshot.decode(cell.nbt);
-            properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, "properties", ForgeSemanticNbt.project(data));
-            properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, "block_entity", SemanticValue.bool(true));
-            SemanticValue inventory = InventoryCapture.integerSlots(data, "Inventory", "IntSlot", cell.inventorySlots);
-            if (inventory != null) properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, "inventory", inventory);
-            else if (data.hasKey("Inventory")) properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, "semantic_gap", SemanticValue.text("GT库存缺少完整槽位声明"));
-            java.util.Map<String, SemanticValue> fluids = new java.util.TreeMap<>();
-            for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
-                net.minecraft.nbt.NBTTagCompound fluid = data.getCompoundTag((String) key);
-                if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3))
-                    fluids.put((String) key, ForgeSemanticNbt.project(fluid));
-            }
-            properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, "fluids", club.heiqi.qz_architect.core.content.SemanticFields.value(fluids));
-            properties = club.heiqi.qz_architect.core.content.SemanticFields
-                .with(properties, ForgeSourceInput.COMPLETE, SemanticValue.bool(true));
-            RecordRef ref = assembler.content(GregTechContracts.BASIC_MACHINE, properties);
-            ArrayList<String> fields = new ArrayList<>();
-            String[][] mappings = { { "facing", "mFacing" }, { "main_facing", "mMainFacing" },
-                { "work_allowed", "mWorks" }, { "auto_output_items", "mItemTransfer" },
-                { "auto_output_fluids", "mFluidTransfer" }, { "input_from_output_side", "mAllowInputFromOutputSide" } };
-            for (String[] mapping : mappings) if (properties.propertyValues()
-                .containsKey(mapping[0])) fields.add(mapping[1]);
-            VanillaCaptureAdapter
-                .remaining(cell, assembler, NbtSnapshot.remaining(cell.nbt, fields.toArray(new String[0])));
+        capture.register(ForgeGregTechMachines.HOST, "qz:gregtech", null, (cell, assembler) -> {
+            String contract = GregTechMetaContent.contract(cell.machineName);
+            if (contract == null || cell.nbt == null) return null;
+            SemanticValue state = GregTechMetaContent.capture(cell.machineName, NbtSnapshot.decode(cell.nbt), cell.inventorySlots);
+            if (state == null) return null;
+            RecordRef ref = assembler.content(contract, state);
+            // 完整来源独立保留；正式配置、资源与六侧状态由内容职责解释。
+            VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
             return ref;
         });
     }

@@ -1,0 +1,229 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.util.ForgeDirection;
+import gregtech.api.util.GTUtility;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
+import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
+import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
+import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
+import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
+
+/** loadComplete 命名原型快照与 world 字段投影；成品 mID 和 world metadata 分属不同编码。 */
+public final class GregTechMetaContent {
+    private static volatile Map<String, ForgeGregTechMachines.Definition> definitions = Collections.emptyMap();
+    private GregTechMetaContent() {}
+
+    static void publish(Map<String, ForgeGregTechMachines.Definition> values) {
+        definitions = Collections.unmodifiableMap(new HashMap<>(values));
+    }
+
+    public static String family(Object prototype) {
+        String base = "gregtech.api.metatileentity.";
+        for (String[] type : new String[][] {{"implementations.MTEBasicMachine", "basic"}, {"implementations.MTECable", "cable"},
+            {"implementations.MTEFluidPipe", "fluid_pipe"}, {"implementations.MTEItemPipe", "item_pipe"}, {"implementations.MTEFrame", "frame"},
+            {"MetaPipeEntity", "pipe"}})
+            if (ForgeGregTechMachines.inherits(prototype.getClass(), base + type[0])) return type[1];
+        return "machine";
+    }
+
+    static ForgeGregTechMachines.Definition definition(String name) { return definitions.get(name); }
+
+    public static String contract(String name) {
+        ForgeGregTechMachines.Definition value = definitions.get(name);
+        if (value == null) return null;
+        return value.family.equals("basic") ? GregTechContracts.BASIC_MACHINE
+            : value.pipe ? GregTechContracts.META_PIPE : GregTechContracts.META_TILE;
+    }
+
+    public static SemanticValue capture(String name, NBTTagCompound data, int slots) throws IOException {
+        ForgeGregTechMachines.Definition definition = definitions.get(name);
+        if (definition == null) return null;
+        SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
+            : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
+                SemanticValue.property("family", SemanticValue.text(definition.family)));
+        state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(data));
+        state = GregTechMetaState.normalize(state);
+        if (!definition.pipe && !definition.family.equals("basic") && data.hasKey("mFacing", 2)) {
+            int side = data.getShort("mFacing");
+            if (side >= 0 && side < 6) state = SemanticFields.with(state, "facing", SemanticValue.text(GregTechMetaState.SIDES.get(side)));
+        }
+        if (definition.pipe && data.hasKey("mConnections", 1))
+            state = SemanticFields.with(state, "connection_flags", SemanticValue.intValue(data.getByte("mConnections") & 192));
+        if (data.hasKey("mLastReceivedFrom", 1)) {
+            int value = data.getByte("mLastReceivedFrom");
+            if (definition.family.equals("item_pipe")) {
+                if (value >= 0 && value <= 6) state = SemanticFields.with(state, "last_received_facing", SemanticValue.text(value == 6 ? "none" : GregTechMetaState.SIDES.get(value)));
+                else state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT物品管接收方向编码无效"));
+            }
+            else if (definition.family.equals("fluid_pipe")) state = SemanticFields.with(state, "last_received_sides", GregTechMetaState.mask(value & 63));
+        }
+        NBTTagCompound inventoryData = (NBTTagCompound) data.copy();
+        if (definition.circuitSlot >= 0) {
+            SemanticValue ghost = SemanticValue.properties();
+            NBTTagList inventory = data.getTagList("Inventory", 10), physical = new NBTTagList();
+            boolean seen = false;
+            for (int i = 0; i < inventory.tagCount(); i++) {
+                NBTTagCompound item = (NBTTagCompound) inventory.getCompoundTagAt(i).copy();
+                if (item.getInteger("IntSlot") != definition.circuitSlot) { physical.appendTag(item); continue; }
+                if (seen || !item.hasKey("Count", 1) || item.getByte("Count") != 0) {
+                    state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT电路配置槽不是唯一零数量幽灵项"));
+                    continue;
+                }
+                seen = true;
+                item.removeTag("IntSlot");
+                item.setByte("Count", (byte) 1);
+                SemanticValue selected = InventoryCapture.item(item);
+                if (selected == null) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT幽灵电路缺少命名物品身份"));
+                else ghost = SemanticValue.properties(SemanticValue.property("slot", SemanticValue.intValue(definition.circuitSlot)), SemanticValue.property("item", selected));
+            }
+            inventoryData.setTag("Inventory", physical);
+            state = SemanticFields.with(state, "ghost_circuit", ghost);
+            try { circuit(definition, ghost); }
+            catch (IOException invalid) { state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(invalid.getMessage())); }
+        }
+        SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
+        if (inventory == null) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT库存槽位或物品资料无法完整解释"));
+        else state = SemanticFields.with(state, "inventory", inventory);
+        Map<String, SemanticValue> fluids = new java.util.TreeMap<>();
+        for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
+            NBTTagCompound fluid = data.getCompoundTag((String) key);
+            if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.put((String) key, ForgeSemanticNbt.project(fluid));
+        }
+        state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
+        state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
+        return SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true));
+    }
+
+    public static SemanticValue observe(TileEntity tile) throws IOException {
+        String name = GregTechCapture.basicMachineName(tile);
+        if (name == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
+        NBTTagCompound data = new NBTTagCompound();
+        tile.writeToNBT(data);
+        SemanticValue state = capture(name, data, ((net.minecraft.inventory.IInventory) tile).getSizeInventory());
+        if (state == null) return null;
+        String problem = GregTechContracts.BASIC_MACHINE.equals(contract(name)) ? GregTechMachines.sourceProblem(SemanticFields.get(state, "properties")) : GregTechMetaSemantics.sourceProblem(state);
+        if (!problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(problem));
+        return SemanticFields.without(state, "inventory", "properties");
+    }
+
+    public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
+        observed = GregTechMachines.observation(observed, target);
+        for (String field : new String[] {"family", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"})
+            if (SemanticFields.get(target, field) == null) observed = SemanticFields.without(observed, field);
+        return observed;
+    }
+
+    public static void configure(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException {
+        SemanticValue ghost = SemanticFields.get(state, "ghost_circuit");
+        ForgeGregTechMachines.Definition definition = definitions.get(SemanticFields.text(state, "machine"));
+        ItemStack selected = circuit(definition, ghost);
+        Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+        if (ghost != null && (!Boolean.TRUE.equals(meta.getClass().getMethod("allowSelectCircuit").invoke(meta))
+            || ((Number) meta.getClass().getMethod("getCircuitSlot").invoke(meta)).intValue() != definition.circuitSlot))
+            throw new ForgeBlockContent.HostEncodingGap("GT现场未开放目标配置电路槽");
+        if (SemanticFields.get(state, "color") != null) tile.getClass().getMethod("setColorization", byte.class).invoke(tile, (byte) SemanticFields.integer(state, "color", -1));
+        SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
+        if (outputs != null) for (String side : GregTechMetaState.SIDES)
+            tile.getClass().getMethod("setOutputRedstoneSignal", ForgeDirection.class, byte.class).invoke(tile,
+                ForgeDirection.valueOf(side.toUpperCase(java.util.Locale.ROOT)), (byte) SemanticFields.integer(outputs, side, 0));
+        if (SemanticFields.get(state, "strong_redstone") != null) tile.getClass().getMethod("setStrongRedstone", byte.class).invoke(tile, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
+        if (ghost != null)
+            meta.getClass().getMethod("setInventorySlotContents", int.class, ItemStack.class).invoke(meta, definition.circuitSlot, selected);
+        if (ForgeGregTechMachines.inherits(tile.getClass(), "gregtech.api.metatileentity.BaseMetaPipeEntity")) {
+            if (SemanticFields.get(state, "connections") != null) {
+                byte bits = (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0));
+                // 只写本格公开持久状态；connect/disconnect 会修改邻格，不用于单格事务。
+                tile.getClass().getField("mConnections").setByte(tile, bits);
+                meta.getClass().getField("mConnections").setByte(meta, bits);
+            }
+            for (String[] field : new String[][] {{"input_disabled", "mDisableInput"}, {"last_received_sides", "mLastReceivedFrom"}})
+                if (SemanticFields.get(state, field[0]) != null) meta.getClass().getField(field[1]).setByte(meta, (byte) GregTechMetaState.bits(SemanticFields.get(state, field[0])));
+            String last = SemanticFields.text(state, "last_received_facing");
+            if (last != null) meta.getClass().getField("mLastReceivedFrom").set(meta, last.equals("none") ? ForgeDirection.UNKNOWN : ForgeDirection.valueOf(last.toUpperCase(java.util.Locale.ROOT)));
+        }
+        tile.markDirty();
+    }
+
+    /** 与 GT 265 配置包共用合法电路集合；完整数值和 NBT 必须对应集合中的实际成员。 */
+    static ItemStack circuit(ForgeGregTechMachines.Definition definition, SemanticValue ghost) throws IOException {
+        if (ghost == null) return null;
+        if (definition == null || definition.circuitSlot < 0) throw new ForgeBlockContent.HostEncodingGap("GT原型没有可配置电路槽");
+        if (ghost.type != SemanticValue.Type.PROPERTIES) throw new ForgeBlockContent.HostEncodingGap("GT幽灵电路不是compound");
+        if (ghost.propertyValues().isEmpty()) return null;
+        SemanticValue item = SemanticFields.get(ghost, "item");
+        if (ghost.propertyValues().size() != 2 || SemanticFields.integer(ghost, "slot", -1) != definition.circuitSlot
+            || item == null || SemanticFields.integer(item, "count", -1) != 1)
+            throw new ForgeBlockContent.HostEncodingGap("GT原型电路槽与正式配置不符");
+        ItemStack requested = ForgeInventoryCodec.stack(item);
+        NBTTagCompound requestedTag = ForgeInventoryCodec.itemTag(item);
+        for (ItemStack legal : GTUtility.getAllIntegratedCircuits()) {
+            if (!GTUtility.areStacksEqual(legal, requested) || legal.getItemDamage() != requested.getItemDamage()) continue;
+            ItemStack copy = legal.copy();
+            copy.stackSize = 1;
+            NBTTagCompound canonicalTag = new NBTTagCompound();
+            copy.writeToNBT(canonicalTag);
+            if (!canonicalTag.equals(requestedTag)) continue;
+            SemanticValue hasNbt = SemanticFields.get(item, "has_nbt");
+            if (hasNbt != null && (hasNbt.type != SemanticValue.Type.BOOLEAN || (hasNbt.bits() != 0) != copy.hasTagCompound())) continue;
+            copy.stackSize = 0;
+            return copy;
+        }
+        throw new ForgeBlockContent.HostEncodingGap("GT幽灵电路不属于当前合法集成电路集合或完整物品资料不匹配");
+    }
+
+    /** 实物槽按实际 MTE 方法验收；仅 basic 的电池/special GUI 槽补足自动化校验所排除的入口。 */
+    public static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) {
+        try {
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            if (meta == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
+            return new ForgeInventoryConstruction.Access() {
+                final net.minecraft.inventory.IInventory inventory = (net.minecraft.inventory.IInventory) tile;
+                private Object call(String name, Class<?>[] types, Object... args) {
+                    try { return meta.getClass().getMethod(name, types).invoke(meta, args); }
+                    catch (ReflectiveOperationException error) { throw new IllegalStateException("GT库存能力调用失败：" + name, ForgeGregTechMachines.cause(error)); }
+                }
+                public int size() { return inventory.getSizeInventory(); }
+                public ItemStack get(int slot) { return inventory.getStackInSlot(slot); }
+                public boolean accepts(int slot, ItemStack item) {
+                    ForgeGregTechMachines.Definition definition = definitions.get(SemanticFields.text(owner.state, "machine"));
+                    if (definition == null || slot == definition.circuitSlot || slot < 0 || slot >= size()) return false;
+                    if (inventory.isItemValidForSlot(slot, item)) return true;
+                    if (!definition.family.equals("basic")) return false;
+                    int special = ((Number) call("getSpecialSlotIndex", new Class<?>[0])).intValue();
+                    if (slot == special) return true;
+                    for (String prefix : new String[] {"recharger", "decharger"}) {
+                        int start = ((Number) call(prefix + "SlotStartIndex", new Class<?>[0])).intValue();
+                        int count = ((Number) call(prefix + "SlotCount", new Class<?>[0])).intValue();
+                        if (slot >= start && slot < start + count) return true;
+                    }
+                    return false;
+                }
+                public int limit(int slot, ItemStack item) {
+                    return ((Number) call("getStackSizeLimit", new Class<?>[] {int.class, ItemStack.class}, slot, item)).intValue();
+                }
+                public void set(int slot, ItemStack item) {
+                    if (!accepts(slot, item) || item.stackSize > limit(slot, item)) throw new IllegalArgumentException("GT槽拒绝目标物品或堆叠数量");
+                    call("setInventorySlotContents", new Class<?>[] {int.class, ItemStack.class}, slot, item);
+                    tile.markDirty();
+                }
+            };
+        } catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT库存载体失败", ForgeGregTechMachines.cause(error)); }
+    }
+}

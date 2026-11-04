@@ -1,0 +1,109 @@
+package club.heiqi.qz_architect.gtnh.content.gregtech;
+
+import java.util.Arrays;
+import java.util.Collections;
+import club.heiqi.qz_architect.core.content.ContentRecord;
+import club.heiqi.qz_architect.core.content.ContentSemantics;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.space.SpatialTransform;
+
+/** 无 GT/Minecraft 仍可解释、变换和列出命名原型材料。 */
+public final class GregTechMetaSemantics implements ContentSemantics.Capability {
+    private GregTechMetaSemantics() {}
+
+    /** 在既有 GtnhContentSemantics.install 之后安装；显式接管旧 basic 合同。 */
+    public static void install() {
+        GregTechMetaSemantics value = new GregTechMetaSemantics();
+        ContentSemantics.register(GregTechContracts.BASIC_MACHINE, "qz:gregtech-meta", "qz:gregtech", value);
+        ContentSemantics.register(GregTechContracts.META_TILE, "qz:gregtech-meta", null, value);
+        ContentSemantics.register(GregTechContracts.META_PIPE, "qz:gregtech-meta", null, value);
+    }
+
+    public static boolean supports(String identity) {
+        return Arrays.asList(GregTechContracts.BASIC_MACHINE, GregTechContracts.META_TILE, GregTechContracts.META_PIPE).contains(identity);
+    }
+
+    @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) {
+        return GregTechMetaState.transform(state, transform);
+    }
+
+    @Override public Interpretation interpret(ContentRecord record) {
+        SemanticValue state = GregTechMetaState.normalize(record.value);
+        String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(state) : problem(state);
+        String gap = SemanticFields.text(state, "semantic_gap");
+        if (gap != null) problem = gap;
+        String machine = SemanticFields.text(state, "machine");
+        return new Interpretation(record.contract, state, true,
+            machine == null ? Collections.emptyList() : Collections.singletonList(new Material("gregtech:machine/" + machine, 0, 1)),
+            Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3}, Collections.emptyList(),
+            SemanticValue.properties(), gap == null && (SemanticFields.get(state, "properties") == null || sourceProblem(state).isEmpty()));
+    }
+
+    public static String problem(SemanticValue state) {
+        String name = SemanticFields.text(state, "machine");
+        if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
+        for (String key : state.propertyValues().keySet())
+            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "fluids", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source", "stored_energy", "stored_steam").contains(key)) return "GT含未声明的正式扩展配置：" + key;
+        String common = GregTechMetaState.commonProblem(state);
+        if (!common.isEmpty()) return common;
+        String family = SemanticFields.text(state, "family");
+        if (!Arrays.asList("machine", "pipe", "fluid_pipe", "item_pipe", "cable", "frame").contains(family)) return "GT缺少明确MTE能力族";
+        boolean pipe = !family.equals("machine");
+        for (String key : Arrays.asList("connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"))
+            if (!pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
+        for (String key : Arrays.asList("facing", "stored_energy", "stored_steam"))
+            if (pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
+        for (String key : Arrays.asList("input_disabled", "last_received_sides"))
+            if (!family.equals("fluid_pipe") && SemanticFields.get(state, key) != null) return "GT正式配置需要流体管能力：" + key;
+        if (!family.equals("item_pipe") && SemanticFields.get(state, "last_received_facing") != null) return "GT正式配置需要物品管能力";
+        SemanticValue connectionFlags = SemanticFields.get(state, "connection_flags");
+        if (connectionFlags != null && (connectionFlags.type != SemanticValue.Type.INT || (connectionFlags.bits() & ~192L) != 0)) return "GT管线非方向标志无效";
+        String last = SemanticFields.text(state, "last_received_facing");
+        if (SemanticFields.get(state, "last_received_facing") != null && !"none".equals(last) && !GregTechMetaState.SIDES.contains(last)) return "GT物品管接收方向无效";
+        SemanticValue work = SemanticFields.get(state, "work_allowed");
+        if (work != null && work.type != SemanticValue.Type.BOOLEAN) return "GT工作许可不是BOOLEAN";
+        SemanticValue facing = SemanticFields.get(state, "facing");
+        if (facing != null && (facing.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(facing.text()))) return "GT朝向不可表达";
+        SemanticValue fluids = SemanticFields.get(state, "fluids");
+        if (fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty())) return "GT流体恢复尚缺少资源施工能力";
+        SemanticValue covers = SemanticFields.get(state, "covers");
+        if (covers != null && (covers.type != SemanticValue.Type.LIST || !covers.list().isEmpty())) return "GT盖板配置与材料安装尚未支持";
+        return sourceProblem(state);
+    }
+
+    public static String sourceProblem(SemanticValue state) {
+        SemanticValue raw = SemanticFields.get(state, "properties");
+        if (raw == null) return "";
+        if (raw.type != SemanticValue.Type.PROPERTIES) return "GT来源属性不是compound";
+        String family = SemanticFields.text(state, "family");
+        // 旧 basic 合同省略 family；它的专属字段由原合同完整校验。
+        if (family == null) return GregTechMachines.sourceProblem(raw);
+        boolean pipe = Arrays.asList("cable", "fluid_pipe", "item_pipe", "frame", "pipe").contains(family);
+        java.util.Set<String> allowed = new java.util.HashSet<>(Arrays.asList("id", "x", "y", "z", "mID", "nbtVersion",
+            "Inventory", "mColor", "mWorks", "mRedstoneSided", "mStrongRedstone", "gt.covers"));
+        if (pipe) {
+            allowed.add("mConnections");
+            if (family.equals("fluid_pipe")) allowed.addAll(Arrays.asList("mDisableInput", "mLastReceivedFrom", "mFluid"));
+            if (family.equals("item_pipe")) allowed.add("mLastReceivedFrom");
+        } else if (family.equals("machine")) allowed.addAll(Arrays.asList("mOwnerName", "mOwnerUuid", "mWasShutdown",
+            "mStoredEnergy", "mStoredSteam", "mLightValue", "mOtherUpgrades", "mFacing", "mLockUpgrade", "mMuffler",
+            "mActive", "mRedstone", "mInputDisabled", "mOutputDisabled", "shutDownReasonID", "shutDownReason"));
+        else return "GT来源缺少明确MTE能力族";
+        for (String key : raw.propertyValues().keySet())
+            if (!allowed.contains(key)) return "GT来源含当前能力族未声明的扩展配置：" + family + "/" + key;
+        SemanticValue reduced = raw;
+        if (pipe) for (String key : Arrays.asList("mConnections", "mDisableInput", "mLastReceivedFrom")) {
+            SemanticValue value = SemanticFields.get(raw, key);
+            if (value == null) continue;
+            if (value.type != SemanticValue.Type.BYTE) return "GT管线侧面编码不是BYTE：" + key;
+            if (key.equals("mDisableInput") && (value.bits() < 0 || value.bits() > 63)
+                || key.equals("mLastReceivedFrom") && (value.bits() < 0 || value.bits() > (family.equals("item_pipe") ? 6 : 63)))
+                return "GT管线侧面编码超出当前能力族范围：" + key;
+            reduced = SemanticFields.without(reduced, key);
+        }
+        return GregTechMachines.sourceProblem(reduced);
+    }
+}

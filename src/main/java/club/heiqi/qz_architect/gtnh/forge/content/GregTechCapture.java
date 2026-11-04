@@ -31,12 +31,12 @@ public final class GregTechCapture {
 
     /** 宿主线程采集机器身份；具体种类暂缺支持时返回 null。 */
     public static String basicMachineName(TileEntity tile) throws IOException {
-        if (tile == null || !inherits(tile.getClass(), BASE)) return null;
+        if (tile == null || !inherits(tile.getClass(), BASE) && !inherits(tile.getClass(), "gregtech.api.metatileentity.BaseMetaPipeEntity")) return null;
         try {
             Object meta = tile.getClass()
                 .getMethod("getMetaTileEntity")
                 .invoke(tile);
-            if (meta == null || !inherits(meta.getClass(), BASIC)) return null;
+            if (meta == null) return null;
             String name = (String) meta.getClass()
                 .getMethod("getMetaName")
                 .invoke(meta);
@@ -127,6 +127,8 @@ public final class GregTechCapture {
         bool(properties, tag, "mItemTransfer", "auto_output_items", false);
         bool(properties, tag, "mFluidTransfer", "auto_output_fluids", false);
         bool(properties, tag, "mAllowInputFromOutputSide", "input_from_output_side", false);
+        bool(properties, tag, "mDisableFilter", "filter_disabled", false);
+        bool(properties, tag, "mDisableMultiStack", "multi_stack_disabled", false);
         return SemanticValue.properties(properties.toArray(new SemanticValue.Property[0]));
     }
 
