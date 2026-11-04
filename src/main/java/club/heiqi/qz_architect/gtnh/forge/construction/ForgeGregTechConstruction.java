@@ -52,7 +52,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (mode == Mode.SURVIVAL && (plan.action != null || result.status == Status.SATISFIED || result.status == Status.CONFLICT)) {
                 SemanticValue observed = actual.state;
                 String problem = survivalResources(actual.target.interpretation.state, observed,
-                    plan.action != null && plan.action.operation == Operation.INSTALL);
+                    plan.action != null && plan.action.operation == Operation.INSTALL, ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state));
                 if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
             }
             if (plan.action == null) return new Plan(result, null);
@@ -105,13 +105,15 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
+        List<Material> required = machines.materials(action.target.interpretation);
+        if (!sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");
         net.minecraft.item.ItemStack stack = machine.stack();
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity oldTile = world.getTileEntity(p[0], p[1], p[2]);
         SemanticValue resourceState = oldTile == null ? null
             : ForgeGregTechMachines.from(content).observeBound(oldTile);
-        String resourceProblem = survivalResources(action.state, resourceState, true);
+        String resourceProblem = survivalResources(action.state, resourceState, true, machine);
         if (!resourceProblem.isEmpty()) return unchanged(resourceProblem);
         if (oldTile != null || !before.isReplaceable(world, p[0], p[1], p[2])) return unchanged("GT安装保留不可替换现场");
         if (!live.getAsBoolean()) return unchanged("GT写入前授权已失效");
@@ -130,6 +132,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             ForgeGregTechMachines.from(content).configureBound(tile, action.state);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
+            GregTechFluidConstruction.applyInstalled(tile, action.state, machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
@@ -142,17 +145,31 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT机器安装完成");
     }
 
-    /** 资源比较独立于主体comparisonState；此处没有能源或流体供给者。 */
-    private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing) {
+    /** 仅固定水箱binding可消费已经预扣的目标水量；其余资源保持原有能力缺口。 */
+    private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
             String retained = GregTechMetaResources.contents(observed);
             if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
             String required = GregTechMetaResources.contents(target);
-            if (!required.isEmpty()) return "GT生存恢复缺少资源供给能力：" + required;
+            if (!required.isEmpty()) {
+                if (machine.fluidTank == null) return "GT生存恢复缺少资源供给能力：" + required;
+                try { machine.fluidTank.require(target); }
+                catch (IOException unavailable) { return unavailable.getMessage(); }
+            }
             return "";
         }
         String mismatch = GregTechMetaResources.mismatch(target, observed);
         return mismatch.isEmpty() ? "" : "GT生存资源与目标不符，尚无供给或迁移能力：" + mismatch;
+    }
+
+    private static boolean sameMaterials(List<Material> first, List<Material> second) {
+        if (first.size() != second.size()) return false;
+        for (int i = 0; i < first.size(); i++) {
+            Material a = first.get(i), b = second.get(i);
+            if (!a.identity.equals(b.identity) || a.damage != b.damage || a.count != b.count
+                || !java.util.Arrays.equals(a.data(), b.data())) return false;
+        }
+        return true;
     }
 
     private static Outcome unchanged(String reason) {

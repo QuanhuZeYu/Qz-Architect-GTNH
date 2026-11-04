@@ -81,6 +81,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
                 SemanticValue item = SemanticFields.get(cover, "item");
                 materials.add(new Material(SemanticFields.text(item, "identity"), SemanticFields.integer(item, "damage", 0), 1));
             }
+        try { materials.addAll(GregTechFluidMaterials.materials(state)); }
+        catch (java.io.IOException invalid) { if (problem.isEmpty()) problem = invalid.getMessage(); }
         return new Interpretation(record.contract, state, true,
             materials,
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3}, Collections.emptyList(),

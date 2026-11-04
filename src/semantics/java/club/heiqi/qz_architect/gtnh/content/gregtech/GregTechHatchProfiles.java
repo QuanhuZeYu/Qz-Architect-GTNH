@@ -78,7 +78,7 @@ public final class GregTechHatchProfiles {
         }
     }
     private static final class FluidOutput extends Fixed {
-        FluidOutput() { super("mMode", "lockedFluidName"); }
+        FluidOutput() { super("mMode", "lockedFluidName", "mFluid"); }
         @Override public String validate(SemanticValue values) {
             if (!only(values, 2, "mode", "locked_fluid") || !MODES.contains(SemanticFields.text(values, "mode")))
                 return "GT液体输出仓必须声明命名输出模式和锁定流体";
@@ -92,7 +92,8 @@ public final class GregTechHatchProfiles {
                 return "GT输出仓来源缺少合法BYTE模式";
             if (fluid != null && (fluid.type != SemanticValue.Type.TEXT || fluid.text().isEmpty() || !namedFluid(fluid.text())))
                 return "GT输出仓来源锁定流体注册名无效";
-            return "";
+            SemanticValue tank = SemanticFields.get(source, "mFluid");
+            return tank == null ? "" : GregTechMetaResources.legacyFluidProblem(tank);
         }
     }
     private static final class ItemOutput extends Fixed {
