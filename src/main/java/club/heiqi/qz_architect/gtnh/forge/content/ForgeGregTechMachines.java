@@ -232,6 +232,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         materials.add(new Material(value.item.identity, value.item.damage, 1, value.item.tag()));
         materials.addAll(GregTechCoverContent.materials(content.state, covers));
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials.materials(content.state));
+        materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials.materials(content.state));
         return Collections.unmodifiableList(materials);
     }
 
@@ -264,6 +265,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechMetaBindings.Snapshot profiles;
         public final GregTechCoverContent.Snapshot covers;
         public final GregTechFluidContent.Tank fluidTank;
+        public final GregTechEnergyContent.Store energyStore;
 
         Definition(Object[] registry, int id, int baseType, Object prototype, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
@@ -278,6 +280,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
             this.fluidTank = GregTechFluidContent.bind(prototype, id, profiles);
+            this.energyStore = GregTechEnergyContent.bind(prototype, id);
         }
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
@@ -285,6 +288,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.prototype = previous.prototype; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
             this.fluidTank = GregTechFluidContent.bind(prototype, id, profiles);
+            this.energyStore = GregTechEnergyContent.bind(prototype, id);
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -415,6 +419,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.canConfigure(before, mode, content, ForgeGregTechMachines::preflightProfiles)) return true;
         if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {
@@ -485,9 +490,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionCapability machine = new club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction((club.heiqi.qz_architect.core.construction.ConstructionCapability) delegate, content);
         club.heiqi.qz_architect.core.construction.ConstructionCapability attachments = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
         club.heiqi.qz_architect.core.construction.ConstructionCapability configured = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction(attachments, content, ForgeGregTechMachines::preflightProfiles);
-        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction(configured, content);
+        club.heiqi.qz_architect.core.construction.ConstructionCapability fluid = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction(configured, content);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction(fluid, content);
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException {
+        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome energy = club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.executeLocal(world, p, action, content, actor, live);
+        if (energy != null) return energy;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome fluid = club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.executeLocal(world, p, action, content, actor, live);
         if (fluid != null) return fluid;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome local = club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.executeLocal(world, p, action, content, actor, live, ForgeGregTechMachines::preflightProfiles);

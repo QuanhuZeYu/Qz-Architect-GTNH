@@ -96,6 +96,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.coordinatePublication(
                     this::publishCoverTable);
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidContent.install();
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyContent.install();
                 ForgeGregTechMachines.initialize(covers);
                 ContentSemantics.Capability capability = ContentSemantics.snapshot().capability(GregTechFrameSemantics.CONTRACT);
                 if (capability instanceof GregTechFrameSemantics) {

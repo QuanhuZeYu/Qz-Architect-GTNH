@@ -133,6 +133,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             ForgeGregTechMachines.from(content).configureBound(tile, action.state);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
             GregTechFluidConstruction.applyInstalled(tile, action.state, machine);
+            GregTechEnergyConstruction.applyInstalled(tile, action.state, machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
@@ -145,15 +146,18 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT机器安装完成");
     }
 
-    /** 仅固定水箱binding可消费已经预扣的目标水量；其余资源保持原有能力缺口。 */
+    /** 仅各自固定资源binding可消费已预扣目标；水和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
             String retained = GregTechMetaResources.contents(observed);
             if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
             String required = GregTechMetaResources.contents(target);
             if (!required.isEmpty()) {
-                if (machine.fluidTank == null) return "GT生存恢复缺少资源供给能力：" + required;
-                try { machine.fluidTank.require(target); }
+                try {
+                    if (required.equals("stored_energy") && machine.energyStore != null) machine.energyStore.require(target);
+                    else if (machine.fluidTank != null) machine.fluidTank.require(target);
+                    else return "GT生存恢复缺少资源供给能力：" + required;
+                }
                 catch (IOException unavailable) { return unavailable.getMessage(); }
             }
             return "";
