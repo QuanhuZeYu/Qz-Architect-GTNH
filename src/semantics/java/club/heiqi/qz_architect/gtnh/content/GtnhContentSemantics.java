@@ -123,6 +123,7 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPadSemantics().install();
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOreSemantics().install();
         new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaterialBlockSemantics().install();
+        new club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics().install();
         installFrames();
     }
 

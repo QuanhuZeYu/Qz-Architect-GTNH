@@ -41,6 +41,7 @@ import cpw.mods.fml.common.Loader;
 /** 目标存在性只约束宿主能力；语义由独立服务提供者无条件安装。 */
 public final class GtnhHostExtension implements ArchitectHostExtension {
     private GregTechFrameContent frames;
+    private java.util.Map<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> activeCasings = java.util.Collections.emptyMap();
     @Override public void initialize(Object mod) {
         ContentSemantics.registerInput("gtnh:legacy-beacon", "qz:gtnh", null, new ContentSemantics.InputMapper() {
             public boolean accepts(ContentRecord record) { return ForgeBeaconReplacement.legacy(record); }
@@ -109,6 +110,13 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             } catch (IOException failure) {
                 throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
             }
+            activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
+            for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet()) {
+                String provider = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER;
+                ForgeBlockContent.register(entry.getKey(), provider, null, entry.getValue());
+                ForgeSourceInput.register(entry.getKey(), provider, null, entry.getValue());
+                ForgeCaptureSource.registerSnapshot(entry.getKey(), provider, null, entry.getValue());
+            }
             GregTechBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.publish();
@@ -131,6 +139,8 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
         if (Loader.isModLoaded("gregtech")) {
             GregTechCaptureAdapter.register(blocks.registry());
+            for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet())
+                blocks.registry().register(entry.getKey(), club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER, null, entry.getValue()::capture);
             GregTechBlockContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.capture(blocks.registry());

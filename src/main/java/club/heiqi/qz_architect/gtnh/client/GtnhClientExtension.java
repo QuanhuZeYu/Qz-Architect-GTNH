@@ -20,12 +20,14 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEntityAppearance.install();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.install();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.install();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingResources.install();
         }
     }
     public void appearance(VanillaBlockAppearance models) {
         if (available) MalisisDoorsAppearance.install(models);
         if (gregtech) {
             GregTechBlockAppearance.install(models);
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechPadAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechOreAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechMaterialBlockAppearance.install(models);
@@ -40,12 +42,14 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
             GregTechBlockResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.publish();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingResources.publish();
         }
     }
     public long revision() {
         return Math.addExact(available ? MalisisDoorsResources.revision() : 0,
             gregtech ? Math.addExact(GregTechBlockResources.revision(),
                 Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.revision(),
-                    club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.revision())) : 0);
+                    Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.revision(),
+                        club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingResources.revision()))) : 0);
     }
 }
