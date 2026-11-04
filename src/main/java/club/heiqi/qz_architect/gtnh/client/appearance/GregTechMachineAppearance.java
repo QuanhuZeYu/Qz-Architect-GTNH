@@ -1,0 +1,256 @@
+package club.heiqi.qz_architect.gtnh.client.appearance;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import net.minecraft.block.Block;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.implementations.MTEBasicMachine;
+import gregtech.api.render.ISBRWorldContext;
+import club.heiqi.qz_architect.client.PreviewPart;
+import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
+import club.heiqi.qz_architect.client.appearance.AppearanceStates;
+import club.heiqi.qz_architect.client.appearance.AppearanceTransforms;
+import club.heiqi.qz_architect.client.appearance.BlockAccess;
+import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
+import club.heiqi.qz_architect.core.content.ContentRecord;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.space.SpatialTransform;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
+import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+
+/**
+ * MIT；GTNH2.9.0/GT5.09.54.265的BasicMachine自有材质网格。
+ * 只读取同一ForgeBlockContent快照的Definition原型；标准cube来自公共渲染定义，未知覆写逐项拒绝。
+ * 客户端外部覆盖层与资源包CTM的范围由problem公开报告，主控覆盖统计须合并该结果。
+ */
+@SideOnly(Side.CLIENT)
+public final class GregTechMachineAppearance {
+    private static final String PROVIDER = "qz:gregtech-machine";
+    private static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
+    private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
+    private static final String[] IDENTITIES = {GregTechContracts.BASIC_MACHINE, ForgeGregTechMachines.HOST,
+        GregTechContracts.META_TILE, GregTechContracts.META_PIPE};
+    private static final Map<ForgeBlockContent, Snapshot> SNAPSHOTS = new WeakHashMap<>();
+    private static long resourceRevision = Long.MIN_VALUE;
+    private static boolean transformsInstalled;
+
+    private GregTechMachineAppearance() {}
+
+    public static void install(VanillaBlockAppearance models) {
+        GregTechMachineResources.install();
+        VanillaBlockAppearance.Renderer renderer = new VanillaBlockAppearance.Renderer() {
+            public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
+                return GregTechMachineAppearance.compile(part, cell, terrain, Integer.MAX_VALUE);
+            }
+            public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+                return GregTechMachineAppearance.compile(part, cell, terrain, maximumFaces);
+            }
+            public String problem(PreviewPart part, PreviewPart.Cell cell) {
+                return GregTechMachineAppearance.problem(part, cell);
+            }
+        };
+        for (String identity : IDENTITIES) models.registry().register(identity, PROVIDER, null, renderer);
+        installTransforms();
+    }
+
+    private static synchronized void installTransforms() {
+        if (transformsInstalled) return;
+        for (String identity : IDENTITIES)
+            AppearanceTransforms.registry().register(identity, PROVIDER, null, GregTechMachineAppearance::transform);
+        transformsInstalled = true;
+    }
+
+    private static AppearanceTransforms.Result transform(PreviewPart part, PreviewPart.Key key, ContentRecord record,
+        SpatialTransform transform) {
+        Interpretation before = part.contentStates.get(key);
+        if (before == null) return new AppearanceTransforms.Result(record, null, "GT机器缺少共同正式内容状态");
+        try {
+            Interpretation after = part.semantics.transform(before, transform);
+            return new AppearanceTransforms.Result(record, part.appearanceData.get(key),
+                after.semanticComplete ? null : after.problem, after);
+        } catch (IOException error) { throw new IllegalArgumentException("GT机器共同姿态变换失败", error); }
+    }
+
+    /**
+     * 供覆盖报告消费；空网格或成功编译均不代表外部客户端覆盖层已被捕获。
+     * 实际材质缺口优先返回，随后报告不属于机器自身状态的上下文差距。
+     */
+    public static String problem(PreviewPart part, PreviewPart.Cell cell) {
+        try {
+            Prepared prepared = prepare(part, cell);
+            for (int side = 0; side < 6; side++) prepared.layers(side);
+            return GregTechMachineResources.contextProblem();
+        } catch (VanillaBlockAppearance.Unavailable gap) { return gap.getMessage(); }
+    }
+
+    private static AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+        Prepared prepared = prepare(part, cell);
+        @SuppressWarnings("unchecked")
+        List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
+        BlockAccess access = terrain ? new BlockAccess(part, true) : null;
+        int x = terrain ? Math.toIntExact(cell.x) : 0, y = terrain ? Math.toIntExact(cell.y) : 0,
+            z = terrain ? Math.toIntExact(cell.z) : 0;
+        long count = 0;
+        for (int side = 0; side < 6; side++) {
+            // 先解释六侧材质：隐藏面上的未知材质也保留准确的整机能力缺口。
+            List<GregTechMachineTextures.Layer> layers = prepared.layers(side);
+            ForgeDirection direction = ForgeDirection.getOrientation(side);
+            // BlockMachines继承Block的完整cube规则；直接读取邻格，避开共享Block的临时bounds。
+            if (terrain && access.getBlock(x + direction.offsetX, y + direction.offsetY, z + direction.offsetZ).isOpaqueCube()) continue;
+            faces[side] = layers;
+            count += layers.size();
+        }
+        if (maximumFaces < 0 || count > maximumFaces)
+            throw new VanillaBlockAppearance.BudgetUnavailable("GT机器真实材质层超过当前共享面预算；需要" + count + "面，可用" + maximumFaces + "面");
+        AppearanceMesh.Builder output = AppearanceMesh.builder();
+        for (int side = 0; side < 6; side++) if (faces[side] != null)
+            for (GregTechMachineTextures.Layer layer : faces[side]) layer.append(output, side);
+        return output.build();
+    }
+
+    private static Prepared prepare(PreviewPart part, PreviewPart.Cell cell) {
+        Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
+        if (value == null || !value.semanticComplete) throw gap("缺少完整共同正式内容状态");
+        if (!GregTechContracts.BASIC_MACHINE.equals(value.identity))
+            throw gap("当前材质家族仅支持MTEBasicMachine，正式合同为" + value.identity);
+        SemanticValue state = GregTechMetaState.normalize(value.state);
+        int main = direction(state, "main_facing"), output = direction(state, "facing");
+        if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
+        if (main == output) throw gap("主面与输出面不能相同");
+        int color = SemanticFields.integer(state, "color", -1);
+        if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
+        boolean active = active(state);
+        ForgeGregTechMachines.Definition definition;
+        try { definition = ForgeGregTechMachines.from(part.blockContent).definition(state); }
+        catch (ForgeBlockContent.HostEncodingGap error) { throw gap(error.getMessage()); }
+        BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
+        if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
+            || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
+            throw gap("宿主缺少265实际BlockMachines定义");
+        return new Prepared(machine(part.blockContent, definition), main, output, color, active);
+    }
+
+    private static boolean active(SemanticValue state) {
+        SemanticValue value = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
+        if (value == null) return false; // BaseMetaTileEntity读NBT缺省false，工作许可独立于活动纹理。
+        if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1)
+            throw gap("来源mActive不是0/1 BYTE");
+        return value.bits() != 0;
+    }
+
+    private static int direction(SemanticValue state, String field) {
+        int side = GregTechMetaState.SIDES.indexOf(SemanticFields.text(state, field));
+        if (side < 0) throw gap("缺少明确正式方向：" + field);
+        return side;
+    }
+
+    private static synchronized Machine machine(ForgeBlockContent content, ForgeGregTechMachines.Definition definition) {
+        long current = GregTechMachineResources.revision();
+        if (current != resourceRevision) {
+            SNAPSHOTS.clear();
+            resourceRevision = current;
+        }
+        Snapshot snapshot = SNAPSHOTS.get(content);
+        if (snapshot == null || snapshot.revision != content.revision()) {
+            snapshot = new Snapshot(content.revision());
+            SNAPSHOTS.put(content, snapshot);
+        }
+        Machine result = snapshot.machines.get(definition);
+        if (result == null) {
+            result = new Machine(definition.prototype());
+            snapshot.machines.put(definition, result);
+        }
+        return result;
+    }
+
+    private static VanillaBlockAppearance.Unavailable gap(String reason) {
+        return new VanillaBlockAppearance.Unavailable("GT机器外观：" + reason);
+    }
+
+    private static final class Snapshot {
+        final long revision;
+        final Map<ForgeGregTechMachines.Definition, Machine> machines = new IdentityHashMap<>();
+        Snapshot(long revision) { this.revision = revision; }
+    }
+
+    private static final class Machine {
+        final Object[][][] textures;
+        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        Machine(Object prototype) {
+            if (!(prototype instanceof MTEBasicMachine)) throw gap("Definition原型不是MTEBasicMachine");
+            Class<?> type = prototype.getClass();
+            if (hasType(type, "gregtech.common.render.IMTERenderer")) throw gap(type.getName() + "声明自定义TESR几何");
+            if (hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
+                throw gap(type.getName() + "声明额外对齐姿态，首批BasicMachine尚未表达");
+            try {
+                require(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class,
+                    ForgeDirection.class, int.class, boolean.class, boolean.class).getDeclaringClass(), BASIC, "getTexture");
+                require(type.getMethod("showPipeFacing").getDeclaringClass(), BASIC, "showPipeFacing");
+                require(type.getMethod("renderInWorld", ISBRWorldContext.class).getDeclaringClass(), COMMON, "renderInWorld");
+                require(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class)
+                    .getDeclaringClass(), COMMON, "自定义边界");
+            } catch (ReflectiveOperationException | SecurityException error) {
+                throw gap(type.getName() + "缺少265标准cube材质ABI：" + error.getClass().getSimpleName());
+            }
+            Object[][][] source = ((MTEBasicMachine) prototype).mTextures;
+            if (source == null || source.length != 14) throw gap(type.getName() + "没有14组BasicMachine纹理表");
+            textures = new Object[14][17][];
+            for (int row = 0; row < 14; row++) {
+                if (source[row] == null || source[row].length != 17) throw gap(type.getName() + "染色纹理表不是17组");
+                for (int color = 0; color < 17; color++)
+                    textures[row][color] = source[row][color] == null ? null : source[row][color].clone();
+            }
+        }
+        List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
+            int key = (row * 17 + color) * 6 + side;
+            List<GregTechMachineTextures.Layer> result = layers.get(key);
+            if (result == null) {
+                result = GregTechMachineTextures.layers(textures[row][color], side);
+                layers.put(key, result);
+            }
+            return result;
+        }
+        private static void require(Class<?> owner, String expected, String method) {
+            if (!owner.getName().equals(expected)) throw gap(method + "由未知声明者覆写：" + owner.getName());
+        }
+        private static boolean hasType(Class<?> type, String name) {
+            if (type == null) return false;
+            if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
+            for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
+            return false;
+        }
+    }
+
+    private static final class Prepared {
+        final Machine machine;
+        final int main, output, color;
+        final boolean active;
+        Prepared(Machine machine, int main, int output, int color, boolean active) {
+            this.machine = machine;
+            this.main = main;
+            this.output = output;
+            this.color = color;
+            this.active = active;
+        }
+        List<GregTechMachineTextures.Layer> layers(int side) {
+            // getTexture(290..322)的水平主面分支；showPipeFacing的准入声明为常量true。
+            int row = side == main ? 2 : side == output ? (side == 0 ? 8 : side == 1 ? 10 : 12)
+                : side == 0 ? 6 : side == 1 ? 4 : 0;
+            return machine.layers(row + (active ? 0 : 1), color + 1, side);
+        }
+    }
+}

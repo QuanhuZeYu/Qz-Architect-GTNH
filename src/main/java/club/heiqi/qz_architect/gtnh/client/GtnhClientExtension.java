@@ -19,6 +19,7 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
             // 首轮图集拼接前声明纹理与CPU模型资源，投影工作台随后只消费快照。
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEntityAppearance.install();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.install();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.install();
         }
     }
     public void appearance(VanillaBlockAppearance models) {
@@ -26,6 +27,7 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         if (gregtech) {
             GregTechBlockAppearance.install(models);
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectAppearance.install(models);
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineAppearance.install(models);
         }
     }
     public void publishResources() {
@@ -33,11 +35,13 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         if (gregtech) {
             GregTechBlockResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.publish();
+            club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.publish();
         }
     }
     public long revision() {
         return Math.addExact(available ? MalisisDoorsResources.revision() : 0,
             gregtech ? Math.addExact(GregTechBlockResources.revision(),
-                club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.revision()) : 0);
+                Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.revision(),
+                    club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.revision())) : 0);
     }
 }

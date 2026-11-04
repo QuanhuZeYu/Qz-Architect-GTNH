@@ -1,0 +1,178 @@
+package club.heiqi.qz_architect.gtnh.client.appearance;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.util.IIcon;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.Textures;
+import gregtech.api.interfaces.IIconContainer;
+import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
+import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
+import club.heiqi.qz_architect.client.appearance.VanillaGhostGeometry;
+
+/** MIT；把265的确切纹理数据类解为不可变面层，不调用任何ITexture绘制回调。 */
+@SideOnly(Side.CLIENT)
+final class GregTechMachineTextures {
+    private static final String ROOT = "gregtech.common.render.";
+    private GregTechMachineTextures() {}
+
+    static List<Layer> layers(Object[] textures, int side) {
+        if (textures == null) throw gap("mTextures所选行为空");
+        List<Layer> result = new ArrayList<>();
+        Map<Object, Boolean> visiting = new IdentityHashMap<>();
+        for (Object texture : textures) append(texture, side, result, visiting);
+        return Collections.unmodifiableList(result);
+    }
+
+    private static void append(Object texture, int side, List<Layer> output, Map<Object, Boolean> visiting) {
+        if (texture == null) return;
+        if (visiting.put(texture, Boolean.TRUE) != null) throw gap("纹理层引用形成循环");
+        try {
+            String type = texture.getClass().getName();
+            if (type.equals(ROOT + "GTMultiTextureRender")) {
+                for (Object child : array(texture, "mTextures")) append(child, side, output, visiting);
+            } else if (type.equals(ROOT + "GTSidedTextureRender")) {
+                Object[] faces = array(texture, "mTextures");
+                if (faces.length != 6) throw gap("GTSidedTextureRender缺少六侧材质");
+                // 原生Sided先检查全部子材质有效性；外层mRGBa已写入各子材质，不再二次调制。
+                for (Object face : faces) if (!valid(face, new IdentityHashMap<>())) return;
+                append(faces[side], side, output, visiting);
+            } else if (type.equals(ROOT + "GTRenderedTexture")) {
+                rendered(texture, side, output);
+            } else if (type.equals(ROOT + "GTCopiedBlockTextureRender")) {
+                copied(texture, side, output);
+            } else if (type.equals(ROOT + "GTCopiedCTMBlockTexture")) {
+                if (field(texture, "mBlock") == null) return;
+                throw gap("GTCopiedCTMBlockTexture需要邻接方块与覆盖metadata上下文，当前自有backend尚未表达");
+            } else {
+                throw gap("未知ITexture确切实现：" + type);
+            }
+        } finally { visiting.remove(texture); }
+    }
+
+    private static boolean valid(Object texture, Map<Object, Boolean> visiting) {
+        if (texture == null) throw gap("GTSidedTextureRender子材质为空");
+        if (visiting.put(texture, Boolean.TRUE) != null) throw gap("材质有效性引用形成循环");
+        try {
+            String type = texture.getClass().getName();
+            if (type.equals(ROOT + "GTMultiTextureRender")) return true;
+            if (type.equals(ROOT + "GTRenderedTexture")) return field(texture, "mIconContainer") != null;
+            if (type.equals(ROOT + "GTCopiedBlockTextureRender") || type.equals(ROOT + "GTCopiedCTMBlockTexture"))
+                return field(texture, "mBlock") != null;
+            if (type.equals(ROOT + "GTSidedTextureRender")) {
+                Object[] children = array(texture, "mTextures");
+                if (children.length != 6) throw gap("GTSidedTextureRender缺少六侧材质");
+                for (Object child : children) if (!valid(child, visiting)) return false;
+                return true;
+            }
+            throw gap("未知材质有效性声明：" + type);
+        } finally { visiting.remove(texture); }
+    }
+
+    private static void rendered(Object texture, int side, List<Layer> output) {
+        Object rawContainer = field(texture, "mIconContainer");
+        if (rawContainer == null) return; // 265的isValidTexture在此返回false。
+        if (!(rawContainer instanceof IIconContainer)) throw gap("GTRenderedTexture图标容器ABI无效");
+        IIconContainer container = (IIconContainer) rawContainer;
+        IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
+        // 可选资源用INVISIBLE_ICON声明不存在；不存在的发光层无需全亮backend。
+        if (base == Textures.InvisibleIcon.INVISIBLE_ICON && (overlay == null || overlay == Textures.InvisibleIcon.INVISIBLE_ICON)) return;
+        if (Boolean.TRUE.equals(field(texture, "glow"))) {
+            if (!GregTechMachineResources.glowEnabled()) return;
+            throw gap("有效GTRenderedTexture.glow需要独立全亮光照通道，当前AppearanceMesh尚未表达");
+        }
+        if (Boolean.TRUE.equals(field(texture, "useExtFacing")))
+            throw gap("GTRenderedTexture.useExtFacing需要原生对齐上下文，首批标准朝向材质尚未表达");
+        if (!TextureMap.locationBlocksTexture.equals(container.getTextureFile()))
+            throw gap("IIconContainer使用方块图集以外的纹理：" + container.getTextureFile());
+        if (container.getIconPasses() != 1 || container.getRenderIconPass() != 0
+            || !container.canRenderInPass(0) || container.canRenderInPass(1))
+            throw gap("IIconContainer要求多pass或透明pass：" + container.getClass().getName());
+        Object rgba = field(texture, "mRGBa");
+        if (!(rgba instanceof short[]) || ((short[]) rgba).length != 4) throw gap("GTRenderedTexture.mRGBa不是四通道");
+        short[] color = ((short[]) rgba).clone();
+        // 265 setupColor只消费RGB，第四通道不影响世界材质alpha；alpha来自图集像素。
+        int rgb = (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
+        // 标准材质底面U=1-x：原版底面U=x，GT翻转与Hodgepodge修复恰好互补。
+        add(output, base, side == 0, rgb, "GTRenderedTexture基底");
+        if (overlay != null) add(output, overlay, side == 0, 0xFFFFFF, "GTRenderedTexture白色overlay");
+    }
+
+    private static void copied(Object texture, int side, List<Layer> output) {
+        Object rawBlock = field(texture, "mBlock");
+        if (rawBlock == null) return;
+        if (!(rawBlock instanceof Block)) throw gap("GTCopiedBlockTextureRender.mBlock ABI无效");
+        Block block = (Block) rawBlock;
+        int sourceSide = ((Number) field(texture, "mSide")).intValue();
+        int metadata = ((Number) field(texture, "mMeta")).intValue();
+        if (sourceSide < 0 || sourceSide > 6) throw gap("复制材质面索引无效：" + sourceSide);
+        if (!block.canRenderInPass(0) || block.canRenderInPass(1))
+            throw gap("复制方块材质要求多pass或透明pass：" + Block.blockRegistry.getNameForObject(block));
+        // 265复制材质忽略构造参数aRGBa并固定白色，无GTRenderedTexture的底面补偿。
+        add(output, block.getIcon(sourceSide == 6 ? side : sourceSide, metadata),
+            side == 0 && GregTechMachineResources.fixedBottom(), 0xFFFFFF, "GTCopiedBlockTextureRender");
+    }
+
+    private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, String source) {
+        if (icon == Textures.InvisibleIcon.INVISIBLE_ICON) return;
+        IIcon current = GregTechMachineResources.icon(icon, source);
+        output.add(new Layer(flipU ? new MirroredIcon(current) : current, rgb));
+    }
+
+    private static Object[] array(Object owner, String name) {
+        Object value = field(owner, name);
+        if (!(value instanceof Object[])) throw gap(owner.getClass().getName() + "." + name + "不是纹理数组");
+        return ((Object[]) value).clone();
+    }
+
+    /** 仅读确切数据类自身声明的字段；子类在上面的分发处给出独立gap。 */
+    private static Object field(Object owner, String name) {
+        try {
+            Field field = owner.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(owner);
+        } catch (ReflectiveOperationException | SecurityException error) {
+            throw gap(owner.getClass().getName() + "." + name + "字段ABI不可用：" + error.getClass().getSimpleName());
+        }
+    }
+
+    private static VanillaBlockAppearance.Unavailable gap(String message) {
+        return new VanillaBlockAppearance.Unavailable("GT机器材质：" + message);
+    }
+
+    static final class Layer {
+        private final IIcon icon;
+        private final int rgb;
+        Layer(IIcon icon, int rgb) { this.icon = icon; this.rgb = rgb; }
+        void append(AppearanceMesh.Builder output, int side) {
+            float[] color = VanillaGhostGeometry.color(rgb);
+            float shade = VanillaGhostGeometry.shade(side);
+            VanillaGhostGeometry.boundedFace(output, side, icon, 0, 0, 0, 0, 0, 0, 1, 1, 1,
+                color[0] * shade, color[1] * shade, color[2] * shade);
+        }
+    }
+
+    /** 在自有几何的采样入口映射U；原生sprite与图集始终保持只读。 */
+    private static final class MirroredIcon implements IIcon {
+        private final IIcon source;
+        MirroredIcon(IIcon source) { this.source = source; }
+        public int getIconWidth() { return source.getIconWidth(); }
+        public int getIconHeight() { return source.getIconHeight(); }
+        public float getMinU() { return source.getMaxU(); }
+        public float getMaxU() { return source.getMinU(); }
+        public float getMinV() { return source.getMinV(); }
+        public float getMaxV() { return source.getMaxV(); }
+        public float getInterpolatedU(double value) { return source.getInterpolatedU(16 - value); }
+        public float getInterpolatedV(double value) { return source.getInterpolatedV(value); }
+        public String getIconName() { return source.getIconName(); }
+    }
+}

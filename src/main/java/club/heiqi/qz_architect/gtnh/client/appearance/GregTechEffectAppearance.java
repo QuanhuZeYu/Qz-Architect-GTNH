@@ -35,19 +35,23 @@ public final class GregTechEffectAppearance {
                 public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
                     return GregTechEffectAppearance.compile(part, cell, terrain, maximumFaces);
                 }
+                public String problem(PreviewPart part, PreviewPart.Cell cell) {
+                    Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
+                    return value == null ? "GT特效缺少正式外观状态" : GregTechEffectAppearance.problem(value.identity, value.state);
+                }
             });
             AppearanceTransforms.registry().register(identity, GregTechEffectSemantics.PROVIDER, null, GregTechEffectAppearance::transform);
         }
     }
-    /** 当前Renderer只能同时返回一份mesh；此接口供覆盖报告准确记录静态采样和shader差距。 */
+    /** 成功网格保持可见，静态外观差距经共同预览提示与覆盖报告反馈。 */
     public static String problem(String identity, SemanticValue state) {
         String semantic = GregTechEffectSemantics.problem(identity, state);
         if (!semantic.isEmpty()) return semantic;
         if (GregTechEffectSemantics.LASER.equals(identity)) return SemanticFields.flag(state, "beam_active")
-            ? "激光光束按world tick=1静态采样；当前backend不表达原生实时扫描及独立全亮光照" : "";
-        if (GregTechEffectSemantics.WORMHOLE.equals(identity)) return "虫洞三层真实立方体按world tick=0静态采样；旋转动画未连续播放";
-        if (GregTechEffectSemantics.BLACKHOLE.equals(identity)) return "黑洞按固定模型+Z相机、相位0和增长/收缩稳态重建OBJ与稳定性几何；盘颜色使用正式稳定性近似RGB，逐像素YIQ调色、盘透明度覆盖、动态相机、纹理滚动、缩放时序和发光未复现";
-        return "纳米锻造使用正式animation_seconds采样五个当前OBJ；实时旋转、发光与独立透明深度策略未复现";
+            ? "激光显示为静态快照，光束扫描和发光为静态近似" : "";
+        if (GregTechEffectSemantics.WORMHOLE.equals(identity)) return "虫洞显示为静态快照，模型保持固定角度";
+        if (GregTechEffectSemantics.BLACKHOLE.equals(identity)) return "黑洞显示为稳态快照，动态视角、颜色和光效有差异";
+        return "纳米锻造显示为静态快照，持续旋转和透明光效有差异";
     }
     private static AppearanceTransforms.Result transform(PreviewPart part, PreviewPart.Key key, ContentRecord record, SpatialTransform transform) {
         Interpretation before = part.contentStates.get(key);
