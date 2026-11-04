@@ -40,7 +40,7 @@ public final class GregTechMetaState {
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
                 state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
         }
-        return GregTechMetaResources.normalize(state);
+        return GregTechMetaResources.normalize(GregTechMetaProfiles.normalize(state));
     }
 
     public static SemanticValue mask(int bits) {
@@ -55,7 +55,9 @@ public final class GregTechMetaState {
         return bits;
     }
 
-    public static SemanticValue transform(SemanticValue state, SpatialTransform transform) {
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform) { return transform(state, transform, GregTechMetaProfiles.defaults()); }
+
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         state = normalize(state);
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null) return null;
@@ -90,10 +92,12 @@ public final class GregTechMetaState {
             next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
-        return next;
+        return GregTechMetaProfiles.transform(next, transform, profiles);
     }
 
-    public static String commonProblem(SemanticValue state) {
+    public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        String profileProblem = GregTechMetaProfiles.problem(state, profiles);
+        if (!profileProblem.isEmpty()) return profileProblem;
         String resourceProblem = GregTechMetaResources.problem(state);
         if (!resourceProblem.isEmpty()) return resourceProblem;
         String gap = SemanticFields.text(state, "semantic_gap");

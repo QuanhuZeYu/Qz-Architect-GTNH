@@ -11,7 +11,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 /** 创造复原从正式目标编码 common 字段，不回填未经解释的六侧来源状态。 */
 public final class GregTechMetaCodec {
     private GregTechMetaCodec() {}
-    public static void write(SemanticValue state, NBTTagCompound tag) throws IOException {
+    public static void write(SemanticValue state, NBTTagCompound tag, ForgeGregTechMachines.Definition definition) throws IOException {
         state = GregTechMetaState.normalize(state);
         if (SemanticFields.get(state, "color") != null) tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
@@ -31,16 +31,8 @@ public final class GregTechMetaCodec {
         }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
-            tag.setTag(GregTechMetaContent.tankField(GregTechMetaContent.definition(SemanticFields.text(state, "machine")), fluid.getKey()), fluidTag(fluid.getValue()));
-        SemanticValue ghost = SemanticFields.get(state, "ghost_circuit");
-        if (ghost != null && SemanticFields.get(ghost, "item") != null) {
-            NBTTagList items = tag.getTagList("Inventory", 10);
-            NBTTagCompound item = new NBTTagCompound();
-            GregTechMetaContent.circuit(GregTechMetaContent.definition(SemanticFields.text(state, "machine")), ghost).writeToNBT(item);
-            item.setInteger("IntSlot", SemanticFields.integer(ghost, "slot", -1));
-            items.appendTag(item);
-            tag.setTag("Inventory", items);
-        }
+            tag.setTag(GregTechMetaContent.tankField(definition, fluid.getKey()), fluidTag(fluid.getValue()));
+        definition.profiles.write(definition, state, tag);
     }
 
     static NBTTagCompound fluidTag(SemanticValue fluid) throws IOException {

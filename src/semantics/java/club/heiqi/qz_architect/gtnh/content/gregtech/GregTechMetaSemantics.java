@@ -12,14 +12,40 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 无 GT/Minecraft 仍可解释、变换和列出命名原型材料。 */
 public final class GregTechMetaSemantics implements ContentSemantics.Capability {
-    private GregTechMetaSemantics() {}
+    private final club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles;
+    private static volatile GregTechMetaSemantics published;
+    private GregTechMetaSemantics(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { this.profiles = profiles.snapshot(); }
 
     /** 在既有 GtnhContentSemantics.install 之后安装；显式接管旧 basic 合同。 */
     public static void install() {
-        GregTechMetaSemantics value = new GregTechMetaSemantics();
-        ContentSemantics.register(GregTechContracts.BASIC_MACHINE, "qz:gregtech-meta", "qz:gregtech", value);
-        ContentSemantics.register(GregTechContracts.META_TILE, "qz:gregtech-meta", null, value);
-        ContentSemantics.register(GregTechContracts.META_PIPE, "qz:gregtech-meta", null, value);
+        synchronized (ContentSemantics.class) {
+            if (published == null) publish(GregTechMetaProfiles.snapshot());
+        }
+    }
+    /** 调用方持有Core类锁，三个owner预验与随后提交之间不会插入其他注册。 */
+    static void validatePublication() {
+        if (published == null) return;
+        for (String contract : Arrays.asList(GregTechContracts.BASIC_MACHINE, GregTechContracts.META_TILE, GregTechContracts.META_PIPE))
+            if (!"qz:gregtech-meta".equals(ContentSemantics.provider(contract)))
+                throw new IllegalStateException("GT配置重发布不能覆盖已接管纯语义能力：" + contract);
+    }
+
+    static void profilesChanged(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        if (published != null) publish(profiles);
+    }
+    public club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles() { return profiles.snapshot(); }
+
+    public static club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profilesSnapshot() {
+        GregTechMetaSemantics value = published;
+        return value == null ? GregTechMetaProfiles.snapshot() : value.profiles.snapshot();
+    }
+    private static void publish(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        boolean first = published == null;
+        GregTechMetaSemantics value = new GregTechMetaSemantics(profiles);
+        ContentSemantics.register(GregTechContracts.BASIC_MACHINE, "qz:gregtech-meta", first ? "qz:gregtech" : "qz:gregtech-meta", value);
+        ContentSemantics.register(GregTechContracts.META_TILE, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);
+        ContentSemantics.register(GregTechContracts.META_PIPE, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);
+        published = value;
     }
 
     public static boolean supports(String identity) {
@@ -27,28 +53,29 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) {
-        return GregTechMetaState.transform(state, transform);
+        return GregTechMetaState.transform(state, transform, profiles);
     }
 
     @Override public Interpretation interpret(ContentRecord record) {
         SemanticValue state = GregTechMetaState.normalize(record.value);
-        String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(state) : problem(state);
+        String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(state, profiles) : problem(state, profiles);
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) problem = gap;
         String machine = SemanticFields.text(state, "machine");
         return new Interpretation(record.contract, state, true,
             machine == null ? Collections.emptyList() : Collections.singletonList(new Material("gregtech:machine/" + machine, 0, 1)),
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3}, Collections.emptyList(),
-            SemanticValue.properties(), gap == null && (SemanticFields.get(state, "properties") == null || sourceProblem(state).isEmpty()));
+            SemanticValue.properties(), gap == null && GregTechMetaProfiles.problem(state, profiles).isEmpty()
+                && (SemanticFields.get(state, "properties") == null || sourceProblem(state, profiles).isEmpty()));
     }
 
-    public static String problem(SemanticValue state) {
+    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         state = GregTechMetaState.normalize(state);
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
-            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "resources", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
-        String common = GregTechMetaState.commonProblem(state);
+            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
+        String common = GregTechMetaState.commonProblem(state, profiles);
         if (!common.isEmpty()) return common;
         String family = SemanticFields.text(state, "family");
         if (!Arrays.asList("machine", "pipe", "fluid_pipe", "item_pipe", "cable", "frame").contains(family)) return "GT缺少明确MTE能力族";
@@ -74,11 +101,13 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (!fluidProblem.isEmpty()) return fluidProblem;
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers != null && (covers.type != SemanticValue.Type.LIST || !covers.list().isEmpty())) return "GT盖板配置与材料安装尚未支持";
-        return sourceProblem(state);
+        return sourceProblem(state, profiles);
     }
 
-    public static String sourceProblem(SemanticValue state) {
-        SemanticValue raw = SemanticFields.get(state, "properties");
+    public static String sourceProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        String profileProblem = GregTechMetaProfiles.problem(state, profiles);
+        if (!profileProblem.isEmpty()) return profileProblem;
+        SemanticValue raw = GregTechMetaProfiles.remainingSource(state, profiles);
         if (raw == null) return "";
         if (raw.type != SemanticValue.Type.PROPERTIES) return "GT来源属性不是compound";
         String family = SemanticFields.text(state, "family");

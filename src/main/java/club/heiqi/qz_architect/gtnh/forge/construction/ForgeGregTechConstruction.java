@@ -103,7 +103,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity oldTile = world.getTileEntity(p[0], p[1], p[2]);
         SemanticValue resourceState = oldTile == null ? null
-            : club.heiqi.qz_architect.gtnh.forge.content.GregTechMetaContent.observe(oldTile);
+            : ForgeGregTechMachines.from(content).observeBound(oldTile);
         String resourceProblem = survivalResources(action.state, resourceState, true);
         if (!resourceProblem.isEmpty()) return unchanged(resourceProblem);
         if (oldTile != null || !before.isReplaceable(world, p[0], p[1], p[2])) return unchanged("GT安装保留不可替换现场");
@@ -121,7 +121,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         try {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
-            ForgeGregTechMachines.configure(tile, action.state);
+            ForgeGregTechMachines.from(content).configureBound(tile, action.state);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])

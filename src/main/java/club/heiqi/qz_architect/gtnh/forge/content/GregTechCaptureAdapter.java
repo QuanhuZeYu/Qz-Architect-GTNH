@@ -10,10 +10,14 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 public final class GregTechCaptureAdapter {
     private GregTechCaptureAdapter() {}
     public static void register(ContentRegistry<VanillaCaptureAdapter.Capability> capture) {
+        club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent content = club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot();
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
         capture.register(ForgeGregTechMachines.HOST, "qz:gregtech", null, (cell, assembler) -> {
-            String contract = GregTechMetaContent.contract(cell.machineName);
+            String contract = machines.contractBound(cell.machineName);
             if (contract == null || cell.nbt == null) return null;
-            SemanticValue state = GregTechMetaContent.capture(cell.machineName, NbtSnapshot.decode(cell.nbt), cell.inventorySlots);
+            club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.Adapter selected = content.adapter(contract);
+            if (!(selected instanceof ForgeGregTechMachines)) return null;
+            SemanticValue state = ((ForgeGregTechMachines) selected).captureBound(cell.machineName, NbtSnapshot.decode(cell.nbt), cell.inventorySlots);
             if (state == null) return null;
             RecordRef ref = assembler.content(contract, state);
             // 完整来源独立保留；正式配置、资源与六侧状态由内容职责解释。

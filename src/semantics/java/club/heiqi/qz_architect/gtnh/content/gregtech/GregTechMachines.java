@@ -14,14 +14,16 @@ public final class GregTechMachines {
 
     private GregTechMachines() {}
 
-    public static String problem(SemanticValue state) {
+    public static String problem(SemanticValue state) { return problem(state, GregTechMetaProfiles.defaults()); }
+
+    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         state = GregTechMetaState.normalize(state);
-        String common = GregTechMetaState.commonProblem(state);
+        String common = GregTechMetaState.commonProblem(state, profiles);
         if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
             if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "resources", "properties",
                 "block_entity", "semantic_complete", "semantic_gap", "material_gap", "source", "color", "redstone_outputs",
-                "strong_redstone", "ghost_circuit").contains(field))
+                "strong_redstone", "profiles").contains(field))
                 return "GT含未声明的正式扩展配置：" + field;
         String machine = SemanticFields.text(state, "machine");
         if (machine == null || machine.isEmpty()) return "GT机器缺少命名构造身份";
@@ -33,20 +35,12 @@ public final class GregTechMachines {
             } else if (value.type != SemanticValue.Type.BOOLEAN) return "GT机器配置不是BOOLEAN：" + key;
         }
         if (SemanticFields.get(state, "facing") == null) return "GT机器缺少正式输出朝向";
-        SemanticValue ghost = SemanticFields.get(state, "ghost_circuit");
-        if (ghost != null) {
-            if (ghost.type != SemanticValue.Type.PROPERTIES) return "GT幽灵电路不是compound";
-            if (!ghost.propertyValues().isEmpty()) {
-                SemanticValue item = SemanticFields.get(ghost, "item");
-                if (ghost.propertyValues().size() != 2 || SemanticFields.integer(ghost, "slot", -1) < 0 || item == null
-                    || SemanticFields.text(item, "identity") == null || SemanticFields.integer(item, "count", -1) != 1) return "GT幽灵电路配置不完整";
-            }
-        }
+
         SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
         if (fluids == null) return "GT机器尚未声明流体状态";
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
         if (!fluidProblem.isEmpty()) return fluidProblem;
-        return sourceProblem(SemanticFields.get(state, "properties"));
+        return sourceProblem(GregTechMetaProfiles.remainingSource(state, profiles));
     }
 
     /** 来源只校验已声明的持久字段；运行量不作为可免费安装资源，未知配置不能借原生默认洗白。 */
@@ -106,8 +100,8 @@ public final class GregTechMachines {
         target = GregTechMetaState.normalize(target);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
             "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
-            "strong_redstone", "ghost_circuit"))
+            "strong_redstone"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
-        return GregTechMetaResources.observation(observed, target);
+        return GregTechMetaProfiles.observation(GregTechMetaResources.observation(observed, target), target);
     }
 }
