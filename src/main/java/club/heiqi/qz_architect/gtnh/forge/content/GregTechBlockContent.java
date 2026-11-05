@@ -30,6 +30,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     private static final String PROVIDER = "qz:gregtech-block";
     private static volatile Map<String, Table> tables = Collections.emptyMap();
     private static volatile long revision;
+    private static volatile NamedBlocks namedBlocks = new NamedBlocks(0, Collections.emptyList());
     private static boolean installed;
     private final String identity;
     private final Table table;
@@ -103,6 +104,12 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         tables = Collections.unmodifiableMap(next);
         for (String identity : GregTechBlockSemantics.identities()) register(identity, tables.get(identity), PROVIDER);
         revision++;
+        java.util.List<NamedBlock> named = new java.util.ArrayList<>();
+        for (Map.Entry<String, Table> block : tables.entrySet())
+            for (Entry entry : block.getValue().entries.values())
+                named.add(new NamedBlock(block.getKey(), SemanticFields.text(entry.state, "variant"), block.getValue().block, entry.meta));
+        namedBlocks = new NamedBlocks(revision, named);
+        GregTechMetaBindings.publishBlockTable();
     }
 
     public static boolean supportedHost() {
@@ -137,6 +144,23 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
             : identity.equals("gregtech:gt.blockcasings14") ? "gregtech.common.blocks.BlockCasings14"
             : identity.equals("gregtech:gt.blockcasingsNH") ? "gregtech.common.blocks.BlockCasingsNH"
             : identity.equals("gregtech:gt.blockfencemetal") ? "gregtech.common.blocks.BlockFenceMetal" : "";
+    }
+    /** 只发布现有表的canonical条目；读取不取锁，Catalog一次持有完整版本。 */
+    public static NamedBlocks namedBlocks() { return namedBlocks; }
+    public static final class NamedBlocks {
+        public final long revision;
+        public final java.util.List<NamedBlock> entries;
+        private NamedBlocks(long revision, java.util.List<NamedBlock> entries) {
+            this.revision = revision; this.entries = Collections.unmodifiableList(new java.util.ArrayList<>(entries));
+        }
+    }
+    public static final class NamedBlock {
+        public final String identity, variant;
+        public final Block block;
+        public final int metadata;
+        private NamedBlock(String identity, String variant, Block block, int metadata) {
+            this.identity = identity; this.variant = variant; this.block = block; this.metadata = metadata;
+        }
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {

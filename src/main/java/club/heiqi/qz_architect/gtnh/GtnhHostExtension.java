@@ -91,6 +91,8 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
     }
     @Override public void loadComplete() {
         if (Loader.isModLoaded("gregtech")) {
+            // 普通块命名表先就绪，机器Catalog在受理时固定其机壳背景映射。
+            GregTechBlockContent.publish();
             try {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers =
                     club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.publish(
@@ -121,7 +123,6 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 ForgeSourceInput.register(entry.getKey(), provider, null, entry.getValue());
                 ForgeCaptureSource.registerSnapshot(entry.getKey(), provider, null, entry.getValue());
             }
-            GregTechBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.publish();

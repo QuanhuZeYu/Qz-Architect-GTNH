@@ -76,7 +76,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
         String problem = profile.sourceProblem(ForgeSemanticNbt.project(owned));
         if (!problem.isEmpty()) throw gap(problem);
-        if (kind == Kind.APPEARANCE) return GregTechHatchProfiles.tierDefault();
+        if (kind == Kind.APPEARANCE) return definition.profiles.hatchContext().capture(source);
         if (kind == Kind.FLUID) {
             String fluid = source.hasKey("lockedFluidName") ? source.getString("lockedFluidName") : "";
             access.fluid(fluid);
@@ -91,6 +91,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (!problem.isEmpty()) throw gap(problem);
         Access access = access(definition);
         if (meta != null && meta.getClass() != access.type) throw gap("GT仓现场类与固定原型不符");
+        if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"));
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
     }
@@ -99,8 +100,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (meta == null) throw gap("GT仓配置缺少现场MTE");
         Access access = access(definition);
         if (kind == Kind.APPEARANCE) {
-            call(access.setTexture, meta, 0);
-            if (call(access.getTexture, meta) != null) throw gap("GT仓tier_default机壳上下文读回不符");
+            definition.profiles.hatchContext().apply(values, meta);
         } else if (kind == Kind.FLUID) {
             call(access.setMode, meta, nativeMode(SemanticFields.text(values, "mode")));
             // setMode会按现场流体选择默认锁；正式锁定身份在其后明确覆盖，零资源不被补充。
@@ -116,7 +116,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
         if (kind == Kind.APPEARANCE) {
-            tag.setInteger("texturePage", 0); tag.setInteger("textureIndex", 0);
+            definition.profiles.hatchContext().write(values, tag);
         } else if (kind == Kind.FLUID) {
             tag.setByte("mMode", nativeMode(SemanticFields.text(values, "mode")));
             String fluid = SemanticFields.text(values, "locked_fluid");
@@ -143,7 +143,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     private static final class Access {
         final Class<?> type;
-        final Method setTexture, getTexture, getMode, setMode, getFluid, setFluid, fluidName, getItem, setItem;
+        final Method getMode, setMode, getFluid, setFluid, fluidName, getItem, setItem;
         final Map<String, Object> fluids;
         final Map<String, Item> items;
         final Map<Item, Integer> itemIds;
@@ -162,9 +162,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             Class<?> hatch = Class.forName(HATCH, false, type.getClassLoader());
             requireOwner(hatch.getMethod("saveNBTData", NBTTagCompound.class), HATCH);
             requireOwner(hatch.getMethod("loadNBTData", NBTTagCompound.class), HATCH);
-            setTexture = owned(type, "updateTexture", HATCH, void.class, int.class);
-            getTexture = type.getMethod("getCasingTexture"); requireOwner(getTexture, HATCH);
-            if (!getTexture.getReturnType().getName().equals("gregtech.api.interfaces.ITexture")) throw gap("GT仓机壳读取ABI已变化");
             if (kind == Kind.FLUID) {
                 Class<?> fluidType = Class.forName("net.minecraftforge.fluids.Fluid", false, type.getClassLoader());
                 getMode = owned(type, "getMode", OUTPUT, byte.class); setMode = owned(type, "setMode", OUTPUT, void.class, byte.class);

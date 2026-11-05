@@ -1,5 +1,6 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
+import java.io.IOException;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -23,6 +24,8 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
@@ -33,9 +36,9 @@ final class GregTechHatchTextures {
         INPUT = HATCH + "InputBus", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2;
-    private static final Map<Integer, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
+    private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE;
+    private static long resourceRevision = Long.MIN_VALUE, blockResourceRevision = Long.MIN_VALUE, blockTableRevision = Long.MIN_VALUE;
 
     private GregTechHatchTextures() {}
 
@@ -44,13 +47,14 @@ final class GregTechHatchTextures {
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
         final int kind;
+        final SemanticValue appearance;
         if (INPUT.equals(type.getName())) {
             kind = INPUT_KIND;
-            // 已实测的InputBus沿原五字段profile，不迁移其机壳或typed库存资格。
+            // InputBus保持原五字段与typed库存资格，只共享背景值的解释。
             SemanticValue profile = GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS);
-            if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS)
-                || !GregTechHatchProfiles.TIER_DEFAULT.equals(SemanticFields.text(profile, "hatch_appearance")))
-                throw gap("输入总线缺少正式tier_default机壳配置");
+            appearance = GregTechHatchAppearance.normalize(SemanticFields.get(profile, "hatch_appearance"));
+            if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || !GregTechHatchAppearance.validate(appearance).isEmpty())
+                throw gap("输入总线缺少正式机壳背景配置");
         } else if (OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
             kind = OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
             String specific = kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
@@ -58,7 +62,8 @@ final class GregTechHatchTextures {
             if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !definition.profiles.has(specific)
                 || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty()
                 || GregTechMetaProfiles.values(state, specific) == null)
-                throw gap("标准输出仓缺少固定配置与tier_default机壳上下文");
+                throw gap("标准输出仓缺少固定配置与机壳背景");
+            appearance = GregTechHatchAppearance.normalize(profile);
         } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
         int tier;
@@ -70,27 +75,28 @@ final class GregTechHatchTextures {
             throw gap("265标准Hatch材质ABI不可用：" + error.getClass().getSimpleName());
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
-        long revision = GregTechMachineResources.revision();
-        if (revision != resourceRevision) {
-            LAYERS.clear();
-            resourceRevision = revision;
+        GregTechHatchContext contexts = definition.profiles.hatchContext();
+        final int textureId;
+        try { textureId = contexts.textureId(appearance); }
+        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        long revision = GregTechMachineResources.revision(), blocks = GregTechBlockResources.revision();
+        if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
+            LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
         }
         boolean indicators = GregTechMachineResources.hatchIndicators();
-        return side -> layers(kind, tier, color, facing == side, side, indicators, revision);
+        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId);
     }
 
     private static synchronized List<GregTechMachineTextures.Layer> layers(int kind, int tier, int color, boolean front, int side,
-        boolean indicators, long revision) {
+        boolean indicators, long revision, long blocks, GregTechHatchContext contexts, SemanticValue appearance, int textureId) {
         if (side < 0 || side > 5) throw new IllegalArgumentException("Hatch材质面超出六侧");
-        if (revision != GregTechMachineResources.revision()) throw gap("资源代次已变化，等待重编译");
-        // 三个精确族、等级、染色、六侧、前面及指示开关均进入有限键，避免不同口型或开关串层。
-        int key = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
+        if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
+            throw gap("资源代次已变化，等待重编译");
+        int style = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
+        LayerKey key = new LayerKey(appearance, contexts.revision, style);
+        Object background = background(contexts, appearance, textureId, tier, color);
         List<GregTechMachineTextures.Layer> result = LAYERS.get(key);
         if (result != null) return result;
-        Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS;
-        if (casings == null || tier >= casings.length || casings[tier] == null || casings[tier].length != 17
-            || casings[tier][color + 1] == null) throw gap("原生等级/染色机壳底纹缺失");
-        Object background = casings[tier][color + 1];
         Object[] textures;
         if (!front) textures = new Object[] { background };
         else if (kind == INPUT_KIND) {
@@ -113,9 +119,38 @@ final class GregTechHatchTextures {
                 : new Object[] { background, outlet };
         }
         result = GregTechMachineTextures.layers(textures, side);
-        if (revision != GregTechMachineResources.revision()) throw gap("材质准备期间资源代次已变化");
+        if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
+            throw gap("材质准备期间资源代次已变化");
         LAYERS.put(key, result);
         return result;
+    }
+
+    private static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color) {
+        if (textureId != 0) {
+            Object texture = Textures.BlockIcons.getCasingTextureForId(textureId);
+            try { contexts.verifyTexture(appearance, texture); }
+            catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+            return texture;
+        }
+        Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS;
+        if (casings == null || tier >= casings.length || casings[tier] == null || casings[tier].length != 17
+            || casings[tier][color + 1] == null) throw gap("原生等级/染色机壳底纹缺失");
+        return casings[tier][color + 1];
+    }
+    /** 命名背景和所属块表版本参与缓存，口型/等级/染色/面/指示保持原有限编码。 */
+    private static final class LayerKey {
+        final SemanticValue appearance;
+        final long blockRevision;
+        final int style;
+        LayerKey(SemanticValue appearance, long blockRevision, int style) {
+            this.appearance = appearance; this.blockRevision = blockRevision; this.style = style;
+        }
+        @Override public int hashCode() { return 31 * (31 * appearance.hashCode() + Long.hashCode(blockRevision)) + style; }
+        @Override public boolean equals(Object other) {
+            if (!(other instanceof LayerKey)) return false;
+            LayerKey key = (LayerKey) other;
+            return style == key.style && blockRevision == key.blockRevision && appearance.equals(key.appearance);
+        }
     }
 
     /** 只缓存声明和final byte等级字段；不调用材质/绘制回调，也不创建或修改原生TE。 */

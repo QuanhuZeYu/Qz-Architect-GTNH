@@ -13,7 +13,7 @@ public final class GregTechHatchProfiles {
     public static final String APPEARANCE_ID = "gregtech:hatch_appearance";
     public static final String FLUID_OUTPUT_ID = "gregtech:fluid_output_hatch";
     public static final String ITEM_OUTPUT_ID = "gregtech:item_output_bus";
-    public static final String TIER_DEFAULT = "tier_default";
+    public static final String TIER_DEFAULT = GregTechHatchAppearance.TIER_DEFAULT;
     public static final String ITEMS_STEAM_FLUIDS = "items_steam_fluids", ITEMS_STEAM = "items_steam";
     public static final String STEAM_FLUIDS = "steam_fluids", STEAM = "steam", ITEMS_FLUIDS = "items_fluids";
     public static final String ITEMS = "items", FLUIDS = "fluids", DISABLED = "disabled";
@@ -26,7 +26,7 @@ public final class GregTechHatchProfiles {
     private GregTechHatchProfiles() {}
 
     public static SemanticValue tierDefault() {
-        return SemanticValue.properties(SemanticValue.property("context", SemanticValue.text(TIER_DEFAULT)));
+        return GregTechHatchAppearance.tierDefault();
     }
     public static SemanticValue fluidOutput(String mode, String lockedFluid) {
         return SemanticValue.properties(SemanticValue.property("mode", SemanticValue.text(mode)),
@@ -62,21 +62,13 @@ public final class GregTechHatchProfiles {
         }
     }
     private static final class Appearance extends Fixed {
-        Appearance() { super("texturePage", "textureIndex"); }
+        Appearance() { super(GregTechHatchAppearance.SOURCE_FIELDS.toArray(new String[0])); }
         @Override public String validate(SemanticValue values) {
-            return only(values, 1, "context") && TIER_DEFAULT.equals(SemanticFields.text(values, "context"))
-                ? "" : "GT仓机壳上下文仅支持明确tier_default";
+            // 默认形状参与完整状态比较，必须与该profile的捕获compound保持一致。
+            if (values == null || values.type != SemanticValue.Type.PROPERTIES) return "独立仓室背景配置必须为compound";
+            return GregTechHatchAppearance.validate(values);
         }
-        @Override public String sourceProblem(SemanticValue source) {
-            String problem = compound(source);
-            if (!problem.isEmpty() || source == null) return problem;
-            for (String name : sourceFields()) {
-                SemanticValue value = SemanticFields.get(source, name);
-                if (value == null || value.type != SemanticValue.Type.INT) return "GT仓机壳来源缺少INT字段：" + name;
-                if (value.bits() != 0) return "GT仓非零结构机壳上下文尚未声明：" + name;
-            }
-            return "";
-        }
+        @Override public String sourceProblem(SemanticValue source) { return GregTechHatchAppearance.sourceProblem(source); }
     }
     private static final class FluidOutput extends Fixed {
         FluidOutput() { super("mMode", "lockedFluidName", "mFluid"); }

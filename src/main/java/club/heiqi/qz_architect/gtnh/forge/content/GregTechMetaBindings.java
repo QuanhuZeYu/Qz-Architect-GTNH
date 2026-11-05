@@ -50,15 +50,26 @@ public final class GregTechMetaBindings {
         }
     }
     static Catalog catalog(ContentRegistry<GregTechMetaProfiles.Profile> semantics) { return new Catalog(REGISTRY.snapshot(), IDS, semantics); }
+    /** 普通块表重发进入原机器发布链；旧Catalog和Definition持有的背景表保持不变。 */
+    static void publishBlockTable() {
+        synchronized (ForgeBlockContent.class) {
+            ForgeGregTechMachines.publishReplacement(ForgeGregTechMachines.recompose(
+                catalog(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.profilesSnapshot())));
+        }
+    }
     static final class Catalog {
         final ContentRegistry<Binding> host;
         final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
         final Set<String> names;
+        final GregTechHatchContext hatchContext;
         Catalog(ContentRegistry<Binding> host, Set<String> names, ContentRegistry<GregTechMetaProfiles.Profile> semantics) {
-            this.host = host.snapshot(); this.semantics = semantics.snapshot();
+            this(host, names, semantics, new GregTechHatchContext(GregTechBlockContent.namedBlocks()));
+        }
+        private Catalog(ContentRegistry<Binding> host, Set<String> names, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext) {
+            this.host = host.snapshot(); this.semantics = semantics.snapshot(); this.hatchContext = hatchContext;
             this.names = Collections.unmodifiableSet(new LinkedHashSet<>(names));
         }
-        Catalog withProfiles(ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return new Catalog(host, names, profiles); }
+        Catalog withProfiles(ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return new Catalog(host, names, profiles, hatchContext); }
         Snapshot compose(Object prototype) {
             List<Entry> values = new ArrayList<>(); Set<String> fields = new LinkedHashSet<>();
             for (String id : names) {
@@ -69,7 +80,7 @@ public final class GregTechMetaBindings {
                 for (String field : profile.sourceFields()) if (!fields.add(field)) throw new IllegalStateException("GT配置来源字段重复认领：" + field);
                 values.add(new Entry(id, binding, profile));
             }
-            return new Snapshot(values, host.revision(), semantics);
+            return new Snapshot(values, host.revision(), semantics, hatchContext);
         }
     }
     private static final class Entry {
@@ -87,11 +98,14 @@ public final class GregTechMetaBindings {
         public final long hostRevision, semanticRevision;
         private final List<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
-        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics) {
+        private final GregTechHatchContext hatchContext;
+        public GregTechHatchContext hatchContext() { return hatchContext; }
+        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext) {
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
             this.hostRevision = hostRevision;
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
+            this.hatchContext = hatchContext;
         }
         String problem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return SemanticFields.get(state, "family") == null
             ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics, covers)

@@ -145,7 +145,7 @@ public final class GregTechMetaProfiles {
     }
     private static final class InputBus implements Profile {
         @Override public long maximumInterpretationBytes() { return 0; }
-        private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot", "texturePage", "textureIndex")));
+        private static final Set<String> SOURCE = GregTechHatchAppearance.withSourceFields("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot");
         public String validate(SemanticValue value) {
             if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 5) return "输入总线配置必须完整声明三个开关、配方表和机壳上下文";
             for (String key : Arrays.asList("sorting_enabled", "filter_enabled", "stack_limit_enabled")) {
@@ -153,7 +153,12 @@ public final class GregTechMetaProfiles {
                 if (flag == null || flag.type != SemanticValue.Type.BOOLEAN) return "输入总线开关不是BOOLEAN：" + key;
             }
             if (SemanticFields.text(value, "recipe_map") == null) return "输入总线缺少命名配方表，空文本表示未绑定";
-            return "tier_default".equals(SemanticFields.text(value, "hatch_appearance")) ? "" : "输入总线结构机壳上下文尚未支持";
+            SemanticValue appearance = SemanticFields.get(value, "hatch_appearance");
+            // InputBus默认捕获仍为旧TEXT，compound仅准入共同命名casing。
+            if (appearance != null && appearance.type == SemanticValue.Type.PROPERTIES
+                && !GregTechHatchAppearance.CASING.equals(SemanticFields.text(appearance, "context")))
+                return "输入总线默认机壳背景必须为TEXT tier_default";
+            return GregTechHatchAppearance.validate(appearance);
         }
         public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return SOURCE; }
@@ -165,10 +170,8 @@ public final class GregTechMetaProfiles {
             }
             SemanticValue migration = SemanticFields.get(source, "migrationCircuitSlot");
             if (migration == null || migration.type != SemanticValue.Type.BYTE || migration.bits() != 1) return "输入总线旧电路槽编码尚未迁移";
-            for (String key : Arrays.asList("texturePage", "textureIndex")) {
-                SemanticValue texture = SemanticFields.get(source, key);
-                if (texture == null || texture.type != SemanticValue.Type.INT || texture.bits() != 0) return "输入总线结构机壳上下文尚未支持：" + key;
-            }
+            String appearance = GregTechHatchAppearance.sourceProblem(source);
+            if (!appearance.isEmpty()) return appearance;
             SemanticValue recipe = SemanticFields.get(source, "recipeMap");
             return recipe == null || recipe.type == SemanticValue.Type.TEXT ? "" : "输入总线来源配方表不是TEXT";
         }

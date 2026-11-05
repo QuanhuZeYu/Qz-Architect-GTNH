@@ -7,6 +7,7 @@ import java.util.Map;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 265输入总线的三个模式、命名配方上下文和当前电路槽编码。 */
@@ -39,10 +40,11 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
             SemanticValue.property("filter_enabled", SemanticValue.bool(!source.getBoolean("disableFilter"))),
             SemanticValue.property("stack_limit_enabled", SemanticValue.bool(!source.getBoolean("disableLimited"))),
             SemanticValue.property("recipe_map", SemanticValue.text(recipe)),
-            SemanticValue.property("hatch_appearance", SemanticValue.text("tier_default")));
+            SemanticValue.property("hatch_appearance", GregTechHatchAppearance.inputBusValue(definition.profiles.hatchContext().capture(source))));
     }
     public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         if (meta != null && !probe(meta)) throw new ForgeBlockContent.HostEncodingGap("GT现场没有输入总线能力");
+        definition.profiles.hatchContext().preflight(SemanticFields.get(values, "hatch_appearance"), meta);
         String recipe = SemanticFields.text(values, "recipe_map");
         if (!recipe.isEmpty() && !recipes.containsKey(recipe)) throw new ForgeBlockContent.HostEncodingGap("GT输入总线配方上下文未注册：" + recipe);
     }
@@ -52,7 +54,7 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
             for (String[] field : new String[][] {{"sorting_enabled", "disableSort"}, {"filter_enabled", "disableFilter"}, {"stack_limit_enabled", "disableLimited"}})
                 meta.getClass().getField(field[1]).setBoolean(meta, !SemanticFields.flag(values, field[0]));
             meta.getClass().getField("mRecipeMap").set(meta, recipes.get(SemanticFields.text(values, "recipe_map")));
-            meta.getClass().getMethod("updateTexture", int.class).invoke(meta, 0);
+            definition.profiles.hatchContext().apply(SemanticFields.get(values, "hatch_appearance"), meta);
         } catch (ReflectiveOperationException error) { throw new IOException("GT输入总线配置失败", ForgeGregTechMachines.cause(error)); }
     }
     public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
@@ -63,6 +65,6 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
         String recipe = SemanticFields.text(values, "recipe_map");
         if (!recipe.isEmpty()) tag.setString("recipeMap", recipe);
         tag.setBoolean("migrationCircuitSlot", true);
-        tag.setInteger("texturePage", 0); tag.setInteger("textureIndex", 0);
+        definition.profiles.hatchContext().write(SemanticFields.get(values, "hatch_appearance"), tag);
     }
 }
