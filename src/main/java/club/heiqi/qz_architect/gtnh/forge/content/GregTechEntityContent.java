@@ -55,6 +55,8 @@ public final class GregTechEntityContent {
     public static synchronized void install() {
         // 运行字段来自265精确ABI；同名class不能代替版本准入。
         if (!targetVersion() || hostsInstalled) return;
+        // 先发布默认附加行为，再注册读取normalBehavior的运行快照。
+        ForgeVehicleHosts.behavior(new GregTechDroneSource());
         register(null, GregTechEntityRuntime.POWDER_CLASS, GregTechEntitySemantics.POWDER, true);
         register(null, GregTechEntityRuntime.DRONE_CLASS, GregTechEntitySemantics.DRONE, true);
         ForgeEntityHosts.register(GregTechEntitySemantics.POWDER, PROVIDER, null, new Powder());
@@ -90,9 +92,11 @@ public final class GregTechEntityContent {
             state = SemanticFields.with(state, "lifecycle", SemanticValue.text("primed_explosive"));
             state = SemanticFields.with(state, "physics", physics(nbt));
         }
+        boolean drone = GregTechEntitySemantics.DRONE.equals(identity);
         for (Object raw : nbt.func_150296_c()) {
             String key = (String) raw;
-            if (!NATIVE.contains(key) && !(GregTechEntitySemantics.POWDER.equals(identity) && key.equals("Fuse")))
+            if (!NATIVE.contains(key) && !(GregTechEntitySemantics.POWDER.equals(identity) && key.equals("Fuse"))
+                && !(drone && GregTechDroneSource.isDefaultField(key, nbt.getTag(key))))
                 state = gap(state, "GT实体来源包含未声明行为字段：" + key);
         }
         state = SemanticFields.with(state, "pose", EntityPose.from(entity.x, entity.y, entity.z, entity.yaw, entity.pitch));
