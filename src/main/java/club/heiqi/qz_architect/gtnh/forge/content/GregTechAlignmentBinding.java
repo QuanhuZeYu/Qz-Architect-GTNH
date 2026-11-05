@@ -17,10 +17,11 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     public static final String VACUUM = "gregtech.common.tileentities.machines.multi.MTEVacuumFreezer";
     private static final String ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase";
     private static final GregTechAlignmentProfile PROFILE = new GregTechAlignmentProfile();
-    private volatile Access access;
+    private volatile Map<Class<?>, Access> accesses = Collections.emptyMap();
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
+    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta); }
     @Override public boolean probe(Object prototype) {
-        if (!isVacuum(prototype)) return false;
+        if (!supported(prototype)) return false;
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
@@ -65,16 +66,16 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         preflight(definition, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID), meta);
     }
     private Access access(Object prototype) throws IOException {
-        if (!isVacuum(prototype)) throw gap("首GT姿态只准入已核真空冷冻机控制器");
-        Access current = access;
-        if (current != null && current.type == prototype.getClass()) return current;
+        if (!supported(prototype)) throw gap("GT姿态只准入已核控制器");
+        Access current = accesses.get(prototype.getClass());
+        if (current != null) return current;
         synchronized (this) {
-            current = access;
+            current = accesses.get(prototype.getClass());
             if (current == null) {
-                try { access = current = new Access(prototype); }
-                catch (ReflectiveOperationException | LinkageError unavailable) { throw new ForgeBlockContent.HostEncodingGap("GT/StructureLib姿态ABI不在精确准入域：" + unavailable.getClass().getSimpleName()); }
+                try { current = new Access(prototype); }
+                catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT/StructureLib姿态ABI不在精确准入域：" + unavailable.getClass().getSimpleName()); }
+                Map<Class<?>, Access> next = new HashMap<>(accesses); next.put(prototype.getClass(), current); accesses = Collections.unmodifiableMap(next);
             }
-            if (current.type != prototype.getClass()) throw gap("GT姿态ClassLoader已变化，需新binding快照");
             return current;
         }
     }
@@ -111,7 +112,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             requireOwner(type.getMethod("getAlignment"), alignment.getName()); requireOwner(type.getMethod("checkedSetExtendedFacing", extended), alignment.getName());
             Class<?> initial = type;
             while (initial != null) {
-                try { requireOwner(initial.getDeclaredMethod("getInitialAlignmentLimits"), ENHANCED); break; }
+                try { requireOwner(initial.getDeclaredMethod("getInitialAlignmentLimits"), GregTechDroneBinding.isCentre(prototype) ? GregTechDroneBinding.CENTRE : ENHANCED); break; }
                 catch (NoSuchMethodException absent) { initial = initial.getSuperclass(); }
             }
             if (initial == null || call(getAlignment, prototype) != prototype) throw gap("GT姿态初始limits或provider不是已核默认");
@@ -123,14 +124,16 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             for (Object value : enums) {
                 int ri = ((Number) call(rotationIndex, call(rotation, value))).intValue(), fi = ((Number) call(flipIndex, call(flip, value))).intValue();
                 boolean supported = Boolean.TRUE.equals(call(allowed, prototype, value));
-                if (supported != (fi == 0 || fi == 1)) throw gap("GT真空冷冻机默认limits已变化");
+                ForgeDirection forward = (ForgeDirection) call(relativeForward, value);
+                boolean expected = (fi == 0 || fi == 1) && (!GregTechDroneBinding.isCentre(prototype) || forward.ordinal() >= 2 && ri == 0);
+                if (supported != expected) throw gap("GT控制器默认limits已变化");
                 if (!supported) continue;
                 if (ri < 0 || ri > 3) throw gap("StructureLib旋转编码超出四向范围");
                 SemanticValue pose = pose(value);
                 Native previous = entries.put(pose, new Native(value, pose, (ForgeDirection) call(relativeForward, value), ri, fi));
                 if (previous != null) throw gap("GT默认limits中出现重复物理姿态");
             }
-            if (entries.size() != 48) throw gap("GT固定姿态域未完整覆盖物理基底");
+            if (entries.size() != (GregTechDroneBinding.isCentre(prototype) ? 8 : 48)) throw gap("GT固定姿态域未完整覆盖物理基底");
             poses = Collections.unmodifiableMap(entries);
         }
         SemanticValue pose(Object value) throws IOException {

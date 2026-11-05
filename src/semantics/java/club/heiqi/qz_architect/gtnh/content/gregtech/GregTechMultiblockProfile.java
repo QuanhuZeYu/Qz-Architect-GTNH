@@ -36,6 +36,42 @@ public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Pro
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     @Override public Set<String> sourceFields() { return SOURCE; }
+    /** 中心循环和免维护位是精确原型的派生事实，复用共有字段检查但不复制生产维修规则。 */
+    public String centreSourceProblem(SemanticValue source) {
+        if (source == null) return "";
+        if (source.type != SemanticValue.Type.PROPERTIES) return "GT中心来源不是compound";
+        SemanticValue checked = source;
+        int grade = SemanticFields.integer(source, "drone", -1);
+        if (grade < 0 || grade > 4) return "GT中心Drone来源等级超出固定物品域";
+        int maximum = SemanticFields.integer(source, "mMaxProgresstime", 0), progress = SemanticFields.integer(source, "mProgresstime", 0);
+        if (maximum != 0 && maximum != 200 * grade || progress < 0 || progress > maximum) return "GT中心派生周期与等级不符";
+        for (String key : Arrays.asList("mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mRuntime")) {
+            SemanticValue value = SemanticFields.get(source, key);
+            if (value != null && (value.type != SemanticValue.Type.INT || value.bits() < 0
+                || ((key.equals("mEfficiency") || key.equals("mEfficiencyIncrease")) && value.bits() > 10000))) return "GT中心派生运行量无效：" + key;
+            if (value != null) checked = SemanticFields.with(checked, key, SemanticValue.intValue(0));
+        }
+        for (String key : MAINTENANCE) {
+            SemanticValue value = SemanticFields.get(source, key);
+            if (value != null && (value.type != SemanticValue.Type.BYTE || value.bits() != 1)) return "GT中心免维护派生位不符：" + key;
+            if (value != null) checked = SemanticFields.with(checked, key, SemanticValue.byteValue((byte) 0));
+        }
+        SemanticValue recipes = SemanticFields.get(source, "recipesDone");
+        if (recipes != null && (recipes.type != SemanticValue.Type.LONG || recipes.bits() < 0)) return "GT中心周期计数无效";
+        if (recipes != null) checked = SemanticFields.with(checked, "recipesDone", SemanticValue.longValue(0));
+        SemanticValue result = SemanticFields.get(source, "checkRecipeResult");
+        String key = SemanticFields.text(result, "key");
+        if ("drone_operating".equals(key) || "drone_noDrone".equals(key)) {
+            SemanticValue success = SemanticFields.get(result, "success"), persists = SemanticFields.get(result, "persistsOnShutdown");
+            if (result.propertyValues().size() != 3 || success == null || success.type != SemanticValue.Type.BYTE
+                || success.bits() != (key.equals("drone_operating") ? 1 : 0) || persists == null || persists.type != SemanticValue.Type.BYTE || persists.bits() != 0)
+                return "GT中心原生周期诊断格式无效";
+            checked = SemanticFields.with(checked, "checkRecipeResult", SemanticValue.properties(
+                SemanticValue.property("key", SemanticValue.text("none")), SemanticValue.property("success", SemanticValue.byteValue((byte) 0)),
+                SemanticValue.property("persistsOnShutdown", SemanticValue.byteValue((byte) 0))));
+        }
+        return sourceProblem(checked);
+    }
     @Override public String sourceProblem(SemanticValue source) {
         if (source == null) return "";
         if (source.type != SemanticValue.Type.PROPERTIES) return "GT多方块来源不是compound";

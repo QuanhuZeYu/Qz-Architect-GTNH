@@ -55,7 +55,7 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
             if (!GregTechMetaState.SIDES.contains(forward) || rotation == null || rotation.type != SemanticValue.Type.BYTE || rotation.bits() < 0 || rotation.bits() > 3
                 || flip == null || flip.type != SemanticValue.Type.BYTE || flip.bits() < 0 || flip.bits() > 1)
                 return SemanticFields.with(state, "semantic_gap", SemanticValue.text("旧GT控制器缺少可唯一解释的完整姿态"));
-            value = legacyPose(forward, (int) rotation.bits(), (int) flip.bits());
+            value = rotationPose(forward, (int) rotation.bits(), (int) flip.bits());
             state = SemanticFields.with(state, "profiles", SemanticFields.with(SemanticFields.get(state, "profiles"), ID, value));
         }
         if (legacy == null) return state;
@@ -65,7 +65,7 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
         return SemanticFields.without(state, "facing");
     }
     /** 精确265/StructureLib默认NONE或HORIZONTAL的旧输入映射，数字只留输入边界。 */
-    private static SemanticValue legacyPose(String forward, int rotation, int flip) {
+    public static SemanticValue rotationPose(String forward, int rotation, int flip) {
         int side = GregTechMetaState.SIDES.indexOf(forward);
         String left = new String[] {"west", "east", "west", "east", "south", "north"}[side];
         String down = side < 2 ? "south" : "down";

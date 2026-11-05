@@ -19,16 +19,19 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static final String POWER = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
     private static final GregTechMultiblockProfile PROFILE = new GregTechMultiblockProfile();
     private volatile Access access;
+    private final boolean centre;
+    public GregTechMultiblockBinding() { this(false); }
+    GregTechMultiblockBinding(boolean centre) { this.centre = centre; }
     @Override public boolean probe(Object prototype) {
-        if (!GregTechAlignmentBinding.isVacuum(prototype)) return false;
+        if (!(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) return false;
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition.prototype());
         if (slots != 2 || !source.hasKey("mEUt", 4)) throw gap("GT首控制器需要两个实物槽及LONG配方EU/t");
-        String problem = PROFILE.sourceProblem(ForgeSemanticNbt.project(source));
+        String problem = centre ? PROFILE.centreSourceProblem(ForgeSemanticNbt.project(source)) : PROFILE.sourceProblem(ForgeSemanticNbt.project(source));
         if (!problem.isEmpty()) throw gap(problem);
-        for (String key : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"})
+        for (String key : centre ? new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"} : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);
         if (!source.hasKey("powerPanelMaxParallel", 3)) throw gap("GT标准来源缺少明确并行上限");
         String voiding = source.hasKey("voidingMode", 8) ? source.getString("voidingMode")
@@ -43,7 +46,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         String problem = PROFILE.validate(value);
         if (!problem.isEmpty()) throw gap(problem);
         Access abi = access(definition.prototype());
-        if (SemanticFields.flag(value, "input_separation")) throw gap("首真空冷冻机未开放输入分离能力");
+        if (SemanticFields.flag(value, "input_separation")) throw gap("已核控制器未开放输入分离能力");
+        if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
+            || !"none".equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心原公开能力不支持配方锁、批量或voiding");
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
         if (limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
         if (!abi.voiding.containsKey(SemanticFields.text(value, "voiding"))) throw gap("目标voiding模式未准入");
@@ -53,7 +58,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             if (call(abi.methods.get("getSingleRecipeCheck"), meta) != null) throw gap("GT现场已有配方记忆，保留独立配置缺口");
             NBTTagCompound source = new NBTTagCompound();
             call(abi.methods.get("saveNBTData"), meta, source);
-            problem = PROFILE.sourceProblem(ForgeSemanticNbt.project(source));
+            problem = centre ? PROFILE.centreSourceProblem(ForgeSemanticNbt.project(source)) : PROFILE.sourceProblem(ForgeSemanticNbt.project(source));
             if (!problem.isEmpty()) throw gap(problem);
         }
     }
@@ -79,6 +84,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         SemanticValue parallel = SemanticFields.get(value, "parallel");
         tag.setBoolean("alwaysMaxParallel", SemanticFields.flag(parallel, "use_maximum")); tag.setInteger("powerPanelMaxParallel", SemanticFields.integer(parallel, "limit", -1));
         tag.setBoolean("makePowerfailEvents", SemanticFields.flag(value, "powerfail_events"));
+        if (centre) return; // 中心运行周期与免维护位由其精确owner保留或在新机初始化。
         // 本profile的来源准入只支持空闲默认运行态，写出明确的同一默认状态。
         tag.setLong("mEUt", 0L);
         for (String key : new String[] {"mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mPollution", "mRuntime", "lastParallel", "mOutputItemsLength", "mOutputFluidsLength"}) tag.setInteger(key, 0);
@@ -105,12 +111,12 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             SemanticValue.property("powerfail_events", SemanticValue.bool(events)));
     }
     private Access access(Object prototype) throws IOException {
-        if (!GregTechAlignmentBinding.isVacuum(prototype)) throw gap("标准多方块首批只准入真空冷冻机");
+        if (!(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) throw gap("标准多方块未准入该精确原型");
         Access current = access;
         if (current != null && current.type == prototype.getClass()) return current;
         synchronized (this) {
             if (access == null) {
-                try { access = new Access(prototype); }
+                try { access = new Access(prototype, centre); }
                 catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT标准多方块公开ABI未准入：" + unavailable.getClass().getSimpleName()); }
             }
             if (access.type != prototype.getClass()) throw gap("GT控制器ClassLoader已变化，需要新binding快照");
@@ -122,8 +128,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final Map<String, Method> methods;
         final Map<String, Object> voiding;
         final int maxParallel;
-        Access(Object prototype) throws ReflectiveOperationException, IOException {
-            type = prototype.getClass();
+        final boolean centre;
+        Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
+            type = prototype.getClass(); this.centre = centre;
             Map<String, Method> entries = new HashMap<>();
             for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getSingleRecipeCheck", "getMaxParallelRecipes", "shouldCheckMaintenance", "usesTurbines", "canBeMuffled", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
             for (String name : new String[] {"setInputSeparation", "setBatchMode", "setRecipeLocking", "setAlwaysMaxParallel", "setPowerfailEventCreationStatus"}) entries.put(name, type.getMethod(name, boolean.class));
@@ -132,8 +139,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             entries.put("setVoidingMode", type.getMethod("setVoidingMode", mode));
             entries.put("saveNBTData", type.getMethod("saveNBTData", NBTTagCompound.class)); entries.put("loadNBTData", type.getMethod("loadNBTData", NBTTagCompound.class));
             for (Map.Entry<String, Method> entry : entries.entrySet()) {
-                String expected = entry.getKey().equals("saveNBTData") || entry.getKey().equals("loadNBTData") ? POWER
-                    : entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection") ? GregTechAlignmentBinding.VACUUM : MULTI;
+                String expected = entry.getKey().equals("saveNBTData") || entry.getKey().equals("loadNBTData") ? centre ? GregTechDroneBinding.CENTRE : POWER
+                    : centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
+                    : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection")) ? GregTechAlignmentBinding.VACUUM : MULTI;
                 if (!entry.getValue().getDeclaringClass().getName().equals(expected)) throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
             }
             methods = Collections.unmodifiableMap(entries);
@@ -147,6 +155,13 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         }
     }
     private static void requireFeatures(Access abi, Object meta) throws IOException {
+        if (abi.centre) {
+            for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsInputSeparation", "supportsMachineModeSwitch", "usesTurbines", "shouldCheckMaintenance"})
+                if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
+            for (String name : new String[] {"supportsPowerPanel", "canBeMuffled"})
+                if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
+            return;
+        }
         for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel", "shouldCheckMaintenance", "canBeMuffled"})
             if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器缺少固定能力：" + name);
         for (String name : new String[] {"supportsInputSeparation", "supportsMachineModeSwitch", "usesTurbines"})

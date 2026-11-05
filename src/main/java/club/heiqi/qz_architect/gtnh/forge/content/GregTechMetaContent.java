@@ -88,6 +88,12 @@ public final class GregTechMetaContent {
         NBTTagCompound inventoryData = (NBTTagCompound) data.copy();
         GregTechMetaBindings.Captured captured = definition.profiles.capture(definition, data, inventoryData, slots);
         if (!captured.profiles.propertyValues().isEmpty()) state = SemanticFields.with(state, "profiles", captured.profiles);
+        if (!captured.resources.propertyValues().isEmpty()) {
+            SemanticValue resources = captured.resources;
+            for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}})
+                if (data.hasKey(field[1])) resources = SemanticFields.with(resources, field[0], ForgeSemanticNbt.project(data.getTag(field[1])));
+            state = SemanticFields.with(state, "resources", resources);
+        }
         if (!captured.problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(captured.problem));
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
@@ -168,6 +174,8 @@ public final class GregTechMetaContent {
 
     /** 宿主资源映射核当前持久槽、命名流体和原型容量，不承担生存供给。 */
     static void resources(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
+        String owned = definition.profiles.resourceProblem(state);
+        if (!owned.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(owned);
         for (String key : new String[] {"stored_energy", "stored_steam"}) {
             SemanticValue amount = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
             if (amount != null && amount.bits() > 0 && amount.bits() > definition.resourceCapacity(key))

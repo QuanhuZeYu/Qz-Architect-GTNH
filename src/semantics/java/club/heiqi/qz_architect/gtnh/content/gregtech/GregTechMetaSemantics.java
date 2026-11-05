@@ -106,6 +106,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         try {
             materials.addAll(GregTechFluidMaterials.materials(state));
             materials.addAll(GregTechEnergyMaterials.materials(state));
+            materials.addAll(GregTechMetaResources.materials(state, profiles));
         }
         catch (java.io.IOException invalid) { if (problem.isEmpty()) problem = invalid.getMessage(); }
         return new Interpretation(record.contract, state, true,

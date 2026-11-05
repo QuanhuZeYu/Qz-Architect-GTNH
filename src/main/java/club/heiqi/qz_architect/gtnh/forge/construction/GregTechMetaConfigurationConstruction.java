@@ -24,6 +24,8 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchBindings;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechDroneBinding;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechAlignmentBinding;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
@@ -32,7 +34,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.FLUID_INPUT_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID};
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -66,6 +68,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(intent.state);
             String supported = supported(definition, intent.state);
             if (!supported.isEmpty()) return unsupported(supported);
+            if (mode == Mode.CREATIVE && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
+                return unsupported("GT Drone创造原位配置尚缺保留原MTE生命周期的宿主入口；生存同资源配置可用");
             preflight.check(definition, intent.state, null);
             return new Plan(Result.of(Status.NEEDED, "GT主体、资源与附件一致，仅配置已声明控制器或仓室字段"),
                 new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, intent.state, true, actual)), force,
@@ -120,16 +124,18 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
 
     private static boolean controller(SemanticValue state) {
-        return GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID) != null && GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null;
+        return GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID) != null
+            && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state) {
         return controller(state) || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
             && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
-                || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null);
+                || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null
+                || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        if (GregTechAlignmentBinding.isVacuum(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
+        if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechHatchBindings.configurationPrototype(definition.prototype())) return GregTechHatchBindings.requiredProfiles(definition, state);
         return "GT配置仅接受已核控制器或标准仓室";
     }

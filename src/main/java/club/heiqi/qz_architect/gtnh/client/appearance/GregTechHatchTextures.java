@@ -65,7 +65,9 @@ final class GregTechHatchTextures {
                 || GregTechMetaProfiles.values(state, specific) == null)
                 throw gap("标准输入/输出仓缺少固定配置与机壳背景");
             appearance = GregTechHatchAppearance.normalize(profile);
-        } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
+        } else if (club.heiqi.qz_architect.gtnh.forge.content.GregTechDroneBinding.isDownlink(prototype))
+            throw gap("Drone Downlink的旋转extFacing口层尚缺自有材质编码");
+        else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
         int tier;
         try {

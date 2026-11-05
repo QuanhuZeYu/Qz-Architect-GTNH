@@ -198,12 +198,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             throw new ForgeBlockContent.HostEncodingGap("当前GT注册表没有唯一且有效的普通机器构造");
         String problem = value.profiles.problem(state, covers.profiles);
         if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
-        if (GregTechAlignmentBinding.isVacuum(value.prototype)
+        if (GregTechAlignmentBinding.supported(value.prototype)
             && (!value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID)
-                || !value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID)
+                || !value.profiles.has(GregTechDroneBinding.isCentre(value.prototype) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.CENTRE_ID : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID)
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) == null
-                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
-            throw new ForgeBlockContent.HostEncodingGap("真空冷冻机需要固定绑定的完整姿态与标准模式配置");
+                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, GregTechDroneBinding.isCentre(value.prototype) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.CENTRE_ID : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
+            throw new ForgeBlockContent.HostEncodingGap("GT已核控制器需要固定绑定的完整姿态与所属模式配置");
         if (GregTechHatchBindings.configurationPrototype(value.prototype())) {
             String required = GregTechHatchBindings.requiredProfiles(value, state);
             if (!required.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(required);
@@ -233,6 +233,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         materials.addAll(GregTechCoverContent.materials(content.state, covers));
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials.materials(content.state));
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials.materials(content.state));
+        materials.addAll(value.profiles.resourceMaterials(content.state));
         return Collections.unmodifiableList(materials);
     }
 
@@ -343,7 +344,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     && !(defaults.equals("gregtech.api.metatileentity.implementations.MTEHatchInputBus")
                         && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS))
                     && !(defaults.equals(GregTechHatchBindings.INPUT) && prototype.getClass().getName().equals(GregTechHatchBindings.INPUT)
-                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID)))
+                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID))
+                    && !(defaults.equals("gregtech.api.metatileentity.implementations.MTEHatchMaintenance") && GregTechDroneBinding.isDownlink(prototype)
+                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID)))
                     return "GT原型的默认模式回调尚未确认单格施工边界";
                 return "";
             } catch (ReflectiveOperationException error) { return "GT原型缺少已声明的放置回调ABI"; }
@@ -459,6 +462,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
+        if (!machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
+        if (!nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
         GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
         // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
         GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
@@ -485,11 +490,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition desired = definition(state);
         GregTechCoverContent.RestoreToken pipe = GregTechCoverContent.prepareRestore(this, tile, desired.prototype(), state, metadata, covers);
         if (pipe != null) return pipe;
-        if (!GregTechAlignmentBinding.isVacuum(desired.prototype())) return null;
+        if (!GregTechAlignmentBinding.supported(desired.prototype())) return null;
         try {
             // 新建载体允许尚未绑定MTE；既有同类控制器必须先通过空闲与真实limits预检。
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            preflightProfiles(desired, state, GregTechAlignmentBinding.isVacuum(meta) ? meta : null);
+            preflightProfiles(desired, state, GregTechAlignmentBinding.supported(meta) ? meta : null);
             return new ConfigurationToken(this, desired, tile, state, metadata);
         } catch (ReflectiveOperationException error) { throw new IOException("GT创造配置前置身份读取失败", cause(error)); }
     }
@@ -545,12 +550,25 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (target != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) machine = GregTechMetaContent.observation(machine, target.state);
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
+    /** 不以用户配置完整性判断物品是否存在，来源关系gap不能允许删除已消费成品。 */
+    private String nativeResourceContents(TileEntity tile) throws IOException {
+        if (tile == null) return "";
+        String canonical = GregTechCapture.basicMachineName(tile);
+        if (canonical == null) return "";
+        NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
+        String name = names.resolve(canonical, source); Definition definition = machines.get(name);
+        if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        return definition.profiles.nativeResourceContents(definition, source);
+    }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        String retained = nativeResourceContents(context.previous);
+        if (!retained.isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
         GregTechCoverContent.checkReplacementRemoval(context, covers);
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         Definition machine = definition(context.target.state);
+        if (!machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
         if (!machine.pipe) return null;
         if (context.targetMetadata != machine.baseType) throw new ForgeBlockContent.HostEncodingGap("管道完整替换目标metadata与固定定义不符");
         GregTechCoverContent.ReplacementToken token = GregTechCoverContent.prepareReplacement(this, context, machine.prototype(), covers);

@@ -149,9 +149,11 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     /** 仅各自固定资源binding可消费已预扣目标；水和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
-            String retained = GregTechMetaResources.contents(observed);
+            if (!machine.profiles.resourceMaterials(target).isEmpty() || !machine.profiles.resourceMaterials(observed).isEmpty())
+                return "GT所属成品资源安装/迁移尚无已确认供给与返还能力";
+            String retained = machine.profiles.resourceContents(observed);
             if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
-            String required = GregTechMetaResources.contents(target);
+            String required = machine.profiles.resourceContents(target);
             if (!required.isEmpty()) {
                 try {
                     if (required.equals("stored_energy") && machine.energyStore != null) machine.energyStore.require(target);

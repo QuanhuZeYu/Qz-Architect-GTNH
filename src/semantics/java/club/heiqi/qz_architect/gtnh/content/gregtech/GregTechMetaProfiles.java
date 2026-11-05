@@ -15,16 +15,22 @@ public final class GregTechMetaProfiles {
     public interface Profile {
         String validate(SemanticValue values);
         SemanticValue transform(SemanticValue values, SpatialTransform transform);
+        /** 局部旋转依赖共同front时，仍由所属profile消费同一原状态。 */
+        default SemanticValue transform(SemanticValue values, SpatialTransform transform, SemanticValue state) { return transform(values, transform); }
         Set<String> sourceFields();
         String sourceProblem(SemanticValue source);
         /** 完整调用额外工作区上界，含保留输出；-1表示旧扩展未报价，沿 Core 全局保守额度。 */
         default long maximumInterpretationBytes() { return -1; }
+        /** 同一固定profile声明其成品资源；旧配置默认不拥有资源。 */
+        default Set<String> resourceKeys() { return Collections.emptySet(); }
+        default String resourceProblem(SemanticValue resources) { return ""; }
+        default java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue resources) { return Collections.emptyList(); }
     }
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
-    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
+    private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
         GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID));
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
@@ -34,6 +40,8 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_OUTPUT);
         REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.ITEM_OUTPUT);
         REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_INPUT);
+        REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, GregTechDroneProfiles.CENTRE);
+        REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, GregTechDroneProfiles.DOWNLINK);
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}
@@ -47,7 +55,7 @@ public final class GregTechMetaProfiles {
             // 新费用与全部owner在发布前验证，溢出或非法声明保持旧能力有效。
             GregTechMetaSemantics.validateProfileBudget(budget(next, names).maximumBytes());
             REGISTRY.register(id, provider, replaces, profile);
-            PROFILE_NAMES.add(id);
+            PROFILE_NAMES = Collections.unmodifiableSet(names);
             GregTechMetaSemantics.profilesChanged(next);
         }
     }
@@ -58,6 +66,7 @@ public final class GregTechMetaProfiles {
 
     static GregTechProfileBudget budget(ContentRegistry<Profile> profiles) { return budget(profiles, PROFILE_NAMES); }
     private static GregTechProfileBudget budget(ContentRegistry<Profile> profiles, Set<String> names) {
+        resourceOwners(profiles, names);
         GregTechProfileBudget budget = new GregTechProfileBudget();
         for (String name : names) {
             Profile profile = profiles.find(name);
@@ -66,6 +75,19 @@ public final class GregTechMetaProfiles {
         return budget;
     }
 
+    /** 名称目录只增不减且copy-on-write；能力事实只来自传入快照，新目录名在旧快照中为null。 */
+    public static java.util.Map<String, Profile> resourceOwners(ContentRegistry<Profile> profiles) { return resourceOwners(profiles, PROFILE_NAMES); }
+    private static java.util.Map<String, Profile> resourceOwners(ContentRegistry<Profile> profiles, Set<String> names) {
+        java.util.Map<String, Profile> owners = new java.util.LinkedHashMap<>();
+        for (String id : names) {
+            Profile profile = profiles.find(id); if (profile == null) continue;
+            for (String key : profile.resourceKeys()) {
+                if (Arrays.asList("fluids", "stored_energy", "stored_steam").contains(key) || owners.put(key, profile) != null)
+                    throw new IllegalStateException("GT正式资源owner重复声明：" + key);
+            }
+        }
+        return Collections.unmodifiableMap(owners);
+    }
     public static SemanticValue normalize(SemanticValue state) {
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
         if (legacy == null) return GregTechAlignmentProfile.normalize(state);
@@ -94,13 +116,17 @@ public final class GregTechMetaProfiles {
         }
         return "";
     }
+    /** 历史直接调用把输入state同时作为来源上下文；MetaState明确分开原始来源与已变换输出。 */
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<Profile> snapshot) {
+        return transform(state, transform, snapshot, state);
+    }
+    public static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<Profile> snapshot, SemanticValue sourceState) {
         SemanticValue values = SemanticFields.get(state, "profiles");
         if (values == null) return state;
         for (String id : values.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null) return null;
-            SemanticValue next = profile.transform(SemanticFields.get(values, id), transform);
+            SemanticValue next = profile.transform(SemanticFields.get(values, id), transform, sourceState);
             if (next == null) return null;
             values = SemanticFields.with(values, id, next);
         }

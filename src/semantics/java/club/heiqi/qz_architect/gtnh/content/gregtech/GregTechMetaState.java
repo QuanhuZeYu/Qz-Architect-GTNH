@@ -94,7 +94,7 @@ public final class GregTechMetaState {
             next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
-        next = GregTechMetaProfiles.transform(next, transform, profiles);
+        next = GregTechMetaProfiles.transform(next, transform, profiles, state);
         if (next == null || !GregTechCoverState.problem(next, covers).isEmpty()) return null;
         return GregTechCoverState.transform(next, transform, covers);
     }
@@ -104,7 +104,7 @@ public final class GregTechMetaState {
         if (!coverProblem.isEmpty()) return coverProblem;
         String profileProblem = GregTechMetaProfiles.problem(state, profiles);
         if (!profileProblem.isEmpty()) return profileProblem;
-        String resourceProblem = GregTechMetaResources.problem(state);
+        String resourceProblem = GregTechMetaResources.problem(state, profiles);
         if (!resourceProblem.isEmpty()) return resourceProblem;
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) return gap;

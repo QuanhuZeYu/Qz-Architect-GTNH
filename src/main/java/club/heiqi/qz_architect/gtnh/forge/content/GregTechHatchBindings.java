@@ -55,12 +55,12 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     /** 三个精确标准仓的配置入口，旧输出分类仍保持原范围。 */
     public static boolean configurationPrototype(Object prototype) {
-        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype));
+        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype));
     }
     private boolean accepts(Class<?> type) {
         String name = type.getName();
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
-            : inputType(name) || fluidType(name) || itemType(name);
+            : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name);
     }
     @Override public boolean probe(Object prototype) {
         if (prototype == null || !accepts(prototype.getClass())) return false;
@@ -153,7 +153,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     /** 集成wrapper先核固定能力存在和完整目标；body/resources/covers/owner/expected仍由共同安装链检查。 */
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         String type = definition.prototype().getClass().getName();
-        String specific = inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
+        String specific = GregTechDroneBinding.DOWNLINK.equals(type) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID : inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
         if (specific == null) return "GT仓配置只接受精确标准InputHatch、OutputHatch或OutputBus";
         for (String id : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
             if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
@@ -175,10 +175,12 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         final Map<String, Object> recipes;
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
-            String name = type.getName(), owner = inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
+            String name = type.getName(), owner = GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
             if (!name.equals(owner)) throw gap("GT仓只接受精确标准输入/输出类，未知派生保留缺口");
             Class<?> root = type;
-            String[] ancestors = {owner, HATCH, TANK, TIERED, META, COMMON};
+            String[] ancestors = owner.equals(GregTechDroneBinding.DOWNLINK)
+                ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
+                : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};
             for (String ancestor : ancestors) {
                 if (root == null || !ancestor.equals(root.getName())) throw gap("GT仓持久继承闭包已变化：" + ancestor);
                 root = root.getSuperclass();
