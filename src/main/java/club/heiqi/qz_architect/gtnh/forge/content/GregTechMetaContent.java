@@ -95,6 +95,13 @@ public final class GregTechMetaContent {
             state = SemanticFields.with(state, "resources", resources);
         }
         if (!captured.problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(captured.problem));
+        if(GregTechHatchBindings.humongous(definition.prototype())) {
+            if(definition.inputFacts==null)state=gap(state,"Humongous来源缺固定原型4/现场3布局事实");
+            else try {
+                String layout=definition.inputFacts.sourceProblem(data,slots);if(!layout.isEmpty())state=gap(state,layout);
+            }catch(IOException unavailable){state=gap(state,unavailable.getMessage());}
+            GregTechHatchBindings.InputFacts.project(inventoryData);
+        }
         definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
@@ -264,7 +271,12 @@ public final class GregTechMetaContent {
                     public int limit(int slot, ItemStack item) { return 0; }
                     public void set(int slot, ItemStack item) { throw new IllegalStateException("数字箱owner槽只能由整体资源INSTALL写入"); }
                 };
-            final java.util.Set<Integer> hidden = fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed);
+            final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed));
+            if(fixed!=null&&GregTechHatchBindings.humongous(fixed.prototype())) {
+                if(fixed.inputFacts==null)throw new IllegalStateException("Humongous库存缺固定布局，不能回退为普通库存");
+                try{fixed.inputFacts.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("Humongous现场三槽布局不可用",unavailable);}
+                hidden.add(2);
+            }
             return new ForgeInventoryConstruction.Access() {
                 final IInventory inventory = (IInventory) tile;
                 private Object call(String name, Class<?>[] types, Object... args) {

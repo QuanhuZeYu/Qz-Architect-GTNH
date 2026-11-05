@@ -25,6 +25,7 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 /** 265标准仓室只组合精确持久闭包；复杂GT类型保持Object，反射与命名能力在probe时冻结。 */
 public final class GregTechHatchBindings implements GregTechMetaBindings.Binding {
     public static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
+    public static final String HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch";
     public static final String OUTPUT = "gregtech.api.metatileentity.implementations.MTEHatchOutput";
     public static final String OUTPUT_BUS = "gregtech.api.metatileentity.implementations.MTEHatchOutputBus";
     public static final String ENERGY = "gregtech.api.metatileentity.implementations.MTEHatchEnergy", DYNAMO = "gregtech.api.metatileentity.implementations.MTEHatchDynamo";
@@ -48,7 +49,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static GregTechHatchBindings fluidOutput() { return new GregTechHatchBindings(Kind.FLUID, GregTechHatchProfiles.FLUID_OUTPUT); }
     public static GregTechHatchBindings itemOutput() { return new GregTechHatchBindings(Kind.ITEM, GregTechHatchProfiles.ITEM_OUTPUT); }
     public static GregTechHatchBindings fluidInput() { return new GregTechHatchBindings(Kind.INPUT, GregTechHatchProfiles.FLUID_INPUT); }
-    private static boolean inputType(String type) { return INPUT.equals(type); }
+    private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type); }
+    public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
+    static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
@@ -66,6 +69,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String name = type.getName();
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
             : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name);
+    }
+    @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
+        return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
     }
     @Override public boolean probe(Object prototype) {
         if (prototype == null || !accepts(prototype.getClass())) return false;
@@ -93,6 +99,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source,
         NBTTagCompound physical, int slots) throws IOException {
         Access access = access(definition);
+        if (humongous(definition.prototype())) {
+            if(definition.inputFacts==null)throw gap("Humongous来源缺少固定布局事实");
+            String layout=definition.inputFacts.sourceProblem(source,slots);if(!layout.isEmpty())throw gap(layout);
+        }
         if (energyType(access.type.getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         NBTTagCompound owned = new NBTTagCompound();
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
@@ -117,6 +127,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (!problem.isEmpty()) throw gap(problem);
         Access access = access(definition);
         access.nativeAvailable(meta == null ? definition.prototype() : meta);
+        if(humongous(definition.prototype())) {
+            if(definition.inputFacts==null)throw gap("Humongous配置缺少固定布局事实");
+            definition.inputFacts.shape(meta==null?definition.prototype():meta);
+        }
         if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
@@ -145,6 +159,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
+        if(humongous(definition.prototype()))InputFacts.project(tag);
         if (kind == Kind.APPEARANCE) {
             definition.profiles.hatchContext().write(values, tag);
         } else if (kind == Kind.FLUID) {
@@ -169,6 +184,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         for (String id : specific == null ? new String[] {GregTechHatchProfiles.APPEARANCE_ID} : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
             if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
                 return "GT仓目标缺少固定配置能力：" + id;
+        if (HUMONGOUS.equals(type)) {
+            if(definition.inputFacts==null||definition.fluidTank==null)return "Humongous缺少固定三槽布局或2B单槽流体能力";
+            String problem=definition.inputFacts.targetProblem(state);if(!problem.isEmpty())return problem;
+        }
         if (energyType(type)) {
             if (definition.energyStore == null) return "能源仓缺少固定原生EU事实";
             SemanticValue inventory = SemanticFields.get(state,"inventory");
@@ -202,6 +221,83 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         for (byte index = 0; index < NATIVE_MODES.length; index++) if (NATIVE_MODES[index].equals(mode)) return index;
         throw gap("GT输出仓没有目标命名模式的原生编码");
     }
+    /** 原型构造4槽，newMetaEntity经Input(String...)创建3槽；只0/1是真实库存。 */
+    static final class InputFacts {
+        final Object[] registry; final Object prototype; final int id; final Class<?> type;
+        final Field tier,registryField; final Method realInventory,name; final Item display; final int displayId; final String displayName;
+        InputFacts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
+            this.registry=registry;this.id=id;this.prototype=prototype;type=prototype.getClass();
+            if(id!=12799||!"humongousinputhatch".equals(canonical))throw gap("Humongous仅绑定已发布12799/canonical");
+            Class<?> root=type;for(String expected:new String[]{HUMONGOUS,INPUT,HATCH,TANK,TIERED,META,COMMON}) {
+                if(root==null||root!=Class.forName(expected,false,type.getClassLoader()))throw gap("Humongous父链或classSpace变化");root=root.getSuperclass();
+            }
+            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
+            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()
+                ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Humongous原注册表ABI变化");
+            tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Humongous tier公开ABI变化");
+            realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);name=owned(type,"getMetaName",COMMON,String.class);
+            GregTechInventoryAbi.size(type,COMMON);
+            for(String method:new String[]{"getInputSlot","getOutputSlot","getStackDisplaySlot"})owned(type,method,TANK,int.class);
+            owned(type,"isValidSlot",TANK,boolean.class,int.class);
+            if(!Integer.valueOf(0).equals(call(type.getMethod("getInputSlot"),prototype))||!Integer.valueOf(1).equals(call(type.getMethod("getOutputSlot"),prototype))||!Integer.valueOf(2).equals(call(type.getMethod("getStackDisplaySlot"),prototype)))throw gap("Humongous原输入/输出/显示槽变化");
+            Method empty=owned(type,"doesEmptyContainers",INPUT,boolean.class),fill=owned(type,"doesFillContainers",HATCH,boolean.class);
+            if(!Boolean.TRUE.equals(call(empty,prototype))||!Boolean.FALSE.equals(call(fill,prototype)))throw gap("Humongous原容器倒空/填充行为变化");
+            Class<?> list=Class.forName("gregtech.api.enums.ItemList",false,type.getClassLoader());Object value=list.getField("Display_Fluid").get(null);
+            display=(Item)call(owned(list,"getItem",list.getName(),Item.class),value);
+            if(display==null)throw gap("Humongous原流体显示物品未发布");
+            displayId=Item.getIdFromItem(display);displayName=(String)Item.itemRegistry.getNameForObject(display);
+            if(!display.getClass().getName().equals("gregtech.common.items.ItemFluidDisplay")||displayName==null)throw gap("Humongous原流体显示物品注册事实不可用");
+            shape(prototype);
+        }
+        void published()throws IOException {
+            try {if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||prototype.getClass()!=type
+                ||tier.getByte(prototype)!=13||!"humongousinputhatch".equals(call(name,prototype))||Item.getItemById(displayId)!=display||Item.itemRegistry.getObject(displayName)!=display)throw gap("Humongous固定原型或派生显示物品引用变化");}
+            catch(IllegalAccessException failure){throw new IOException("Humongous原型发布事实读取失败",failure);}
+        }
+        void shape(Object meta)throws IOException {
+            published();try {
+                if(meta==null||meta.getClass()!=type||tier.getByte(meta)!=13||!"humongousinputhatch".equals(call(name,meta))||!(meta instanceof net.minecraft.inventory.IInventory))throw gap("Humongous现场身份/tier不是固定原型");
+                int slots=meta==prototype?4:3;ItemStack[] items=(ItemStack[])call(realInventory,meta);
+                if(((net.minecraft.inventory.IInventory)meta).getSizeInventory()!=slots||items==null||items.length!=slots)throw gap("Humongous原型须4槽、现场须3槽，不能互套布局");
+                for(int slot=0;slot<2;slot++)if(items[slot]!=null&&items[slot].getItem()==display)throw gap("Humongous真槽含原load会丢弃的显示物品，保留原资料");
+                if(items[2]!=null&&items[2].getItem()!=display)throw gap("Humongous display2含未知非派生原物品，保留现场");
+                if(meta==prototype&&items[3]!=null)throw gap("Humongous原型冗余3含原资料，不能视作现场实物");
+            }catch(IllegalAccessException failure){throw new IOException("Humongous公开tier读取失败",failure);}
+        }
+        String sourceProblem(NBTTagCompound source,int slots)throws IOException {
+            published();if(slots!=3)return "Humongous现场来源必须为3槽，原型4槽不是可恢复现场";
+            if(!source.hasKey("Inventory",9))return "Humongous来源缺完整Inventory列表";
+            net.minecraft.nbt.NBTTagList list=(net.minecraft.nbt.NBTTagList)source.getTag("Inventory");
+            if(list.tagCount()>0&&list.func_150303_d()!=10)return "Humongous来源Inventory必须为compound列表";
+            boolean[] seen=new boolean[3];
+            for(int at=0;at<list.tagCount();at++) {NBTTagCompound item=list.getCompoundTagAt(at);
+                if(!item.hasKey("IntSlot",3))return "Humongous来源槽下标必须保持INT";int slot=item.getInteger("IntSlot");
+                if(slot<0||slot>=3||seen[slot])return "Humongous来源含旧index3、越界或重复槽，保留完整raw";seen[slot]=true;
+                if(slot<2&&item.hasKey("id",2)&&Item.getItemById(item.getShort("id"))==display)return "Humongous真槽含原load会丢弃的显示物品，当前不能无损恢复";
+                if(slot==2&&(!item.hasKey("id",2)||Item.getItemById(item.getShort("id"))!=display))return "Humongous display2来源含未知非派生资料";
+            }
+            return "";
+        }
+        String targetProblem(SemanticValue state) {
+            SemanticValue inventory=SemanticFields.get(state,"inventory");if(inventory==null)return "";
+            SemanticValue items=SemanticFields.get(inventory,"items");if(SemanticFields.integer(inventory,"slots",-1)!=3||items==null||items.type!=SemanticValue.Type.LIST)return "Humongous正式库存必须保持总槽3及真实0/1下标";
+            for(SemanticValue item:items.list()) {SemanticValue slot=SemanticFields.get(item,"slot");if(slot==null||slot.type!=SemanticValue.Type.INT||slot.bits()<0||slot.bits()>1)return "Humongous派生显示2或旧index3不能声明为实物";}
+            return "";
+        }
+        static void project(NBTTagCompound physical) {
+            if(!physical.hasKey("Inventory",9))return;
+            net.minecraft.nbt.NBTTagList input=physical.getTagList("Inventory",10),output=new net.minecraft.nbt.NBTTagList();
+            for(int at=0;at<input.tagCount();at++) {NBTTagCompound item=input.getCompoundTagAt(at);
+                if(item.hasKey("IntSlot",3)&&item.getInteger("IntSlot")>=0&&item.getInteger("IntSlot")<=1)output.appendTag(item.copy());
+            }
+            // 非物理项仍在完整source；其异常由sourceProblem报告，真0/1不随cfg gap丢报价。
+            physical.setTag("Inventory",output);
+        }
+    }
+    static InputFacts bindInput(Object[] registry,int id,Object prototype,String canonical) {
+        if(!humongous(prototype))return null;
+        try{return new InputFacts(registry,id,prototype,canonical);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+    }
     private static final class Access {
         private static final Pattern LEGACY_RECIPE = Pattern.compile("(.+)_[0-9]+_[0-9]+_[0-9]+_[0-9]+_[0-9]+");
         final Class<?> type;
@@ -215,9 +311,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner)) throw gap("GT仓只接受精确标准输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             Class<?> root = type;
-            String[] ancestors = owner.equals(GregTechDroneBinding.DOWNLINK)
+            String[] ancestors = HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
                 ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
                 : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
                 : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};
@@ -228,6 +324,14 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             String persistenceOwner = energyType(name) ? HATCH : owner;
             owned(type,"saveNBTData",persistenceOwner,void.class,NBTTagCompound.class);
             owned(type,"loadNBTData",persistenceOwner,void.class,NBTTagCompound.class);
+            if (HUMONGOUS.equals(name)) {
+                owned(type,"getCapacity",HUMONGOUS,int.class);
+                owned(type,"isFluidInputAllowed",INPUT,boolean.class,net.minecraftforge.fluids.FluidStack.class);
+                owned(type,"canTankBeFilled",INPUT,boolean.class);owned(type,"canTankBeEmptied",INPUT,boolean.class);
+                Method update=owned(type,"updateTexture",HATCH,void.class,int.class);
+                if(!Modifier.isFinal(update.getModifiers()))throw gap("Humongous背景更新不再是原final方法");
+                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
+            }
             if (energyType(name)) {
                 owned(type,"isValidSlot",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,int.class);
                 Class<?> direction = Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader());
