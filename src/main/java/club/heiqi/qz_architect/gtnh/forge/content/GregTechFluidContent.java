@@ -338,6 +338,7 @@ public final class GregTechFluidContent {
     }
 
     static Tank bind(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts, GregTechHatchBindings.InputFacts inputFacts) {
+        if(GregTechMultiInputBinding.supported(prototype))return null; // 四槽不能借父单mFluid或单Tank作权威。
         String type = prototype.getClass().getName();
         String profile = GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID
             : GregTechHatchBindings.inputPrototype(prototype) ? GregTechHatchProfiles.FLUID_INPUT_ID : type.equals(OUTPUT) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;

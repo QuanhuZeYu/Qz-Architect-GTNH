@@ -47,6 +47,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         return local != null && local.action != null;
     }
     private static Plan local(Actual actual, Mode mode, boolean force, ForgeBlockContent content) {
+        Plan multi=GregTechMultiFluidConstruction.local(actual,mode,force,content);if(multi!=null)return multi;
         if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null
             || !actual.tileEntity || actual.state == null) return null;
         Interpretation target = actual.target.interpretation;
@@ -77,6 +78,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
     }
 
     public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
+        Outcome multi=GregTechMultiFluidConstruction.execute(world,p,action,content,actor,live);if(multi!=null)return multi;
         if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
             || action.materials.size() != 1 || !GregTechFluidMaterials.ID.equals(action.materials.get(0).identity)) return null;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
@@ -133,6 +135,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
+        if(definition.multiInput!=null){GregTechMultiFluidConstruction.applyInstalled(tile,state,definition);return;}
         if (definition.fluidTank != null && definition.fluidTank.digital()) {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             definition.fluidTank.applyInstalled(meta, state);
@@ -172,17 +175,17 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
     private static boolean same(Material a, Material b) {
         return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
     }
-    private static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException {
+    static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException {
         return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
     }
-    private static EntityPlayer player(WorldServer world, UUID actor) {
+    static EntityPlayer player(WorldServer world, UUID actor) {
         for (Object candidate : world.playerEntities) if (candidate instanceof EntityPlayer) {
             EntityPlayer value = (EntityPlayer) candidate;
             if (!value.isDead && value.worldObj == world && actor.equals(value.getUniqueID())) return value;
         }
         return null;
     }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
+    static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
         String host = (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2]));
         return content.observeContent(host, world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation);
     }

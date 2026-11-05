@@ -26,7 +26,16 @@ public final class GregTechFluidMaterials {
         if (!problem.isEmpty()) throw new IOException(problem);
         if (fluids != null) for (SemanticValue fluid : fluids.propertyValues().values()) {
             long amount = SemanticFields.integer(fluid, "amount", 0);
-            if (amount > 0) result.add(material(fluid, amount));
+            if (amount <= 0) continue;
+            byte[] key = data(fluid);
+            int found = -1;
+            for (int i = 0; i < result.size(); i++)
+                if (Arrays.equals(result.get(i).data(), key)) { found = i; break; }
+            if (found < 0) result.add(new Material(ID, 0, amount, key));
+            else {
+                Material previous = result.get(found);
+                result.set(found, new Material(ID, 0, Math.addExact(previous.count, amount), key));
+            }
         }
         return result;
     }

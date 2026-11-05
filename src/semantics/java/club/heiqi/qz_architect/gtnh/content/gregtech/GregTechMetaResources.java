@@ -17,7 +17,8 @@ public final class GregTechMetaResources {
     private static final java.util.List<String> KEYS = Arrays.asList("fluids", "stored_energy", "stored_steam");
     private GregTechMetaResources() {}
 
-    public static SemanticValue normalize(SemanticValue state) {
+    public static SemanticValue normalize(SemanticValue state) { return normalize(state,GregTechMetaProfiles.defaults()); }
+    public static SemanticValue normalize(SemanticValue state,ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return state;
         SemanticValue value = SemanticFields.get(state, "resources");
         if (value != null && value.type != SemanticValue.Type.PROPERTIES)
@@ -28,7 +29,7 @@ public final class GregTechMetaResources {
             SemanticValue legacy = SemanticFields.get(state, key);
             SemanticValue declared = resources.get(key);
             if (key.equals("fluids")) {
-                if (legacy != null) legacy = legacyFluids(legacy, SemanticFields.text(state, "family"));
+                if (legacy != null) legacy = legacyFluids(legacy, SemanticFields.text(state, "family"),GregTechMultiInputProfile.active(state,profiles));
             }
             if (declared != null && legacy != null && !declared.equals(legacy))
                 state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT资源新旧字段冲突：" + key));
@@ -45,11 +46,14 @@ public final class GregTechMetaResources {
     }
 
     /** 旧合同的宿主槽名和流体NBT字段在这里一次转换，后续只消费命名资源。 */
-    private static SemanticValue legacyFluids(SemanticValue fluids, String family) {
+    private static SemanticValue legacyFluids(SemanticValue fluids,String family){return legacyFluids(fluids,family,false);}
+    private static SemanticValue legacyFluids(SemanticValue fluids, String family,boolean multi) {
         if (fluids.type != SemanticValue.Type.PROPERTIES) return fluids;
         Map<String, SemanticValue> tanks = new TreeMap<>();
         for (Map.Entry<String, SemanticValue> entry : fluids.propertyValues().entrySet()) {
             String tank = entry.getKey();
+            if(multi&&tank.equals("mFluid"))continue; // 原父单槽是首正量派生镜像，完整raw仍在properties。
+            if(multi)for(int i=0;i<4;i++)if(tank.equals("mFluid"+i)){tank=GregTechMultiInputProfile.slot(i);break;}
             if (tank.equals("mFluid")) tank = "fluid_pipe".equals(family) ? "channel_0" : "input";
             else if (tank.equals("mFluidOut")) tank = "output";
             else if (tank.equals("mOutputFluid")) tank = "recipe_output";
@@ -133,7 +137,10 @@ public final class GregTechMetaResources {
             SemanticValue value = SemanticFields.get(resources, key);
             if (value != null && (value.type != SemanticValue.Type.LONG || value.bits() < 0)) return "GT能源状态类型或数量错误：" + key;
         }
-        return fluidsProblem(SemanticFields.get(resources, "fluids"));
+        SemanticValue fluids=SemanticFields.get(resources,"fluids");
+        if(GregTechMultiInputProfile.active(state,profiles)&&fluids!=null&&fluids.type==SemanticValue.Type.PROPERTIES)
+            for(String slot:fluids.propertyValues().keySet())if(GregTechMultiInputProfile.index(slot)<0)return "MultiInput含额外正式流体槽，保留原声明："+slot;
+        return fluidsProblem(fluids);
     }
 
     public static String fluidsProblem(SemanticValue fluids) {

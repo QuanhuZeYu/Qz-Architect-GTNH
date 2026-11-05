@@ -297,6 +297,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechMetaBindings.Snapshot profiles;
         public final GregTechCoverContent.Snapshot covers;
         public final GregTechFluidContent.Tank fluidTank;
+        public final GregTechMultiInputBinding.Store multiInput;
         private final GregTechFluidContent.Tank tankFacts;
         final GregTechHatchBindings.InputFacts inputFacts;
         private final GregTechFluidFacts fluidFacts;
@@ -323,6 +324,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
             this.fluidFacts = GregTechFluidContent.facts();
+            this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
             this.inputFacts = GregTechHatchBindings.bindInput(registry,id,prototype,nativeCanonical);
             this.tankFacts = GregTechFluidContent.bind(prototype,profiles,fluidFacts,inputFacts);
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
@@ -344,6 +346,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
             this.fluidFacts = fluidFacts;
+            this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
@@ -379,6 +382,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         long resourceCapacity(String key) throws IOException {
             if (key.equals("stored_energy") && energyStore != null) return energyStore.nominalCapacity();
+            if (key.equals("fluid") && multiInput != null) return multiInput.capacity();
             if (key.equals("fluid") && fluidTank != null) return fluidTank.capacity();
             String method = key.equals("stored_energy") ? "maxEUStore" : key.equals("stored_steam") ? "maxSteamStore" : "getCapacity";
             try {
@@ -596,8 +600,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 desired.profiles.preflight(desired,state,meta);
                 if(GregTechHatchBindings.inputPrototype(desired.prototype())) {
-                    if(desired.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("输入仓创造恢复缺少固定Tank");
-                    desired.fluidTank.require(state);desired.fluidTank.stored(meta);
+                    if(GregTechMultiInputBinding.supported(desired.prototype())){
+                        if(desired.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput创造恢复缺少固定Store");
+                        desired.multiInput.require(state);desired.multiInput.read(meta);
+                    }else{
+                        if(desired.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("输入仓创造恢复缺少固定Tank");
+                        desired.fluidTank.require(state);desired.fluidTank.stored(meta);
+                    }
                 }
                 if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype())) desired.energyStore.raw(tile);
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
@@ -651,7 +660,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             configure(tile, state, prepared.definition);
             if(GregTechHatchBindings.inputPrototype(prepared.definition.prototype())) {
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                prepared.definition.fluidTank.verifyInputRestored(prepared.definition,current,state);
+                if(prepared.definition.multiInput!=null)prepared.definition.multiInput.verifyRestored(current,state);
+                else prepared.definition.fluidTank.verifyInputRestored(prepared.definition,current,state);
                 SemanticValue expectedCovers=SemanticFields.get(state,"covers");
                 if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("输入仓原load后盖板读回不符");
             }
@@ -706,6 +716,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if(GregTechMultiInputBinding.supported(definition.prototype()))try{
+            if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput移除前缺固定布局事实");
+            definition.multiInput.read(tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
+        }catch(ReflectiveOperationException failure){throw new IOException("MultiInput移除前原生布局读取失败",cause(failure));}
         if(GregTechHatchBindings.humongous(definition.prototype()))try {
             if(definition.inputFacts==null||definition.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("Humongous移除前缺少固定布局/Tank");
             Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);definition.inputFacts.shape(meta);definition.fluidTank.stored(meta);
@@ -771,8 +785,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
             machine.profiles.preflight(machine,context.target.state,null);
             if(GregTechHatchBindings.inputPrototype(machine.prototype())) {
-                if(machine.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("输入仓完整恢复缺固定Tank");
-                machine.fluidTank.require(context.target.state);
+                if(machine.multiInput!=null)machine.multiInput.require(context.target.state);
+                else{if(machine.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("输入仓完整恢复缺固定Tank");machine.fluidTank.require(context.target.state);}
             }
             return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
         }
@@ -819,6 +833,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
         if (GregTechHatchBindings.inputPrototype(machine.prototype()) || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
         GregTechMetaCodec.write(state, tag, machine);
+        if(machine.multiInput!=null)machine.multiInput.writeTag(state,tag);
     }
 
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {

@@ -53,7 +53,7 @@ public final class GregTechMetaState {
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
                 state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
         }
-        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state));
+        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state,profiles));
     }
 
     private static String commonOwnerProblem(SemanticValue state, java.util.Set<String> claimed) {

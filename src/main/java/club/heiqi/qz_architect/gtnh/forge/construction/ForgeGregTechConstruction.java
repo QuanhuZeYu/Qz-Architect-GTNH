@@ -178,10 +178,15 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
                 return "GT所属成品资源安装/迁移尚无已确认供给与返还能力";
             String retained = machine.profiles.resourceContents(observed);
             if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
+            if(machine.multiInput!=null)try {
+                machine.multiInput.requireSurvival(target,SemanticValue.properties());
+                if(GregTechMultiFluidConstruction.zeroIdentity(club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.fluidState(target),SemanticValue.properties()))return "MultiInput新机零量身份需创造精确恢复";
+            }catch(IOException unavailable){return unavailable.getMessage();}
             String required = machine.profiles.resourceContents(target);
             if (!required.isEmpty()) {
                 try {
                     if (required.equals("stored_energy") && machine.energyStore != null) machine.energyStore.require(target);
+                    else if(machine.multiInput!=null)machine.multiInput.requireSurvival(target,SemanticValue.properties());
                     else if (machine.fluidTank != null) machine.fluidTank.requireSurvival(target);
                     else return "GT生存恢复缺少资源供给能力：" + required;
                 }

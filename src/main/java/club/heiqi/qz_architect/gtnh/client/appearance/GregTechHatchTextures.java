@@ -30,6 +30,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
@@ -41,14 +42,14 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
-        INPUT = HATCH + "InputBus", FLUID_INPUT = HATCH + "Input", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
+        INPUT = HATCH + "InputBus", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
         HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch",
         ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
         ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
-        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8;
+        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -71,15 +72,21 @@ final class GregTechHatchTextures {
             appearance = GregTechHatchAppearance.normalize(SemanticFields.get(profile, "hatch_appearance"));
             if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || !GregTechHatchAppearance.validate(appearance).isEmpty())
                 throw gap("输入总线缺少正式机壳背景配置");
-        } else if (fluidInput(type.getName()) || OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
-            kind = fluidInput(type.getName()) ? FLUID_INPUT_KIND : OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
+        } else if (fluidInput(type.getName()) || MULTI_INPUT.equals(type.getName()) || OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
+            kind = MULTI_INPUT.equals(type.getName()) ? MULTI_INPUT_KIND : fluidInput(type.getName()) ? FLUID_INPUT_KIND
+                : OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
             pose = null;
-            String specific = kind == FLUID_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
+            String specific = kind == FLUID_INPUT_KIND || kind == MULTI_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
                 : kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
             if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !definition.profiles.has(specific)
                 || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty() || GregTechMetaProfiles.values(state, specific) == null)
                 throw gap("标准输入/输出仓缺少固定配置与机壳背景");
+            if (kind == MULTI_INPUT_KIND) {
+                if (!definition.profiles.has(GregTechMultiInputProfile.ID)) throw gap("普通MultiInput缺少固定四槽布局profile");
+                String layoutProblem = GregTechMultiInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechMultiInputProfile.ID));
+                if (!layoutProblem.isEmpty()) throw gap(layoutProblem);
+            }
             appearance = GregTechHatchAppearance.normalize(profile);
         } else if (energyKind >= 0) {
             kind = energyKind; pose = null;
@@ -122,6 +129,7 @@ final class GregTechHatchTextures {
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
         if (HUMONGOUS.equals(type.getName()) && tier != 13) throw gap("Humongous输入仓原型不是固定tier13");
+        if (kind == MULTI_INPUT_KIND && (tier < 4 || tier > 13)) throw gap("普通MultiInput原型等级超出4..13");
         GregTechHatchContext contexts = definition.profiles.hatchContext();
         final int textureId;
         try { textureId = contexts.textureId(appearance); }
@@ -130,7 +138,7 @@ final class GregTechHatchTextures {
         if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
             LAYERS.clear(); ENERGY_LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
         }
-        boolean indicators = energyKind < 0 && GregTechMachineResources.hatchIndicators();
+        boolean indicators = energyKind < 0 && kind != MULTI_INPUT_KIND && GregTechMachineResources.hatchIndicators();
         // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
         ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
         return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes);
@@ -154,6 +162,18 @@ final class GregTechHatchTextures {
             result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
                 : new Object[] {background}, side);
             if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
+        } else if (kind == MULTI_INPUT_KIND) {
+            // 原MultiInput两态只有2x2入口及颜色层，四液槽序号不参与空间变换或图层选择。
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (layers.isEmpty()) throw gap("MultiInput机壳背景不可见");
+            if (front) {
+                IIconContainer[] colors = Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2_COLORS;
+                if (colors == null || colors.length != 17 || colors[color + 1] == null || Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2 == null)
+                    throw gap("原MultiInput 2x2入口或17色图标容器缺失");
+                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2, side, 0xFFFFFF, false));
+                layers.addAll(GregTechMachineTextures.iconLayers(colors[color + 1], side, 0xFFFFFF, false));
+            }
+            result = Collections.unmodifiableList(layers);
         } else if (kind == DOWNLINK_KIND) {
             // 背景保持世界面原编码；只有moduleActive口层消费正式ExtendedFacing的UV。
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
@@ -248,15 +268,15 @@ final class GregTechHatchTextures {
     private static final class Abi {
         final Field tier, module, maxAmperes, textures;
         Abi(Class<?> type) throws ReflectiveOperationException {
-            boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName());
+            boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName()), multiInput = MULTI_INPUT.equals(type.getName());
             int energyKind = energyKind(type.getName());
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
-            if (humongous) {
+            if (humongous || multiInput) {
                 Class<?> ancestor = type.getSuperclass();
                 for (String expected : new String[] {FLUID_INPUT, HATCH, BASIC_TANK, TIERED}) {
-                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("Humongous输入仓精确继承闭包已变化");
+                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("派生输入仓精确继承闭包已变化");
                     ancestor = ancestor.getSuperclass();
                 }
             }
@@ -305,7 +325,7 @@ final class GregTechHatchTextures {
             String portOwner = humongous ? FLUID_INPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
-            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : portOwner, boolean.class, ForgeDirection.class);
+            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : multiInput ? FLUID_INPUT : portOwner, boolean.class, ForgeDirection.class);
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         }

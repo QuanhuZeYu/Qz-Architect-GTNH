@@ -102,14 +102,23 @@ public final class GregTechMetaContent {
             }catch(IOException unavailable){state=gap(state,unavailable.getMessage());}
             GregTechHatchBindings.InputFacts.project(inventoryData);
         }
+        if(GregTechMultiInputBinding.supported(definition.prototype())) {
+            if(definition.multiInput==null)state=gap(state,"MultiInput缺固定四槽能力，保留raw");
+            else {String problem=definition.multiInput.sourceProblem(data,slots);if(!problem.isEmpty())state=gap(state,problem);}
+            GregTechMultiInputBinding.projectInventory(inventoryData);
+        }
         definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
         else state = SemanticFields.with(state, "inventory", inventory);
         Map<String, SemanticValue> fluids = new java.util.TreeMap<>();
+        boolean multi=GregTechMultiInputBinding.supported(definition.prototype());
         for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
+            String slot=(String)key;
+            if(multi){int index=-1;for(int i=0;i<4;i++)if(slot.equals("mFluid"+i)){index=i;break;}
+                if(index<0)continue;slot=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.slot(index);}
             NBTTagCompound fluid = data.getCompoundTag((String) key);
-            if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.put((String) key, ForgeSemanticNbt.project(fluid));
+            if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.put(slot, ForgeSemanticNbt.project(fluid));
         }
         state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
@@ -196,6 +205,10 @@ public final class GregTechMetaContent {
             if (amount != null && amount.bits() > 0 && amount.bits() > definition.resourceCapacity(key))
                 throw new ForgeBlockContent.HostEncodingGap("GT目标资源超过原型容量或缺少承载能力：" + key);
         }
+        if(GregTechMultiInputBinding.supported(definition.prototype())){
+            if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput缺固定四槽资源能力");
+            definition.multiInput.require(state);return;
+        }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids == null) return;
         for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
@@ -212,6 +225,8 @@ public final class GregTechMetaContent {
     }
 
     static String tankField(ForgeGregTechMachines.Definition definition, String tank) throws IOException {
+        if(definition.multiInput!=null){int index=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.index(tank);
+            if(index<0)throw new ForgeBlockContent.HostEncodingGap("MultiInput未声明正式槽："+tank);return "mFluid"+index;}
         if (definition.family.equals("basic")) {
             if (tank.equals("input")) return "mFluid";
             if (tank.equals("output")) return "mFluidOut";
@@ -276,6 +291,11 @@ public final class GregTechMetaContent {
                 if(fixed.inputFacts==null)throw new IllegalStateException("Humongous库存缺固定布局，不能回退为普通库存");
                 try{fixed.inputFacts.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("Humongous现场三槽布局不可用",unavailable);}
                 hidden.add(2);
+            }
+            if(fixed!=null&&GregTechMultiInputBinding.supported(fixed.prototype())){
+                if(fixed.multiInput==null)throw new IllegalStateException("MultiInput缺固定布局，不能回退generic库存");
+                try{fixed.multiInput.shape(meta);}catch(IOException gap){throw new IllegalStateException("MultiInput非实物槽资格失败",gap);}
+                hidden.addAll(java.util.Arrays.asList(0,1,2,3));
             }
             return new ForgeInventoryConstruction.Access() {
                 final IInventory inventory = (IInventory) tile;
