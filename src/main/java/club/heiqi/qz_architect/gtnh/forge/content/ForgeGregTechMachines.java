@@ -150,6 +150,22 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         validateHostOwners();
         return previous.compose(catalog, null);
     }
+    /** 流体对象映射变化只为新用途重绑Tank；旧Definition继续持有原显式引用。 */
+    static ForgeGregTechMachines recomposeFluids(GregTechFluidFacts facts) {
+        if (assembling) throw new IllegalStateException("GT流体事实不能递归重组");
+        ForgeGregTechMachines previous = published;
+        if (previous == null) return null;
+        assembling = true;
+        try {
+            validateHostOwners();
+            Map<String, Definition> values = new HashMap<>();
+            for (Map.Entry<String, Definition> entry : previous.machines.entrySet()) {
+                Definition value = entry.getValue();
+                values.put(entry.getKey(), new Definition(value, value.profiles, value.covers, facts));
+            }
+            return new ForgeGregTechMachines(previous.registry, values, previous.names, previous.bindings, null, previous.covers);
+        } finally { assembling = false; }
+    }
     /** 只更新宿主原生表；纯profile变更由业务snapshot绑定，不互调注册信号。 */
     public static void publishCoverTable(GregTechCoverContent.Snapshot table) {
         java.util.Objects.requireNonNull(table);
@@ -267,6 +283,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechMetaBindings.Snapshot profiles;
         public final GregTechCoverContent.Snapshot covers;
         public final GregTechFluidContent.Tank fluidTank;
+        private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
 
         Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
@@ -282,15 +299,20 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 && ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).allowSelectCircuit()
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
-            this.fluidTank = GregTechFluidContent.bind(prototype, id, profiles);
+            this.fluidFacts = GregTechFluidContent.facts();
+            this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
         }
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
+            this(previous, profiles, covers, previous.fluidFacts);
+        }
+        private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers, GregTechFluidFacts fluidFacts) {
             this.registry = previous.registry; this.id = previous.id; this.baseType = previous.baseType;
             this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
-            this.fluidTank = GregTechFluidContent.bind(prototype, id, profiles);
+            this.fluidFacts = fluidFacts;
+            this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
         }
 

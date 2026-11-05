@@ -134,6 +134,7 @@ public final class GregTechMetaBindings {
         public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.materials(state, semantics); }
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
+        Binding binding(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return entry.binding; return null; }
         Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
             SemanticValue profiles = SemanticValue.properties(), resources = SemanticValue.properties();
             String gap = "";

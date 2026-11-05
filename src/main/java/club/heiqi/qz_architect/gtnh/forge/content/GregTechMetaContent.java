@@ -204,7 +204,8 @@ public final class GregTechMetaContent {
         }
         if (definition.family.equals("fluid_pipe") && tank.equals("channel_0")) return "mFluid";
         if (tank.equals("input") && definition.fluidTank != null
-            && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_OUTPUT_ID)) return "mFluid";
+            && (definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_OUTPUT_ID)
+                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID))) return "mFluid";
         throw new ForgeBlockContent.HostEncodingGap("GT原型未声明流体持久槽：" + tank);
     }
 

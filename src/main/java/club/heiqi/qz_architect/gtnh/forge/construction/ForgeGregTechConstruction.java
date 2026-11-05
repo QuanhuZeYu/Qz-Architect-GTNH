@@ -146,7 +146,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT机器安装完成");
     }
 
-    /** 仅各自固定资源binding可消费已预扣目标；水和EU按自身资格独立判定。 */
+    /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
             if (!machine.profiles.resourceMaterials(target).isEmpty() || !machine.profiles.resourceMaterials(observed).isEmpty())
@@ -157,7 +157,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!required.isEmpty()) {
                 try {
                     if (required.equals("stored_energy") && machine.energyStore != null) machine.energyStore.require(target);
-                    else if (machine.fluidTank != null) machine.fluidTank.require(target);
+                    else if (machine.fluidTank != null) machine.fluidTank.requireSurvival(target);
                     else return "GT生存恢复缺少资源供给能力：" + required;
                 }
                 catch (IOException unavailable) { return unavailable.getMessage(); }

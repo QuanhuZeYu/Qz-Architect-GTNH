@@ -56,15 +56,18 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
             if (definition.fluidTank == null) return null;
             if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty())
-                return unsupported("水资源动作需要完整目标与现场解释");
-            if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("水资源首链只受理单体输出仓");
+                return unsupported("流体资源动作需要完整目标与现场解释");
+            if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("流体资源只受理标准单槽仓");
             definition.fluidTank.require(target.state); definition.fluidTank.require(actual.state);
-            if (!Objects.equals(remainder(target.comparisonState()), remainder(actual.state))) return null;
+            String profileId = definition.fluidTank.configurationId();
+            if (!Objects.equals(remainder(target.comparisonState(), profileId), remainder(actual.state, profileId))) return null;
+            boolean configuration = !Objects.equals(profile(target.state, profileId), profile(actual.state, profileId));
             long delta = delta(target.state, actual.state);
-            if (delta < 0) return new Plan(Result.of(Status.CONFLICT, "保留异种流体、完整tag不同或多于目标的现场水箱"), null);
-            if (delta == 0) return new Plan(Result.of(Status.SATISFIED, "输出仓水量已满足目标"), null);
+            if (delta < 0) return new Plan(Result.of(Status.CONFLICT, "保留异种流体、完整tag不同或多于目标的现场标准仓流体槽"), null);
+            if (delta == 0) return configuration ? null : new Plan(Result.of(Status.SATISFIED, "标准仓流体量已满足目标"), null);
+            definition.fluidTank.requireSurvival(target.state);
             Material material = GregTechFluidMaterials.material(GregTechFluidContent.input(target.state), delta);
-            return new Plan(new Result(Status.NEEDED, material, "仅补齐输出仓水量正差量"),
+            return new Plan(new Result(Status.NEEDED, material, "仅补齐标准仓流体正差量"),
                 new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, target.state, true, actual)),
                     force, Collections.singletonList(material), Collections.emptyList()));
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unsupported(gap.getMessage()); }
@@ -75,52 +78,64 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
             || action.materials.size() != 1 || !GregTechFluidMaterials.ID.equals(action.materials.get(0).identity)) return null;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
-            || action.target.interpretation == null || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("水资源行动或授权不完整");
+            || action.target.interpretation == null || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("流体资源行动或授权不完整");
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
         ForgeGregTechMachines.Definition definition;
         Object meta;
         long amount;
+        boolean configuration;
         try {
             definition = machines.definition(action.state);
             if (definition.fluidTank == null || tile == null || !definition.matches(tile) || !owner(tile, actor)
-                || player(world, actor) == null) return unchanged("水资源所属机器或玩家已变化");
+                || player(world, actor) == null) return unchanged("流体资源所属机器或玩家已变化");
             Interpretation before = observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
-                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("水资源expected现场已变化");
+                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("流体资源expected现场已变化");
             Plan checked = local(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
                 true, action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
             if (checked == null || checked.action == null || !same(action.materials.get(0), checked.action.materials.get(0)))
-                return unchanged("水资源差量与共同预扣材料不符");
+                return unchanged("流体资源差量与共同预扣材料不符");
             amount = checked.action.materials.get(0).count;
             meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            definition.fluidTank.prepare(meta, action.state, amount);
+            definition.fluidTank.preflightConfiguration(definition, action.state, meta);
+            String profileId = definition.fluidTank.configurationId();
+            configuration = !Objects.equals(profile(action.state, profileId), profile(before.state, profileId));
+            // 配置一致时原fill(false)仍在只读边界；需要目标配置时延后到配置写入之后。
+            if (!configuration) definition.fluidTank.prepare(meta, action.state, amount);
             if (definition.fluidTank.delta(meta, action.state) != amount || !live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !owner(tile, actor)) return unchanged("水箱写入前差量或授权变化");
+                || !owner(tile, actor)) return unchanged("标准仓流体槽写入前差量或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException | IOException | RuntimeException error) {
             return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "水箱只读预检失败，未发起写入", ForgeGregTechMachines.cause(error));
+                "标准仓流体槽只读预检失败，未发起写入", ForgeGregTechMachines.cause(error));
         }
         try {
+            if (configuration) {
+                // 第一次配置写入即进入UNKNOWN边界；不临时改配再回滚伪装为只读预检。
+                machines.configureBound(tile, action.state);
+                if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor))
+                    return unknown("标准仓目标配置后现场或授权变化", null);
+                definition.fluidTank.prepare(meta, action.state, amount);
+            }
             definition.fluidTank.write(meta, action.state, amount);
             tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
             Interpretation after = observe(world, p, tile, action, content);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)
                 || after == null || !after.semanticComplete || !after.problem.isEmpty()
-                || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("水箱写后现场或正式读回不符", null);
-            return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "输出仓水资源差量已写入");
-        } catch (ReflectiveOperationException | IOException | RuntimeException error) { return unknown("水箱写入已发起，保留共同预扣", ForgeGregTechMachines.cause(error)); }
+                || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("标准仓流体槽写后现场或正式读回不符", null);
+            return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "标准仓流体资源差量已写入");
+        } catch (ReflectiveOperationException | IOException | RuntimeException error) { return unknown("标准仓流体槽写入已发起，保留共同预扣", ForgeGregTechMachines.cause(error)); }
     }
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
         if (GregTechFluidContent.input(state) == null) return;
-        if (definition.fluidTank == null) throw new IOException("新机没有固定水资源承载能力");
+        if (definition.fluidTank == null) throw new IOException("新机没有固定流体资源承载能力");
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         long amount = GregTechFluidContent.amount(state);
-        if (definition.fluidTank.delta(meta, state) != amount) throw new IOException("新机水箱并非空槽，保留已预扣目标量");
+        if (definition.fluidTank.delta(meta, state) != amount) throw new IOException("新机标准仓流体槽并非空槽，保留已预扣目标量");
         definition.fluidTank.prepare(meta, state, amount);
         definition.fluidTank.write(meta, state, amount);
     }
@@ -132,7 +147,15 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         if (current != null && (wanted == null || !Arrays.equals(GregTechFluidMaterials.data(wanted), GregTechFluidMaterials.data(current)))) return -1;
         return desired < held ? -1 : desired - held;
     }
-    private static SemanticValue remainder(SemanticValue state) {
+    private static SemanticValue profile(SemanticValue state, String id) {
+        return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, id);
+    }
+    private static SemanticValue remainder(SemanticValue state, String profileId) {
+        SemanticValue profiles = SemanticFields.get(state, "profiles");
+        if (profiles != null) {
+            profiles = SemanticFields.without(profiles, profileId);
+            state = profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
+        }
         SemanticValue resources = SemanticFields.get(state, "resources");
         if (resources == null) return state;
         SemanticValue fluids = SemanticFields.get(resources, "fluids");

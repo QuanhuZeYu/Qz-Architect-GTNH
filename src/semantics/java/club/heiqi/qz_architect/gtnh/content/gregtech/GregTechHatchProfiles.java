@@ -77,7 +77,7 @@ public final class GregTechHatchProfiles {
         @Override public String sourceProblem(SemanticValue source) { return GregTechHatchAppearance.sourceProblem(source); }
     }
     private static final class FluidInput extends Fixed {
-        FluidInput() { super("disableFilter", "recipeMap"); }
+        FluidInput() { super("disableFilter", "recipeMap", "mFluid"); }
         @Override public String validate(SemanticValue values) {
             if (!only(values, 2, "filter_enabled", "recipe_map")) return "GT液体输入仓需要完整过滤开关和命名配方表";
             SemanticValue filter = SemanticFields.get(values, "filter_enabled");
@@ -90,7 +90,10 @@ public final class GregTechHatchProfiles {
             SemanticValue filter = SemanticFields.get(source, "disableFilter"), recipe = SemanticFields.get(source, "recipeMap");
             if (filter == null || filter.type != SemanticValue.Type.BYTE || filter.bits() < 0 || filter.bits() > 1)
                 return "GT液体输入仓来源缺少合法BYTE过滤开关";
-            return recipe == null || recipe.type == SemanticValue.Type.TEXT ? "" : "GT液体输入仓来源配方表不是TEXT";
+            if (recipe != null && recipe.type != SemanticValue.Type.TEXT) return "GT液体输入仓来源配方表不是TEXT";
+            // 标准Input与Output共用mFluid持久单槽；正式数量与完整tag仍由resources唯一承载。
+            SemanticValue tank = SemanticFields.get(source, "mFluid");
+            return tank == null ? "" : GregTechMetaResources.legacyFluidProblem(tank);
         }
     }
     private static final class FluidOutput extends Fixed {

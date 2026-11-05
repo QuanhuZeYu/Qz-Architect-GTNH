@@ -3,16 +3,15 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidContainerRegistry;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.IFluidContainerItem;
+import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -23,94 +22,66 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialSupplies;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
-/** MIT；第一纵向链只供水与标准LV输出仓。原生容器仅在独立单件副本执行，不接世界或账户。 */
+/** 标准单槽Input/Output复用固定命名流体事实；容器转换只操作Host交付的独立单件副本。 */
 public final class GregTechFluidContent {
-    private static final String OWNER = "qz:gregtech", OUTPUT = GregTechHatchBindings.OUTPUT,
+    private static final String OWNER = "qz:gregtech", INPUT = GregTechHatchBindings.INPUT, OUTPUT = GregTechHatchBindings.OUTPUT,
         TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
     private static volatile long generation;
+    private static volatile GregTechFluidFacts facts = GregTechFluidFacts.EMPTY;
     private static boolean installed;
     private static Supply published;
     private GregTechFluidContent() {}
 
-    public static synchronized void install() throws IOException {
-        if (installed || !GregTechCoverContent.targetVersion()) return;
-        Supply next = new Supply(generation);
-        ForgeMaterialSupplies.register(GregTechFluidMaterials.ID, OWNER, null, next);
-        published = next;
-        installed = true;
-        MinecraftForge.EVENT_BUS.register(new RegistryChanges());
-    }
-
-    public static final class RegistryChanges {
-        @SubscribeEvent public void fluids(FluidRegistry.FluidRegisterEvent event) { invalidate(); }
-        @SubscribeEvent public void containers(FluidContainerRegistry.FluidContainerRegisterEvent event) { invalidate(); }
-        private void invalidate() {
-            synchronized (GregTechFluidContent.class) {
-                generation = Math.incrementExact(generation);
-                // 原生注册事实变化让已有报价失效；只重发本提供者仍拥有的能力。
-                MaterialDemand.Row probe = new MaterialDemand.Row(GregTechFluidMaterials.ID, 0, 1);
-                if (ForgeMaterialSupplies.snapshot().provider(probe) != published) return;
-                try {
-                    Supply next = new Supply(generation);
-                    ForgeMaterialSupplies.register(GregTechFluidMaterials.ID, OWNER, OWNER, next);
-                    published = next;
-                } catch (IOException failure) { throw new IllegalStateException("GT流体供给事实重发失败", failure); }
-            }
+    public static void install() throws IOException {
+        synchronized (ForgeBlockContent.class) {
+            if (installed || !GregTechCoverContent.targetVersion()) return;
+            GregTechFluidFacts fixed = GregTechFluidFacts.capture();
+            Supply next = new Supply(generation, fixed);
+            ForgeMaterialSupplies.register(GregTechFluidMaterials.ID, OWNER, null, next);
+            facts = fixed; published = next; installed = true;
+            MinecraftForge.EVENT_BUS.register(new RegistryChanges());
         }
     }
+    static GregTechFluidFacts facts() { return facts; }
 
-    private static final class Container {
-        final MaterialContainer.Key filled;
-        final ItemStack empty;
-        final FluidStack fluid;
-        Container(MaterialContainer.Key filled, ItemStack empty, FluidStack fluid) {
-            this.filled = filled; this.empty = empty == null ? null : empty.copy(); this.fluid = fluid.copy();
+    public static final class RegistryChanges {
+        @SubscribeEvent public void fluids(FluidRegistry.FluidRegisterEvent event) { refresh(); }
+        @SubscribeEvent public void containers(FluidContainerRegistry.FluidContainerRegisterEvent event) { refresh(); }
+        @SubscribeEvent(priority = EventPriority.LOWEST) public void world(WorldEvent.Load event) {
+            if (!event.world.isRemote) refresh();
+        }
+        private void refresh() {
+            synchronized (ForgeBlockContent.class) {
+                if (!installed) return;
+                try {
+                    GregTechFluidFacts nextFacts = GregTechFluidFacts.capture();
+                    if (facts.sameFacts(nextFacts)) return;
+                    long nextGeneration = Math.incrementExact(generation);
+                    // 默认fluid映射会直接rebind，World.Load补齐两种注册事件之外的失效通道。
+                    ForgeGregTechMachines machines = facts.sameFluids(nextFacts) ? null : ForgeGregTechMachines.recomposeFluids(nextFacts);
+                    MaterialDemand.Row probe = new MaterialDemand.Row(GregTechFluidMaterials.ID, 0, 1);
+                    boolean owned = ForgeMaterialSupplies.snapshot().provider(probe) == published;
+                    Supply next = owned ? new Supply(nextGeneration, nextFacts) : null;
+                    ForgeGregTechMachines.publishReplacement(machines);
+                    if (owned) ForgeMaterialSupplies.register(GregTechFluidMaterials.ID, OWNER, OWNER, next);
+                    facts = nextFacts; generation = nextGeneration;
+                    if (owned) published = next;
+                } catch (IOException failure) { throw new IllegalStateException("GT流体固定事实重发失败", failure); }
+            }
         }
     }
 
     private static final class Supply implements ForgeMaterialSupplies.Provider {
-        final long revision;
-        final Fluid water;
-        final Map<String, Container> containers;
-        Supply(long revision) throws IOException {
-            this.revision = revision;
-            water = FluidRegistry.getFluid("water");
-            Map<String, Container> fixed = new HashMap<>();
-            final Object noEmpty;
-            try {
-                Field sentinel = FluidContainerRegistry.class.getDeclaredField("NULL_EMPTYCONTAINER");
-                sentinel.setAccessible(true); noEmpty = sentinel.get(null);
-            } catch (ReflectiveOperationException failure) { throw new IOException("固定容器空余物标记ABI不可用", failure); }
-            FluidContainerRegistry.FluidContainerData[] entries = FluidContainerRegistry.getRegisteredFluidContainerData();
-            if (entries.length > 65536) throw new IOException("流体容器事实超过65536项");
-            for (FluidContainerRegistry.FluidContainerData entry : entries) {
-                if (entry.fluid == null || entry.fluid.getFluid() != water || entry.fluid.amount <= 0) continue;
-                // 特殊nullEmpty登记使用私有哨兵；公开drain会把哨兵当桶返回，此族尚未声明精确余物合同。
-                if (entry.emptyContainer == noEmpty) continue;
-                ItemStack filled = entry.filledContainer.copy(); filled.stackSize = 1;
-                ItemStack empty = entry.emptyContainer == null || entry.emptyContainer.getItem() == null ? null : entry.emptyContainer.copy();
-                if (empty != null) empty.stackSize = 1;
-                MaterialContainer.Key key = ForgeStoredItems.key(filled);
-                if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                if (empty != null) {
-                    MaterialContainer.Key remainder = ForgeStoredItems.key(empty);
-                    if (remainder == null || ForgeStoredItems.restore(remainder, 1) == null) continue;
-                }
-                if (fixed.put(key.key, new Container(key, empty, entry.fluid)) != null)
-                    throw new IOException("流体容器完整单件身份重复");
-            }
-            containers = Collections.unmodifiableMap(fixed);
-        }
+        private final long revision;
+        private final GregTechFluidFacts facts;
+        Supply(long revision, GregTechFluidFacts facts) { this.revision = revision; this.facts = facts; }
         @Override public String problem(MaterialDemand.Row material) throws IOException {
             SemanticValue spec = GregTechFluidMaterials.decode(material);
-            if (revision != generation) return "原生流体容器注册事实已变化，请重新报价";
-            if (water == null || FluidRegistry.getFluid("water") != water || !"water".equals(SemanticFields.text(spec, "fluid")))
-                return "当前GT流体供给首链仅支持已注册water";
-            stack(spec, 1, water);
+            if (revision != generation) return "原生流体或容器事实已变化，请重新报价";
+            facts.stack(spec, 1);
             return "";
         }
         @Override public String unit(MaterialDemand.Row material) { return "mb"; }
@@ -128,145 +99,180 @@ public final class GregTechFluidContent {
         private ForgeMaterialSupplies.Conversion convert(MaterialDemand.Row material, ItemStack single, long maximum) throws IOException {
             String problem = problem(material);
             if (!problem.isEmpty()) throw gap(problem);
-            if (single == null || single.stackSize != 1 || maximum <= 0) return null;
-            FluidStack wanted = stack(GregTechFluidMaterials.decode(material), 1, water);
+            if (single == null || single.stackSize != 1 || single.getItem() == null || maximum <= 0) return null;
+            MaterialContainer.Key source = ForgeStoredItems.key(single);
+            if (source == null || ForgeStoredItems.restore(source, 1) == null) return null;
+            // 固定unsupported先隔离，不能经通用接口绕过noEmpty、非单件余物或重复映射资格。
+            if (facts.isRejected(source)) return null;
+            GregTechFluidFacts.Value wanted = facts.value(facts.stack(GregTechFluidMaterials.decode(material), 1));
             if (single.getItem() instanceof IFluidContainerItem) {
                 IFluidContainerItem item = (IFluidContainerItem) single.getItem();
-                FluidStack before = item.getFluid(single);
-                if (before == null || before.amount <= 0 || !wanted.isFluidEqual(before)) return null;
-                before = before.copy();
-                int amount = (int) Math.min(maximum, (long) before.amount);
-                // quote与consume各有Host提供的独立副本；一次真实drain取得确定的变后完整余物。
-                FluidStack drained = item.drain(single, amount, true);
-                if (drained == null || drained.amount <= 0 || drained.amount > amount || !wanted.isFluidEqual(drained))
-                    throw gap("容器实际排液超出单件报价合同");
+                FluidStack nativeBefore = item.getFluid(single);
+                if (nativeBefore == null || nativeBefore.amount <= 0) return null;
+                GregTechFluidFacts.Value before = facts.value(nativeBefore);
+                if (!wanted.sameKind(before)) return null;
+                int amount = Math.toIntExact(Math.min(maximum, (long) before.amount));
+                // 原drain只调用一次；保存显式身份/typed tag和原量，delegate重绑不能改变旧报价。
+                FluidStack nativeDrained = item.drain(single, amount, true);
+                if (nativeDrained == null || nativeDrained.amount == 0) {
+                    // 请求小于整件cell量时原API可以正常拒绝；仅确认完全未变化才交还后续来源报价。
+                    if (nativeDrained != null && !wanted.sameKind(facts.value(nativeDrained)))
+                        throw gap("容器零排液返回了错误流体或完整tag");
+                    if (single.stackSize != 1) throw gap("容器未交付资源却改变了单件数量");
+                    FluidStack unchanged = item.getFluid(single);
+                    if (unchanged == null) throw gap("容器未交付资源却丢失原流体");
+                    GregTechFluidFacts.Value after = facts.value(unchanged);
+                    if (after.amount != before.amount || !before.sameKind(after)
+                        || !GregTechFluidFacts.same(source, ForgeStoredItems.key(single)))
+                        throw gap("容器未交付资源却改变了精确来源或原流体");
+                    return null;
+                }
+                GregTechFluidFacts.Value drained = facts.value(nativeDrained);
+                if (drained.amount <= 0 || drained.amount > amount || !wanted.sameKind(drained)) throw gap("容器排液超出完整流体报价合同");
                 if (single.stackSize != 1) throw gap("流体容器改变了单件数量");
-                FluidStack after = item.getFluid(single);
+                FluidStack nativeAfter = item.getFluid(single);
                 int remaining = before.amount - drained.amount;
-                if (remaining == 0 ? after != null && (after.amount != 0 || !wanted.isFluidEqual(after))
-                    : after == null || after.amount != remaining || !wanted.isFluidEqual(after)) throw gap("容器排液不守恒或改变完整流体tag");
+                if (nativeAfter == null ? remaining != 0 : nativeAfter.amount != remaining || !wanted.sameKind(facts.value(nativeAfter)))
+                    throw gap("容器排液不守恒或改变完整流体tag");
+                MaterialContainer.Key remainder = ForgeStoredItems.key(single);
+                if (remainder == null || ForgeStoredItems.restore(remainder, 1) == null || GregTechFluidFacts.same(source, remainder))
+                    throw gap("流体容器未消耗精确来源或余物不可恢复");
                 return new ForgeMaterialSupplies.Conversion(drained.amount, single);
             }
-            MaterialContainer.Key key = ForgeStoredItems.key(single);
-            Container entry = key == null ? null : containers.get(key.key);
-            if (entry == null || !same(entry.filled, key) || entry.fluid.amount > maximum || !wanted.isFluidEqual(entry.fluid)) return null;
-            // Forge注册键忽略NBT；本分支只认固定完整filled身份，额外资料不会被空桶洗掉。
-            return new ForgeMaterialSupplies.Conversion(entry.fluid.amount, entry.empty);
+            GregTechFluidFacts.Container container = facts.container(source);
+            if (container == null || container.fluid.amount > maximum || !wanted.sameKind(container.fluid)) return null;
+            // 固定容器只整件转换；额外tag不能通过忽略NBT的Forge注册键被洗掉。
+            return new ForgeMaterialSupplies.Conversion(container.fluid.amount, container.remainder());
         }
     }
 
-    /** 与Definition共同冻结的目标槽事实；不创建TE，不读取实时全局原型表。 */
+    /** 与Definition共持不可变流体事实、公开单槽ABI和发布时容量；现场只重核原生可用性。 */
     public static final class Tank {
         private final Class<?> type;
         private final Field fluid;
         private final Method capacity, fill;
-        private final Fluid water;
-        private Tank(Object prototype) throws ReflectiveOperationException, IOException {
-            type = prototype.getClass(); water = FluidRegistry.getFluid("water");
-            Field tier = type.getField("mTier");
-            if (!tier.getDeclaringClass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock")
-                || tier.getType() != byte.class || tier.getByte(prototype) != 1
-                || !"hatch.output.tier.01".equals(type.getMethod("getMetaName").invoke(prototype))) throw gap("水资源绑定只接纳标准LV输出仓");
+        private final int limit;
+        private final String profileId;
+        private final GregTechMetaBindings.Snapshot profiles;
+        private final GregTechFluidFacts facts;
+        private Tank(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts) throws ReflectiveOperationException, IOException {
+            this.type = prototype.getClass(); this.profiles = profiles; this.facts = facts;
+            String owner = type.getName(); profileId = owner.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             fluid = type.getField("mFluid");
-            if (fluid.getType() != FluidStack.class || !fluid.getDeclaringClass().getName().equals(TANK)) throw gap("输出仓持久槽声明不符");
-            capacity = owned(type, "getCapacity", OUTPUT, int.class);
+            if (fluid.getType() != FluidStack.class || !fluid.getDeclaringClass().getName().equals(TANK)) throw gap("标准仓持久单槽声明不符");
+            capacity = owned(type, "getCapacity", owner, int.class);
             owned(type, "getFillableStack", TANK, FluidStack.class);
             owned(type, "setFillableStack", TANK, FluidStack.class, FluidStack.class);
+            owned(type, "getDrainableStack", TANK, FluidStack.class);
+            owned(type, "setDrainableStack", TANK, FluidStack.class, FluidStack.class);
             owned(type, "getFluid", TANK, FluidStack.class);
-            owned(type, "isFluidInputAllowed", TANK, boolean.class, FluidStack.class);
-            owned(type, "canTankBeFilled", OUTPUT, boolean.class);
+            owned(type, "isFluidInputAllowed", owner.equals(INPUT) ? INPUT : TANK, boolean.class, FluidStack.class);
+            owned(type, "canTankBeFilled", owner, boolean.class);
+            owned(type, "canTankBeEmptied", owner, boolean.class);
+            owned(type, "drain", TANK, FluidStack.class, int.class, boolean.class);
+            Method separate = owned(type, "isDrainableStackSeparate", TANK, boolean.class);
+            if ((Boolean) separate.invoke(prototype)) throw gap("标准仓出现未声明的多槽分离");
             fill = owned(type, "fill", TANK, int.class, FluidStack.class, boolean.class);
-            if (((Number) capacity.invoke(prototype)).intValue() != 16000 || water == null) throw gap("LV输出仓容量或water事实不可用");
+            limit = ((Number) capacity.invoke(prototype)).intValue();
+            if (limit <= 0) throw gap("标准仓发布容量不是正INT");
         }
+        public String configurationId() { return profileId; }
+        Fluid nativeFluid(String name) throws IOException { return name.isEmpty() ? null : facts.fluid(name); }
         public void require(SemanticValue state) throws IOException {
-            // 容器事实代次只约束Supply报价；固定水箱只依赖自身ABI和命名water对象。
-            if (FluidRegistry.getFluid("water") != water) throw gap("输出仓绑定的water对象已变化");
-            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID);
-            if (profile == null) throw gap("水资源需要正式液体输出仓配置");
-            String profileProblem = GregTechHatchProfiles.FLUID_OUTPUT.validate(profile);
-            if (!profileProblem.isEmpty()) throw gap(profileProblem);
+            SemanticValue profile = GregTechMetaProfiles.values(state, profileId);
+            if (profile == null) throw gap("单槽流体恢复需要正式标准仓配置");
+            String problem = profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) ? GregTechHatchProfiles.FLUID_INPUT.validate(profile)
+                : GregTechHatchProfiles.FLUID_OUTPUT.validate(profile);
+            if (!problem.isEmpty()) throw gap(problem);
             for (String name : new String[] {"stored_energy", "stored_steam"}) {
                 SemanticValue value = GregTechMetaResources.resource(state, name);
-                if (value != null && value.bits() != 0) throw gap("水资源首链不恢复能源");
+                if (value != null && value.bits() != 0) throw gap("标准仓流体恢复不承担能源供给");
             }
             SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
-            if (fluids != null) for (Map.Entry<String, SemanticValue> entry : fluids.propertyValues().entrySet()) {
-                if (!entry.getKey().equals("input")) throw gap("标准输出仓只声明input持久槽");
-                FluidStack value = desired(entry.getValue());
-                if (value.amount > 16000) throw gap("目标水量超过固定输出仓容量");
+            problem = GregTechMetaResources.fluidsProblem(fluids); if (!problem.isEmpty()) throw gap(problem);
+            if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> entry : fluids.propertyValues().entrySet()) {
+                if (!entry.getKey().equals("input")) throw gap("标准Input/Output只声明input持久单槽");
+                if (desired(entry.getValue()).amount > limit) throw gap("目标流体数量超过固定标准仓容量");
             }
         }
+        /** 生存供给才核Input目标过滤；创造可精确恢复当前过滤不接收的合法存量。 */
+        public void requireSurvival(SemanticValue state) throws IOException {
+            require(state);
+            SemanticValue value = input(state);
+            if (profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) && value != null && amount(state) > 0
+                && !GregTechHatchBindings.targetFluidAllowed(profiles, type, state, desired(value))) throw gap("输入仓目标配方或过滤拒绝该流体");
+        }
+        public void preflightConfiguration(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+            if (definition.fluidTank != this) throw gap("流体配置预检不属于固定Definition");
+            requireSurvival(state); profiles.preflight(definition, state, meta);
+        }
         private FluidStack desired(SemanticValue value) throws IOException {
-            if (!"water".equals(SemanticFields.text(value, "fluid"))) throw gap("输出仓资源首链仅支持water");
-            SemanticValue spec = GregTechFluidMaterials.decode(new MaterialDemand.Row(GregTechFluidMaterials.ID, 0, 1, GregTechFluidMaterials.data(value)));
-            return stack(spec, SemanticFields.integer(value, "amount", -1), water);
+            byte[] data = GregTechFluidMaterials.data(value);
+            SemanticValue spec = GregTechFluidMaterials.decode(new MaterialDemand.Row(GregTechFluidMaterials.ID, 0, 1, data));
+            return facts.stack(spec, SemanticFields.integer(value, "amount", -1));
         }
         public int delta(Object meta, SemanticValue state) throws IOException {
             require(state);
-            if (meta == null || meta.getClass() != type) throw gap("输出仓现场类与固定绑定不符");
+            if (meta == null || meta.getClass() != type) throw gap("标准仓现场类与固定绑定不符");
             try {
+                int currentCapacity = ((Number) capacity.invoke(meta)).intValue();
+                if (currentCapacity != limit || currentCapacity <= 0) throw gap("标准仓现场容量与固定事实不符");
                 FluidStack current = (FluidStack) fluid.get(meta);
-                SemanticValue target = SemanticFields.get(GregTechMetaResources.resource(state, "fluids"), "input");
+                if (current != null && (current.amount < 0 || current.amount > limit)) throw gap("标准仓现场持液数量越界");
+                if (current != null) facts.value(current);
+                SemanticValue target = input(state);
                 if (target == null) {
-                    if (current != null && current.amount > 0) throw gap("空目标保留现场水箱");
+                    if (current != null && current.amount > 0) throw gap("生存空目标保留现场流体");
                     return 0;
                 }
                 FluidStack wanted = desired(target);
                 int held = current == null ? 0 : current.amount;
-                int limit = ((Number) capacity.invoke(meta)).intValue();
-                if (limit != 16000 || held < 0 || wanted.amount > limit || held > wanted.amount
-                    || current != null && !wanted.isFluidEqual(current)) throw gap("水箱流体、完整tag、容量或正差量不符");
+                if (wanted.amount > limit || held > wanted.amount || current != null && !wanted.isFluidEqual(current))
+                    throw gap("标准仓流体、完整tag、容量或正差量不符");
                 return wanted.amount - held;
-            } catch (ReflectiveOperationException error) { throw new IOException("读取固定水箱失败", ForgeGregTechMachines.cause(error)); }
+            } catch (ReflectiveOperationException error) { throw new IOException("读取标准仓固定持液槽失败", ForgeGregTechMachines.cause(error)); }
         }
-        /** 只读预检在写入边界之外，拒绝时可明确返回UNCHANGED。 */
+        /** 目标配置已经生效时只读fill(false)；尚未生效的配置由所属action在写边界内先应用。 */
         public void prepare(Object meta, SemanticValue state, long expectedDelta) throws IOException {
-            int amount = delta(meta, state);
-            if (amount != expectedDelta) throw gap("水箱预检差量与材料预扣不符");
+            requireSurvival(state);
+            int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
             FluidStack incoming = desired(input(state)); incoming.amount = amount;
             try {
-                if (((Number) fill.invoke(meta, incoming, false)).intValue() != amount) throw gap("原生水箱拒绝完整差量");
-            } catch (ReflectiveOperationException error) { throw new IOException("原生水箱预检失败", ForgeGregTechMachines.cause(error)); }
+                if (((Number) fill.invoke(meta, incoming, false)).intValue() != amount) throw gap("原生标准仓拒绝完整差量");
+            } catch (ReflectiveOperationException error) { throw new IOException("原生标准仓填充预检失败", ForgeGregTechMachines.cause(error)); }
         }
-        /** 已通过prepare；发起真正写入后异常由调用者返回UNKNOWN并保留共同预扣。 */
-        // 原fill只恢复持久水量，不模拟GUI的lockFluid；lock-next的明确空锁由正式profile保留。
         public void write(Object meta, SemanticValue state, long expectedDelta) throws IOException {
-            int amount = delta(meta, state);
-            if (amount != expectedDelta) throw gap("水箱写入差量与材料预扣不符");
+            requireSurvival(state);
+            int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
-            FluidStack incoming = desired(SemanticFields.get(GregTechMetaResources.resource(state, "fluids"), "input"));
-            incoming.amount = amount;
+            FluidStack incoming = desired(input(state)); incoming.amount = amount;
             try {
-                if (((Number) fill.invoke(meta, incoming.copy(), true)).intValue() != amount || delta(meta, state) != 0)
-                    throw new IOException("原生水箱只受理部分水量或读回不符");
-            } catch (ReflectiveOperationException error) { throw new IOException("原生水箱写入失败", ForgeGregTechMachines.cause(error)); }
+                // 不调用GUI锁钩子；Output的路由模式、命名锁和lock-next仍由固定profile独占。
+                if (((Number) fill.invoke(meta, incoming, true)).intValue() != amount || delta(meta, state) != 0)
+                    throw new IOException("原生标准仓只受理部分流体或完整读回不符");
+            } catch (ReflectiveOperationException error) { throw new IOException("原生标准仓填充失败", ForgeGregTechMachines.cause(error)); }
+        }
+        private int checkedDelta(Object meta, SemanticValue state, long expected) throws IOException {
+            if (expected < 0 || expected > Integer.MAX_VALUE) throw gap("标准仓差量超出单槽INT边界");
+            int amount = delta(meta, state);
+            if (amount != expected) throw gap("标准仓差量与共同材料预扣不符");
+            return amount;
         }
     }
 
-    static Tank bind(Object prototype, int id, GregTechMetaBindings.Snapshot profiles) {
-        if (id != 61 || !OUTPUT.equals(prototype.getClass().getName()) || !profiles.has(GregTechHatchProfiles.FLUID_OUTPUT_ID)) return null;
-        try { return new Tank(prototype); }
+    static Tank bind(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts) {
+        String type = prototype.getClass().getName();
+        String profile = type.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : type.equals(OUTPUT) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
+        if (profile == null || !profiles.has(profile)) return null;
+        try { return new Tank(prototype, profiles, facts); }
         catch (ReflectiveOperationException | IOException unavailable) { return null; }
     }
     public static SemanticValue input(SemanticValue state) { return SemanticFields.get(GregTechMetaResources.resource(state, "fluids"), "input"); }
     public static long amount(SemanticValue state) { return SemanticFields.integer(input(state), "amount", 0); }
-    private static FluidStack stack(SemanticValue spec, int amount, Fluid fluid) throws IOException {
-        if (fluid == null || amount < 0) throw gap("流体数量或固定命名对象无效");
-        FluidStack result = new FluidStack(fluid, amount);
-        SemanticValue tag = SemanticFields.get(spec, "tag");
-        if (tag != null) {
-            result.tag = ForgeSemanticNbt.compound(tag);
-            if (!tag.equals(ForgeSemanticNbt.project(result.tag))) throw gap("流体完整tag无法无损编码为原生NBT");
-        }
-        return result;
-    }
-    private static boolean same(MaterialContainer.Key a, MaterialContainer.Key b) {
-        return a.key.equals(b.key) && a.identity.equals(b.identity) && a.damage == b.damage && java.util.Arrays.equals(a.tag(), b.tag());
-    }
     private static Method owned(Class<?> type, String name, String owner, Class<?> returns, Class<?>... parameters) throws ReflectiveOperationException, IOException {
         Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != returns) throw gap("原生水箱方法声明不符：" + name);
+        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != returns) throw gap("原生标准仓方法声明不符：" + name);
         return method;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
