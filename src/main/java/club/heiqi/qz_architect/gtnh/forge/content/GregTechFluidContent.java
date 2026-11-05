@@ -182,8 +182,9 @@ public final class GregTechFluidContent {
             // 容器事实代次只约束Supply报价；固定水箱只依赖自身ABI和命名water对象。
             if (FluidRegistry.getFluid("water") != water) throw gap("输出仓绑定的water对象已变化");
             SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID);
-            if (!GregTechHatchProfiles.ITEMS_STEAM_FLUIDS.equals(SemanticFields.text(profile, "mode"))
-                || !"".equals(SemanticFields.text(profile, "locked_fluid"))) throw gap("水资源首链需要默认未锁定输出仓");
+            if (profile == null) throw gap("水资源需要正式液体输出仓配置");
+            String profileProblem = GregTechHatchProfiles.FLUID_OUTPUT.validate(profile);
+            if (!profileProblem.isEmpty()) throw gap(profileProblem);
             for (String name : new String[] {"stored_energy", "stored_steam"}) {
                 SemanticValue value = GregTechMetaResources.resource(state, name);
                 if (value != null && value.bits() != 0) throw gap("水资源首链不恢复能源");
@@ -229,6 +230,7 @@ public final class GregTechFluidContent {
             } catch (ReflectiveOperationException error) { throw new IOException("原生水箱预检失败", ForgeGregTechMachines.cause(error)); }
         }
         /** 已通过prepare；发起真正写入后异常由调用者返回UNKNOWN并保留共同预扣。 */
+        // 原fill只恢复持久水量，不模拟GUI的lockFluid；lock-next的明确空锁由正式profile保留。
         public void write(Object meta, SemanticValue state, long expectedDelta) throws IOException {
             int amount = delta(meta, state);
             if (amount != expectedDelta) throw gap("水箱写入差量与材料预扣不符");
