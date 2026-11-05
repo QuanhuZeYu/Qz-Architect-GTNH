@@ -107,6 +107,11 @@ public final class GregTechMetaContent {
             else {String problem=definition.multiInput.sourceProblem(data,slots);if(!problem.isEmpty())state=gap(state,problem);}
             GregTechMultiInputBinding.projectInventory(inventoryData);
         }
+        if(GregTechCompressedInputBinding.supported(definition.prototype())){
+            inventoryData.setTag("Inventory",new net.minecraft.nbt.NBTTagList());
+            slots=1; // 仅底层raw0 ghost；AE资源绝不从公开size0或INT配方代理计费。
+            if(definition.compressedInput==null)state=gap(state,"压缩库固定事实不可用，保留原来源");
+        }
         definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
@@ -205,6 +210,10 @@ public final class GregTechMetaContent {
             if (amount != null && amount.bits() > 0 && amount.bits() > definition.resourceCapacity(key))
                 throw new ForgeBlockContent.HostEncodingGap("GT目标资源超过原型容量或缺少承载能力：" + key);
         }
+        if(GregTechCompressedInputBinding.supported(definition.prototype())){
+            if(definition.compressedInput==null)throw new ForgeBlockContent.HostEncodingGap("压缩库缺固定资源事实");
+            definition.compressedInput.require(state);return;
+        }
         if(GregTechMultiInputBinding.supported(definition.prototype())){
             if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput缺固定四槽资源能力");
             definition.multiInput.require(state);return;
@@ -286,6 +295,14 @@ public final class GregTechMetaContent {
                     public int limit(int slot, ItemStack item) { return 0; }
                     public void set(int slot, ItemStack item) { throw new IllegalStateException("数字箱owner槽只能由整体资源INSTALL写入"); }
                 };
+            if(fixed!=null&&GregTechCompressedInputBinding.supported(fixed.prototype())){
+                if(fixed.compressedInput==null)throw new IllegalStateException("压缩库不能回退为INT普通库存");
+                try{fixed.compressedInput.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("压缩总线原库资格失败",unavailable);}
+                return new ForgeInventoryConstruction.Access(){
+                    public int size(){return 1;}public ItemStack get(int slot){return null;}public boolean accepts(int slot,ItemStack item){return false;}public int limit(int slot,ItemStack item){return 0;}
+                    public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
+                };
+            }
             final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed));
             if(fixed!=null&&GregTechHatchBindings.humongous(fixed.prototype())) {
                 if(fixed.inputFacts==null)throw new IllegalStateException("Humongous库存缺固定布局，不能回退为普通库存");

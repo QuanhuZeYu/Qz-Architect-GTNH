@@ -211,10 +211,25 @@ public final class GregTechDigitalChestStore {
     }
     private SemanticValue stack(ItemStack item) throws IOException {
         if(item==null)return SemanticValue.properties();int amount=item.stackSize;if(amount<0||amount>127)throw gap("数字箱物品数量超BYTE保存边界");
-        ItemStack single=item.copy();single.stackSize=1;MaterialContainer.Key key=ForgeStoredItems.key(single);if(key==null)throw gap("数字箱物品完整key不可用");
-        SemanticValue spec=SemanticValue.properties(SemanticValue.property("identity",SemanticValue.text(key.identity)),SemanticValue.property("damage",SemanticValue.intValue(key.damage)));
-        byte[] data=key.tag();if(data!=null)spec=SemanticFields.with(spec,"data",SemanticValue.bytes(data));
-        restore(spec,1);return SemanticValue.properties(SemanticValue.property("item",spec),SemanticValue.property("count",SemanticValue.intValue(amount)));
+        SemanticValue spec=template(item);restore(spec,1);
+        return SemanticValue.properties(SemanticValue.property("item",spec),SemanticValue.property("count",SemanticValue.intValue(amount)));
+    }
+    /** 普通材料完整key的单件模板共用；计量数量由所属资源另持，不截LONG。 */
+    static SemanticValue template(ItemStack item)throws IOException {
+        ItemStack single=item.copy();single.stackSize=1;MaterialContainer.Key key=ForgeStoredItems.key(single);if(key==null)throw gap("物品完整key不可用");
+        SemanticValue value=SemanticValue.properties(SemanticValue.property("identity",SemanticValue.text(key.identity)),SemanticValue.property("damage",SemanticValue.intValue(key.damage)));
+        if(key.tag()!=null)value=SemanticFields.with(value,"data",SemanticValue.bytes(key.tag()));
+        if(!single.writeToNBT(new NBTTagCompound()).equals(restoreTemplate(value).writeToNBT(new NBTTagCompound())))throw gap("普通物品模板完整根无法往返");
+        return value;
+    }
+    static ItemStack restoreTemplate(SemanticValue item)throws IOException {
+        // 单件容量/形状失败归本codec的能力缺口，调用方按槽保raw并继续其它已知物资。
+        try { GregTechDigitalChestProfile.validateItem(item); }
+        catch(IllegalArgumentException invalid) { throw gap(invalid.getMessage()); }
+        String name=SemanticFields.text(item,"identity");int damage=SemanticFields.integer(item,"damage",-1);
+        SemanticValue payload=SemanticFields.get(item,"data");byte[] data=payload==null?null:payload.bytes();
+        ItemStack restored=ForgeStoredItems.restore(new MaterialContainer.Key(club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems.key(name,damage,data),name,damage,data),1);
+        if(restored==null)throw gap("普通物品完整模板不能恢复");return restored;
     }
     private ItemStack restoreStack(SemanticValue stack) throws IOException {return stack==null||stack.propertyValues().isEmpty()?null:restore(SemanticFields.get(stack,"item"),SemanticFields.integer(stack,"count",-1));}
     private ItemStack restore(SemanticValue item,int amount) throws IOException {

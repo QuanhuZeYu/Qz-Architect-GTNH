@@ -41,6 +41,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID,
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
@@ -66,14 +67,15 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (actual == null || actual.target == null || actual.target.interpretation == null || actual.state == null || !actual.tileEntity) return null;
         Interpretation intent = actual.target.interpretation;
         if (mode == null || mode != Mode.SURVIVAL && mode != Mode.CREATIVE) return null;
-        if (!actual.identity.equals(intent.identity) || !changed(intent.state, actual.state)) return null;
+        if (!actual.identity.equals(intent.identity)) return null;
         try {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(intent.state);
+            if (!changed(intent.state, actual.state, definition)) return null;
             if (!declared(intent.state,definition) || !declared(actual.state,definition)) return null;
             if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
             if (!actual.problem.isEmpty()) return unsupported(actual.problem);
             if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
-            if (!Objects.equals(remainder(intent.comparisonState()), remainder(actual.state))) return null;
+            if (!Objects.equals(remainder(intent.comparisonState(), definition), remainder(actual.state, definition))) return null;
             String supported = supported(definition, intent.state);
             if (!supported.isEmpty()) return unsupported(supported);
             if (mode == Mode.CREATIVE && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
@@ -92,12 +94,12 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     /** 生存custom入口先于盖板与新机分派；共同宿主已核区块、权限、expected，此处写前后再核。 */
     public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor,
         BooleanSupplier live, Preflight preflight) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
-            || !changed(action.state, action.expected.state)) return null;
+        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity) return null;
         ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
         ForgeGregTechMachines.Definition definition;
         try {
             definition = machines.definition(action.state);
+            if (!changed(action.state, action.expected.state, definition)) return null;
             if (!declared(action.state,definition) || !declared(action.expected.state,definition)) return null;
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         if (action.placements.size() != 1 || !action.placements.get(0).tileEntity || actor == null || !live.getAsBoolean()
@@ -115,7 +117,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("GT配置对象expected已变化");
-            if (!Objects.equals(remainder(before.comparisonState()), remainder(action.target.interpretation.comparisonState())))
+            if (!Objects.equals(remainder(before.comparisonState(), definition), remainder(action.target.interpretation.comparisonState(), definition)))
                 return unchanged("GT配置对象主体、资源、附件或其它配置存在差异");
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             preflight.check(definition, action.state, meta);
@@ -139,7 +141,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
+        return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
@@ -157,6 +159,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 || GregTechHatchBindings.energyPrototype(definition.prototype()) && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.supported(definition.prototype()))
@@ -169,16 +172,25 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (GregTechHatchBindings.configurationPrototype(definition.prototype())) return GregTechHatchBindings.requiredProfiles(definition, state);
         return "GT配置仅接受已核控制器或标准仓室";
     }
-    private static boolean changed(SemanticValue left, SemanticValue right) {
+    private static boolean compressedConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.compressedInput != null
+            && club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype())
+            && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID);
+    }
+    private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         for (String id : CONFIGURATION_PROFILES)
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
-        return false;
+        // 仅固定压缩族联动原InputBus配置与logical ghost；普通InputBus不随此入口扩大资格。
+        return compressedConfiguration(definition)
+            && (!Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.INPUT_BUS), GregTechMetaProfiles.values(right, GregTechMetaProfiles.INPUT_BUS))
+                || !Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.CIRCUIT), GregTechMetaProfiles.values(right, GregTechMetaProfiles.CIRCUIT)));
     }
-    private static SemanticValue remainder(SemanticValue state) {
+    private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;
         profiles = SemanticFields.without(profiles, CONFIGURATION_PROFILES);
+        if (compressedConfiguration(definition)) profiles = SemanticFields.without(profiles, GregTechMetaProfiles.INPUT_BUS, GregTechMetaProfiles.CIRCUIT);
         return profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
     }
     private static boolean ownerMatches(TileEntity tile, UUID actor) throws ReflectiveOperationException {

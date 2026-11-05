@@ -30,7 +30,7 @@ public final class GregTechMetaProfiles {
     private static final ContentRegistry<Profile> DEFAULTS;
     private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
         GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechMultiInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechMultiInputProfile.ID, GregTechCompressedInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
@@ -43,6 +43,7 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechBufferProfile.ID, "qz:gregtech", null, GregTechBufferProfile.INSTANCE);
         REGISTRY.register(GregTechDistributorProfile.ID, "qz:gregtech", null, GregTechDistributorProfile.INSTANCE);
         REGISTRY.register(GregTechRegulatorProfile.ID, "qz:gregtech", null, GregTechRegulatorProfile.INSTANCE);
+        REGISTRY.register(GregTechCompressedInputProfile.ID, "qz:gregtech", null, GregTechCompressedInputProfile.INSTANCE);
         REGISTRY.register(GregTechMultiInputProfile.ID, "qz:gregtech", null, GregTechMultiInputProfile.INSTANCE);
         REGISTRY.register(GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, GregTechEnergyModeProfiles.WET);
         REGISTRY.register(GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, GregTechEnergyModeProfiles.BUFFER);

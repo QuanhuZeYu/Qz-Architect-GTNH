@@ -97,6 +97,7 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
         if (!only(value,"item","count")) throw bad("数字箱模板字段无效");
         item(SemanticFields.get(value,"item")); count(SemanticFields.get(value,"count"),true);
     }
+    public static void validateItem(SemanticValue value) { item(value); }
     private static void item(SemanticValue value) {
         if (value==null || value.type!=SemanticValue.Type.PROPERTIES || !(only(value,"identity","damage") || only(value,"identity","damage","data"))) throw bad("数字箱物品缺少完整普通材料键");
         String name=SemanticFields.text(value,"identity"); SemanticValue damage=SemanticFields.get(value,"damage"),data=SemanticFields.get(value,"data");

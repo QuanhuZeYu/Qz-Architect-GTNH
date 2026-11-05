@@ -50,12 +50,24 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
     }
     public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
+        SemanticValue compressed=GregTechCompressedInputBinding.supported(definition.prototype())?definition.compressedInput.read(meta):null;
         try {
             for (String[] field : new String[][] {{"sorting_enabled", "disableSort"}, {"filter_enabled", "disableFilter"}, {"stack_limit_enabled", "disableLimited"}})
                 meta.getClass().getField(field[1]).setBoolean(meta, !SemanticFields.flag(values, field[0]));
             meta.getClass().getField("mRecipeMap").set(meta, recipes.get(SemanticFields.text(values, "recipe_map")));
             definition.profiles.hatchContext().apply(SemanticFields.get(values, "hatch_appearance"), meta);
+            if(compressed!=null&&!compressed.equals(definition.compressedInput.read(meta)))throw new IOException("压缩总线父五字段配置改变LONG库存");
         } catch (ReflectiveOperationException error) { throw new IOException("GT输入总线配置失败", ForgeGregTechMachines.cause(error)); }
+    }
+    static boolean targetItemAllowed(GregTechMetaBindings.Snapshot profiles,SemanticValue state,net.minecraft.item.ItemStack item)throws IOException {
+        GregTechMetaBindings.Binding binding=profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS);
+        if(!(binding instanceof GregTechMetaInputBusBinding))throw new ForgeBlockContent.HostEncodingGap("压缩总线缺固定目标InputBus过滤binding");
+        SemanticValue cfg=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS);
+        if(cfg==null)throw new ForgeBlockContent.HostEncodingGap("压缩总线目标缺InputBus配置");String recipe=SemanticFields.text(cfg,"recipe_map");
+        if(!SemanticFields.flag(cfg,"filter_enabled")||recipe.isEmpty())return true;
+        Object map=((GregTechMetaInputBusBinding)binding).recipes.get(recipe);if(map==null)throw new ForgeBlockContent.HostEncodingGap("目标recipe不在固定快照");
+        try{return Boolean.TRUE.equals(map.getClass().getMethod("containsInput",net.minecraft.item.ItemStack.class).invoke(map,item));}
+        catch(ReflectiveOperationException failure){throw new IOException("目标InputBus物品过滤检查失败",ForgeGregTechMachines.cause(failure));}
     }
     public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);

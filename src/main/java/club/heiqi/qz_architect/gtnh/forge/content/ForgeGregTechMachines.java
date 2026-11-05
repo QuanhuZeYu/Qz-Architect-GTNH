@@ -232,6 +232,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (GregTechDigitalChestBinding.supported(value.prototype())
             && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
+        String compressed=GregTechCompressedInputBinding.required(value,state);
+        if(!compressed.isEmpty())throw new ForgeBlockContent.HostEncodingGap(compressed);
         String buffer = GregTechBufferBinding.requiredProfiles(value,state);
         if (!buffer.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(buffer);
         String mode = GregTechEnergyModeBindings.requiredProfiles(value,state);
@@ -298,6 +300,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechCoverContent.Snapshot covers;
         public final GregTechFluidContent.Tank fluidTank;
         public final GregTechMultiInputBinding.Store multiInput;
+        public final GregTechCompressedInputBinding.Store compressedInput;
         private final GregTechFluidContent.Tank tankFacts;
         final GregTechHatchBindings.InputFacts inputFacts;
         private final GregTechFluidFacts fluidFacts;
@@ -323,6 +326,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 && ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).allowSelectCircuit()
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
+            this.compressedInput = GregTechCompressedInputBinding.bind(registry,id,prototype,nativeCanonical,profiles);
             this.fluidFacts = GregTechFluidContent.facts();
             this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
             this.inputFacts = GregTechHatchBindings.bindInput(registry,id,prototype,nativeCanonical);
@@ -346,6 +350,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
             this.fluidFacts = fluidFacts;
+            this.compressedInput=previous.compressedInput==null?null:previous.compressedInput.withProfiles(profiles);
             this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
@@ -515,6 +520,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if(club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.canConfigure(before,mode,content))return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.canConfigure(before, mode, content)) return true;
@@ -533,8 +539,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
-        if (machine.digitalChest == null && !machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
-        if (machine.digitalChest == null && !nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
+        if (machine.digitalChest == null && machine.compressedInput==null && !machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
+        if (machine.digitalChest == null && machine.compressedInput==null && !nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
         GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
         // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
         GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
@@ -589,7 +595,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static boolean ordinaryLocalConfiguration(Object prototype) {
-        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype);
+        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype);
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
@@ -598,7 +604,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try {
                 if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("本地配置族原位配置必须保持原型身份");
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                desired.profiles.preflight(desired,state,meta);
+                desired.profiles.preflight(desired,desired.compressedInput==null?state:desired.compressedInput.configurationState(meta,state),meta);
                 if(GregTechHatchBindings.inputPrototype(desired.prototype())) {
                     if(GregTechMultiInputBinding.supported(desired.prototype())){
                         if(desired.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput创造恢复缺少固定Store");
@@ -608,6 +614,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                         desired.fluidTank.require(state);desired.fluidTank.stored(meta);
                     }
                 }
+                if(desired.compressedInput!=null){desired.compressedInput.require(state);desired.compressedInput.read(meta);}
                 if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype())) desired.energyStore.raw(tile);
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
             return new ConfigurationToken(this,desired,tile,state,metadata);
@@ -658,6 +665,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 throw new IOException("GT原生读取后的控制器或世界引用不符");
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             configure(tile, state, prepared.definition);
+            if(prepared.definition.compressedInput!=null){
+                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                prepared.definition.compressedInput.verifyRestored(prepared.definition,current,state);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("压缩总线原load后附件读回不符");
+            }
             if(GregTechHatchBindings.inputPrototype(prepared.definition.prototype())) {
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 if(prepared.definition.multiInput!=null)prepared.definition.multiInput.verifyRestored(current,state);
@@ -686,9 +699,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionCapability configured = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction(attachments, content, ForgeGregTechMachines::preflightProfiles);
         club.heiqi.qz_architect.core.construction.ConstructionCapability fluid = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction(configured, content);
         club.heiqi.qz_architect.core.construction.ConstructionCapability energy = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction(fluid, content);
-        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction(energy, content);
+        club.heiqi.qz_architect.core.construction.ConstructionCapability chest=new club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction(energy,content);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction(chest,content);
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException {
+        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome compressed=club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.executeLocal(world,p,action,content,actor,live);
+        if(compressed!=null)return compressed;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome chest = club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.executeLocal(world, p, action, content, actor, live);
         if (chest != null) return chest;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome energy = club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.executeLocal(world, p, action, content, actor, live);
@@ -716,6 +732,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if(GregTechCompressedInputBinding.supported(definition.prototype()))try{
+            if(definition.compressedInput==null)throw new ForgeBlockContent.HostEncodingGap("压缩总线移除缺固定资源事实");
+            definition.compressedInput.read(tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
+        }catch(ReflectiveOperationException failure){throw new IOException("压缩总线移除布局读取失败",cause(failure));}
         if(GregTechMultiInputBinding.supported(definition.prototype()))try{
             if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput移除前缺固定布局事实");
             definition.multiInput.read(tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
@@ -755,7 +775,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         String retained = nativeResourceContents(context.previous);
         boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
             && definition(context.target.state).digitalChest != null;
-        if (!retained.isEmpty() && !exactChestOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
+        boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&definition(context.target.state).compressedInput!=null;
+        if (!retained.isEmpty() && !exactChestOverwrite && !exactCompressedOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
         GregTechCoverContent.checkReplacementRemoval(context, covers);
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
@@ -768,7 +789,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException failure) { throw new IOException("数字箱恢复候选检查失败",cause(failure)); }
             return new ChestToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
         }
-        if (!machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
+        if (machine.compressedInput==null && !machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
         if (GregTechDigitalTankBinding.supported(machine.prototype())) {
             GregTechDigitalTankBinding.restorable(context.target.state);
             if (context.targetMetadata != machine.baseType || context.replacement == null) throw new ForgeBlockContent.HostEncodingGap("数字罐完整恢复缺少正确新主体");
@@ -784,6 +805,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("本地配置族恢复候选原型不符");}
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
             machine.profiles.preflight(machine,context.target.state,null);
+            if(machine.compressedInput!=null)machine.compressedInput.require(context.target.state);
             if(GregTechHatchBindings.inputPrototype(machine.prototype())) {
                 if(machine.multiInput!=null)machine.multiInput.require(context.target.state);
                 else{if(machine.fluidTank==null)throw new ForgeBlockContent.HostEncodingGap("输入仓完整恢复缺固定Tank");machine.fluidTank.require(context.target.state);}

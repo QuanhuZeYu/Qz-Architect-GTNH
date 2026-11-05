@@ -149,11 +149,15 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (machine.digitalChest != null) {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 ForgeGregTechMachines.from(content).configureBound(tile,machine.digitalChest.configurationState(meta,action.state));
+            } else if(machine.compressedInput!=null){
+                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                ForgeGregTechMachines.from(content).configureBound(tile,machine.compressedInput.configurationState(meta,action.state));
             } else ForgeGregTechMachines.from(content).configureBound(tile, action.state);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
             GregTechFluidConstruction.applyInstalled(tile, action.state, machine);
             GregTechEnergyConstruction.applyInstalled(tile, action.state, machine);
             GregTechDigitalChestConstruction.applyInstalled(tile,action.state,machine);
+            GregTechCompressedInputConstruction.applyInstalled(tile,action.state,machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
@@ -169,6 +173,11 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
+            if(machine.compressedInput!=null){
+                if(!machine.profiles.resourceContents(observed).isEmpty())return "压缩总线新机安装保留旧现场资源";
+                try{machine.compressedInput.requireSurvival(target,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.empty());return "";}
+                catch(IOException unavailable){return unavailable.getMessage();}
+            }
             if (machine.digitalChest != null) {
                 if (!machine.profiles.resourceContents(observed).isEmpty()) return "数字箱新机安装保留原所属资源";
                 try { machine.digitalChest.validateLayout(machine.prototype(),target,true); return ""; }
