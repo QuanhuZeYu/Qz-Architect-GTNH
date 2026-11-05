@@ -11,8 +11,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 自动化筛选器只声明用户配置；phantom模板不产生实物材料，真实库存仍由共同库存负责。 */
 public final class GregTechAutomationFilterProfiles {
     public static final String FILTER_ID="gregtech:automation_filter", TYPE_ID="gregtech:automation_type_filter", RECIPE_ID="gregtech:automation_recipe_filter";
-    public static final String[][] BUFFER_FLAGS={{"emit_energy","bOutput"},{"emit_redstone","bRedstoneIfFull"},
-        {"invert_redstone","bInvert"},{"sort","bSortStacks"},{"stocking","bStockingMode"}};
+    public static final String[][] BUFFER_FLAGS=GregTechBufferProfile.FLAGS;
     public static final int MAX_TEMPLATE_BYTES=65536, MAX_CACHE_BYTES=262144;
     public enum Kind { ITEM, TYPE, RECIPE }
     // Fixed构造读取BUFFER_FLAGS；依赖声明必须先于实例，避免首次类加载空指针。
@@ -47,8 +46,8 @@ public final class GregTechAutomationFilterProfiles {
     private static final class Fixed implements GregTechMetaProfiles.Profile {
         private final Kind kind;
         private final Set<String> source;
-        Fixed(Kind kind){this.kind=kind;Set<String> fields=new LinkedHashSet<>();for(String[] flag:BUFFER_FLAGS)fields.add(flag[1]);
-            fields.add("mTargetStackSize");fields.add("bInvertFilter");fields.add(kind==Kind.ITEM?"bIgnoreNBT":"bNBTAllowed");
+        Fixed(Kind kind){this.kind=kind;Set<String> fields=new LinkedHashSet<>(GregTechBufferProfile.SOURCE_FIELDS);
+            fields.add("bInvertFilter");fields.add(kind==Kind.ITEM?"bIgnoreNBT":"bNBTAllowed");
             if(kind==Kind.TYPE)fields.add("mPrefix");
             if(kind==Kind.RECIPE){fields.add("mRecipeMap");fields.add("filteredMachines");}
             source=Collections.unmodifiableSet(fields);
@@ -58,9 +57,9 @@ public final class GregTechAutomationFilterProfiles {
         @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String validate(SemanticValue value){
             if(!only(value,"emit_energy","emit_redstone","invert_redstone","sort","stocking","target_stack_size","invert",kind==Kind.ITEM?"ignore_nbt":"allow_nbt",kind==Kind.ITEM?"templates":kind==Kind.TYPE?"prefix":"recipe_map"))return "筛选器需要完整所属配置";
-            for(String key:new String[]{"emit_energy","emit_redstone","invert_redstone","sort","stocking","invert",kind==Kind.ITEM?"ignore_nbt":"allow_nbt"}){
+            String common=GregTechBufferProfile.commonProblem(value);if(!common.isEmpty())return common;
+            for(String key:new String[]{"invert",kind==Kind.ITEM?"ignore_nbt":"allow_nbt"}){
                 SemanticValue flag=SemanticFields.get(value,key);if(flag==null||flag.type!=SemanticValue.Type.BOOLEAN)return "筛选器开关不是BOOLEAN："+key;}
-            SemanticValue target=SemanticFields.get(value,"target_stack_size");if(target==null||target.type!=SemanticValue.Type.INT||target.bits()<0||target.bits()>64)return "筛选器目标堆叠量必须为0..64 INT";
             if(kind==Kind.RECIPE){String map=SemanticFields.text(value,"recipe_map");return map!=null&&map.length()<=4096?"":"配方筛选器需要命名recipe_map TEXT，空文本表示未选择";}
             if(kind==Kind.TYPE){String prefix=SemanticFields.text(value,"prefix");return prefix!=null&&prefix.matches("[A-Za-z_][A-Za-z0-9_]*")&&prefix.length()<=256?"":"类型筛选器需要稳定prefix命名TEXT";}
             SemanticValue templates=SemanticFields.get(value,"templates");if(templates==null||templates.type!=SemanticValue.Type.LIST||templates.list().size()!=9)return "物品筛选器需要完整九个原模板索引";
@@ -72,10 +71,9 @@ public final class GregTechAutomationFilterProfiles {
         }
         @Override public SemanticValue transform(SemanticValue values,SpatialTransform transform){return validate(values).isEmpty()?values:null;}
         @Override public String sourceProblem(SemanticValue value){
-            if(value==null)return "";if(value.type!=SemanticValue.Type.PROPERTIES)return "筛选器来源不是compound";
-            for(String key:source){SemanticValue field=SemanticFields.get(value,key);if(field==null)continue;
-                if(key.equals("mTargetStackSize")){if(field.type!=SemanticValue.Type.INT||field.bits()<0||field.bits()>64)return "筛选器原目标堆叠量不是0..64 INT";}
-                else if(key.equals("mPrefix")){if(field.type!=SemanticValue.Type.TEXT||field.text().isEmpty())return "类型筛选器原prefix不是非空TEXT";}
+            String common=GregTechBufferProfile.commonSourceProblem(value);if(!common.isEmpty()||value==null)return common;
+            for(String key:source){if(GregTechBufferProfile.SOURCE_FIELDS.contains(key))continue;SemanticValue field=SemanticFields.get(value,key);if(field==null)continue;
+                if(key.equals("mPrefix")){if(field.type!=SemanticValue.Type.TEXT||field.text().isEmpty())return "类型筛选器原prefix不是非空TEXT";}
                 else if(key.equals("mRecipeMap")){if(field.type!=SemanticValue.Type.TEXT||field.text().length()>4096)return "配方筛选器原map不是预算内TEXT";}
                 else if(key.equals("filteredMachines")){String problem=cacheProblem(field);if(!problem.isEmpty())return problem;}
                 else if(field.type!=SemanticValue.Type.BYTE||field.bits()<0||field.bits()>1)return "筛选器原开关不是0/1 BYTE："+key;

@@ -30,7 +30,7 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 /** exact三族的普通配置；已知phantom/reserved投影不以配置成功为前提，绝不吞真实0..8。 */
 public final class GregTechAutomationFilterBinding implements GregTechMetaBindings.Binding {
     private static final String FILTER="gregtech.common.tileentities.automation.MTEFilter", TYPE="gregtech.common.tileentities.automation.MTETypeFilter", RECIPE="gregtech.common.tileentities.automation.MTERecipeFilter";
-    private static final String BUFFER="gregtech.api.metatileentity.implementations.MTEBuffer", BASE="gregtech.api.metatileentity.implementations.MTEFilterBase", SPECIAL="gregtech.api.metatileentity.implementations.MTESpecialFilter";
+    private static final String BASE="gregtech.api.metatileentity.implementations.MTEFilterBase", SPECIAL="gregtech.api.metatileentity.implementations.MTESpecialFilter";
     private final Kind kind;
     public GregTechAutomationFilterBinding(boolean type){this(type?Kind.TYPE:Kind.ITEM);}
     public GregTechAutomationFilterBinding(Kind kind){this.kind=java.util.Objects.requireNonNull(kind);}
@@ -66,9 +66,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
         Facts facts=facts(definition);if(slots!=facts.slots)throw gap("筛选器原总槽数不符");
         String problem=profile().sourceProblem(ForgeSemanticNbt.project(source));if(!problem.isEmpty())throw gap(problem);
         ItemStack[] ghosts=facts.sourceGhosts(source);
-        SemanticValue result=SemanticValue.properties();
-        for(String[] flag:GregTechAutomationFilterProfiles.BUFFER_FLAGS)result=SemanticFields.with(result,flag[0],SemanticValue.bool(source.getBoolean(flag[1])));
-        result=SemanticFields.with(result,"target_stack_size",SemanticValue.intValue(source.getInteger("mTargetStackSize")));
+        SemanticValue result=GregTechBufferBinding.CommonFacts.capture(source);
         result=SemanticFields.with(result,"invert",SemanticValue.bool(source.getBoolean("bInvertFilter")));
         result=SemanticFields.with(result,kind==Kind.ITEM?"ignore_nbt":"allow_nbt",SemanticValue.bool(source.getBoolean(kind==Kind.ITEM?"bIgnoreNBT":"bNBTAllowed")));
         if(kind==Kind.TYPE){String name=source.hasKey("mPrefix")?source.getString("mPrefix"):"ore";facts.prefix(name);result=SemanticFields.with(result,"prefix",SemanticValue.text(name));}
@@ -87,9 +85,8 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     @Override public void apply(ForgeGregTechMachines.Definition definition,SemanticValue values,Object meta)throws IOException{
         preflight(definition,values,meta);Facts facts=facts(definition);ItemStack[] templates=kind==Kind.ITEM?facts.restoreTemplates(values):null;
         boolean clearCache=kind==Kind.RECIPE&&facts.recipe.clearCacheRequired(meta,SemanticFields.text(values,"recipe_map"));
-        for(int index=0;index<5;index++)call(facts.set[index],meta,SemanticFields.flag(values,GregTechAutomationFilterProfiles.BUFFER_FLAGS[index][0]));
-        call(facts.set[5],meta,SemanticFields.flag(values,"invert"));call(facts.set[6],meta,SemanticFields.flag(values,kind==Kind.ITEM?"ignore_nbt":"allow_nbt"));
-        try{facts.target.setInt(meta,SemanticFields.integer(values,"target_stack_size",-1));}catch(IllegalAccessException failure){throw new IOException("筛选器目标数量字段写入失败",failure);}
+        facts.common.apply(meta,values);
+        call(facts.set[0],meta,SemanticFields.flag(values,"invert"));call(facts.set[1],meta,SemanticFields.flag(values,kind==Kind.ITEM?"ignore_nbt":"allow_nbt"));
         IInventory inventory=(IInventory)meta;
         if(kind==Kind.TYPE){String name=SemanticFields.text(values,"prefix");call(facts.setPrefix,meta,name);if(!name.equals(call(facts.getPrefix,meta)))throw new IOException("类型筛选器prefix setter未保目标名");
             inventory.setInventorySlotContents(9,null);call(facts.rotation,meta,-1);
@@ -99,8 +96,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     }
     @Override public void write(ForgeGregTechMachines.Definition definition,SemanticValue values,NBTTagCompound tag)throws IOException{
         preflight(definition,values,null);Facts facts=facts(definition);
-        for(String[] flag:GregTechAutomationFilterProfiles.BUFFER_FLAGS)tag.setBoolean(flag[1],SemanticFields.flag(values,flag[0]));
-        tag.setInteger("mTargetStackSize",SemanticFields.integer(values,"target_stack_size",-1));tag.setBoolean("bInvertFilter",SemanticFields.flag(values,"invert"));
+        GregTechBufferBinding.CommonFacts.write(values,tag);tag.setBoolean("bInvertFilter",SemanticFields.flag(values,"invert"));
         tag.setBoolean(kind==Kind.ITEM?"bIgnoreNBT":"bNBTAllowed",SemanticFields.flag(values,kind==Kind.ITEM?"ignore_nbt":"allow_nbt"));
         if(kind==Kind.TYPE)tag.setString("mPrefix",SemanticFields.text(values,"prefix"));
         if(kind==Kind.RECIPE){
@@ -189,14 +185,14 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     }
     /** 只在机器正式发布边界构造；Definition重组复用，不重扫Item、prefix或map。 */
     static final class Facts {
-        final Class<?> nativeType;final Kind kind;final int slots;final Method[] get=new Method[7],set=new Method[7];
-        final Field target;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final Map<String,Item> items;final RecipeFacts recipe;
+        final Class<?> nativeType;final Kind kind;final int slots;final Method[] get=new Method[2],set=new Method[2];
+        final GregTechBufferBinding.CommonFacts common;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final Map<String,Item> items;final RecipeFacts recipe;
         Facts(Object prototype)throws ReflectiveOperationException,IOException{
             nativeType=prototype.getClass();kind=GregTechAutomationFilterBinding.kind(prototype);slots=kind==Kind.ITEM?19:11;
-            String[] methods={"Output","RedstoneIfFull","Invert","SortStacks","StockingMode","InvertFilter",kind==Kind.ITEM?"IgnoreNbt":"AllowNbt"};
-            for(int index=0;index<7;index++){String owner=index<5?BUFFER:index==5?BASE:kind==Kind.ITEM?FILTER:SPECIAL;
+            common=new GregTechBufferBinding.CommonFacts(nativeType);
+            String[] methods={"InvertFilter",kind==Kind.ITEM?"IgnoreNbt":"AllowNbt"};
+            for(int index=0;index<methods.length;index++){String owner=index==0?BASE:kind==Kind.ITEM?FILTER:SPECIAL;
                 get[index]=owned(nativeType,"is"+methods[index],owner,boolean.class);set[index]=owned(nativeType,"set"+methods[index],owner,void.class,boolean.class);}
-            target=nativeType.getField("mTargetStackSize");if(target.getType()!=int.class||!target.getDeclaringClass().getName().equals(BUFFER)||Modifier.isStatic(target.getModifiers())||Modifier.isFinal(target.getModifiers()))throw gap("筛选器public INT目标字段ABI不符");
             if(kind==Kind.TYPE){Class<?> prefix=Class.forName("gregtech.api.enums.OrePrefixes",false,nativeType.getClassLoader());
                 getPrefix=owned(nativeType,"getPrefix",TYPE,String.class);setPrefix=owned(nativeType,"setPrefix",TYPE,void.class,String.class);
                 lookupPrefix=owned(prefix,"getPrefix",prefix.getName(),prefix,String.class,prefix);if(!Modifier.isStatic(lookupPrefix.getModifiers()))throw gap("prefix命名查询不再是静态ABI");
@@ -243,9 +239,8 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
         }
         ItemStack[] restoreTemplates(SemanticValue values)throws IOException{ItemStack[] result=new ItemStack[9];int index=0;for(SemanticValue entry:SemanticFields.get(values,"templates").list())result[index++]=restore(SemanticFields.get(entry,"item"));return result;}
         SemanticValue configuration(Object meta)throws IOException{
-            nativeAvailable(meta);SemanticValue value=SemanticValue.properties();for(int index=0;index<5;index++)value=SemanticFields.with(value,GregTechAutomationFilterProfiles.BUFFER_FLAGS[index][0],SemanticValue.bool((Boolean)call(get[index],meta)));
-            try{value=SemanticFields.with(value,"target_stack_size",SemanticValue.intValue(target.getInt(meta)));}catch(IllegalAccessException failure){throw new IOException("筛选器目标数量字段读取失败",failure);}
-            value=SemanticFields.with(value,"invert",SemanticValue.bool((Boolean)call(get[5],meta)));value=SemanticFields.with(value,kind==Kind.ITEM?"ignore_nbt":"allow_nbt",SemanticValue.bool((Boolean)call(get[6],meta)));
+            nativeAvailable(meta);SemanticValue value=common.configuration(meta);
+            value=SemanticFields.with(value,"invert",SemanticValue.bool((Boolean)call(get[0],meta)));value=SemanticFields.with(value,kind==Kind.ITEM?"ignore_nbt":"allow_nbt",SemanticValue.bool((Boolean)call(get[1],meta)));
             if(kind==Kind.TYPE){String name=(String)call(getPrefix,meta);prefix(name);return SemanticFields.with(value,"prefix",SemanticValue.text(name));}
             if(kind==Kind.RECIPE)return SemanticFields.with(value,"recipe_map",SemanticValue.text(recipe.configuration(meta)));
             IInventory inventory=(IInventory)meta;ItemStack[] ghosts=new ItemStack[9];for(int index=0;index<9;index++)ghosts[index]=inventory.getStackInSlot(9+index);return SemanticFields.with(value,"templates",templates(ghosts));
