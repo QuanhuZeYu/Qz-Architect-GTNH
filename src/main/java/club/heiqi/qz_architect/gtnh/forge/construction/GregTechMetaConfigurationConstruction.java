@@ -35,7 +35,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.FLUID_INPUT_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -129,7 +130,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state) {
-        return controller(state) || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
+        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
+            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
+            || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
             && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
@@ -137,6 +140,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.supported(definition.prototype()))
+            return club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.requiredProfiles(definition,state);
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";

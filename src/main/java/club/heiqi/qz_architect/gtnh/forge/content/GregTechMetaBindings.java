@@ -28,6 +28,8 @@ public final class GregTechMetaBindings {
             return captureResources(definition, source);
         }
         default void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException {}
+        /** 已知非物理位独立于配置完整性；坏ghost仍保来源与gap，不可转成收费实物。 */
+        default Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return Collections.emptySet(); }
         default Set<Integer> ownedInventorySlots(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException { return Collections.emptySet(); }
         default void preflightResources(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException {}
         /** 现有profile默认完整重编码；拥有派生运行态的配置可保留未改变的现场字段。 */
@@ -49,6 +51,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidOutput()); IDS.add(GregTechHatchProfiles.FLUID_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.itemOutput()); IDS.add(GregTechHatchProfiles.ITEM_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidInput()); IDS.add(GregTechHatchProfiles.FLUID_INPUT_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID, "qz:gregtech", null, new GregTechAutomationFilterBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID, "qz:gregtech", null, new GregTechAutomationFilterBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID, "qz:gregtech", null, new GregTechDigitalChestBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID);
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, new GregTechDroneBinding(true)); IDS.add(GregTechDroneProfiles.CENTRE_ID);
@@ -178,8 +182,13 @@ public final class GregTechMetaBindings {
             }
             return new Captured(profiles, resources, gap);
         }
+        public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
+            Set<Integer> slots=new LinkedHashSet<>();
+            for(Entry entry:entries) slots.addAll(entry.binding.hiddenInventorySlots(definition));
+            return Collections.unmodifiableSet(slots);
+        }
         void projectOwnedInventory(ForgeGregTechMachines.Definition definition, NBTTagCompound physical, SemanticValue resources) throws IOException {
-            Set<Integer> slots = new LinkedHashSet<>();
+            Set<Integer> slots = new LinkedHashSet<>(hiddenInventorySlots(definition));
             for (Entry entry : entries) if (!entry.profile.resourceKeys().isEmpty()) {
                 SemanticValue owned = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(resources, entry.profile);
                 if (entry.profile.resourceProblem(owned).isEmpty()) slots.addAll(entry.binding.ownedInventorySlots(definition, owned));

@@ -258,6 +258,7 @@ public final class GregTechMetaContent {
                     public int limit(int slot, ItemStack item) { return 0; }
                     public void set(int slot, ItemStack item) { throw new IllegalStateException("数字箱owner槽只能由整体资源INSTALL写入"); }
                 };
+            final java.util.Set<Integer> hidden = fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed);
             return new ForgeInventoryConstruction.Access() {
                 final IInventory inventory = (IInventory) tile;
                 private Object call(String name, Class<?>[] types, Object... args) {
@@ -265,10 +266,10 @@ public final class GregTechMetaContent {
                     catch (ReflectiveOperationException error) { throw new IllegalStateException("GT库存能力调用失败：" + name, ForgeGregTechMachines.cause(error)); }
                 }
                 public int size() { return inventory.getSizeInventory(); }
-                public ItemStack get(int slot) { return inventory.getStackInSlot(slot); }
+                public ItemStack get(int slot) { return hidden.contains(slot) ? null : inventory.getStackInSlot(slot); }
                 public boolean accepts(int slot, ItemStack item) {
                     ForgeGregTechMachines.Definition definition = fixed;
-                    if (definition == null || slot == definition.circuitSlot || slot < 0 || slot >= size()) return false;
+                    if (definition == null || hidden.contains(slot) || slot == definition.circuitSlot || slot < 0 || slot >= size()) return false;
                     if (inventory.isItemValidForSlot(slot, item)) return true;
                     if (!definition.family.equals("basic")) return false;
                     int special = ((Number) call("getSpecialSlotIndex", new Class<?>[0])).intValue();
@@ -281,6 +282,7 @@ public final class GregTechMetaContent {
                     return false;
                 }
                 public int limit(int slot, ItemStack item) {
+                    if(hidden.contains(slot))return 0;
                     return ((Number) call("getStackSizeLimit", new Class<?>[] {int.class, ItemStack.class}, slot, item)).intValue();
                 }
                 public void set(int slot, ItemStack item) {

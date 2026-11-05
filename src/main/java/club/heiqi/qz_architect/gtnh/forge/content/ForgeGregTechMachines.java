@@ -232,6 +232,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (GregTechDigitalChestBinding.supported(value.prototype())
             && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
+        String automation = GregTechAutomationFilterBinding.requiredProfiles(value,state);
+        if (!automation.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(automation);
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
@@ -295,6 +297,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechEnergyContent.Store energyStore;
         public final GregTechDigitalChestStore digitalChest;
         private final GregTechDigitalChestStore chestFacts;
+        final GregTechAutomationFilterBinding.Facts filterFacts;
 
         Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
@@ -314,6 +317,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
             this.chestFacts = GregTechDigitalChestStore.bind(prototype, profiles);
             this.digitalChest = chestFacts;
+            this.filterFacts = GregTechAutomationFilterBinding.bind(prototype);
         }
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
@@ -328,6 +332,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
             this.chestFacts = previous.chestFacts;
             this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
+            this.filterFacts = previous.filterFacts;
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -557,6 +562,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
+        if (GregTechAutomationFilterBinding.supported(desired.prototype())) {
+            if(metadata!=desired.baseType)throw new ForgeBlockContent.HostEncodingGap("筛选器创造配置metadata不符");
+            try {
+                if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("筛选器原位配置必须保持原型身份");
+                desired.profiles.preflight(desired,state,tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
+            } catch(ReflectiveOperationException failure){throw new IOException("筛选器创造配置只读资格检查失败",cause(failure));}
+            return new ConfigurationToken(this,desired,tile,state,metadata);
+        }
         if (desired.digitalChest != null) {
             if (metadata!=desired.baseType) throw new ForgeBlockContent.HostEncodingGap("数字箱创造配置metadata不符");
             try {
@@ -604,7 +617,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             configure(tile, state, prepared.definition);
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
+            if (!GregTechAutomationFilterBinding.supported(prepared.definition.prototype()))
+                meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
             tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (ReflectiveOperationException error) { throw new IOException("GT原生读取后配置刷新失败", cause(error)); }
     }
@@ -646,6 +660,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if (definition.filterFacts!=null) try {
+            // 已知保留位不是可退还实物；完整替换也不能默默清掉异常保留资料。
+            definition.filterFacts.nativeAvailable(tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
+        } catch(ReflectiveOperationException failure){throw new IOException("筛选器移除前保留位检查失败",cause(failure));}
         return definition.profiles.nativeResourceContents(definition, source);
     }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
@@ -677,6 +695,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException failure) { throw new IOException("数字罐恢复候选只读检查失败", cause(failure)); }
             return new DigitalToken(this, machine, context.replacement, context.target.state, context.targetMetadata);
         }
+        if (GregTechAutomationFilterBinding.supported(machine.prototype())) {
+            if(context.targetMetadata!=machine.baseType||context.replacement==null)throw new ForgeBlockContent.HostEncodingGap("筛选器完整恢复缺少正确新主体");
+            try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("筛选器恢复候选原型不符");}
+            catch(ReflectiveOperationException failure){throw new IOException("筛选器恢复候选原型检查失败",cause(failure));}
+            machine.profiles.preflight(machine,context.target.state,null);
+            return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
+        }
         if (!machine.pipe) return null;
         if (context.targetMetadata != machine.baseType) throw new ForgeBlockContent.HostEncodingGap("管道完整替换目标metadata与固定定义不符");
         GregTechCoverContent.ReplacementToken token = GregTechCoverContent.prepareReplacement(this, context, machine.prototype(), covers);
@@ -687,6 +712,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof ConfigurationToken) {
+            ConfigurationToken prepared=(ConfigurationToken)token;
+            if(!GregTechAutomationFilterBinding.supported(prepared.definition.prototype()))throw new IOException("完整恢复配置token族不符");
+            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token);return;
+        }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }
         Definition machine = definition(context.target.state);
