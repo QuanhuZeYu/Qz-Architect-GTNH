@@ -11,6 +11,7 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -325,12 +326,172 @@ public final class GregTechCoverContent {
         }
         return result;
     }
-    /** 完整替换尚未接通旧新TE生命周期；按固定Prepared实现身份拒绝管道快门目标。 */
-    static void preflightPipeReplacement(SemanticValue state, Snapshot snapshot) throws IOException {
-        SemanticValue values = covers(state, snapshot);
-        if (values != null) for (SemanticValue cover : values.propertyValues().values())
-            if ("gregtech.common.covers.CoverShutter".equals(binding(cover, snapshot).prepared.implementation()))
-                throw gap("管道快门完整替换恢复尚缺原生写前与写后刷新生命周期");
+    // 两次有限观察、token和写后回读共享此纯工作区声明，不复制整个TE或任意盖板NBT。
+    static final long REPLACEMENT_WORKSPACE_BYTES = 4L * 1024 * 1024;
+    private static final long COVER_WINDOW_BYTES = 512L * 1024;
+    private static final String NATIVE_SHUTTER = "gregtech.common.covers.CoverShutter";
+
+    /** 完整替换的双接收者凭据；与同TE RestoreToken完全分开，不保存旧MTE或网络图。 */
+    static final class ReplacementToken {
+        final Object owner, prototype;
+        final ForgeBlockContent.RestoreContext context;
+        final Snapshot snapshot;
+        final SemanticValue previousCovers, expectedCovers;
+        final GregTechCoverBindings.Prepared prepared;
+        final GregTechPipeCoverHandling pipes;
+        boolean attempted;
+        ReplacementToken(Object owner, Object prototype, ForgeBlockContent.RestoreContext context, Snapshot snapshot,
+            SemanticValue previousCovers, SemanticValue expectedCovers, GregTechCoverBindings.Prepared prepared, GregTechPipeCoverHandling pipes) {
+            this.owner = owner; this.prototype = prototype; this.context = context; this.snapshot = snapshot;
+            this.previousCovers = previousCovers; this.expectedCovers = expectedCovers; this.prepared = prepared; this.pipes = pipes;
+        }
+    }
+
+    /** 旧主体fixed owner也检查离开意图，目标变成空气或原版时同样拒绝删除已有快门。 */
+    static void checkReplacementRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        if (!GregTechPipeCoverHandling.isPipe(context.previous) || !hasNativeShutter(context.previous, snapshot)) return;
+        replacementContext(context, false);
+        if (!GregTechPipeCoverHandling.isPipe(context.replacement)
+            || context.previousBlock != context.targetBlock || context.previousMetadata != context.targetMetadata)
+            throw gap("已有管道快门不能通过完整替换移除或更换主体");
+        SemanticValue old = replacementCovers(context.previous, snapshot), next = replacementCovers(context.replacement, snapshot);
+        guardReplacementSides(old, next, snapshot);
+        GregTechCoverBindings.Prepared prepared = shutterBinding(old, snapshot);
+        GregTechPipeCoverHandling pipes = GregTechControlCoverBindings.pipes(prepared);
+        // 这里的旧MTE仅作本次只读命名/类型比较，不进入任何token或异步工作。
+        pipes.beforeReplacement(context, pipes.carrier(context.previous, false));
+    }
+
+    static ReplacementToken prepareReplacement(Object owner, ForgeBlockContent.RestoreContext context,
+        Object prototype, Snapshot snapshot) throws IOException {
+        if (!GregTechPipeCoverHandling.isPipe(prototype)) return null;
+        SemanticValue formal = covers(context.target.state, snapshot);
+        GregTechCoverBindings.Prepared target = shutterBinding(formal, snapshot);
+        if (target == null && !hasNativeShutter(context.previous, snapshot) && !hasNativeShutter(context.replacement, snapshot)) return null;
+        replacementContext(context, false);
+        if (context.content.adapter(context.target.semanticIdentity) != owner) throw gap("管道完整替换未使用同一固定目标适配器");
+        SemanticValue old = context.previous == null ? SemanticValue.properties() : replacementCovers(context.previous, snapshot),
+            next = replacementCovers(context.replacement, snapshot);
+        guardReplacementSides(old, next, snapshot);
+        // 完整替换的covers缺席只保留已编码candidate事实，不能从旧TE的fresh规则伪造保留。
+        if (formal != null && !formal.equals(next)) throw gap("管道替换候选盖板与正式目标不符");
+        GregTechCoverBindings.Prepared selected = shutterBinding(next, snapshot);
+        if (selected == null) throw gap("管道快门完整替换候选缺少固定刷新绑定");
+        selected.preflightPrototype(prototype);
+        GregTechPipeCoverHandling pipes = GregTechControlCoverBindings.pipes(selected);
+        pipes.beforeReplacement(context, prototype);
+        return new ReplacementToken(owner, prototype, context, snapshot, old, next, selected, pipes);
+    }
+
+    static void afterReplacement(Object owner, ForgeBlockContent.RestoreContext context, Object prototype,
+        Snapshot snapshot, Object value) throws IOException {
+        if (value == null) return;
+        if (!(value instanceof ReplacementToken)) throw gap("管道完整替换token类型不符");
+        ReplacementToken token = (ReplacementToken) value;
+        if (token.owner != owner || token.prototype != prototype || token.context != context || token.snapshot != snapshot
+            || context.content.adapter(context.target.semanticIdentity) != owner || token.attempted)
+            throw gap("管道完整替换token或固定上下文不符，不能重放");
+        token.attempted = true;
+        replacementContext(context, true);
+        token.pipes.afterRestore(context.replacement, prototype, context.target.state);
+        if (!token.expectedCovers.equals(replacementCovers(context.replacement, snapshot)))
+            throw gap("管道完整替换写后的盖板正式状态不符");
+        token.prepared.afterApply(context.replacement);
+        token.pipes.submitReplacement(context.replacement);
+        // 返回只证明语义读回和原更新提交；自然tick完成建图/EU通断另行实测，不以scanner读取修锁。
+    }
+
+    private static void replacementContext(ForgeBlockContent.RestoreContext context, boolean installed) throws IOException {
+        if (context.phase != 0 && context.phase != 1 || context.world.isRemote || !context.target.tileEntity
+            || context.replacement == null || context.previous == context.replacement
+            || !context.world.getChunkProvider().chunkExists(context.x >> 4, context.z >> 4))
+            throw gap("管道完整替换缺少已持有格子、真实新载体或合法阶段");
+        TileEntity expected = installed ? context.replacement : context.previous;
+        net.minecraft.block.Block block = installed ? context.targetBlock : context.previousBlock;
+        int metadata = installed ? context.targetMetadata : context.previousMetadata;
+        if (context.world.getTileEntity(context.x, context.y, context.z) != expected
+            || context.world.getBlock(context.x, context.y, context.z) != block
+            || context.world.getBlockMetadata(context.x, context.y, context.z) != metadata)
+            throw gap("管道完整替换的世界格子或载体已变化");
+        if (installed && (expected.getWorldObj() != context.world || expected.xCoord != context.x
+            || expected.yCoord != context.y || expected.zCoord != context.z)) throw gap("管道新载体未恢复原世界引用");
+        if (!installed && context.replacement.getWorldObj() != null && context.replacement.getWorldObj() != context.world)
+            throw gap("管道候选已属于其它世界");
+    }
+
+    private static void guardReplacementSides(SemanticValue old, SemanticValue next, Snapshot snapshot) throws IOException {
+        for (String side : GregTechCoverState.SIDES) {
+            SemanticValue previous = SemanticFields.get(old, side), desired = SemanticFields.get(next, side);
+            boolean was = nativeShutter(previous, snapshot), will = nativeShutter(desired, snapshot);
+            if ((was || will) && previous != null && (!was || !will
+                || !SemanticFields.get(previous, "item").equals(SemanticFields.get(desired, "item"))))
+                throw gap("管道快门移除或异类替换尚未准入完整恢复");
+        }
+    }
+    private static boolean nativeShutter(SemanticValue cover, Snapshot snapshot) throws IOException {
+        return cover != null && NATIVE_SHUTTER.equals(binding(cover, snapshot).prepared.implementation());
+    }
+    private static GregTechCoverBindings.Prepared shutterBinding(SemanticValue values, Snapshot snapshot) throws IOException {
+        if (values != null) for (SemanticValue cover : values.propertyValues().values()) {
+            Bound selected = binding(cover, snapshot);
+            if (NATIVE_SHUTTER.equals(selected.prepared.implementation())) return selected.prepared;
+        }
+        return null;
+    }
+    private static boolean hasNativeShutter(TileEntity tile, Snapshot snapshot) throws IOException {
+        if (tile == null || !GregTechPipeCoverHandling.isPipe(tile)) return false;
+        requireAvailable(snapshot);
+        for (int side = 0; side < 6; side++) {
+            Object cover = invoke(tile, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, ForgeDirection.getOrientation(side));
+            if (cover == null || !(Boolean) invoke(cover, "isValid", new Class<?>[0])) continue;
+            boolean shutterType = false;
+            for (Class<?> type = cover.getClass(); type != null; type = type.getSuperclass())
+                if (NATIVE_SHUTTER.equals(type.getName())) shutterType = true;
+            if (!shutterType) continue;
+            Bound bound = snapshot.find(((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue());
+            if (bound == null || !exactClass(cover, bound) || !NATIVE_SHUTTER.equals(bound.prepared.implementation()))
+                throw gap("现场管道快门不属于当前固定绑定");
+            return true;
+        }
+        return false;
+    }
+
+    /** 仅已核int/empty原载荷；先检查类型、字段owner和名称长度，绝不保存整个TE或任意扩展NBT。 */
+    private static SemanticValue replacementCovers(TileEntity tile, Snapshot snapshot) throws IOException {
+        requireAvailable(snapshot);
+        if (!GregTechPipeCoverHandling.isPipe(tile) || !isCarrier(tile)) throw gap("管道替换盖板观察需要原管道载体");
+        SemanticValue result = SemanticValue.properties();
+        for (int side = 0; side < 6; side++) {
+            Object cover = invoke(tile, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, ForgeDirection.getOrientation(side));
+            if (cover == null || !(Boolean) invoke(cover, "isValid", new Class<?>[0])) continue;
+            int id = ((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue();
+            Bound bound = snapshot.find(id);
+            if (bound == null || !exactClass(cover, bound)) throw gap("管道替换含未知盖板实现");
+            String implementation = bound.prepared.implementation();
+            boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation),
+                empty = "gregtech.common.covers.CoverCrafting".equals(implementation);
+            if (!integer && !empty || 2L * bound.registration.identity.length() + 512L > 65536)
+                throw gap("管道替换盖板载荷或物品身份超过有限观察合同");
+            bound.prepared.preflightCarrier(tile);
+            NBTTagCompound saved = new NBTTagCompound();
+            saved.setInteger("tra", coverInteger(cover, "getTickRateAddition", COVER));
+            saved.setTag("d", integer ? new NBTTagInt(coverInteger(cover, "getVariable", "gregtech.common.covers.CoverLegacyData")) : new NBTTagCompound());
+            SemanticValue item = namedItem(bound.registration.identity, id >>> 16);
+            if (item.memoryBytes() > 65536) throw gap("管道替换盖板完整物品超过64KiB");
+            SemanticValue decoded = decode(bound, item, saved);
+            if (decoded.memoryBytes() > COVER_WINDOW_BYTES - result.memoryBytes()) throw gap("管道替换盖板观察超过512KiB");
+            result = SemanticFields.with(result, GregTechCoverState.SIDES.get(side), decoded);
+            if (result.memoryBytes() > COVER_WINDOW_BYTES) throw gap("管道替换盖板观察超过512KiB");
+        }
+        return result;
+    }
+    private static int coverInteger(Object cover, String name, String owner) throws IOException {
+        try {
+            java.lang.reflect.Method method = cover.getClass().getMethod(name);
+            if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != int.class)
+                throw gap("管道替换盖板只读字段ABI归属不符：" + name);
+        } catch (ReflectiveOperationException failure) { throw gap("管道替换盖板只读字段ABI缺失：" + name); }
+        return ((Number) invoke(cover, name, new Class<?>[0])).intValue();
     }
 
     /** 仅同TE配置：原生NBT读取会替换内部MTE；token不用于正式UI的跨TE完整替换。 */

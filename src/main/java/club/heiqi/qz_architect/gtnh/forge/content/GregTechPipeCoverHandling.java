@@ -4,18 +4,22 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import net.minecraft.world.World;
 import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** MIT；只刷新GT265已核电缆和框架的派生锁，不接触拓扑、邻格或私有锁集合。 */
+/** MIT；同TE只刷新派生锁；完整替换另提交原生更新队列，不遍历图或写锁集合。 */
 final class GregTechPipeCoverHandling {
     private static final String BASE = "gregtech.api.metatileentity.BaseMetaPipeEntity", PIPE = "gregtech.api.metatileentity.MetaPipeEntity";
     private final Class<?> base, pipe, cable, frame;
     private final Method current, reload, name, allowed;
     private final Field baseConnections, metaConnections;
+    private final ReplacementAbi replacement;
+    private final String replacementProblem;
 
     GregTechPipeCoverHandling(ClassLoader loader) throws IOException {
         try {
@@ -34,6 +38,10 @@ final class GregTechPipeCoverHandling {
                 || baseConnections.getType() != byte.class || metaConnections.getType() != byte.class)
                 throw new NoSuchFieldException("mConnections字段归属不符");
         } catch (ReflectiveOperationException | LinkageError failure) { throw gap("管道盖板派生刷新ABI不可用：" + failure.getMessage()); }
+        ReplacementAbi prepared = null; String problem = "";
+        try { prepared = new ReplacementAbi(loader); }
+        catch (ReflectiveOperationException | LinkageError failure) { problem = "管道完整替换通知ABI不可用：" + failure.getMessage(); }
+        replacement = prepared; replacementProblem = problem;
     }
 
     static boolean isPipe(Object value) { return inherits(value, BASE) || inherits(value, PIPE); }
@@ -83,6 +91,61 @@ final class GregTechPipeCoverHandling {
         if (!Boolean.valueOf(SemanticFields.flag(state, "work_allowed")).equals(call(allowed, tile)))
             throw gap("管道原生读取后的工作许可与正式目标不符");
     }
+    /** detached新TE与旧TE是两个接收者；不复用同TE配置凭据，也不保存旧MTE。 */
+    void beforeReplacement(ForgeBlockContent.RestoreContext context, Object prototype) throws IOException {
+        prototype(prototype);
+        Object next = carrier(context.replacement, false);
+        if (next == null || next.getClass() != prototype.getClass() || !call(name, prototype).equals(call(name, next)))
+            throw gap("管道完整替换的新载体与固定原型不符");
+        connections(context.replacement, next, context.target.state);
+        if (!Boolean.valueOf(SemanticFields.flag(context.target.state, "work_allowed")).equals(call(allowed, context.replacement)))
+            throw gap("管道完整替换候选工作许可与目标不符");
+        if (context.previous != null) {
+            if (context.previousBlock != context.targetBlock || context.previousMetadata != context.targetMetadata)
+                throw gap("已有管道完整替换尚不支持主体或metadata变化");
+            Object old = carrier(context.previous, false);
+            if (old == null || old.getClass() != next.getClass() || !call(name, old).equals(call(name, next)))
+                throw gap("管道完整替换前后命名原型不符");
+            connections(context.previous, old, context.target.state);
+        }
+        requireUpdates(context.world, next.getClass() == frame);
+    }
+    /** before/after都读取原开关；不擅自开启被原系统禁用的更新。 */
+    private void requireUpdates(World world, boolean structural) throws IOException {
+        if (replacement == null) throw gap(replacementProblem);
+        if (world == null || world.isRemote || Boolean.TRUE.equals(call(replacement.dummy, null, world))
+            || !Boolean.TRUE.equals(call(replacement.enabled, null))
+            || structural && !Boolean.TRUE.equals(call(replacement.threadEnabled, null)))
+            throw gap("GT原生派生更新队列当前不接受完整替换通知");
+    }
+    void submitReplacement(TileEntity tile) throws IOException {
+        Object meta = carrier(tile, false); requireWorld(tile);
+        boolean structural = meta.getClass() == frame;
+        requireUpdates(tile.getWorldObj(), structural);
+        // 此处只提交原生队列：GT自己的END tick和后续自然tick负责清旧图、建新图及重新计算锁。
+        // 新TE的reloadLocks可能因图尚未建立而无操作；返回不代表旧图已清或networkReady。
+        if (!Boolean.TRUE.equals(call(structural ? replacement.machineUpdate : replacement.cableUpdate, null,
+            tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord)))
+            throw new IOException("GT原生完整替换更新通知未受理");
+    }
+    private static final class ReplacementAbi {
+        final Method dummy, enabled, threadEnabled, cableUpdate, machineUpdate;
+        ReplacementAbi(ClassLoader loader) throws ReflectiveOperationException {
+            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader),
+                updates = Class.forName("gregtech.api.threads.RunnableMachineUpdate", false, loader);
+            dummy = api.getMethod("isDummyWorld", World.class);
+            enabled = updates.getMethod("isEnabled"); threadEnabled = updates.getMethod("isCurrentThreadEnabled");
+            cableUpdate = api.getMethod("causeCableUpdate", World.class, int.class, int.class, int.class);
+            machineUpdate = api.getMethod("causeMachineUpdate", World.class, int.class, int.class, int.class);
+            for (Method method : new Method[] {dummy, cableUpdate, machineUpdate}) requireStatic(method, api);
+            requireStatic(enabled, updates); requireStatic(threadEnabled, updates);
+        }
+        private static void requireStatic(Method method, Class<?> owner) throws NoSuchMethodException {
+            require(method, owner, boolean.class);
+            if (!Modifier.isStatic(method.getModifiers())) throw new NoSuchMethodException(method.getName() + "不是原生静态入口");
+        }
+    }
+
     private void connections(TileEntity tile, Object meta, SemanticValue state) throws IOException {
         int wanted = GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0);
         try {
@@ -98,8 +161,8 @@ final class GregTechPipeCoverHandling {
     private static void require(Method method, Class<?> owner, Class<?> result) throws NoSuchMethodException {
         if (method.getDeclaringClass() != owner || method.getReturnType() != result) throw new NoSuchMethodException(method.getName() + "声明或返回类型不符");
     }
-    private static Object call(Method method, Object target) throws IOException {
-        try { return method.invoke(target); }
+    private static Object call(Method method, Object target, Object... arguments) throws IOException {
+        try { return method.invoke(target, arguments); }
         catch (InvocationTargetException failure) { throw new IOException("管道盖板原生方法失败：" + method.getName(), failure.getCause()); }
         catch (ReflectiveOperationException failure) { throw gap("管道盖板ABI不可调用：" + method.getName()); }
     }

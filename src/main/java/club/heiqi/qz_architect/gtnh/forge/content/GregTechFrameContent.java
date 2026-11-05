@@ -229,9 +229,24 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         String problem = problem(target.state);
         return !problem.isEmpty() ? problem : metadata != encode(target.state) || provider != target.tileEntity ? "GT框架原生承载与目标不符" : "";
     }
-    /** 完整替换编码单独裁决；同TE配置沿prepare/after，生存附件沿原生attach受理。 */
+    @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
+    @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        GregTechCoverContent.checkReplacementRemoval(context, covers);
+    }
+    @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
+        if (!context.target.tileEntity) return null;
+        if (context.targetMetadata != encode(context.target.state)) throw gap("框架完整替换目标metadata不符");
+        return GregTechCoverContent.prepareReplacement(this, context, binding(context.target.state).prototype, covers);
+    }
+    @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        if (token == null) return;
+        Binding expected = binding(context.target.state);
+        if (context.targetMetadata != encode(context.target.state) || !expected.machine.equals(machineName(context.replacement)))
+            throw gap("框架完整替换写后固定原型不符");
+        GregTechCoverContent.afterReplacement(this, context, expected.prototype, covers, token);
+    }
+    /** 完整替换沿新Host双接收者钩子裁决；同TE配置与生存附件仍沿原入口。 */
     @Override public void writeTag(ForgeBlockContent content, Interpretation target, NBTTagCompound tag, SpatialTransform transform, long x, long y, long z) throws IOException {
-        GregTechCoverContent.preflightPipeReplacement(target.state, covers);
         write(target.state, tag, true);
     }
     @Override public void clearProjected(NBTTagCompound tag, Interpretation target) {

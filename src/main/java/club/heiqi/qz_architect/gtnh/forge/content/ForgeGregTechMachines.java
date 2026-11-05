@@ -522,11 +522,33 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (target != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) machine = GregTechMetaContent.observation(machine, target.state);
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
+    @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
+    @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        GregTechCoverContent.checkReplacementRemoval(context, covers);
+    }
+    @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
+        Definition machine = definition(context.target.state);
+        if (!machine.pipe) return null;
+        if (context.targetMetadata != machine.baseType) throw new ForgeBlockContent.HostEncodingGap("管道完整替换目标metadata与固定定义不符");
+        GregTechCoverContent.ReplacementToken token = GregTechCoverContent.prepareReplacement(this, context, machine.prototype(), covers);
+        if (token != null) try {
+            if (!machine.matches(context.replacement)) throw new ForgeBlockContent.HostEncodingGap("管道替换候选的原型注册身份不符");
+        } catch (ReflectiveOperationException failure) { throw new IOException("管道替换候选身份ABI失败", cause(failure)); }
+        return token;
+    }
+    @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        if (token == null) return;
+        Definition machine = definition(context.target.state);
+        try {
+            if (!machine.pipe || context.targetMetadata != machine.baseType || !machine.matches(context.replacement))
+                throw new IOException("管道完整替换后的固定定义不符");
+        } catch (ReflectiveOperationException failure) { throw new IOException("管道完整替换写后身份ABI失败", cause(failure)); }
+        GregTechCoverContent.afterReplacement(this, context, machine.prototype(), covers, token);
+    }
     @Override public void writeTag(ForgeBlockContent content, Interpretation value, NBTTagCompound tag, club.heiqi.qz_architect.core.space.SpatialTransform transform, long x, long y, long z) throws IOException {
         if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) {
             Definition machine = definition(value.state);
-            // 正式UI完整替换另有新旧TE生命周期，不能借同TE配置token宣称刷新已完成。
-            if (machine.pipe) GregTechCoverContent.preflightPipeReplacement(value.state, covers);
+            // 完整替换由本版本Host的RestoreContext钩子裁决；同TE配置token仍单独使用。
             writeState(value.state, tag, machine);
         }
     }
