@@ -301,6 +301,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         private final GregTechDigitalChestStore chestFacts;
         final GregTechAutomationFilterBinding.Facts filterFacts;
         final GregTechBufferBinding.Facts bufferFacts;
+        final GregTechDistributorBinding.Facts distributorFacts;
 
         Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
@@ -322,6 +323,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.digitalChest = chestFacts;
             this.filterFacts = GregTechAutomationFilterBinding.bind(prototype);
             this.bufferFacts = GregTechBufferBinding.bind(prototype);
+            this.distributorFacts = GregTechDistributorBinding.bind(prototype,bufferFacts);
         }
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
@@ -338,6 +340,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
             this.filterFacts = previous.filterFacts;
             this.bufferFacts = previous.bufferFacts;
+            this.distributorFacts = previous.distributorFacts;
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -670,11 +673,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
         if (GregTechBufferBinding.supported(definition.prototype()) && definition.bufferFacts==null)
             throw new ForgeBlockContent.HostEncodingGap("Buffer移除前固定ABI不可用，保留原资料");
+        if (GregTechDistributorBinding.supported(definition.prototype()) && definition.distributorFacts==null)
+            throw new ForgeBlockContent.HostEncodingGap("Distributor移除前小配置ABI不可用，保留原资料");
         if (definition.filterFacts!=null || definition.bufferFacts!=null) try {
             // 已知保留位不是可退还实物；完整替换也不能默默清掉异常保留资料。
             Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if(definition.filterFacts!=null)definition.filterFacts.nativeAvailable(meta);
             if(definition.bufferFacts!=null)definition.bufferFacts.nativeAvailable(meta);
+            if(definition.distributorFacts!=null)definition.distributorFacts.read(meta);
         } catch(ReflectiveOperationException failure){throw new IOException("Buffer族移除前保留位检查失败",cause(failure));}
         return definition.profiles.nativeResourceContents(definition, source);
     }

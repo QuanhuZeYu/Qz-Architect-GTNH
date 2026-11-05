@@ -15,11 +15,11 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
-/** A批只接exact Chest/Super：共同配置独立于真实库存与原tick输送，末槽始终为非物理保留位。 */
+/** 有限exact Chest/Super/Distributor共用配置；真实库存与原tick输送独立，末槽为非物理保留位。 */
 public final class GregTechBufferBinding implements GregTechMetaBindings.Binding {
     private static final String CHEST="gregtech.common.tileentities.automation.MTEChestBuffer", SUPER="gregtech.common.tileentities.automation.MTESuperBuffer";
     private static final String BASE="gregtech.api.metatileentity.implementations.MTEBuffer";
-    public static boolean supported(Object prototype){return prototype!=null&&(prototype.getClass().getName().equals(CHEST)||prototype.getClass().getName().equals(SUPER));}
+    public static boolean supported(Object prototype){return prototype!=null&&(prototype.getClass().getName().equals(CHEST)||prototype.getClass().getName().equals(SUPER)||GregTechDistributorBinding.supported(prototype));}
     private static int slots(Object prototype){return prototype.getClass().getName().equals(SUPER)?257:28;}
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return Collections.singleton(slots(definition.prototype())-1);}
@@ -30,6 +30,7 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         if(!supported(definition.prototype()))return "";
         if(definition.bufferFacts==null||!definition.profiles.has(GregTechBufferProfile.ID)||GregTechMetaProfiles.values(state,GregTechBufferProfile.ID)==null)return "Buffer需要所属六字段配置与固定ABI";
+        String distributor=GregTechDistributorBinding.requiredProfiles(definition,state);if(!distributor.isEmpty())return distributor;
         SemanticValue inventory=SemanticFields.get(state,"inventory");if(inventory==null)return "";
         SemanticValue items=SemanticFields.get(inventory,"items");int slots=definition.bufferFacts.slots;
         if(SemanticFields.integer(inventory,"slots",-1)!=slots||items==null||items.type!=SemanticValue.Type.LIST)return "Buffer真实库存必须保持原总槽数及下标";

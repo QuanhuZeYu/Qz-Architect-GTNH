@@ -38,7 +38,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID,
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -132,7 +133,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state) {
-        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID) != null
+        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
+            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
