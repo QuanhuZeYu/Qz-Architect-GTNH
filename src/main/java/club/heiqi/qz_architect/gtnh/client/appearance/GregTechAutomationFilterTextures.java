@@ -19,10 +19,10 @@ import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
-/** 精确265过滤器只读原Buffer材质矩阵；正式front决定相对面，phantom轮播不作空间姿态。 */
+/** 精确265三种过滤器只读原Buffer材质矩阵；正式front决定相对面，phantom轮播不作空间姿态。 */
 @SideOnly(Side.CLIENT)
 final class GregTechAutomationFilterTextures {
-    private static final String AUTOMATION = "gregtech.common.tileentities.automation.", FILTER = AUTOMATION + "MTEFilter", TYPE = AUTOMATION + "MTETypeFilter",
+    private static final String AUTOMATION = "gregtech.common.tileentities.automation.", FILTER = AUTOMATION + "MTEFilter", TYPE = AUTOMATION + "MTETypeFilter", RECIPE = AUTOMATION + "MTERecipeFilter",
         IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.", SPECIAL = IMPLEMENTATIONS + "MTESpecialFilter",
         FILTER_BASE = IMPLEMENTATIONS + "MTEFilterBase", BUFFER = IMPLEMENTATIONS + "MTEBuffer", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
@@ -33,10 +33,11 @@ final class GregTechAutomationFilterTextures {
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
         Object prototype = definition.prototype();
-        return prototype != null && (FILTER.equals(prototype.getClass().getName()) || TYPE.equals(prototype.getClass().getName()));
+        return prototype != null && (FILTER.equals(prototype.getClass().getName()) || special(prototype.getClass().getName()));
     }
+    private static boolean special(String type) { return TYPE.equals(type) || RECIPE.equals(type); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
-        if (!matches(definition) || definition.pipe) throw gap("不是精确Filter或TypeFilter原型");
+        if (!matches(definition) || definition.pipe) throw gap("不是精确Item/Type/Recipe Filter原型");
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("过滤器需要合法正式染色和六侧front");
         long revision = GregTechMachineResources.revision();
         if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
@@ -97,7 +98,7 @@ final class GregTechAutomationFilterTextures {
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {
-        boolean special = TYPE.equals(type.getName());
+        boolean special = special(type.getName());
         if (!special && !FILTER.equals(type.getName())) throw gap("过滤器未知派生类不在精确域");
         String[] ancestors = special ? new String[] {SPECIAL, FILTER_BASE, BUFFER, TIERED} : new String[] {FILTER_BASE, BUFFER, TIERED};
         Class<?> current = type.getSuperclass();
@@ -114,6 +115,7 @@ final class GregTechAutomationFilterTextures {
         if (textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()) throw gap("过滤器原材质字段数组类型变化");
         require(type, "getTexture", BUFFER, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
         require(type, "getTextureSet", BUFFER, Array.newInstance(texture, 0, 0, 0).getClass(), array);
+        // 精确三族分别原构造AUTOMATION_FILTER/TYPEFILTER/RECIPEFILTER＋glow；仅读已生成final矩阵。
         require(type, "getOverlayIcon", type.getName(), texture);
         require(type, "isFacingValid", BUFFER, boolean.class, ForgeDirection.class);
         require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
