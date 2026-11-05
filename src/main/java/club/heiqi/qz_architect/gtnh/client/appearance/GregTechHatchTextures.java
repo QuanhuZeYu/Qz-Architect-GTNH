@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 
 import net.minecraft.util.AxisAlignedBB;
@@ -42,9 +43,13 @@ final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
         INPUT = HATCH + "InputBus", FLUID_INPUT = HATCH + "Input", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
+        ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
+        ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
-    private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4;
+    private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
+        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
+    private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
     private static long resourceRevision = Long.MIN_VALUE, blockResourceRevision = Long.MIN_VALUE, blockTableRevision = Long.MIN_VALUE;
 
@@ -54,6 +59,7 @@ final class GregTechHatchTextures {
         SemanticValue state, int color, int facing) {
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
+        int energyKind = energyKind(type.getName());
         final int kind;
         final SemanticValue appearance;
         final GregTechMachineTextures.Pose pose;
@@ -74,6 +80,12 @@ final class GregTechHatchTextures {
                 || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty() || GregTechMetaProfiles.values(state, specific) == null)
                 throw gap("标准输入/输出仓缺少固定配置与机壳背景");
             appearance = GregTechHatchAppearance.normalize(profile);
+        } else if (energyKind >= 0) {
+            kind = energyKind; pose = null;
+            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
+            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty())
+                throw gap("能源仓缺少固定命名机壳背景配置");
+            appearance = GregTechHatchAppearance.normalize(profile);
         } else if (DOWNLINK.equals(type.getName())) {
             kind = DOWNLINK_KIND;
             SemanticValue config = GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID),
@@ -88,12 +100,20 @@ final class GregTechHatchTextures {
             appearance = GregTechHatchAppearance.normalize(background);
         } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
-        int tier;
+        int tier, amperes;
         IIconContainer module;
         try {
             Abi abi = ABIS.get(type);
             if (abi == null) { abi = new Abi(type); ABIS.put(type, abi); }
             tier = abi.tier.getByte(prototype);
+            amperes = abi.maxAmperes == null ? 2 : abi.maxAmperes.getInt(prototype);
+            if (energyKind >= 0) {
+                int minimumTier = kind == ENERGY_MULTI_KIND ? 4 : kind == DYNAMO_MULTI_KIND ? 3 : 0;
+                if (tier < minimumTier || tier > 13 || amperes <= 0) throw gap("能源仓原型等级或final安培规格超出已核域");
+                Object rawTextures = abi.textures.get(prototype);
+                if (!(rawTextures instanceof Object[][][]) || ((Object[][][]) rawTextures).length != 0)
+                    throw gap("能源仓原Hatch材质集不再为空，存在尚未解释的附加层");
+            }
             module = abi.module == null ? null : (IIconContainer) abi.module.get(null);
             if (kind == DOWNLINK_KIND && module == null) throw gap("Downlink原moduleActive图标尚未注册");
         } catch (ReflectiveOperationException | SecurityException error) {
@@ -106,24 +126,33 @@ final class GregTechHatchTextures {
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         long revision = GregTechMachineResources.revision(), blocks = GregTechBlockResources.revision();
         if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
-            LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
+            LAYERS.clear(); ENERGY_LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
         }
-        boolean indicators = GregTechMachineResources.hatchIndicators();
-        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module);
+        boolean indicators = energyKind < 0 && GregTechMachineResources.hatchIndicators();
+        // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
+        ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
+        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes);
     }
 
     private static synchronized List<GregTechMachineTextures.Layer> layers(int kind, int tier, int color, boolean front, int side,
         boolean indicators, long revision, long blocks, GregTechHatchContext contexts, SemanticValue appearance, int textureId,
-        GregTechMachineTextures.Pose pose, IIconContainer module) {
+        GregTechMachineTextures.Pose pose, IIconContainer module, ForgeGregTechMachines.Definition energyDefinition, int amperes) {
         if (side < 0 || side > 5) throw new IllegalArgumentException("Hatch材质面超出六侧");
         if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
             throw gap("资源代次已变化，等待重编译");
         int style = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
         LayerKey key = new LayerKey(appearance, contexts.revision, style, pose == null ? null : pose.value);
+        Map<LayerKey, List<GregTechMachineTextures.Layer>> cache = energyDefinition == null ? LAYERS
+            : ENERGY_LAYERS.computeIfAbsent(energyDefinition, ignored -> new HashMap<>());
         Object background = background(contexts, appearance, textureId, tier, color);
-        List<GregTechMachineTextures.Layer> result = LAYERS.get(key);
+        List<GregTechMachineTextures.Layer> result = cache.get(key);
         if (result != null) return result;
-        if (kind == DOWNLINK_KIND) {
+        if (energyDefinition != null) {
+            // 四类active/inactive相同；仅正式front叠原能源图标，命名背景保持世界面原编码。
+            result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
+                : new Object[] {background}, side);
+            if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
+        } else if (kind == DOWNLINK_KIND) {
             // 背景保持世界面原编码；只有moduleActive口层消费正式ExtendedFacing的UV。
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("Downlink机壳背景不可见");
@@ -158,8 +187,28 @@ final class GregTechHatchTextures {
         }
         if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
             throw gap("材质准备期间资源代次已变化");
-        LAYERS.put(key, result);
+        cache.put(key, result);
         return result;
+    }
+
+    /** 有限四exact，不继承准入Tunnel/Wireless；TT输入大于64A与普通TT输出图标规则不同。 */
+    private static int energyKind(String type) {
+        return ENERGY.equals(type) ? ENERGY_KIND : DYNAMO.equals(type) ? DYNAMO_KIND
+            : ENERGY_MULTI.equals(type) ? ENERGY_MULTI_KIND : DYNAMO_MULTI.equals(type) ? DYNAMO_MULTI_KIND : -1;
+    }
+    private static int energyBand(int amperes) { return amperes > 64 ? 4 : amperes > 16 ? 3 : amperes > 4 ? 2 : amperes > 2 ? 1 : 0; }
+    private static Object energyOverlay(int kind, int tier, int amperes) {
+        boolean input = kind == ENERGY_KIND || kind == ENERGY_MULTI_KIND;
+        Object[][] tables = input ? new Object[][] { Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_2A,
+            Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_4A, Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_16A,
+            Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_64A, Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_LASER }
+            : new Object[][] { Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_2A, Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_4A,
+                Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_16A, Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_64A,
+                Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_256A };
+        Object[] table = tables[energyBand(amperes)];
+        int index = tier + 1;
+        if (table == null || index < 0 || index >= table.length || table[index] == null) throw gap("能源仓等级/安培口层原资料缺失");
+        return table[index];
     }
 
     private static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color) {
@@ -192,9 +241,10 @@ final class GregTechHatchTextures {
 
     /** 只缓存方法声明、final等级与原静态图标；不调用材质/绘制回调或创建TE。 */
     private static final class Abi {
-        final Field tier, module;
+        final Field tier, module, maxAmperes, textures;
         Abi(Class<?> type) throws ReflectiveOperationException {
             boolean downlink = DOWNLINK.equals(type.getName());
+            int energyKind = energyKind(type.getName());
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
@@ -216,16 +266,33 @@ final class GregTechHatchTextures {
             } else module = null;
             tier = type.getField("mTier");
             if (!tier.getDeclaringClass().getName().equals(TIERED) || tier.getType() != byte.class
-                || !Modifier.isFinal(tier.getModifiers())) throw gap("等级字段不属于固定MTETieredMachineBlock");
+                || !Modifier.isFinal(tier.getModifiers()) || Modifier.isStatic(tier.getModifiers())) throw gap("等级字段不属于固定MTETieredMachineBlock");
             Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, type.getClassLoader());
             Class<?> textureArray = Array.newInstance(texture, 0).getClass();
+            if (energyKind >= 0) {
+                String[] ancestors = energyKind == DYNAMO_MULTI_KIND ? new String[] {DYNAMO, HATCH, BASIC_TANK, TIERED}
+                    : new String[] {HATCH, BASIC_TANK, TIERED};
+                Class<?> ancestor = type.getSuperclass();
+                for (String expected : ancestors) {
+                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("能源仓精确继承闭包已变化");
+                    ancestor = ancestor.getSuperclass();
+                }
+                textures = type.getField("mTextures");
+                if (!TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()
+                    || !Modifier.isFinal(textures.getModifiers()) || Modifier.isStatic(textures.getModifiers())) throw gap("能源仓原final材质集ABI不符");
+                if (energyKind == ENERGY_MULTI_KIND || energyKind == DYNAMO_MULTI_KIND) {
+                    maxAmperes = type.getField("maxAmperes");
+                    if (!type.equals(maxAmperes.getDeclaringClass()) || maxAmperes.getType() != int.class
+                        || !Modifier.isFinal(maxAmperes.getModifiers()) || Modifier.isStatic(maxAmperes.getModifiers())) throw gap("TT能源仓maxAmperes不是自身final规格");
+                } else maxAmperes = null;
+            } else { textures = null; maxAmperes = null; }
             require(type, "getTexture", HATCH, textureArray, IGregTechTileEntity.class, ForgeDirection.class,
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
             require(type, "getTexturesActive", type.getName(), textureArray, texture);
             require(type, "getTexturesInactive", type.getName(), textureArray, texture);
-            require(type, "isFacingValid", downlink ? MAINTENANCE : type.getName(), boolean.class, ForgeDirection.class);
+            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : type.getName(), boolean.class, ForgeDirection.class);
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         }
