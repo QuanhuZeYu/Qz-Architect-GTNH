@@ -107,10 +107,12 @@ public final class GregTechEnergyContent {
         }
     }
 
-    private enum NativeKind { MILL, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI }
+    private enum NativeKind { MILL, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER }
     private static NativeKind kind(Object prototype,int id) {
         if(prototype==null)return null;String name=prototype.getClass().getName();
         if(id==301&&MACHINE.equals(name))return NativeKind.MILL;
+        if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
+        if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
         if(GregTechHatchBindings.ENERGY.equals(name))return NativeKind.ENERGY_HATCH;
         if(GregTechHatchBindings.DYNAMO.equals(name))return NativeKind.DYNAMO_HATCH;
         if(GregTechHatchBindings.ENERGY_MULTI.equals(name))return NativeKind.ENERGY_MULTI;
@@ -121,14 +123,16 @@ public final class GregTechEnergyContent {
         final NativeKind kind;
         final Object[] registry;
         final Object prototype;
-        final int nativeId,metadata,tierValue,slots,amperage;
+        final int nativeId,metadata,tierValue,slots,backingSlots,amperage;
+        final GregTechEnergyModeBindings.Facts mode;
         final String canonical;
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage;
         final Method meta,id,capacity,voltage,energy,steam,increase,canAccess,name,powered,amperes;
         final Field registryField,tier,inventory,progress,maximumProgress,eut,outputs,fluid,outputFluid,maxAmperes;
-        FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind)throws ReflectiveOperationException,IOException {
-            this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;
+        FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode)throws ReflectiveOperationException,IOException {
+            this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
+            if((kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
             Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
             if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())
@@ -141,12 +145,13 @@ public final class GregTechEnergyContent {
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
             String voltageOwner=kind==NativeKind.MILL?BASIC:kind==NativeKind.DYNAMO_MULTI?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=owned(type,"maxEUStore",capacityOwner,long.class);
-            voltage=owned(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class);
+            // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
+            voltage=mode==null?owned(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
             energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
             owned(type,"setEUVar",META,void.class,long.class);powered=owned(type,"isSteampowered",META,boolean.class);
             if((Boolean)powered.invoke(prototype))throw gap("EU策略不接纳蒸汽驱动原型");
-            nominalCapacity=((Number)capacity.invoke(prototype)).longValue();portVoltage=((Number)voltage.invoke(prototype)).longValue();
-            if(nominalCapacity<=0||portVoltage<=0)throw gap("EU原生容量或端口电压不是正LONG");
+            nominalCapacity=((Number)capacity.invoke(prototype)).longValue();portVoltage=voltage==null?0:((Number)voltage.invoke(prototype)).longValue();
+            if(nominalCapacity<=0||voltage!=null&&portVoltage<=0||mode!=null&&nominalCapacity!=mode.capacityValue)throw gap("EU原生容量或端口电压不是正LONG");
             meta=baseType.getMethod("getMetaTileEntity");
             if(!BASE.equals(meta.getDeclaringClass().getName())||!"gregtech.api.interfaces.metatileentity.IMetaTileEntity".equals(meta.getReturnType().getName()))throw gap("载体MTE读取方法声明不符");
             id=owned(baseType,"getMetaTileID",BASE,int.class);
@@ -154,16 +159,18 @@ public final class GregTechEnergyContent {
             canAccess=owned(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
             if(!Modifier.isFinal(canAccess.getModifiers()))throw gap("EU载体有效性方法不再是原final ABI");
             inventory=field(type,"mInventory",COMMON,ItemStack[].class);
-            fluid=field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class);
-            slots=kind==NativeKind.MILL?8:0;
+            fluid=mode==null?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
+            slots=kind==NativeKind.MILL?8:0;backingSlots=mode==null?slots:mode.backingSlots;
             ItemStack[] nativeInventory=(ItemStack[])inventory.get(prototype);
             if(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
-                ||nativeInventory==null||nativeInventory.length!=slots)throw gap("EU原型真实库存布局不符");
+                ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
             if(kind==NativeKind.MILL){
                 if(tierValue!=1||!NAME.equals(canonical)||nominalCapacity!=2048||portVoltage!=32)throw gap("能源目标不是固定LV磨粉机");
                 progress=field(type,"mProgresstime",BASIC,int.class);maximumProgress=field(type,"mMaxProgresstime",BASIC,int.class);
                 eut=field(type,"mEUt",BASIC,int.class);outputs=field(type,"mOutputItems",BASIC,ItemStack[].class);
                 outputFluid=field(type,"mOutputFluid",BASIC,net.minecraftforge.fluids.FluidStack.class);
+            }else if(mode!=null){
+                progress=null;maximumProgress=null;eut=null;outputs=null;outputFluid=null;
             }else{
                 String hatch=ROOT+"implementations.MTEHatch",tank=ROOT+"implementations.MTEBasicTank",tiered=ROOT+"implementations.MTETieredMachineBlock";
                 String[] ancestry=kind==NativeKind.DYNAMO_MULTI?new String[]{type.getName(),GregTechHatchBindings.DYNAMO,hatch,tank,tiered,META,COMMON}
@@ -183,20 +190,22 @@ public final class GregTechEnergyContent {
         void published()throws IOException,ReflectiveOperationException {
             if(registryField.get(null)!=registry||nativeId<0||nativeId>=registry.length||registry[nativeId]!=prototype
                 ||prototype.getClass()!=type||tier.getByte(prototype)!=tierValue||!canonical.equals(name.invoke(prototype))
-                ||((Number)capacity.invoke(prototype)).longValue()!=nominalCapacity||((Number)voltage.invoke(prototype)).longValue()!=portVoltage)
+                ||((Number)capacity.invoke(prototype)).longValue()!=nominalCapacity||voltage!=null&&((Number)voltage.invoke(prototype)).longValue()!=portVoltage)
                 throw gap("EU固定原型、注册引用或额定事实已变化");
+            if(mode!=null)mode.published();
             if(amperes!=null&&(maxAmperes.getInt(prototype)!=amperage||((Integer)amperes.invoke(prototype))!=amperage))throw gap("EU固定多安培原型事实已变化");
         }
         void nativeShape(Object machine)throws IOException,ReflectiveOperationException {
             if(machine==null||machine.getClass()!=type||tier.getByte(machine)!=tierValue||!canonical.equals(name.invoke(machine))
-                ||((Number)capacity.invoke(machine)).longValue()!=nominalCapacity||((Number)voltage.invoke(machine)).longValue()!=portVoltage
+                ||((Number)capacity.invoke(machine)).longValue()!=nominalCapacity||voltage!=null&&((Number)voltage.invoke(machine)).longValue()!=portVoltage
                 ||(Boolean)powered.invoke(machine))throw gap("EU现场原生类型、tier、容量或端口电压已变化");
             if(amperes!=null&&(maxAmperes.getInt(machine)!=amperage||((Integer)amperes.invoke(machine))!=amperage))throw gap("多安培仓当前运行Amperes偏离固定原型，不作为免费配置回放");
             if(!(machine instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)machine).getSizeInventory()!=slots)throw gap("EU现场真实库存尺寸变化");
             ItemStack[] stacks=(ItemStack[])inventory.get(machine);
-            if(stacks==null||stacks.length!=slots)throw gap("EU现场真实库存结构变化");
+            if(stacks==null||stacks.length!=backingSlots)throw gap("EU现场真实库存结构变化");
             for(ItemStack stack:stacks)if(stack!=null)throw gap("EU写入保留现场真实物品");
-            if(fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
+            if(mode!=null)mode.shape(machine);
+            if(fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
             if(kind==NativeKind.MILL){
                 if(progress.getInt(machine)!=0||maximumProgress.getInt(machine)!=0||eut.getInt(machine)!=0||outputFluid.get(machine)!=null)throw gap("EU磨粉机需无进度及待输出流体的空闲状态");
                 ItemStack[] pending=(ItemStack[])outputs.get(machine);if(pending==null)throw gap("EU磨粉机待输出结构缺失");
@@ -210,6 +219,7 @@ public final class GregTechEnergyContent {
                 ||tile.getWorldObj().getBlockMetadata(tile.xCoord,tile.yCoord,tile.zCoord)!=metadata)throw gap("EU当前载体、世界引用或原生id已失效");
             Object machine=meta.invoke(tile);nativeShape(machine);
             if(((Number)steam.invoke(machine)).longValue()!=0)throw gap("EU写入保留现场蒸汽");
+            if(mode!=null)mode.verifyRuntime(machine,null,null);
             return machine;
         }
     }
@@ -239,6 +249,8 @@ public final class GregTechEnergyContent {
         }
         public void verifyRestored(TileEntity tile,SemanticValue state)throws IOException {
             require(state);if(raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪LONG余额与目标不符");
+            if(facts.mode!=null)try{facts.mode.verifyState(facts.live(tile),state);}
+            catch(ReflectiveOperationException failure){throw new IOException("能源模式加载后原生资格失败",ForgeGregTechMachines.cause(failure));}
         }
         private static final class Prepared {
             final Object machine;final long held;
@@ -246,9 +258,9 @@ public final class GregTechEnergyContent {
         }
         private Prepared preparation(TileEntity tile,SemanticValue state,long delta)throws IOException {
             try {
-                require(state);Object machine=facts.live(tile);long held=((Number)facts.energy.invoke(machine)).longValue(),target=GregTechEnergyMaterials.amount(state);
+                require(state);Object machine=facts.live(tile);if(facts.mode!=null)facts.mode.verifyState(machine,state);long held=((Number)facts.energy.invoke(machine)).longValue(),target=GregTechEnergyMaterials.amount(state);
                 if(delta<0||held<0||target<held||Math.addExact(held,delta)!=target)throw gap("未裁剪现场EU与目标正差量不符");
-                // 四仓raw非负LONG含overcap是合法表达；nominalCapacity只是原increase(false)的写前条件。
+                // 已核非mill策略raw含overcap是合法表达；nominalCapacity只是原increase(false)的写前条件。
                 if(delta>0&&held>=facts.nominalCapacity)throw gap("EU写前raw已满或超过额定容量，原增量拒绝且保留现场");
                 return new Prepared(machine,held);
             }catch(ForgeBlockContent.HostEncodingGap unavailable){throw unavailable;}
@@ -273,9 +285,9 @@ public final class GregTechEnergyContent {
             }
         }
     }
-    static Store bind(Object[] registry,int id,int metadata,Object prototype,String canonical) {
+    static Store bind(Object[] registry,int id,int metadata,Object prototype,String canonical,GregTechEnergyModeBindings.Facts mode) {
         NativeKind kind=kind(prototype,id);if(kind==null)return null;
-        try{return new Store(new FamilyFacts(registry,id,metadata,prototype,canonical,kind));}
+        try{return new Store(new FamilyFacts(registry,id,metadata,prototype,canonical,kind,mode));}
         catch(ReflectiveOperationException|IOException unavailable){return null;}
     }
     private static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {

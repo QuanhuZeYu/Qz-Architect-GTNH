@@ -234,6 +234,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
         String buffer = GregTechBufferBinding.requiredProfiles(value,state);
         if (!buffer.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(buffer);
+        String mode = GregTechEnergyModeBindings.requiredProfiles(value,state);
+        if (!mode.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(mode);
         String automation = GregTechAutomationFilterBinding.requiredProfiles(value,state);
         if (!automation.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(automation);
         String main = SemanticFields.text(state, "main_facing");
@@ -297,6 +299,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechFluidContent.Tank fluidTank;
         private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
+        final GregTechEnergyModeBindings.Facts modeFacts;
         public final GregTechDigitalChestStore digitalChest;
         private final GregTechDigitalChestStore chestFacts;
         final GregTechAutomationFilterBinding.Facts filterFacts;
@@ -319,7 +322,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.profiles = catalog.compose(prototype); this.covers = covers;
             this.fluidFacts = GregTechFluidContent.facts();
             this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
-            this.energyStore = GregTechEnergyContent.bind(registry,id,baseType,prototype,nativeCanonical);
+            this.modeFacts = GregTechEnergyModeBindings.bind(registry,id,prototype,nativeCanonical);
+            this.energyStore = GregTechEnergyContent.bind(registry,id,baseType,prototype,nativeCanonical,modeFacts);
             this.chestFacts = GregTechDigitalChestStore.bind(prototype, profiles);
             this.digitalChest = chestFacts;
             this.filterFacts = GregTechAutomationFilterBinding.bind(prototype);
@@ -339,6 +343,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
             // 配置/盖板/流体重组复用原EU事实；不重读多安培原型运行量改变旧用途容量。
             this.energyStore = previous.energyStore;
+            this.modeFacts = previous.modeFacts;
             this.chestFacts = previous.chestFacts;
             this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
             this.filterFacts = previous.filterFacts;
@@ -574,7 +579,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static boolean ordinaryLocalConfiguration(Object prototype) {
-        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype);
+        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype);
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
@@ -583,7 +588,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try {
                 if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("本地配置族原位配置必须保持原型身份");
                 desired.profiles.preflight(desired,state,tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
-                if (GregTechHatchBindings.energyPrototype(desired.prototype())) desired.energyStore.raw(tile);
+                if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype())) desired.energyStore.raw(tile);
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
             return new ConfigurationToken(this,desired,tile,state,metadata);
         }
@@ -633,7 +638,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 throw new IOException("GT原生读取后的控制器或世界引用不符");
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             configure(tile, state, prepared.definition);
-            if (GregTechHatchBindings.energyPrototype(prepared.definition.prototype())) {
+            if (GregTechHatchBindings.energyPrototype(prepared.definition.prototype()) || GregTechEnergyModeBindings.supported(prepared.definition.prototype())) {
                 prepared.definition.energyStore.verifyRestored(tile,state);
                 // 背景及盖板属于独立owner；新MTE能源读回不能替代它们的完整恢复确认。
                 SemanticValue expectedCovers = SemanticFields.get(state,"covers");
@@ -689,6 +694,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (definition.energyStore == null) throw new ForgeBlockContent.HostEncodingGap("能源仓移除前固定EU事实不可用");
             definition.energyStore.raw(tile);
         } catch(ReflectiveOperationException failure){throw new IOException("能源仓移除前原生布局检查失败",cause(failure));}
+        if (GregTechEnergyModeBindings.supported(definition.prototype())) try {
+            if(definition.modeFacts==null||definition.energyStore==null)throw new ForgeBlockContent.HostEncodingGap("能源模式移除前固定布局/EU事实不可用，保留来源");
+            Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            definition.modeFacts.shape(meta);definition.energyStore.raw(tile);
+        } catch(ReflectiveOperationException failure){throw new IOException("能源模式移除前底层库存核对失败",cause(failure));}
         if (GregTechBufferBinding.supported(definition.prototype()) && definition.bufferFacts==null)
             throw new ForgeBlockContent.HostEncodingGap("Buffer移除前固定ABI不可用，保留原资料");
         if (GregTechDistributorBinding.supported(definition.prototype()) && definition.distributorFacts==null)

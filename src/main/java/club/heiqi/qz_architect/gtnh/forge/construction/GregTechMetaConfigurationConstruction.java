@@ -40,7 +40,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID,
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -138,7 +139,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
+        return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
+            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
+            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
@@ -154,6 +157,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 || GregTechHatchBindings.energyPrototype(definition.prototype()) && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
+            return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.requiredProfiles(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.supported(definition.prototype()))
