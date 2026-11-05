@@ -204,7 +204,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) == null
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("真空冷冻机需要固定绑定的完整姿态与标准模式配置");
-        if (GregTechHatchBindings.outputPrototype(value.prototype())) {
+        if (GregTechHatchBindings.configurationPrototype(value.prototype())) {
             String required = GregTechHatchBindings.requiredProfiles(value, state);
             if (!required.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(required);
         }
@@ -341,7 +341,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     && !defaults.equals("gregtech.api.metatileentity.MetaPipeEntity")
                     && !defaults.equals("gregtech.api.metatileentity.implementations.MTEBasicMachine")
                     && !(defaults.equals("gregtech.api.metatileentity.implementations.MTEHatchInputBus")
-                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS)))
+                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS))
+                    && !(defaults.equals(GregTechHatchBindings.INPUT) && prototype.getClass().getName().equals(GregTechHatchBindings.INPUT)
+                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID)))
                     return "GT原型的默认模式回调尚未确认单格施工边界";
                 return "";
             } catch (ReflectiveOperationException error) { return "GT原型缺少已声明的放置回调ABI"; }

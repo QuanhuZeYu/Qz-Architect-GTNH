@@ -33,9 +33,9 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
-        INPUT = HATCH + "InputBus", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
+        INPUT = HATCH + "InputBus", FLUID_INPUT = HATCH + "Input", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
-    private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2;
+    private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
     private static long resourceRevision = Long.MIN_VALUE, blockResourceRevision = Long.MIN_VALUE, blockTableRevision = Long.MIN_VALUE;
@@ -55,14 +55,15 @@ final class GregTechHatchTextures {
             appearance = GregTechHatchAppearance.normalize(SemanticFields.get(profile, "hatch_appearance"));
             if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || !GregTechHatchAppearance.validate(appearance).isEmpty())
                 throw gap("输入总线缺少正式机壳背景配置");
-        } else if (OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
-            kind = OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
-            String specific = kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
+        } else if (FLUID_INPUT.equals(type.getName()) || OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
+            kind = FLUID_INPUT.equals(type.getName()) ? FLUID_INPUT_KIND : OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
+            String specific = kind == FLUID_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
+                : kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
             if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !definition.profiles.has(specific)
                 || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty()
                 || GregTechMetaProfiles.values(state, specific) == null)
-                throw gap("标准输出仓缺少固定配置与机壳背景");
+                throw gap("标准输入/输出仓缺少固定配置与机壳背景");
             appearance = GregTechHatchAppearance.normalize(profile);
         } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
@@ -99,14 +100,17 @@ final class GregTechHatchTextures {
         if (result != null) return result;
         Object[] textures;
         if (!front) textures = new Object[] { background };
-        else if (kind == INPUT_KIND) {
+        else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND) {
             if (Textures.BlockIcons.OVERLAY_PIPE_COLORS == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS.length != 17)
                 throw gap("原生输入管口颜色表缺失");
+            boolean fluid = kind == FLUID_INPUT_KIND;
             if (Textures.BlockIcons.OVERLAY_PIPE_IN == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1] == null
-                || indicators && Textures.BlockIcons.ITEM_IN_SIGN == null) throw gap("原生输入管口或指示图标容器缺失");
+                || indicators && (fluid ? Textures.BlockIcons.FLUID_IN_SIGN == null : Textures.BlockIcons.ITEM_IN_SIGN == null))
+                throw gap("原生输入管口或指示图标容器缺失");
             Object input = TextureFactory.of(Textures.BlockIcons.OVERLAY_PIPE_IN),
                 tint = TextureFactory.of(Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1]);
-            textures = indicators ? new Object[] { background, input, tint, TextureFactory.of(Textures.BlockIcons.ITEM_IN_SIGN) }
+            textures = indicators ? new Object[] { background, input, tint, fluid
+                ? TextureFactory.of(Textures.BlockIcons.FLUID_IN_SIGN) : TextureFactory.of(Textures.BlockIcons.ITEM_IN_SIGN) }
                 : new Object[] { background, input, tint };
         } else {
             // 265两种输出仓active/inactive相同：机壳、输出口、可选item/fluid标记；输出口没有输入染色层。

@@ -8,10 +8,11 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
-/** 输出仓配置与机壳上下文独立于实物库存和流体资源，原生模式编码仅归宿主。 */
+/** 标准仓室配置与机壳上下文独立于实物库存和流体资源，原生模式编码仅归宿主。 */
 public final class GregTechHatchProfiles {
     public static final String APPEARANCE_ID = "gregtech:hatch_appearance";
     public static final String FLUID_OUTPUT_ID = "gregtech:fluid_output_hatch";
+    public static final String FLUID_INPUT_ID = "gregtech:fluid_input_hatch";
     public static final String ITEM_OUTPUT_ID = "gregtech:item_output_bus";
     public static final String TIER_DEFAULT = GregTechHatchAppearance.TIER_DEFAULT;
     public static final String ITEMS_STEAM_FLUIDS = "items_steam_fluids", ITEMS_STEAM = "items_steam";
@@ -20,6 +21,7 @@ public final class GregTechHatchProfiles {
     public static final String ITEMS_LOCKED_FLUID = "items_locked_fluid", LOCKED_FLUID = "locked_fluid";
     public static final GregTechMetaProfiles.Profile APPEARANCE = new Appearance();
     public static final GregTechMetaProfiles.Profile FLUID_OUTPUT = new FluidOutput();
+    public static final GregTechMetaProfiles.Profile FLUID_INPUT = new FluidInput();
     public static final GregTechMetaProfiles.Profile ITEM_OUTPUT = new ItemOutput();
     private static final Set<String> MODES = fields(ITEMS_STEAM_FLUIDS, ITEMS_STEAM, STEAM_FLUIDS, STEAM,
         ITEMS_FLUIDS, ITEMS, FLUIDS, DISABLED, ITEMS_LOCKED_FLUID, LOCKED_FLUID);
@@ -27,6 +29,10 @@ public final class GregTechHatchProfiles {
 
     public static SemanticValue tierDefault() {
         return GregTechHatchAppearance.tierDefault();
+    }
+    public static SemanticValue fluidInput(boolean filter, String recipe) {
+        return SemanticValue.properties(SemanticValue.property("filter_enabled", SemanticValue.bool(filter)),
+            SemanticValue.property("recipe_map", SemanticValue.text(recipe)));
     }
     public static SemanticValue fluidOutput(String mode, String lockedFluid) {
         return SemanticValue.properties(SemanticValue.property("mode", SemanticValue.text(mode)),
@@ -41,7 +47,7 @@ public final class GregTechHatchProfiles {
         return name != null;
     }
 
-    // 已发布InputBus仍沿其原五字段profile；本独立机壳profile只供精确输出仓使用。
+    // 已发布InputBus仍沿其原五字段profile；标准输入/输出仓独立认领机壳profile。
     private static Set<String> fields(String... names) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(names)));
     }
@@ -69,6 +75,23 @@ public final class GregTechHatchProfiles {
             return GregTechHatchAppearance.validate(values);
         }
         @Override public String sourceProblem(SemanticValue source) { return GregTechHatchAppearance.sourceProblem(source); }
+    }
+    private static final class FluidInput extends Fixed {
+        FluidInput() { super("disableFilter", "recipeMap"); }
+        @Override public String validate(SemanticValue values) {
+            if (!only(values, 2, "filter_enabled", "recipe_map")) return "GT液体输入仓需要完整过滤开关和命名配方表";
+            SemanticValue filter = SemanticFields.get(values, "filter_enabled");
+            if (filter == null || filter.type != SemanticValue.Type.BOOLEAN) return "GT液体输入仓过滤开关必须为BOOLEAN";
+            return SemanticFields.text(values, "recipe_map") == null ? "GT液体输入仓配方表必须为TEXT，空文本表示未绑定" : "";
+        }
+        @Override public String sourceProblem(SemanticValue source) {
+            String problem = compound(source);
+            if (!problem.isEmpty() || source == null) return problem;
+            SemanticValue filter = SemanticFields.get(source, "disableFilter"), recipe = SemanticFields.get(source, "recipeMap");
+            if (filter == null || filter.type != SemanticValue.Type.BYTE || filter.bits() < 0 || filter.bits() > 1)
+                return "GT液体输入仓来源缺少合法BYTE过滤开关";
+            return recipe == null || recipe.type == SemanticValue.Type.TEXT ? "" : "GT液体输入仓来源配方表不是TEXT";
+        }
     }
     private static final class FluidOutput extends Fixed {
         FluidOutput() { super("mMode", "lockedFluidName", "mFluid"); }
