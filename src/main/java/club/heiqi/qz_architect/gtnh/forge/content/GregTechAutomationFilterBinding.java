@@ -12,20 +12,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.Kind;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
-import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems;
-import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
 /** exact三族的普通配置；已知phantom/reserved投影不以配置成功为前提，绝不吞真实0..8。 */
 public final class GregTechAutomationFilterBinding implements GregTechMetaBindings.Binding {
@@ -108,9 +104,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
         for(int index=0;index<old.tagCount();index++){NBTTagCompound entry=old.getCompoundTagAt(index);int slot=entry.getInteger("IntSlot");
             if(slot<9||slot>=facts.slots)kept.appendTag(entry.copy());}
         if(kind==Kind.ITEM){ItemStack[] templates=facts.restoreTemplates(values);for(int index=0;index<9;index++)if(templates[index]!=null){
-            NBTTagCompound entry=templates[index].writeToNBT(new NBTTagCompound());
-            // 原CommonBaseMetaTileEntity.saveMetaTileNBT以同名INT覆盖>127的Count；不是夹成1或新增Count4。
-            if(templates[index].stackSize>127)entry.setInteger("Count",templates[index].stackSize);
+            NBTTagCompound entry=GregTechTemplateItems.encode(templates[index]);
             entry.setInteger("IntSlot",9+index);kept.appendTag(entry);
         }}
         tag.setTag("Inventory",kept);
@@ -186,7 +180,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     /** 只在机器正式发布边界构造；Definition重组复用，不重扫Item、prefix或map。 */
     static final class Facts {
         final Class<?> nativeType;final Kind kind;final int slots;final Method[] get=new Method[2],set=new Method[2];
-        final GregTechBufferBinding.CommonFacts common;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final Map<String,Item> items;final RecipeFacts recipe;
+        final GregTechBufferBinding.CommonFacts common;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final GregTechTemplateItems templateItems;final RecipeFacts recipe;
         Facts(Object prototype)throws ReflectiveOperationException,IOException{
             nativeType=prototype.getClass();kind=GregTechAutomationFilterBinding.kind(prototype);slots=kind==Kind.ITEM?19:11;
             common=new GregTechBufferBinding.CommonFacts(nativeType);
@@ -203,7 +197,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
                 for(Object value:((Object[])values.get(null)).clone()){String name=(String)call(prefixName,value);if(name==null||names.put(name,value)!=null||!name.equals(value.toString()))throw gap("prefix命名目录与持久名不一致");}prefixes=Collections.unmodifiableMap(names);
             }else{getPrefix=null;setPrefix=null;lookupPrefix=null;prefixName=null;rotation=null;prefixes=Collections.emptyMap();}
             recipe=kind==Kind.RECIPE?new RecipeFacts(nativeType):null;
-            Map<String,Item> frozen=new HashMap<>();for(Object raw:Item.itemRegistry)if(raw instanceof Item){Item item=(Item)raw;String name=(String)Item.itemRegistry.getNameForObject(item);if(name==null||frozen.put(name,item)!=null)throw gap("筛选模板物品注册名不唯一");}items=Collections.unmodifiableMap(frozen);
+            templateItems=new GregTechTemplateItems();
             nativeAvailable(prototype);
         }
         void nativeAvailable(Object meta)throws IOException{
@@ -245,33 +239,10 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
             if(kind==Kind.RECIPE)return SemanticFields.with(value,"recipe_map",SemanticValue.text(recipe.configuration(meta)));
             IInventory inventory=(IInventory)meta;ItemStack[] ghosts=new ItemStack[9];for(int index=0;index<9;index++)ghosts[index]=inventory.getStackInSlot(9+index);return SemanticFields.with(value,"templates",templates(ghosts));
         }
-        private ItemStack decode(NBTTagCompound raw)throws IOException{
-            if(!raw.hasKey("id",2)||!raw.hasKey("Damage",2)||!raw.hasKey("Count",1)&&!raw.hasKey("Count",3))throw gap("筛选phantom原生身份或Count BYTE/INT类型无效");
-            int amount=raw.hasKey("Count",3)?raw.getInteger("Count"):raw.getByte("Count");
-            if(amount<0)throw gap("筛选phantom负数量不属于原GT可往返范围");
-            // 先单件规范化完整物品键，再恢复独立数量；零模板存在性不能被普通key的正数入口吞掉。
-            NBTTagCompound single=(NBTTagCompound)raw.copy();single.setByte("Count",(byte)1);
-            ItemStack item=ItemStack.loadItemStackFromNBT(single);if(item==null)throw gap("筛选模板命名物品缺席");SemanticValue value=item(item);ItemStack restored=restore(value);
-            if(!single.equals(restored.writeToNBT(new NBTTagCompound())))throw gap("筛选模板额外根资料不能无损恢复");
-            restored.stackSize=amount;return restored;
-        }
-        private SemanticValue item(ItemStack stack)throws IOException{
-            if(stack==null)return SemanticValue.properties();if(stack.stackSize<0)throw gap("筛选phantom现场数量为负");
-            ItemStack single=stack.copy();single.stackSize=1;
-            MaterialContainer.Key key=ForgeStoredItems.key(single);if(key==null)throw gap("筛选模板完整普通key不可用");
-            SemanticValue value=SemanticValue.properties(SemanticValue.property("identity",SemanticValue.text(key.identity)),SemanticValue.property("damage",SemanticValue.intValue(key.damage)),SemanticValue.property("count",SemanticValue.intValue(stack.stackSize)));
-            byte[] data=key.tag();if(data!=null)value=SemanticFields.with(value,"data",SemanticValue.bytes(data));restore(value);return value;
-        }
-        private ItemStack restore(SemanticValue value)throws IOException{
-            String problem=GregTechAutomationFilterProfiles.itemProblem(value);if(!problem.isEmpty())throw gap(problem);if(value.propertyValues().isEmpty())return null;
-            String name=SemanticFields.text(value,"identity");Item reference=items.get(name);if(reference==null||Item.itemRegistry.getObject(name)!=reference)throw gap("筛选模板物品原生引用变化："+name);
-            int damage=SemanticFields.integer(value,"damage",-1);SemanticValue payload=SemanticFields.get(value,"data");byte[] data=payload==null?null:payload.bytes();
-            MaterialContainer.Key key=new MaterialContainer.Key(ForgeMaterialItems.key(name,damage,data),name,damage,data);ItemStack stack=ForgeStoredItems.restore(key,1);
-            MaterialContainer.Key actual=stack==null?null:ForgeStoredItems.key(stack);
-            if(actual==null||stack.getItem()!=reference||!key.identity.equals(actual.identity)||key.damage!=actual.damage||!java.util.Arrays.equals(key.tag(),actual.tag()))throw gap("筛选模板完整普通key不能原样往返");
-            // phantom数量0..INT_MAX不影响匹配或材料；GT原INT Count支持大数量，0也不是空模板。
-            stack.stackSize=SemanticFields.integer(value,"count",-1);return stack;
-        }
+        private ItemStack decode(NBTTagCompound raw)throws IOException{return templateItems.decode(raw);}
+        private SemanticValue item(ItemStack stack)throws IOException{return templateItems.item(stack);}
+        private ItemStack restore(SemanticValue value)throws IOException{return templateItems.restore(value);}
+
     }
     private static Method owned(Class<?> type,String name,String owner,Class<?> returns,Class<?>...args)throws ReflectiveOperationException,IOException{Method method=type.getMethod(name,args);if(!method.getDeclaringClass().getName().equals(owner)||method.getReturnType()!=returns)throw gap("筛选器公开ABI不符："+name);return method;}
     private static Object call(Method method,Object owner,Object...args)throws IOException{try{return method.invoke(owner,args);}catch(ReflectiveOperationException failure){throw new IOException("筛选器原生调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}}

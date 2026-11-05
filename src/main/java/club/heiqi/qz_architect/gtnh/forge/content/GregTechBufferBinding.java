@@ -15,14 +15,15 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
-/** 有限exact Chest/Super/Distributor共用配置；真实库存与原tick输送独立，末槽为非物理保留位。 */
+/** 有限exact Buffer族共用配置；真实槽/模板/保留位按原族布局，Regulator电池19不是末槽保留位。 */
 public final class GregTechBufferBinding implements GregTechMetaBindings.Binding {
     private static final String CHEST="gregtech.common.tileentities.automation.MTEChestBuffer", SUPER="gregtech.common.tileentities.automation.MTESuperBuffer";
     private static final String BASE="gregtech.api.metatileentity.implementations.MTEBuffer";
-    public static boolean supported(Object prototype){return prototype!=null&&(prototype.getClass().getName().equals(CHEST)||prototype.getClass().getName().equals(SUPER)||GregTechDistributorBinding.supported(prototype));}
-    private static int slots(Object prototype){return prototype.getClass().getName().equals(SUPER)?257:28;}
+    public static boolean supported(Object prototype){return prototype!=null&&(prototype.getClass().getName().equals(CHEST)||prototype.getClass().getName().equals(SUPER)||GregTechDistributorBinding.supported(prototype)||GregTechRegulatorBinding.supported(prototype));}
+    private static int slots(Object prototype){return GregTechRegulatorBinding.supported(prototype)?20:prototype.getClass().getName().equals(SUPER)?257:28;}
+    private static int reserved(Object prototype){return GregTechRegulatorBinding.supported(prototype)?18:slots(prototype)-1;}
     @Override public boolean probe(Object prototype){return supported(prototype);}
-    @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return Collections.singleton(slots(definition.prototype())-1);}
+    @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return Collections.singleton(reserved(definition.prototype()));}
     static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
     private static Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{
         if(definition.bufferFacts==null)throw gap("Buffer缺少固定公开ABI事实");return definition.bufferFacts;
@@ -31,12 +32,13 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
         if(!supported(definition.prototype()))return "";
         if(definition.bufferFacts==null||!definition.profiles.has(GregTechBufferProfile.ID)||GregTechMetaProfiles.values(state,GregTechBufferProfile.ID)==null)return "Buffer需要所属六字段配置与固定ABI";
         String distributor=GregTechDistributorBinding.requiredProfiles(definition,state);if(!distributor.isEmpty())return distributor;
+        String regulator=GregTechRegulatorBinding.requiredProfiles(definition,state);if(!regulator.isEmpty())return regulator;
         SemanticValue inventory=SemanticFields.get(state,"inventory");if(inventory==null)return "";
         SemanticValue items=SemanticFields.get(inventory,"items");int slots=definition.bufferFacts.slots;
         if(SemanticFields.integer(inventory,"slots",-1)!=slots||items==null||items.type!=SemanticValue.Type.LIST)return "Buffer真实库存必须保持原总槽数及下标";
         for(SemanticValue entry:items.list()){
             SemanticValue slot=SemanticFields.get(entry,"slot");
-            if(slot==null||slot.type!=SemanticValue.Type.INT||slot.bits()<0||slot.bits()>=slots-1)return "Buffer保留位不能声明为真实库存";
+            if(slot==null||slot.type!=SemanticValue.Type.INT||slot.bits()<0||slot.bits()>=slots||!definition.bufferFacts.knownPhysical((int)slot.bits()))return "Buffer模板或保留位不能声明为真实库存";
         }
         return "";
     }
@@ -58,20 +60,22 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
     @Override public void write(ForgeGregTechMachines.Definition definition,SemanticValue values,NBTTagCompound tag)throws IOException{
         preflight(definition,values,null);CommonFacts.write(values,tag);
         // 正式库存只包含真槽；旧现场保留位已在prepare/remove只读资格处拒绝，fresh不重放该位。
-        NBTTagList original=tag.getTagList("Inventory",10),kept=new NBTTagList();int reserved=facts(definition).slots-1;
+        NBTTagList original=tag.getTagList("Inventory",10),kept=new NBTTagList();int reserved=facts(definition).reserved;
         for(int index=0;index<original.tagCount();index++){NBTTagCompound entry=original.getCompoundTagAt(index);if(!entry.hasKey("IntSlot",3)||entry.getInteger("IntSlot")!=reserved)kept.appendTag(entry.copy());}
         tag.setTag("Inventory",kept);
     }
     /** 初次机器发布绑定；普通profile/cover重组只复用本不可变事实。 */
     static final class Facts {
-        final Class<?> nativeType;final int slots;final CommonFacts common;
+        final Class<?> nativeType;final int slots,reserved;final boolean regulator;final CommonFacts common;
         Facts(Object prototype)throws ReflectiveOperationException,IOException{
-            nativeType=prototype.getClass();slots=GregTechBufferBinding.slots(prototype);common=new CommonFacts(nativeType);nativeAvailable(prototype);
+            nativeType=prototype.getClass();slots=GregTechBufferBinding.slots(prototype);reserved=GregTechBufferBinding.reserved(prototype);regulator=GregTechRegulatorBinding.supported(prototype);
+            common=new CommonFacts(nativeType);nativeAvailable(prototype);
         }
+        boolean knownPhysical(int slot){return slot>=0&&slot<slots&&slot!=reserved&&(!regulator||slot<9||slot==19);}
         void nativeAvailable(Object meta)throws IOException{
             if(meta==null||meta.getClass()!=nativeType||!(meta instanceof IInventory)||((IInventory)meta).getSizeInventory()!=slots)throw gap("Buffer现场exact类或原总槽数变化");
-            // 原clean/compact可扫到length，末槽非空会被当可搬运项；写前及读回都必须核其为空。
-            if(((IInventory)meta).getStackInSlot(slots-1)!=null)throw gap("Buffer非物理保留位非空，原资料保留");
+            // A/B原compact可扫到length；C不走super搬运，但其18仍是保留位。统一按精确布局核空，不误藏电池19。
+            if(((IInventory)meta).getStackInSlot(reserved)!=null)throw gap("Buffer非物理保留位非空，原资料保留");
         }
         void sourceInventory(NBTTagCompound source)throws IOException{
             if(!source.hasKey("Inventory",9))throw gap("Buffer来源缺完整库存列表");NBTTagList list=(NBTTagList)source.getTag("Inventory");
@@ -79,7 +83,7 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
             for(int index=0;index<list.tagCount();index++){
                 NBTTagCompound item=list.getCompoundTagAt(index);if(!item.hasKey("IntSlot",3))throw gap("Buffer库存下标不是INT");int slot=item.getInteger("IntSlot");
                 if(slot<0||slot>=slots||seen[slot])throw gap("Buffer来源槽重复或存在未归属额外槽");seen[slot]=true;
-                if(slot==slots-1)throw gap("Buffer来源保留位非空");
+                if(slot==reserved)throw gap("Buffer来源保留位非空");
             }
         }
     }
