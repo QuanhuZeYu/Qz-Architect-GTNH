@@ -27,7 +27,16 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
         SemanticValue limit=SemanticFields.get(source,"stackLimitOverride"),inv=SemanticFields.get(source,"inv");
         if(limit!=null&&limit.type!=SemanticValue.Type.LONG)return "stackLimitOverride来源不是LONG";
         if(inv==null||inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";
-        SemanticValue slots=SemanticFields.get(inv,"inv");if(slots==null||slots.type!=SemanticValue.Type.LIST||slots.list().size()>196)return "压缩库原inv不是有界列表";
+        SemanticValue slots=SemanticFields.get(inv,"inv");
+        if(slots!=null&&slots.type==SemanticValue.Type.PROPERTIES){
+            // 原生NBT列表沿Host统一投影保留元素类型；正式资源slots仍独立使用LIST。
+            SemanticValue values=SemanticFields.get(slots,"values"),element=SemanticFields.get(slots,"element_type");
+            if(!only(slots,"qz:nbt_kind","element_type","values")||!"list".equals(SemanticFields.text(slots,"qz:nbt_kind"))
+                ||values==null||values.type!=SemanticValue.Type.LIST||element==null||element.type!=SemanticValue.Type.INT
+                ||(element.bits()!=10&&(element.bits()!=0||!values.list().isEmpty())))return "压缩库原inv列表类型错误";
+            slots=values;
+        }
+        if(slots==null||slots.type!=SemanticValue.Type.LIST||slots.list().size()>196)return "压缩库原inv不是有界列表";
         Set<Long> seen=new java.util.HashSet<>();
         for(SemanticValue entry:slots.list()){
             if(entry.type!=SemanticValue.Type.PROPERTIES)return "压缩库原槽不是compound";
