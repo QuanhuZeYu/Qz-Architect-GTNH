@@ -48,7 +48,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         Access abi = access(definition.prototype());
         if (SemanticFields.flag(value, "input_separation")) throw gap("已核控制器未开放输入分离能力");
         if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
-            || !"none".equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心原公开能力不支持配方锁、批量或voiding");
+            || !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心只接受原公开能力支持的模式及固定默认voiding");
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
         if (limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
         if (!abi.voiding.containsKey(SemanticFields.text(value, "voiding"))) throw gap("目标voiding模式未准入");
@@ -127,6 +127,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final Class<?> type;
         final Map<String, Method> methods;
         final Map<String, Object> voiding;
+        final String defaultVoiding;
         final int maxParallel;
         final boolean centre;
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
@@ -149,6 +150,16 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             for (Object value : mode.getEnumConstants()) modes.put((String) mode.getField("name").get(value), value);
             if (modes.size() != 4 || !modes.keySet().containsAll(java.util.Arrays.asList("none", "item", "fluid", "all"))) throw gap("GT命名voiding枚举变化");
             voiding = Collections.unmodifiableMap(modes);
+            // 265 IVoidable：不支持void protection时默认VOID_ALL；allowed仍可含四种值，本首链仅开放原型默认。
+            // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
+            Method defaults = type.getMethod("getDefaultVoidingMode");
+            if (!defaults.getDeclaringClass().getName().equals("gregtech.api.interfaces.tileentity.IVoidable") || defaults.getReturnType() != mode)
+                throw gap("GT控制器默认voiding公开协议已变化");
+            Object originalDefault = call(defaults, prototype);
+            String defaultName = null;
+            for (Map.Entry<String, Object> entry : modes.entrySet()) if (entry.getValue() == originalDefault) defaultName = entry.getKey();
+            if (defaultName == null) throw gap("GT控制器默认voiding不在固定命名域");
+            defaultVoiding = defaultName;
             maxParallel = ((Number) call(methods.get("getMaxParallelRecipes"), prototype)).intValue();
             if (maxParallel != 1) throw gap("首真空冷冻机并行能力变化");
             requireFeatures(this, prototype);
