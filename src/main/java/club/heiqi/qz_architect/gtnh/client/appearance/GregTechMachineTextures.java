@@ -18,6 +18,10 @@ import gregtech.api.interfaces.IIconContainer;
 import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.client.appearance.VanillaGhostGeometry;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 
 /** MIT；把265的确切纹理数据类解为不可变面层，不调用任何ITexture绘制回调。 */
 @SideOnly(Side.CLIENT)
@@ -25,29 +29,33 @@ final class GregTechMachineTextures {
     private static final String ROOT = "gregtech.common.render.";
     private GregTechMachineTextures() {}
 
-    static List<Layer> layers(Object[] textures, int side) {
+    static List<Layer> layers(Object[] textures, int side) { return layers(textures, side, null); }
+
+    /** 只有明确正式pose的调用者可以解释useExtFacing；旧入口继续拒绝缺上下文纹理。 */
+    static List<Layer> layers(Object[] textures, int side, Pose pose) {
+        if (side < 0 || side > 5) throw gap("材质面超出六侧");
         if (textures == null) throw gap("mTextures所选行为空");
         List<Layer> result = new ArrayList<>();
         Map<Object, Boolean> visiting = new IdentityHashMap<>();
-        for (Object texture : textures) append(texture, side, result, visiting);
+        for (Object texture : textures) append(texture, side, result, visiting, pose);
         return Collections.unmodifiableList(result);
     }
 
-    private static void append(Object texture, int side, List<Layer> output, Map<Object, Boolean> visiting) {
+    private static void append(Object texture, int side, List<Layer> output, Map<Object, Boolean> visiting, Pose pose) {
         if (texture == null) return;
         if (visiting.put(texture, Boolean.TRUE) != null) throw gap("纹理层引用形成循环");
         try {
             String type = texture.getClass().getName();
             if (type.equals(ROOT + "GTMultiTextureRender")) {
-                for (Object child : array(texture, "mTextures")) append(child, side, output, visiting);
+                for (Object child : array(texture, "mTextures")) append(child, side, output, visiting, pose);
             } else if (type.equals(ROOT + "GTSidedTextureRender")) {
                 Object[] faces = array(texture, "mTextures");
                 if (faces.length != 6) throw gap("GTSidedTextureRender缺少六侧材质");
                 // 原生Sided先检查全部子材质有效性；外层mRGBa已写入各子材质，不再二次调制。
                 for (Object face : faces) if (!valid(face, new IdentityHashMap<>())) return;
-                append(faces[side], side, output, visiting);
+                append(faces[side], side, output, visiting, pose);
             } else if (type.equals(ROOT + "GTRenderedTexture")) {
-                rendered(texture, side, output);
+                rendered(texture, side, output, pose);
             } else if (type.equals(ROOT + "GTCopiedBlockTextureRender")) {
                 copied(texture, side, output);
             } else if (type.equals(ROOT + "GTCopiedCTMBlockTexture")) {
@@ -78,31 +86,41 @@ final class GregTechMachineTextures {
         } finally { visiting.remove(texture); }
     }
 
-    private static void rendered(Object texture, int side, List<Layer> output) {
+    private static void rendered(Object texture, int side, List<Layer> output, Pose pose) {
         Object rawContainer = field(texture, "mIconContainer");
         if (rawContainer == null) return; // 265的isValidTexture在此返回false。
         if (!(rawContainer instanceof IIconContainer)) throw gap("GTRenderedTexture图标容器ABI无效");
         IIconContainer container = (IIconContainer) rawContainer;
+        Object rgba = field(texture, "mRGBa");
+        if (!(rgba instanceof short[]) || ((short[]) rgba).length != 4) throw gap("GTRenderedTexture.mRGBa不是四通道");
+        short[] color = ((short[]) rgba).clone();
+        int rgb = (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
+        rendered(container, side, output, rgb, Boolean.TRUE.equals(field(texture, "glow")), Boolean.TRUE.equals(field(texture, "useExtFacing")), pose);
+    }
+
+    /** 原Downlink两种active层均为白色、非glow、extFacing；仅读原容器数据，不构造ITexture或调用材质工厂。 */
+    static List<Layer> extendedIcon(IIconContainer container, int side, Pose pose) {
+        if (container == null || pose == null || side < 0 || side > 5) throw gap("扩展口层缺少图标、六侧或正式pose");
+        List<Layer> layers = new ArrayList<>();
+        rendered(container, side, layers, 0xFFFFFF, false, true, pose);
+        return Collections.unmodifiableList(layers);
+    }
+
+    private static void rendered(IIconContainer container, int side, List<Layer> output, int rgb, boolean emissive, boolean extended, Pose pose) {
         IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
         // 可选资源用INVISIBLE_ICON声明不存在；不可见层无需生成面。
         if (base == Textures.InvisibleIcon.INVISIBLE_ICON && (overlay == null || overlay == Textures.InvisibleIcon.INVISIBLE_ICON)) return;
-        boolean emissive = Boolean.TRUE.equals(field(texture, "glow"));
         if (emissive && !GregTechMachineResources.glowEnabled()) return;
-        if (Boolean.TRUE.equals(field(texture, "useExtFacing")))
-            throw gap("GTRenderedTexture.useExtFacing需要原生对齐上下文，首批标准朝向材质尚未表达");
+        if (extended && pose == null) throw gap("GTRenderedTexture.useExtFacing需要明确正式pose上下文");
+        Uv uv = extended ? pose.uv(side) : null;
         if (!TextureMap.locationBlocksTexture.equals(container.getTextureFile()))
             throw gap("IIconContainer使用方块图集以外的纹理：" + container.getTextureFile());
         if (container.getIconPasses() != 1 || container.getRenderIconPass() != 0
             || !container.canRenderInPass(0) || container.canRenderInPass(1))
             throw gap("IIconContainer要求多pass或透明pass：" + container.getClass().getName());
-        Object rgba = field(texture, "mRGBa");
-        if (!(rgba instanceof short[]) || ((short[]) rgba).length != 4) throw gap("GTRenderedTexture.mRGBa不是四通道");
-        short[] color = ((short[]) rgba).clone();
-        // 265 setupColor只消费RGB，第四通道不影响世界材质alpha；alpha来自图集像素。
-        int rgb = (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
-        // 标准材质底面U=1-x：原版底面U=x，GT翻转与Hodgepodge修复恰好互补。
-        add(output, base, side == 0, rgb, emissive, "GTRenderedTexture基底");
-        if (overlay != null) add(output, overlay, side == 0, 0xFFFFFF, emissive, "GTRenderedTexture白色overlay");
+        // 265 setupColor只消费RGB，alpha来自图集；容器overlay固定白色，两层共享同一extFacing四角映射。
+        add(output, base, side == 0, rgb, emissive, "GTRenderedTexture基底", uv);
+        if (overlay != null) add(output, overlay, side == 0, 0xFFFFFF, emissive, "GTRenderedTexture白色overlay", uv);
     }
 
     private static void copied(Object texture, int side, List<Layer> output) {
@@ -125,9 +143,12 @@ final class GregTechMachineTextures {
     }
 
     private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, boolean emissive, String source) {
+        add(output, icon, flipU, rgb, emissive, source, null);
+    }
+    private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, boolean emissive, String source, Uv uv) {
         if (icon == Textures.InvisibleIcon.INVISIBLE_ICON) return;
         IIcon current = GregTechMachineResources.icon(icon, source);
-        output.add(new Layer(flipU ? new MirroredIcon(current) : current, rgb, emissive));
+        output.add(new Layer(uv == null && flipU ? new MirroredIcon(current) : current, rgb, emissive, uv));
     }
 
     private static Object[] array(Object owner, String name) {
@@ -182,6 +203,21 @@ final class GregTechMachineTextures {
             VanillaGhostGeometry.boundedFace(output, side, icon, 0, 0, 0, 0, 0, 0, 1, 1, 1,
                 color[0] * shade, color[1] * shade, color[2] * shade);
         }
+    }
+
+    /** 已解释的物理frame；仅在useExtFacing层使用，不影响背景的世界面取样。 */
+    static final class Pose {
+        final SemanticValue value;
+        final int rotation;
+        final boolean horizontal;
+        Pose(SemanticValue value) {
+            String problem = new GregTechAlignmentProfile().validate(value);
+            if (!problem.isEmpty()) throw gap(problem);
+            this.value = value; horizontal = SemanticFields.flag(value, "mirrored");
+            rotation = GregTechVacuumTextures.rotation(GregTechMetaState.SIDES.indexOf(SemanticFields.text(value, "forward")),
+                GregTechMetaState.SIDES.indexOf(SemanticFields.text(value, "up")), horizontal);
+        }
+        Uv uv(int side) { return Uv.extended(side, rotation, horizontal, GregTechMachineResources.fixedBottom()); }
     }
 
     /** MIT；归一化四角的六系数仿射映射。表是UV数学事实，不复制第三方渲染实现。 */
