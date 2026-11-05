@@ -11,7 +11,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
-/** 本地压缩库按slot持有完整item和LONG数量；ghost、AE模板和合并视图不另计量。 */
+/** 本机压缩输入/输出库共用已发布owner；按slot持有完整item/LONG，配置模板与合并视图不另计量。 */
 public final class GregTechCompressedInputProfile implements GregTechMetaProfiles.Profile {
     public static final String ID="gregtech:compressed_input_bus",RESOURCE="compressed_items";
     public static final GregTechCompressedInputProfile INSTANCE=new GregTechCompressedInputProfile();
@@ -20,10 +20,10 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
     @Override public long maximumInterpretationBytes(){return 0;}
     @Override public Set<String> sourceFields(){return SOURCE;}
     @Override public Set<String> resourceKeys(){return Collections.singleton(RESOURCE);}
-    @Override public String validate(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit!=null&&limit.type==SemanticValue.Type.LONG?"":"压缩输入总线stack_limit必须为signed LONG";}
+    @Override public String validate(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit!=null&&limit.type==SemanticValue.Type.LONG?"":"本机压缩总线stack_limit必须为signed LONG";}
     @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     @Override public String sourceProblem(SemanticValue source){
-        if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "压缩输入总线来源不是compound";
+        if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "本机压缩总线来源不是compound";
         SemanticValue limit=SemanticFields.get(source,"stackLimitOverride"),inv=SemanticFields.get(source,"inv");
         if(limit!=null&&limit.type!=SemanticValue.Type.LONG)return "stackLimitOverride来源不是LONG";
         if(inv==null||inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";

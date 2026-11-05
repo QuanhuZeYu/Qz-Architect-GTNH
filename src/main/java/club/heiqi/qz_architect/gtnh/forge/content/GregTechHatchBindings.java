@@ -53,7 +53,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type); }
-    private static boolean itemType(String type) { return OUTPUT_BUS.equals(type); }
+    private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
     public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
@@ -135,6 +135,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.multiInput==null)throw gap("MultiInput配置缺少固定布局事实");
             definition.multiInput.shape(meta==null?definition.prototype():meta);
         }
+        if(GregTechCompressedInputBinding.outputPrototype(definition.prototype())) {
+            if(definition.compressedInput==null)throw gap("压缩输出总线配置缺固定本机库事实");
+            definition.compressedInput.shape(meta==null?definition.prototype():meta);
+        }
         if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
@@ -144,6 +148,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         preflight(definition, values, meta);
         if (meta == null) throw gap("GT仓配置缺少现场MTE");
         Access access = access(definition);
+        SemanticValue compressed=GregTechCompressedInputBinding.outputPrototype(definition.prototype())?definition.compressedInput.read(meta):null;
         if (kind == Kind.APPEARANCE) {
             definition.profiles.hatchContext().apply(values, meta);
         } else if (kind == Kind.FLUID) {
@@ -160,6 +165,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             SemanticValue observed = actual == null ? SemanticValue.properties() : access.item(actual.writeToNBT(new NBTTagCompound()));
             if (!values.equals(GregTechHatchProfiles.itemOutput(observed))) throw gap("GT物品输出总线完整锁定物品读回不符");
         }
+        if(compressed!=null&&!compressed.equals(definition.compressedInput.read(meta)))throw new IOException("压缩输出总线锁或背景应用改变LONG资源");
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
@@ -189,6 +195,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
                 return "GT仓目标缺少固定配置能力：" + id;
         if(GregTechMultiInputBinding.TYPE.equals(type)){String problem=GregTechMultiInputBinding.required(definition,state);if(!problem.isEmpty())return problem;}
+        if(GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type)){String problem=GregTechCompressedInputBinding.required(definition,state);if(!problem.isEmpty())return problem;}
         if (HUMONGOUS.equals(type)) {
             if(definition.inputFacts==null||definition.fluidTank==null)return "Humongous缺少固定三槽布局或2B单槽流体能力";
             String problem=definition.inputFacts.targetProblem(state);if(!problem.isEmpty())return problem;
@@ -316,9 +323,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             Class<?> root = type;
-            String[] ancestors = GregTechMultiInputBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
+            String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
                 ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
                 : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
                 : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};
@@ -326,7 +333,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 if (root == null || !ancestor.equals(root.getName())) throw gap("GT仓持久继承闭包已变化：" + ancestor);
                 root = root.getSuperclass();
             }
-            String persistenceOwner = GregTechMultiInputBinding.TYPE.equals(name)?name:energyType(name) ? HATCH : owner;
+            String persistenceOwner = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)||GregTechMultiInputBinding.TYPE.equals(name)?name:energyType(name) ? HATCH : owner;
             owned(type,"saveNBTData",persistenceOwner,void.class,NBTTagCompound.class);
             owned(type,"loadNBTData",persistenceOwner,void.class,NBTTagCompound.class);
             if (HUMONGOUS.equals(name)) {

@@ -15,7 +15,7 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
     public boolean probe(Object prototype) { return prototype instanceof IConfigurationCircuitSupport && ((IConfigurationCircuitSupport) prototype).allowSelectCircuit(); }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
-        boolean compressed=GregTechCompressedInputBinding.supported(definition.prototype());
+        boolean compressed=GregTechCompressedInputBinding.inputPrototype(definition.prototype());
         int rawSlot=compressed?0:definition.circuitSlot;
         if (definition.circuitSlot < 0 || !compressed && definition.circuitSlot >= slots) throw new ForgeBlockContent.HostEncodingGap("GT配置电路槽越界");
         NBTTagList original = source.getTagList("Inventory", 10), kept = new NBTTagList();
@@ -41,7 +41,7 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
     }
     public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         GregTechMetaContent.circuit(definition, values);
-        if(GregTechCompressedInputBinding.supported(definition.prototype())){
+        if(GregTechCompressedInputBinding.inputPrototype(definition.prototype())){
             if(definition.compressedInput==null)throw new ForgeBlockContent.HostEncodingGap("压缩总线电路缺固定映射事实");
             definition.compressedInput.shape(meta==null?definition.prototype():meta);
         }
@@ -53,7 +53,7 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
         preflight(definition, values, meta);
         // 已装GT265的原生setter为func_70299_a；编译期接口绑定交给reobf处理。
         ((IInventory) meta).setInventorySlotContents(definition.circuitSlot, GregTechMetaContent.circuit(definition, values));
-        if(GregTechCompressedInputBinding.supported(definition.prototype())&&!ItemStack.areItemStacksEqual(GregTechMetaContent.circuit(definition,values),definition.compressedInput.ghost(meta)))throw new IOException("压缩总线logical电路setter未精确落raw0");
+        if(GregTechCompressedInputBinding.inputPrototype(definition.prototype())&&!ItemStack.areItemStacksEqual(GregTechMetaContent.circuit(definition,values),definition.compressedInput.ghost(meta)))throw new IOException("压缩总线logical电路setter未精确落raw0");
     }
     static void verify(ForgeGregTechMachines.Definition definition,SemanticValue state,Object meta)throws IOException {
         ItemStack expected=GregTechMetaContent.circuit(definition,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.CIRCUIT));
@@ -61,7 +61,7 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
     }
     public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         ItemStack selected = GregTechMetaContent.circuit(definition, values);
-        boolean compressed=GregTechCompressedInputBinding.supported(definition.prototype());int rawSlot=compressed?0:definition.circuitSlot;
+        boolean compressed=GregTechCompressedInputBinding.inputPrototype(definition.prototype());int rawSlot=compressed?0:definition.circuitSlot;
         NBTTagList original = tag.getTagList("Inventory", 10), kept = new NBTTagList();
         for (int i = 0; i < original.tagCount(); i++) if (!compressed&&original.getCompoundTagAt(i).getInteger("IntSlot") != rawSlot) kept.appendTag(original.getCompoundTagAt(i).copy());
         if (selected != null) {

@@ -50,7 +50,7 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
     }
     public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
-        SemanticValue compressed=GregTechCompressedInputBinding.supported(definition.prototype())?definition.compressedInput.read(meta):null;
+        SemanticValue compressed=GregTechCompressedInputBinding.inputPrototype(definition.prototype())?definition.compressedInput.read(meta):null;
         try {
             for (String[] field : new String[][] {{"sorting_enabled", "disableSort"}, {"filter_enabled", "disableFilter"}, {"stack_limit_enabled", "disableLimited"}})
                 meta.getClass().getField(field[1]).setBoolean(meta, !SemanticFields.flag(values, field[0]));

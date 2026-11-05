@@ -109,7 +109,7 @@ public final class GregTechMetaContent {
         }
         if(GregTechCompressedInputBinding.supported(definition.prototype())){
             inventoryData.setTag("Inventory",new net.minecraft.nbt.NBTTagList());
-            slots=1; // 仅底层raw0 ghost；AE资源绝不从公开size0或INT配方代理计费。
+            slots=GregTechCompressedInputBinding.inputPrototype(definition.prototype())?1:0; // 输入raw0 ghost/输出backing0；AE资源不从普通库存计费。
             if(definition.compressedInput==null)state=gap(state,"压缩库固定事实不可用，保留原来源");
         }
         definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
@@ -299,7 +299,7 @@ public final class GregTechMetaContent {
                 if(fixed.compressedInput==null)throw new IllegalStateException("压缩库不能回退为INT普通库存");
                 try{fixed.compressedInput.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("压缩总线原库资格失败",unavailable);}
                 return new ForgeInventoryConstruction.Access(){
-                    public int size(){return 1;}public ItemStack get(int slot){return null;}public boolean accepts(int slot,ItemStack item){return false;}public int limit(int slot,ItemStack item){return 0;}
+                    public int size(){return fixed.compressedInput.ordinarySlots();}public ItemStack get(int slot){return null;}public boolean accepts(int slot,ItemStack item){return false;}public int limit(int slot,ItemStack item){return 0;}
                     public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
                 };
             }

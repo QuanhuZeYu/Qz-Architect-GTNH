@@ -174,7 +174,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean compressedConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.compressedInput != null
-            && club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype())
+            && club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.inputPrototype(definition.prototype())
             && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID);
     }
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
