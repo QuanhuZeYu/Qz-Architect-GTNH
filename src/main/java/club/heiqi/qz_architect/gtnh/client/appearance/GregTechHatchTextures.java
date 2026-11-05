@@ -43,6 +43,7 @@ final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
         INPUT = HATCH + "InputBus", FLUID_INPUT = HATCH + "Input", OUTPUT_BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
+        HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch",
         ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
         ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
@@ -70,8 +71,8 @@ final class GregTechHatchTextures {
             appearance = GregTechHatchAppearance.normalize(SemanticFields.get(profile, "hatch_appearance"));
             if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || !GregTechHatchAppearance.validate(appearance).isEmpty())
                 throw gap("输入总线缺少正式机壳背景配置");
-        } else if (FLUID_INPUT.equals(type.getName()) || OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
-            kind = FLUID_INPUT.equals(type.getName()) ? FLUID_INPUT_KIND : OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
+        } else if (fluidInput(type.getName()) || OUTPUT_BUS.equals(type.getName()) || OUTPUT.equals(type.getName())) {
+            kind = fluidInput(type.getName()) ? FLUID_INPUT_KIND : OUTPUT_BUS.equals(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
             pose = null;
             String specific = kind == FLUID_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
                 : kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
@@ -120,6 +121,7 @@ final class GregTechHatchTextures {
             throw gap("265标准Hatch材质ABI不可用：" + error.getClass().getSimpleName());
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
+        if (HUMONGOUS.equals(type.getName()) && tier != 13) throw gap("Humongous输入仓原型不是固定tier13");
         GregTechHatchContext contexts = definition.profiles.hatchContext();
         final int textureId;
         try { textureId = contexts.textureId(appearance); }
@@ -191,6 +193,9 @@ final class GregTechHatchTextures {
         return result;
     }
 
+    /** Humongous只复用Input口层；容量与原型/现场槽数分别归非客户端能力。 */
+    private static boolean fluidInput(String type) { return FLUID_INPUT.equals(type) || HUMONGOUS.equals(type); }
+
     /** 有限四exact，不继承准入Tunnel/Wireless；TT输入大于64A与普通TT输出图标规则不同。 */
     private static int energyKind(String type) {
         return ENERGY.equals(type) ? ENERGY_KIND : DYNAMO.equals(type) ? DYNAMO_KIND
@@ -243,11 +248,18 @@ final class GregTechHatchTextures {
     private static final class Abi {
         final Field tier, module, maxAmperes, textures;
         Abi(Class<?> type) throws ReflectiveOperationException {
-            boolean downlink = DOWNLINK.equals(type.getName());
+            boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName());
             int energyKind = energyKind(type.getName());
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
+            if (humongous) {
+                Class<?> ancestor = type.getSuperclass();
+                for (String expected : new String[] {FLUID_INPUT, HATCH, BASIC_TANK, TIERED}) {
+                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("Humongous输入仓精确继承闭包已变化");
+                    ancestor = ancestor.getSuperclass();
+                }
+            }
             if (downlink) {
                 if (type.getSuperclass() == null || !MAINTENANCE.equals(type.getSuperclass().getName())
                     || type.getSuperclass().getSuperclass() == null || !HATCH.equals(type.getSuperclass().getSuperclass().getName())
@@ -290,9 +302,10 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            require(type, "getTexturesActive", type.getName(), textureArray, texture);
-            require(type, "getTexturesInactive", type.getName(), textureArray, texture);
-            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : type.getName(), boolean.class, ForgeDirection.class);
+            String portOwner = humongous ? FLUID_INPUT : type.getName();
+            require(type, "getTexturesActive", portOwner, textureArray, texture);
+            require(type, "getTexturesInactive", portOwner, textureArray, texture);
+            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : portOwner, boolean.class, ForgeDirection.class);
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         }
