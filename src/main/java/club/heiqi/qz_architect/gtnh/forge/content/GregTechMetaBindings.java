@@ -21,7 +21,14 @@ public final class GregTechMetaBindings {
     public interface Binding {
         boolean probe(Object prototype);
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
+        default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+            NBTTagCompound source = new NBTTagCompound();
+            try { meta.getClass().getMethod("saveNBTData", NBTTagCompound.class).invoke(meta, source); }
+            catch (ReflectiveOperationException failure) { throw new IOException("GT资源写前原生读回失败", ForgeGregTechMachines.cause(failure)); }
+            return captureResources(definition, source);
+        }
         default void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException {}
+        default Set<Integer> ownedInventorySlots(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException { return Collections.emptySet(); }
         default void preflightResources(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException {}
         /** 现有profile默认完整重编码；拥有派生运行态的配置可保留未改变的现场字段。 */
         default void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { for (String key : profile.sourceFields()) tag.removeTag(key); }
@@ -42,6 +49,7 @@ public final class GregTechMetaBindings {
         REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidOutput()); IDS.add(GregTechHatchProfiles.FLUID_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.itemOutput()); IDS.add(GregTechHatchProfiles.ITEM_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidInput()); IDS.add(GregTechHatchProfiles.FLUID_INPUT_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID, "qz:gregtech", null, new GregTechDigitalChestBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID);
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, new GregTechDroneBinding(true)); IDS.add(GregTechDroneProfiles.CENTRE_ID);
         REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, new GregTechDroneBinding(false)); IDS.add(GregTechDroneProfiles.DOWNLINK_ID);
@@ -170,6 +178,19 @@ public final class GregTechMetaBindings {
             }
             return new Captured(profiles, resources, gap);
         }
+        void projectOwnedInventory(ForgeGregTechMachines.Definition definition, NBTTagCompound physical, SemanticValue resources) throws IOException {
+            Set<Integer> slots = new LinkedHashSet<>();
+            for (Entry entry : entries) if (!entry.profile.resourceKeys().isEmpty()) {
+                SemanticValue owned = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(resources, entry.profile);
+                if (entry.profile.resourceProblem(owned).isEmpty()) slots.addAll(entry.binding.ownedInventorySlots(definition, owned));
+            }
+            if (slots.isEmpty()) return;
+            net.minecraft.nbt.NBTTagList input = physical.getTagList("Inventory", 10), output = new net.minecraft.nbt.NBTTagList();
+            for (int at = 0; at < input.tagCount(); at++) { NBTTagCompound item = input.getCompoundTagAt(at);
+                if (!item.hasKey("IntSlot",3) || !slots.contains(item.getInteger("IntSlot"))) output.appendTag(item.copy());
+            }
+            physical.setTag("Inventory",output);
+        }
         /** 资源捕获不依赖用户配置是否可解释，完整替换也不能漏过带孤立关系的原成品。 */
         String nativeResourceContents(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
             for (Entry entry : entries) {
@@ -183,11 +204,9 @@ public final class GregTechMetaBindings {
             boolean ownsResources = false;
             for (Entry entry : entries) if (!entry.profile.resourceKeys().isEmpty()) ownsResources = true;
             if (meta != null && ownsResources) {
-                NBTTagCompound source = new NBTTagCompound();
-                try { meta.getClass().getMethod("saveNBTData", NBTTagCompound.class).invoke(meta, source); }
-                catch (ReflectiveOperationException failure) { throw new IOException("GT资源写前原生读回失败", ForgeGregTechMachines.cause(failure)); }
                 for (Entry entry : entries) {
-                    SemanticValue resources = entry.binding.captureResources(definition, source);
+                    if (entry.profile.resourceKeys().isEmpty()) continue;
+                    SemanticValue resources = entry.binding.captureLiveResources(definition, meta);
                     for (String key : entry.profile.resourceKeys()) {
                         SemanticValue desired = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
                         if (desired != null && !desired.equals(SemanticFields.get(resources, key)))

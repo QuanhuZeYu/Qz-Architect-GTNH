@@ -229,6 +229,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID) == null
                 || value.fluidTank == null))
             throw new ForgeBlockContent.HostEncodingGap("数字罐需要完整固定配置与真实单槽容量能力");
+        if (GregTechDigitalChestBinding.supported(value.prototype())
+            && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
+            throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
@@ -290,6 +293,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechFluidContent.Tank fluidTank;
         private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
+        public final GregTechDigitalChestStore digitalChest;
+        private final GregTechDigitalChestStore chestFacts;
 
         Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
@@ -307,6 +312,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.fluidFacts = GregTechFluidContent.facts();
             this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
+            this.chestFacts = GregTechDigitalChestStore.bind(prototype, profiles);
+            this.digitalChest = chestFacts;
         }
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
@@ -319,6 +326,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.fluidFacts = fluidFacts;
             this.fluidTank = GregTechFluidContent.bind(prototype, profiles, fluidFacts);
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
+            this.chestFacts = previous.chestFacts;
+            this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -465,7 +474,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
         return unavailable();
     }
-    @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) { return GregTechMetaContent.inventory(tile, owner); }
+    @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) { return GregTechMetaContent.inventory(tile, owner, machines.get(SemanticFields.text(owner.state, "machine"))); }
     @Override public String installationIdentity(String identity) { return HOST; }
     @Override public boolean customInstallation() { return true; }
     @Override public boolean customInstallation(club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode) { return mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.SURVIVAL; }
@@ -473,6 +482,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.canConfigure(before, mode, content, ForgeGregTechMachines::preflightProfiles)) return true;
@@ -490,8 +500,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
-        if (!machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
-        if (!nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
+        if (machine.digitalChest == null && !machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
+        if (machine.digitalChest == null && !nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
         GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
         // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
         GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
@@ -502,6 +512,19 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         definition.profiles.preflight(definition, state, meta);
     }
 
+    private static final class ChestToken {
+        final ForgeGregTechMachines owner; final Definition definition; final TileEntity tile; final SemanticValue state; final int metadata;
+        ChestToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) { this.owner=owner;this.definition=definition;this.tile=tile;this.state=state;this.metadata=metadata; }
+    }
+    private void afterChest(TileEntity tile, SemanticValue state, int metadata, ChestToken token) throws IOException {
+        if (token.owner!=this || token.tile!=tile || token.metadata!=metadata || !token.state.equals(state)) throw new IOException("数字箱token不属于本次正式目标");
+        try {
+            if (!token.definition.matches(tile) || tile.getWorldObj()==null || tile.getWorldObj().getTileEntity(tile.xCoord,tile.yCoord,tile.zCoord)!=tile) throw new IOException("数字箱原生读取后主体变化");
+            Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            token.definition.digitalChest.write(meta,state,false);
+            tile.markDirty();tile.getWorldObj().markBlockForUpdate(tile.xCoord,tile.yCoord,tile.zCoord);
+        } catch (ReflectiveOperationException failure) { throw new IOException("数字箱原生读取后恢复失败",cause(failure)); }
+    }
     private static final class DigitalToken {
         final ForgeGregTechMachines owner; final Definition definition; final TileEntity tile; final SemanticValue state; final int metadata;
         DigitalToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
@@ -534,6 +557,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
+        if (desired.digitalChest != null) {
+            if (metadata!=desired.baseType) throw new ForgeBlockContent.HostEncodingGap("数字箱创造配置metadata不符");
+            try {
+                if (!desired.matches(tile)) throw new ForgeBlockContent.HostEncodingGap("数字箱原位恢复必须保持同一原型");
+                desired.digitalChest.validateLayout(tile.getClass().getMethod("getMetaTileEntity").invoke(tile),state,false);
+            } catch (ReflectiveOperationException failure) { throw new IOException("数字箱创造配置只读检查失败",cause(failure)); }
+            return new ChestToken(this,desired,tile,state,metadata);
+        }
         if (GregTechDigitalTankBinding.supported(desired.prototype())) {
             if (metadata != desired.baseType) throw new ForgeBlockContent.HostEncodingGap("数字罐创造配置metadata不符");
             desired.profiles.preflight(desired, state, null);
@@ -553,6 +584,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(tile, state, metadata, (DigitalToken) token); return; }
         if (token instanceof GregTechCoverContent.RestoreToken) {
             Definition desired = definition(state);
@@ -583,9 +615,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionCapability attachments = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
         club.heiqi.qz_architect.core.construction.ConstructionCapability configured = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction(attachments, content, ForgeGregTechMachines::preflightProfiles);
         club.heiqi.qz_architect.core.construction.ConstructionCapability fluid = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction(configured, content);
-        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction(fluid, content);
+        club.heiqi.qz_architect.core.construction.ConstructionCapability energy = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction(fluid, content);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction(energy, content);
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException {
+        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome chest = club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.executeLocal(world, p, action, content, actor, live);
+        if (chest != null) return chest;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome energy = club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.executeLocal(world, p, action, content, actor, live);
         if (energy != null) return energy;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome fluid = club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.executeLocal(world, p, action, content, actor, live);
@@ -616,11 +651,21 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
         String retained = nativeResourceContents(context.previous);
-        if (!retained.isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
+        boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
+            && definition(context.target.state).digitalChest != null;
+        if (!retained.isEmpty() && !exactChestOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
         GregTechCoverContent.checkReplacementRemoval(context, covers);
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         Definition machine = definition(context.target.state);
+        if (machine.digitalChest != null) {
+            if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
+            try {
+                if (!machine.matches(context.replacement)) throw new ForgeBlockContent.HostEncodingGap("数字箱恢复候选原型不符");
+                machine.digitalChest.validateLayout(context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement),context.target.state,false);
+            } catch (ReflectiveOperationException failure) { throw new IOException("数字箱恢复候选检查失败",cause(failure)); }
+            return new ChestToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
+        }
         if (!machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
         if (GregTechDigitalTankBinding.supported(machine.prototype())) {
             GregTechDigitalTankBinding.restorable(context.target.state);
@@ -642,6 +687,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }
         Definition machine = definition(context.target.state);
         try {

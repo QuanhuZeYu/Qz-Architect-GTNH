@@ -1,0 +1,248 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.util.ForgeDirection;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.instance.MaterialContainer;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
+
+/** 一个Store持有整个原tick搬运图；INT原生槽与LONG账户量在写前严格分界。 */
+public final class GregTechDigitalChestStore {
+    static final String BASE="gregtech.common.tileentities.storage.MTEDigitalChestBase", QUANTUM="gregtech.common.tileentities.storage.MTEQuantumChest";
+    private final Class<?> type;
+    private final Method count,getTemplate,setCount,setTemplate,capacity,getOutput,setOutput,slotLimit,put,pull,equal;
+    private final Field voidFlag,disableFilter;
+    private final Map<String,Item> items;
+    private final int limit;
+    private GregTechDigitalChestStore(Object prototype,GregTechMetaBindings.Snapshot profiles) throws ReflectiveOperationException,IOException {
+        type=prototype.getClass();
+        count=owned(type,"getItemCount",QUANTUM,int.class); setCount=owned(type,"setItemCount",QUANTUM,void.class,int.class);
+        getTemplate=owned(type,"getItemStack",QUANTUM,ItemStack.class); setTemplate=owned(type,"setItemStack",QUANTUM,void.class,ItemStack.class);
+        capacity=owned(type,"getItemCapacity",BASE,int.class); getOutput=owned(type,"getExtraItemStack",BASE,ItemStack.class); setOutput=owned(type,"setExtraItemStack",BASE,void.class,ItemStack.class);
+        Class<?> tile=Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader());
+        put=owned(type,"allowPutStack",BASE,boolean.class,tile,int.class,ForgeDirection.class,ItemStack.class);
+        pull=owned(type,"allowPullStack",BASE,boolean.class,tile,int.class,ForgeDirection.class,ItemStack.class);
+        Class<?> utility=Class.forName("gregtech.api.util.GTUtility",false,type.getClassLoader());
+        equal=owned(utility,"areStacksEqual",utility.getName(),boolean.class,ItemStack.class,ItemStack.class);
+        if(!Modifier.isStatic(equal.getModifiers()))throw gap("数字箱物品相等方法不再是原静态ABI");
+        slotLimit=type.getMethod("getStackSizeLimit",int.class,ItemStack.class);
+        if(slotLimit.getReturnType()!=int.class || !slotLimit.getDeclaringClass().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")) throw gap("数字箱槽限ABI不符");
+        Class<?> base=Class.forName(BASE,false,type.getClassLoader()); voidFlag=flag(base,"mVoidOverflow"); disableFilter=flag(base,"mDisableFilter");
+        limit=((Number)capacity.invoke(prototype)).intValue(); if(limit<=0) throw gap("数字箱原生INT容量不是正数");
+        Map<String,Item> frozen=new HashMap<>();
+        for(Object value:Item.itemRegistry) if(value instanceof Item) { Item item=(Item)value; String name=(String)Item.itemRegistry.getNameForObject(item);
+            if(name==null||frozen.put(name,item)!=null)throw gap("数字箱物品注册身份不唯一");
+        }
+        items=Collections.unmodifiableMap(frozen);
+    }
+    GregTechDigitalChestStore withProfiles(GregTechMetaBindings.Snapshot profiles) {
+        // Store仅持原生ABI/容量/Item显式引用；普通语义重组只重核owner，不重新扫描实时物品表。
+        return profiles.has(GregTechDigitalChestProfile.ID) && profiles.binding(GregTechDigitalChestProfile.ID) instanceof GregTechDigitalChestBinding ? this : null;
+    }
+    static GregTechDigitalChestStore bind(Object prototype,GregTechMetaBindings.Snapshot profiles) {
+        if(!GregTechDigitalChestBinding.supported(prototype) || !profiles.has(GregTechDigitalChestProfile.ID)
+            || !(profiles.binding(GregTechDigitalChestProfile.ID) instanceof GregTechDigitalChestBinding)) return null;
+        try{return new GregTechDigitalChestStore(prototype,profiles);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+    }
+    public void require(SemanticValue resource) throws IOException {
+        try { GregTechDigitalChestProfile.totals(resource); } catch(IllegalArgumentException|ArithmeticException invalid){throw gap(invalid.getMessage());}
+        if(SemanticFields.integer(resource,"bulk",-1)>limit) throw gap("数字箱bulk超过原生INT容量");
+        SemanticValue template=SemanticFields.get(resource,"template"); if(!template.propertyValues().isEmpty()) restore(SemanticFields.get(template,"item"),1);
+        for(SemanticValue slot:SemanticFields.get(resource,"slots").list()) restore(SemanticFields.get(slot,"item"),1);
+    }
+    SemanticValue capture(NBTTagCompound source) throws IOException {
+        if(source.hasKey("mItemCount")&&!source.hasKey("mItemCount",3)) throw gap("数字箱mItemCount必须为原生INT");
+        int bulk=source.getInteger("mItemCount"); if(bulk<0||bulk>limit) throw gap("数字箱原生bulk数量越界");
+        SemanticValue template=source.hasKey("mItemStack")?encoded(source.getCompoundTag("mItemStack")):SemanticValue.properties();
+        if(source.hasKey("mItemStack")&&!source.hasKey("mItemStack",10)) throw gap("数字箱原生模板不是compound");
+        if(!source.hasKey("Inventory",9)) throw gap("数字箱来源缺少完整原槽列表");
+        NBTTagList list=(NBTTagList)source.getTag("Inventory"); if(list.tagCount()>3||list.tagCount()!=0&&list.func_150303_d()!=10) throw gap("数字箱来源槽布局超出原三槽");
+        SemanticValue[] slots=new SemanticValue[2]; boolean[] seen=new boolean[3];
+        for(int at=0;at<list.tagCount();at++) {
+            NBTTagCompound raw=(NBTTagCompound)list.getCompoundTagAt(at).copy();
+            if(!raw.hasKey("IntSlot",3)) throw gap("数字箱槽下标不是INT"); int index=raw.getInteger("IntSlot");
+            if(index<0||index>2||seen[index]) throw gap("数字箱槽重复或存在未归属额外槽"); seen[index]=true; raw.removeTag("IntSlot");
+            if(index<2) slots[index]=SemanticFields.with(encoded(raw),"slot",SemanticValue.intValue(index));
+            // 槽2是原tick派生显示，完整来源仍保留，不进入材料或另一个generic库存unit。
+        }
+        java.util.List<SemanticValue> physical=new java.util.ArrayList<>(); for(SemanticValue slot:slots) if(slot!=null) physical.add(slot);
+        SemanticValue value=SemanticValue.properties(SemanticValue.property("bulk",SemanticValue.intValue(bulk)),SemanticValue.property("template",template),SemanticValue.property("slots",SemanticValue.list(physical)));
+        require(value); return value;
+    }
+    void displayProblem(NBTTagCompound source) throws IOException {
+        NBTTagList inventory=source.getTagList("Inventory",10);
+        for(int at=0;at<inventory.tagCount();at++) {
+            NBTTagCompound raw=(NBTTagCompound)inventory.getCompoundTagAt(at).copy();
+            if(raw.getInteger("IntSlot")!=2)continue;raw.removeTag("IntSlot");
+            SemanticValue display=encoded(raw);ItemStack item=restoreStack(display);
+            if(item.stackSize>item.getMaxStackSize())throw gap("数字箱派生显示槽超出原生堆叠范围");
+            if(source.hasKey("mItemStack",10)&&!SemanticFields.get(encoded(source.getCompoundTag("mItemStack")),"item").equals(SemanticFields.get(display,"item")))
+                throw gap("数字箱派生显示槽含不属于原模板的完整物品资料");
+        }
+    }
+    public SemanticValue observe(Object meta) throws IOException {
+        nativeAvailable(meta); IInventory inventory=(IInventory)meta;
+        SemanticValue template=stack((ItemStack)call(getTemplate,meta)); java.util.List<SemanticValue> slots=new java.util.ArrayList<>();
+        for(int index=0;index<2;index++) { SemanticValue value=stack(inventory.getStackInSlot(index)); if(!value.propertyValues().isEmpty()) slots.add(SemanticFields.with(value,"slot",SemanticValue.intValue(index))); }
+        SemanticValue result=SemanticValue.properties(SemanticValue.property("bulk",SemanticValue.intValue((Integer)call(count,meta))),SemanticValue.property("template",template),SemanticValue.property("slots",SemanticValue.list(slots)));
+        require(result); return result;
+    }
+    SemanticValue configuration(Object meta) throws IOException {
+        nativeAvailable(meta);
+        try{return SemanticValue.properties(SemanticValue.property("void_overflow",SemanticValue.bool(voidFlag.getBoolean(meta))),SemanticValue.property("filter_enabled",SemanticValue.bool(!disableFilter.getBoolean(meta))));}
+        catch(IllegalAccessException failure){throw new IOException("读取数字箱配置失败",failure);}
+    }
+    void applyConfiguration(Object meta,SemanticValue cfg) throws IOException {
+        nativeAvailable(meta); String problem=new GregTechDigitalChestProfile().validate(cfg); if(!problem.isEmpty())throw gap(problem);
+        // 两个exact owner字段只改配置，不loadNBT重设lastTrueCount，资源增量留给原自然tick通知。
+        try{voidFlag.setBoolean(meta,SemanticFields.flag(cfg,"void_overflow"));disableFilter.setBoolean(meta,!SemanticFields.flag(cfg,"filter_enabled"));}
+        catch(IllegalAccessException failure){throw new IOException("写入数字箱配置失败",failure);}
+    }
+    public void prepare(Object meta,SemanticValue state,SemanticValue before) throws IOException {
+        SemanticValue wanted=GregTechDigitalChestProfile.resource(state); require(wanted); nativeAvailable(meta);
+        if(!before.equals(observe(meta))) throw gap("数字箱实际布局已变化");
+        try{GregTechDigitalChestProfile.delta(wanted,before);}catch(IllegalArgumentException|ArithmeticException conflict){throw gap(conflict.getMessage());}
+        validateLayout(meta,state,false);
+        if (newInput(wanted,before)) inputAllowed(state);
+        SemanticValue oldTemplate=SemanticFields.get(SemanticFields.get(before,"template"),"item"),newTemplate=SemanticFields.get(SemanticFields.get(wanted,"template"),"item");
+        if(!java.util.Objects.equals(oldTemplate,newTemplate)&&!GregTechDigitalChestProfile.totals(before).isEmpty()) throw gap("数字箱有存量时切换模板尚无已确认AE通知合同，保留现场");
+        Object tile=base(meta); ForgeDirection side=(ForgeDirection)call(method(tile,"getFrontFacing"),tile);
+        if(!Boolean.TRUE.equals(call(pull,meta,tile,1,side,(Object)null))) throw gap("数字箱原生外部访问或AE关系资格拒绝");
+    }
+    public void validateLayout(Object meta,SemanticValue state,boolean survival) throws IOException {
+        SemanticValue value=GregTechDigitalChestProfile.resource(state); require(value); nativeAvailable(meta);
+        for(String key:new String[]{"stored_energy","stored_steam"}) { SemanticValue energy=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,key);
+            if(energy!=null&&energy.bits()!=0)throw gap("数字箱owner不承担其它能源资源恢复");
+        }
+        SemanticValue fluids=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids");
+        if(fluids!=null&&!fluids.propertyValues().isEmpty())throw gap("数字箱owner不承担流体资源恢复");
+        SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID); String problem=new GregTechDigitalChestProfile().validate(cfg); if(!problem.isEmpty())throw gap(problem);
+        ItemStack template=restoreStack(SemanticFields.get(value,"template"));
+        if(template!=null&&matter(template))throw gap("数字箱MatterCluster内含转换尚无完整恢复合同");
+        int bulk=SemanticFields.integer(value,"bulk",-1);
+        if(template!=null&&GregTechDigitalChestProfile.totals(value).isEmpty())throw gap("数字箱零总量模板仅为原tick暂态，尚无持久锁恢复合同");
+        SemanticValue in=slot(value,0),out=slot(value,1);
+        for(int index=0;index<2;index++) { ItemStack item=restoreStack(index==0?in:out); if(item==null)continue;
+            if(matter(item))throw gap("数字箱MatterCluster槽内转换未声明");
+            int maximum=Math.min(item.getMaxStackSize(),(Integer)call(slotLimit,meta,index,item));
+            if(item.stackSize>maximum)throw gap("数字箱实际槽超过原生单槽上限");
+        }
+        // 原GT相等允许wildcard damage且只比较普通tag；不能据此吞并不同完整root资料的owner key。
+        SemanticValue flowTemplate=bulk>0?SemanticFields.get(SemanticFields.get(value,"template"),"item"):in==null?null:SemanticFields.get(in,"item");
+        if(flowTemplate!=null)for(SemanticValue candidate:new SemanticValue[]{in,out}) {
+            if(candidate==null)continue;SemanticValue key=SemanticFields.get(candidate,"item");
+            if(!flowTemplate.equals(key)&&Boolean.TRUE.equals(call(equal,null,restore(flowTemplate,1),restore(key,1))))
+                throw gap("数字箱原tick会合并不同完整物品key，尚无无损恢复合同");
+        }
+        if(survival) inputAllowed(state);
+        // 精确原insertInputItems只读小流图；不手调tick，不接收void-clamp造成未声明销毁的布局。
+        if(SemanticFields.flag(cfg,"void_overflow")&&in!=null) {
+            SemanticValue key=bulk==0?null:SemanticFields.get(SemanticFields.get(value,"template"),"item");
+            if(key==null||key.equals(SemanticFields.get(in,"item"))) {
+                long moved=Math.min((long)SemanticFields.integer(in,"count",0),(long)limit);
+                if(Math.addExact((long)bulk,moved)>limit)throw gap("数字箱待处理输入会被void销毁，当前动作保留完整资源");
+            }
+        }
+    }
+    /** 仅供generic空库存unit所属主体确认；创造与正式写后读回仍核精确布局。 */
+    public boolean sameOwnedTotals(Object meta,SemanticValue target,SemanticValue observed)throws IOException {
+        validateLayout(meta,target,false);validateLayout(meta,observed,false);
+        return GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(target))
+            .equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(observed)));
+    }
+    public static SemanticValue withoutOwnedResource(SemanticValue state) {
+        SemanticValue resources=SemanticFields.get(state,"resources");
+        return resources==null?state:SemanticFields.with(state,"resources",SemanticFields.without(resources,GregTechDigitalChestProfile.RESOURCE));
+    }
+    /** 原配置流程只核现有资源；付费owner随后一次写入目标布局，不扩大其它profile资源权限。 */
+    public SemanticValue configurationState(Object meta,SemanticValue state) throws IOException {
+        SemanticValue resources=SemanticFields.get(state,"resources");
+        resources=SemanticFields.with(resources,"digital_items",observe(meta));
+        return SemanticFields.with(state,"resources",resources);
+    }
+    public void write(Object meta,SemanticValue state,boolean survival) throws IOException {
+        validateLayout(meta,state,false); SemanticValue value=GregTechDigitalChestProfile.resource(state);
+        boolean inserting=survival&&newInput(value,observe(meta));
+        if(inserting)inputAllowed(state);
+        SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID);
+        if(!cfg.equals(configuration(meta)))throw gap("数字箱资源写入前目标配置尚未生效");
+        ItemStack template=restoreStack(SemanticFields.get(value,"template"));
+        call(setTemplate,meta,template);call(setCount,meta,SemanticFields.integer(value,"bulk",0));
+        IInventory inventory=(IInventory)meta; ItemStack output=restoreStack(slot(value,1)),input=restoreStack(slot(value,0));
+        call(setOutput,meta,output); inventory.setInventorySlotContents(0,null);
+        if(inserting&&input!=null) {
+            Object tile=base(meta);ForgeDirection side=(ForgeDirection)call(method(tile,"getFrontFacing"),tile);
+            if(!Boolean.TRUE.equals(call(put,meta,tile,0,side,input))) throw new IOException("数字箱目标配置后原生输入资格拒绝，结果未知");
+        }
+        inventory.setInventorySlotContents(0,input);
+        ItemStack display=template==null?null:template.copy();if(display!=null)display.stackSize=Math.min(display.getMaxStackSize(),SemanticFields.integer(value,"bulk",0));
+        inventory.setInventorySlotContents(2,display);
+        if(!value.equals(observe(meta))||!cfg.equals(configuration(meta)))throw new IOException("数字箱配置或完整布局读回不符");
+    }
+    void writeTag(SemanticValue value,NBTTagCompound tag) throws IOException {
+        require(value);tag.setInteger("mItemCount",SemanticFields.integer(value,"bulk",0));tag.removeTag("mItemStack");
+        ItemStack template=restoreStack(SemanticFields.get(value,"template"));if(template!=null)tag.setTag("mItemStack",template.writeToNBT(new NBTTagCompound()));
+        NBTTagList list=new NBTTagList();
+        for(SemanticValue slot:SemanticFields.get(value,"slots").list()) {ItemStack item=restoreStack(slot);NBTTagCompound raw=item.writeToNBT(new NBTTagCompound());raw.setInteger("IntSlot",SemanticFields.integer(slot,"slot",-1));list.appendTag(raw);}
+        tag.setTag("Inventory",list);
+    }
+    private SemanticValue encoded(NBTTagCompound raw) throws IOException {
+        if(!raw.hasKey("id",2)||!raw.hasKey("Damage",2)||!raw.hasKey("Count",1)||raw.getByte("Count")<0)throw gap("数字箱物品原根缺少SHORT身份/损伤与非负BYTE数量");
+        int amount=raw.getByte("Count");NBTTagCompound single=(NBTTagCompound)raw.copy();single.setByte("Count",(byte)1);
+        ItemStack item=ItemStack.loadItemStackFromNBT(single);if(item==null)throw gap("数字箱物品不能由原普通物品合同恢复");
+        SemanticValue value=stack(item);ItemStack restored=restore(SemanticFields.get(value,"item"),1);
+        if(!single.equals(restored.writeToNBT(new NBTTagCompound())))throw gap("数字箱物品原根含尚不能无损恢复的资料");
+        return SemanticFields.with(value,"count",SemanticValue.intValue(amount));
+    }
+    private SemanticValue stack(ItemStack item) throws IOException {
+        if(item==null)return SemanticValue.properties();int amount=item.stackSize;if(amount<0||amount>127)throw gap("数字箱物品数量超BYTE保存边界");
+        ItemStack single=item.copy();single.stackSize=1;MaterialContainer.Key key=ForgeStoredItems.key(single);if(key==null)throw gap("数字箱物品完整key不可用");
+        SemanticValue spec=SemanticValue.properties(SemanticValue.property("identity",SemanticValue.text(key.identity)),SemanticValue.property("damage",SemanticValue.intValue(key.damage)));
+        byte[] data=key.tag();if(data!=null)spec=SemanticFields.with(spec,"data",SemanticValue.bytes(data));
+        restore(spec,1);return SemanticValue.properties(SemanticValue.property("item",spec),SemanticValue.property("count",SemanticValue.intValue(amount)));
+    }
+    private ItemStack restoreStack(SemanticValue stack) throws IOException {return stack==null||stack.propertyValues().isEmpty()?null:restore(SemanticFields.get(stack,"item"),SemanticFields.integer(stack,"count",-1));}
+    private ItemStack restore(SemanticValue item,int amount) throws IOException {
+        String name=SemanticFields.text(item,"identity");Item reference=items.get(name);if(reference==null||Item.itemRegistry.getObject(name)!=reference)throw gap("数字箱完整物品原生引用已变化："+name);
+        SemanticValue payload=SemanticFields.get(item,"data");byte[] data=payload==null?null:payload.bytes();int damage=SemanticFields.integer(item,"damage",-1);
+        ItemStack result=ForgeStoredItems.restore(new MaterialContainer.Key(club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems.key(name,damage,data),name,damage,data),1);
+        if(result==null||result.getItem()!=reference)throw gap("数字箱物品完整data不能恢复");result.stackSize=amount;return result;
+    }
+    private void nativeAvailable(Object meta) throws IOException {if(meta==null||meta.getClass()!=type||!(meta instanceof IInventory)||((IInventory)meta).getSizeInventory()!=3||!Integer.valueOf(limit).equals(call(capacity,meta)))throw gap("数字箱现场类型、容量或三槽布局变化");}
+    private static boolean matter(ItemStack item){for(Class<?> type=item.getItem().getClass();type!=null;type=type.getSuperclass())if(type.getName().equals("fox.spiteful.avaritia.items.ItemMatterCluster"))return true;return false;}
+    private static boolean newInput(SemanticValue target,SemanticValue before) {
+        SemanticValue desired=slot(target,0),held=slot(before,0);
+        return desired!=null&&SemanticFields.integer(desired,"count",0)>0&&(held==null
+            ||!SemanticFields.get(desired,"item").equals(SemanticFields.get(held,"item"))
+            ||SemanticFields.integer(desired,"count",0)>SemanticFields.integer(held,"count",0));
+    }
+    private static void inputAllowed(SemanticValue state)throws IOException {
+        SemanticValue value=GregTechDigitalChestProfile.resource(state),in=slot(value,0),out=slot(value,1);if(in==null)return;
+        SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID);
+        SemanticValue key=SemanticFields.get(in,"item"),template=SemanticFields.get(SemanticFields.get(value,"template"),"item");
+        if(SemanticFields.flag(cfg,"filter_enabled")&&(template!=null?!template.equals(key):out!=null&&!SemanticFields.get(out,"item").equals(key)))
+            throw gap("数字箱目标过滤拒绝新增输入完整key");
+    }
+    private static SemanticValue slot(SemanticValue value,int index){for(SemanticValue slot:SemanticFields.get(value,"slots").list())if(SemanticFields.integer(slot,"slot",-1)==index)return slot;return null;}
+    private static Field flag(Class<?> owner,String name)throws ReflectiveOperationException,IOException{Field f=owner.getDeclaredField(name);if(f.getType()!=boolean.class||!Modifier.isProtected(f.getModifiers())||Modifier.isFinal(f.getModifiers()))throw gap("数字箱配置字段ABI不符："+name);f.setAccessible(true);return f;}
+    private static Method owned(Class<?> type,String name,String owner,Class<?> returns,Class<?>...args)throws ReflectiveOperationException,IOException{Method m=type.getMethod(name,args);if(!m.getDeclaringClass().getName().equals(owner)||m.getReturnType()!=returns)throw gap("数字箱公开方法ABI不符："+name);return m;}
+    private static Method method(Object owner,String name)throws IOException{try{return owner.getClass().getMethod(name);}catch(ReflectiveOperationException failure){throw new IOException("数字箱原生公开方法不可用："+name,failure);}}
+    private static Object base(Object meta)throws IOException{return call(method(meta,"getBaseMetaTileEntity"),meta);}
+    private static Object call(Method m,Object owner,Object...args)throws IOException{try{return m.invoke(owner,args);}catch(ReflectiveOperationException failure){throw new IOException("数字箱原生调用失败："+m.getName(),ForgeGregTechMachines.cause(failure));}}
+    private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
+}

@@ -95,6 +95,7 @@ public final class GregTechMetaContent {
             state = SemanticFields.with(state, "resources", resources);
         }
         if (!captured.problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(captured.problem));
+        definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
         else state = SemanticFields.with(state, "inventory", inventory);
@@ -239,10 +240,24 @@ public final class GregTechMetaContent {
     }
 
     /** 实物槽按实际 MTE 方法验收；仅 basic 的电池/special GUI 槽补足自动化校验所排除的入口。 */
+    /** 历史便捷入口明确采用当前默认表；实际adapter入口始终传本用途固定Definition。 */
     public static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) {
+        return inventory(tile, owner, definitions.get(SemanticFields.text(owner.state, "machine")));
+    }
+    static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner, ForgeGregTechMachines.Definition fixed) {
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if (!(meta instanceof IInventory) || !(tile instanceof IInventory)) return null;
+            if (fixed != null && fixed.digitalChest != null && fixed.profiles.resourceProblem(owner.state).isEmpty()
+                && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.resource(owner.state) != null)
+                return new ForgeInventoryConstruction.Access() {
+                    // 仍保持原3槽坐标，generic视图中owner槽为空且不可写；不能返回null触发Host的默认IInventory回退。
+                    public int size() { return 3; }
+                    public ItemStack get(int slot) { return null; }
+                    public boolean accepts(int slot, ItemStack item) { return false; }
+                    public int limit(int slot, ItemStack item) { return 0; }
+                    public void set(int slot, ItemStack item) { throw new IllegalStateException("数字箱owner槽只能由整体资源INSTALL写入"); }
+                };
             return new ForgeInventoryConstruction.Access() {
                 final IInventory inventory = (IInventory) tile;
                 private Object call(String name, Class<?>[] types, Object... args) {
@@ -252,7 +267,7 @@ public final class GregTechMetaContent {
                 public int size() { return inventory.getSizeInventory(); }
                 public ItemStack get(int slot) { return inventory.getStackInSlot(slot); }
                 public boolean accepts(int slot, ItemStack item) {
-                    ForgeGregTechMachines.Definition definition = definitions.get(SemanticFields.text(owner.state, "machine"));
+                    ForgeGregTechMachines.Definition definition = fixed;
                     if (definition == null || slot == definition.circuitSlot || slot < 0 || slot >= size()) return false;
                     if (inventory.isItemValidForSlot(slot, item)) return true;
                     if (!definition.family.equals("basic")) return false;
