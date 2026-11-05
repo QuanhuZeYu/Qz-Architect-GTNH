@@ -180,6 +180,12 @@ public final class GregTechMetaContent {
         if (!owned.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(owned);
         for (String key : new String[] {"stored_energy", "stored_steam"}) {
             SemanticValue amount = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
+            // 四种已核仓的raw LONG含overcap是原可保存值；额定cap仅属于增量操作写前条件。
+            // 资格独立于appearance捕获成功，旧磨粉机及其它族仍走原容量上界。
+            if (key.equals("stored_energy") && definition.energyStore != null && definition.energyStore.preservesRawEnergy()) {
+                definition.energyStore.require(state);
+                continue;
+            }
             if (amount != null && amount.bits() > 0 && amount.bits() > definition.resourceCapacity(key))
                 throw new ForgeBlockContent.HostEncodingGap("GT目标资源超过原型容量或缺少承载能力：" + key);
         }

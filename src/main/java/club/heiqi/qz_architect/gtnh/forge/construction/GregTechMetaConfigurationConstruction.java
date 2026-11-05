@@ -65,13 +65,14 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (actual == null || actual.target == null || actual.target.interpretation == null || actual.state == null || !actual.tileEntity) return null;
         Interpretation intent = actual.target.interpretation;
         if (mode == null || mode != Mode.SURVIVAL && mode != Mode.CREATIVE) return null;
-        if (!actual.identity.equals(intent.identity) || !declared(intent.state) || !declared(actual.state) || !changed(intent.state, actual.state)) return null;
-        if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
-        if (!actual.problem.isEmpty()) return unsupported(actual.problem);
-        if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
-        if (!Objects.equals(remainder(intent.comparisonState()), remainder(actual.state))) return null;
+        if (!actual.identity.equals(intent.identity) || !changed(intent.state, actual.state)) return null;
         try {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(intent.state);
+            if (!declared(intent.state,definition) || !declared(actual.state,definition)) return null;
+            if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
+            if (!actual.problem.isEmpty()) return unsupported(actual.problem);
+            if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
+            if (!Objects.equals(remainder(intent.comparisonState()), remainder(actual.state))) return null;
             String supported = supported(definition, intent.state);
             if (!supported.isEmpty()) return unsupported(supported);
             if (mode == Mode.CREATIVE && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
@@ -90,9 +91,15 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     /** 生存custom入口先于盖板与新机分派；共同宿主已核区块、权限、expected，此处写前后再核。 */
     public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor,
         BooleanSupplier live, Preflight preflight) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity || !declared(action.state)
+        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
             || !changed(action.state, action.expected.state)) return null;
-        if (action.placements.size() != 1 || !action.placements.get(0).tileEntity || !declared(action.expected.state) || actor == null || !live.getAsBoolean()
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
+        ForgeGregTechMachines.Definition definition;
+        try {
+            definition = machines.definition(action.state);
+            if (!declared(action.state,definition) || !declared(action.expected.state,definition)) return null;
+        } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
+        if (action.placements.size() != 1 || !action.placements.get(0).tileEntity || actor == null || !live.getAsBoolean()
             || !action.materials.isEmpty() || !action.returned.isEmpty()) return unchanged("GT配置对象配置授权或零材料合同无效");
         if (action.target.interpretation == null || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty()
             || !action.identity.equals(action.target.interpretation.identity) || !action.identity.equals(action.expected.identity)
@@ -101,10 +108,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         EntityPlayer player = player(world, actor);
         if (tile == null || player == null) return unchanged("GT配置对象或操作玩家已失效");
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
-        ForgeGregTechMachines.Definition definition;
         try {
-            definition = machines.definition(action.state);
             if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !ownerMatches(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
             Interpretation before = observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.problem.isEmpty()
@@ -133,7 +137,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         return GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID) != null
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
-    private static boolean declared(SemanticValue state) {
+    private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID) != null
@@ -145,7 +149,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null
-                || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null);
+                || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null
+                // 四能源仓只拥有appearance；必须由本用途固定Definition核exact，不能泛开其它appearance-only原型。
+                || GregTechHatchBindings.energyPrototype(definition.prototype()) && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.supported(definition.prototype()))

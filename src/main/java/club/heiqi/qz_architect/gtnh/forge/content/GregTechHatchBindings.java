@@ -27,6 +27,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
     public static final String OUTPUT = "gregtech.api.metatileentity.implementations.MTEHatchOutput";
     public static final String OUTPUT_BUS = "gregtech.api.metatileentity.implementations.MTEHatchOutputBus";
+    public static final String ENERGY = "gregtech.api.metatileentity.implementations.MTEHatchEnergy", DYNAMO = "gregtech.api.metatileentity.implementations.MTEHatchDynamo";
+    public static final String ENERGY_MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti", DYNAMO_MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti";
     private static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch";
     private static final String TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
     private static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
@@ -49,25 +51,33 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static boolean inputType(String type) { return INPUT.equals(type); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type); }
+    private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
+    /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
+    public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
     /** 仅供共同wrapper选择已核分支；实际受理仍须检查Definition固定profile与完整目标。 */
     public static boolean outputPrototype(Object prototype) {
         return prototype != null && (fluidType(prototype.getClass().getName()) || itemType(prototype.getClass().getName()));
     }
-    /** 三个精确标准仓的配置入口，旧输出分类仍保持原范围。 */
+    /** 标准仓、既有downlink及四种本地能源端口的配置入口，输出分类仍保持原范围。 */
     public static boolean configurationPrototype(Object prototype) {
-        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype));
+        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype) || energyPrototype(prototype));
     }
     private boolean accepts(Class<?> type) {
         String name = type.getName();
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
-            : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name);
+            : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name);
     }
     @Override public boolean probe(Object prototype) {
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
-            if (accesses.containsKey(prototype.getClass())) return true;
+            Access published = accesses.get(prototype.getClass());
+            if (published != null) {
+                try { published.nativeAvailable(prototype); return true; }
+                catch (IOException unavailable) { return false; }
+            }
             try {
                 Access access = new Access(prototype.getClass(), kind);
+                access.nativeAvailable(prototype);
                 Map<Class<?>, Access> next = new HashMap<>(accesses);
                 next.put(prototype.getClass(), access);
                 accesses = Collections.unmodifiableMap(next);
@@ -83,6 +93,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source,
         NBTTagCompound physical, int slots) throws IOException {
         Access access = access(definition);
+        if (energyType(access.type.getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         NBTTagCompound owned = new NBTTagCompound();
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
         String problem = profile.sourceProblem(ForgeSemanticNbt.project(owned));
@@ -105,7 +116,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String problem = profile.validate(values);
         if (!problem.isEmpty()) throw gap(problem);
         Access access = access(definition);
-        if (meta != null && meta.getClass() != access.type) throw gap("GT仓现场类与固定原型不符");
+        access.nativeAvailable(meta == null ? definition.prototype() : meta);
         if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
@@ -154,11 +165,26 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         String type = definition.prototype().getClass().getName();
         String specific = GregTechDroneBinding.DOWNLINK.equals(type) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID : inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
-        if (specific == null) return "GT仓配置只接受精确标准InputHatch、OutputHatch或OutputBus";
-        for (String id : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
+        if (specific == null && !energyType(type)) return "GT仓配置不属于已核精确仓室族";
+        for (String id : specific == null ? new String[] {GregTechHatchProfiles.APPEARANCE_ID} : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
             if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
                 return "GT仓目标缺少固定配置能力：" + id;
+        if (energyType(type)) {
+            if (definition.energyStore == null) return "能源仓缺少固定原生EU事实";
+            SemanticValue inventory = SemanticFields.get(state,"inventory");
+            SemanticValue items = SemanticFields.get(inventory,"items");
+            if (inventory != null && (SemanticFields.integer(inventory,"slots",-1) != 0 || items == null || items.type != SemanticValue.Type.LIST || !items.list().isEmpty()))
+                return "能源仓正式库存必须保持原生零槽真实空布局";
+        }
         return "";
+    }
+    public static void energyNativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        if (!energyPrototype(definition.prototype())) return;
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechHatchProfiles.APPEARANCE_ID);
+        if (binding == null) throw gap("能源仓缺少所属固定外观ABI");
+        if (meta == null || meta.getClass() != definition.prototype().getClass() || !(meta instanceof net.minecraft.inventory.IInventory)
+            || ((net.minecraft.inventory.IInventory)meta).getSizeInventory() != 0) throw gap("能源仓原生身份或零槽布局变化");
+        if (binding instanceof GregTechHatchBindings) ((GregTechHatchBindings)binding).access(definition).nativeAvailable(meta);
     }
     /** 只读核固定Input binding内的目标recipe/filter；不临时修改现场再模拟fill。 */
     static boolean targetFluidAllowed(GregTechMetaBindings.Snapshot profiles, Class<?> type, SemanticValue state, net.minecraftforge.fluids.FluidStack fluid) throws IOException {
@@ -188,18 +214,28 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         final Map<String, Object> recipes;
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
-            String name = type.getName(), owner = GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
+            String name = type.getName(), owner = energyType(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
             if (!name.equals(owner)) throw gap("GT仓只接受精确标准输入/输出类，未知派生保留缺口");
             Class<?> root = type;
             String[] ancestors = owner.equals(GregTechDroneBinding.DOWNLINK)
                 ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
+                : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
                 : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};
             for (String ancestor : ancestors) {
                 if (root == null || !ancestor.equals(root.getName())) throw gap("GT仓持久继承闭包已变化：" + ancestor);
                 root = root.getSuperclass();
             }
-            requireOwner(type.getMethod("saveNBTData", NBTTagCompound.class), owner);
-            requireOwner(type.getMethod("loadNBTData", NBTTagCompound.class), owner);
+            String persistenceOwner = energyType(name) ? HATCH : owner;
+            owned(type,"saveNBTData",persistenceOwner,void.class,NBTTagCompound.class);
+            owned(type,"loadNBTData",persistenceOwner,void.class,NBTTagCompound.class);
+            if (energyType(name)) {
+                owned(type,"isValidSlot",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,int.class);
+                Class<?> direction = Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader());
+                owned(type,"isFacingValid",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,direction);
+                Method update = owned(type,"updateTexture",HATCH,void.class,int.class);
+                if (!Modifier.isFinal(update.getModifiers())) throw gap("能源仓公开背景更新不再是原final方法");
+                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
+            }
             Class<?> hatch = Class.forName(HATCH, false, type.getClassLoader());
             requireOwner(hatch.getMethod("saveNBTData", NBTTagCompound.class), HATCH);
             requireOwner(hatch.getMethod("loadNBTData", NBTTagCompound.class), HATCH);
@@ -259,6 +295,11 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 }
                 items = Collections.unmodifiableMap(names); itemIds = Collections.unmodifiableMap(ids);
             } else { getItem = null; setItem = null; items = Collections.emptyMap(); itemIds = Collections.emptyMap(); }
+        }
+        void nativeAvailable(Object meta) throws IOException {
+            if (meta == null || meta.getClass() != type) throw gap("GT仓现场类与固定原型不符");
+            if (energyType(type.getName()) && (!(meta instanceof net.minecraft.inventory.IInventory) || ((net.minecraft.inventory.IInventory)meta).getSizeInventory() != 0))
+                throw gap("能源仓原生库存不再是零槽布局");
         }
         Object recipe(String name) throws IOException {
             if (name.isEmpty()) return null;
