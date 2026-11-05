@@ -32,7 +32,11 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     @Override public boolean probe(Object prototype){return kind(prototype)==kind;}
     static Facts bind(Object[] registry,int id,Object prototype,String canonical){
         Kind kind=kind(prototype);if(kind==null)return null;
-        try{return new Facts(registry,id,prototype,canonical,kind);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        try{return new Facts(registry,id,prototype,canonical,kind);}catch(ReflectiveOperationException|IOException unavailable){
+            // 只在发布边界记录原ABI拒绝原因，避免错误owner或布局被统一缺口隐藏；现场仍使用固定事实。
+            org.apache.logging.log4j.LogManager.getLogger(GregTechEnergyModeBindings.class).warn("能源模式原生事实准入失败："+canonical+" #"+id,unavailable);
+            return null;
+        }
     }
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         Kind kind=kind(definition.prototype());if(kind==null)return "";String id=GregTechEnergyModeProfiles.id(kind);
@@ -101,8 +105,8 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             tierValue=tier.getByte(prototype);if(tierValue<0||tierValue>13)throw gap("能源模式tier超原范围");
             name=owned(type,"getMetaName",COMMON,String.class);save=owned(type,"saveNBTData",type.getName(),void.class,NBTTagCompound.class);load=owned(type,"loadNBTData",type.getName(),void.class,NBTTagCompound.class);
             realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);
-            owned(type,"getSizeInventory",kind==Kind.GTPLUS?GTPLUS:COMMON,int.class);
-            if(kind==Kind.GTPLUS){owned(type,"getStackInSlot",GTPLUS,ItemStack.class,int.class);owned(type,"setInventorySlotContents",GTPLUS,void.class,int.class,ItemStack.class);}
+            GregTechInventoryAbi.size(type,kind==Kind.GTPLUS?GTPLUS:COMMON);
+            if(kind==Kind.GTPLUS){GregTechInventoryAbi.get(type,GTPLUS);GregTechInventoryAbi.set(type,GTPLUS);}
             base=owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
             meta=owned(baseType,"getMetaTileEntity",BASE,Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));
             work=owned(baseType,"isAllowedToWork",BASE,boolean.class);energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
