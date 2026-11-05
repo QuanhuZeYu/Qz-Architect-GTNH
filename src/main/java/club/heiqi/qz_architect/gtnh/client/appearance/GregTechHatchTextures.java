@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 
+import net.minecraft.block.Block;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -22,6 +23,7 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
+import gregtech.api.interfaces.IBlockContainer;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
@@ -32,6 +34,10 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
@@ -58,7 +64,7 @@ final class GregTechHatchTextures {
     private GregTechHatchTextures() {}
 
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
-        SemanticValue state, int color, int facing) {
+        SemanticValue state, int color, int facing, ForgeBlockContent source) {
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
         int energyKind = energyKind(type.getName());
@@ -153,20 +159,21 @@ final class GregTechHatchTextures {
         boolean indicators = energyKind < 0 && kind != MULTI_INPUT_KIND && GregTechMachineResources.hatchIndicators();
         // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
         ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
-        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes);
+        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes, source);
     }
 
     private static synchronized List<GregTechMachineTextures.Layer> layers(int kind, int tier, int color, boolean front, int side,
         boolean indicators, long revision, long blocks, GregTechHatchContext contexts, SemanticValue appearance, int textureId,
-        GregTechMachineTextures.Pose pose, IIconContainer module, ForgeGregTechMachines.Definition energyDefinition, int amperes) {
+        GregTechMachineTextures.Pose pose, IIconContainer module, ForgeGregTechMachines.Definition energyDefinition, int amperes, ForgeBlockContent source) {
         if (side < 0 || side > 5) throw new IllegalArgumentException("Hatch材质面超出六侧");
         if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
             throw gap("资源代次已变化，等待重编译");
         int style = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
-        LayerKey key = new LayerKey(appearance, contexts.revision, style, pose == null ? null : pose.value);
+        long sourceRevision = GregTechActiveCasingSemantics.CASING.equals(SemanticFields.text(appearance, "identity")) ? source.revision() : 0;
+        LayerKey key = new LayerKey(appearance, contexts.revision, style, pose == null ? null : pose.value, sourceRevision);
         Map<LayerKey, List<GregTechMachineTextures.Layer>> cache = energyDefinition == null ? LAYERS
             : ENERGY_LAYERS.computeIfAbsent(energyDefinition, ignored -> new HashMap<>());
-        Object background = background(contexts, appearance, textureId, tier, color);
+        Object background = background(contexts, appearance, textureId, tier, color, source);
         List<GregTechMachineTextures.Layer> result = cache.get(key);
         if (result != null) return result;
         if (energyDefinition != null) {
@@ -257,11 +264,32 @@ final class GregTechHatchTextures {
         return table[index];
     }
 
-    private static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color) {
+    private static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color, ForgeBlockContent source) {
         if (textureId != 0) {
             Object texture = Textures.BlockIcons.getCasingTextureForId(textureId);
-            try { contexts.verifyTexture(appearance, texture); }
-            catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+            try {
+                GregTechBlockContent.NamedBlock named = contexts.sourceBlock(appearance);
+                if (named == null) throw gap("命名背景缺少所属固定块投影");
+                String problem = named.problem();
+                if (!problem.isEmpty()) throw gap(problem);
+                if (GregTechActiveCasingSemantics.CASING.equals(named.identity)) {
+                    // 固定part源与本Catalog必须持同一Active owner；不读取LIVE表或把观察态叠入基础背景。
+                    ForgeBlockContent.Adapter adapter = source.adapter(named.identity);
+                    if (!(adapter instanceof GregTechActiveCasingContent) || named.activeSource != adapter) throw gap("Casings1背景与固定源ActiveAdapter不一致");
+                    GregTechActiveCasingContent active = (GregTechActiveCasingContent) adapter;
+                    SemanticValue data = GregTechActiveCasingSemantics.defaults(named.identity,
+                        SemanticValue.properties(SemanticValue.property("variant", SemanticValue.text(named.variant))));
+                    problem = active.appearanceProblem(data);
+                    if (!problem.isEmpty()) throw gap(problem);
+                    int metadata = active.appearanceMetadata(data);
+                    Block block = active.block();
+                    if (!named.identity.equals(active.identity()) || block != named.block || metadata != named.metadata || metadata < 1 || metadata > 15)
+                        throw gap("Casings1背景variant与原生块/metadata不符或占用tier_default哨兵");
+                    if (!(texture instanceof IBlockContainer) || ((IBlockContainer) texture).getBlock() != block || ((IBlockContainer) texture).getMeta() != metadata)
+                        throw gap("Casings1背景纹理未指回固定源块");
+                } else if (named.activeSource != null) throw gap("命名背景尚未声明该Active机壳族");
+                contexts.verifyTexture(appearance, texture);
+            } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
             return texture;
         }
         Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS;
@@ -269,19 +297,20 @@ final class GregTechHatchTextures {
             || casings[tier][color + 1] == null) throw gap("原生等级/染色机壳底纹缺失");
         return casings[tier][color + 1];
     }
-    /** 命名背景、完整pose和所属块表版本参与缓存，口型/等级/染色/面/指示保持原有限编码。 */
+    /** 命名背景、完整pose和所属块表版本参与缓存；Active背景另含固定part源代次，普通背景仍0。 */
     private static final class LayerKey {
         final SemanticValue appearance, pose;
-        final long blockRevision;
+        final long blockRevision, sourceRevision;
         final int style;
-        LayerKey(SemanticValue appearance, long blockRevision, int style, SemanticValue pose) {
-            this.appearance = appearance; this.blockRevision = blockRevision; this.style = style; this.pose = pose;
+        LayerKey(SemanticValue appearance, long blockRevision, int style, SemanticValue pose, long sourceRevision) {
+            this.appearance = appearance; this.blockRevision = blockRevision; this.style = style; this.pose = pose; this.sourceRevision = sourceRevision;
         }
-        @Override public int hashCode() { return 31 * (31 * (31 * appearance.hashCode() + Long.hashCode(blockRevision)) + style) + Objects.hashCode(pose); }
+        @Override public int hashCode() { return 31 * (31 * (31 * appearance.hashCode() + Long.hashCode(blockRevision)) + style) + Objects.hashCode(pose) + Long.hashCode(sourceRevision); }
         @Override public boolean equals(Object other) {
             if (!(other instanceof LayerKey)) return false;
             LayerKey key = (LayerKey) other;
-            return style == key.style && blockRevision == key.blockRevision && appearance.equals(key.appearance) && Objects.equals(pose, key.pose);
+            return style == key.style && blockRevision == key.blockRevision && sourceRevision == key.sourceRevision
+                && appearance.equals(key.appearance) && Objects.equals(pose, key.pose);
         }
     }
 

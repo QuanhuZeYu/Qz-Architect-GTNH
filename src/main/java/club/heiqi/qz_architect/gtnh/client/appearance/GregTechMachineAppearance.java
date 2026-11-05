@@ -172,7 +172,7 @@ public final class GregTechMachineAppearance {
             club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) != null)
             throw gap("控制器forward/up/mirrored尚缺自有材质编码");
         if (!basic) return new Prepared(host, state,
-            GregTechHatchTextures.prepare(definition, state, color, direction(state, "facing")));
+            GregTechHatchTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         int main = direction(state, "main_facing"), output = direction(state, "facing");
         if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
         if (main == output) throw gap("主面与输出面不能相同");

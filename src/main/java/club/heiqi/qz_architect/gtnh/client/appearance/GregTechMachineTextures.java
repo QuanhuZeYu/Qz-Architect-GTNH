@@ -22,6 +22,8 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
 
 /** MIT；把265的确切纹理数据类解为不可变面层，不调用任何ITexture绘制回调。 */
 @SideOnly(Side.CLIENT)
@@ -141,9 +143,39 @@ final class GregTechMachineTextures {
         if (sourceSide < 0 || sourceSide > 6) throw gap("复制材质面索引无效：" + sourceSide);
         if (!block.canRenderInPass(0) || block.canRenderInPass(1))
             throw gap("复制方块材质要求多pass或透明pass：" + Block.blockRegistry.getNameForObject(block));
-        // 265复制材质忽略构造参数aRGBa并固定白色，无GTRenderedTexture的底面补偿。
-        add(output, block.getIcon(sourceSide == 6 ? side : sourceSide, metadata),
+        int iconSide = sourceSide == 6 ? side : sourceSide;
+        String identity = (String) Block.blockRegistry.getNameForObject(block);
+        boolean casing1 = GregTechActiveCasingSemantics.CASING.equals(identity)
+            || GregTechActiveCasingContent.expectedClass(GregTechActiveCasingSemantics.CASING).equals(block.getClass().getName());
+        if (casing1 && (!GregTechActiveCasingSemantics.CASING.equals(identity)
+            || !GregTechActiveCasingContent.expectedClass(identity).equals(block.getClass().getName()))) throw gap("Casings1复制背景的精确原生身份不符");
+        // 265复制材质忽略构造参数aRGBa并固定白色，无Rendered底面补偿；Casings1不调用原块getIcon。
+        add(output, casing1 ? casing1Icon(metadata, iconSide) : block.getIcon(iconSide, metadata),
             side == 0 && GregTechMachineResources.fixedBottom(), 0xFFFFFF, "GTCopiedBlockTextureRender");
+    }
+
+    /** 仅Casings1复制背景的静态getIcon规格；standalone的染色、姿态和活跃层归原独立owner。 */
+    private static IIcon casing1Icon(int metadata, int side) {
+        if (metadata < 0 || metadata > 15 || side < 0 || side > 5) throw gap("Casings1背景metadata或六面超界");
+        IIconContainer container;
+        if (metadata < 10) {
+            IIconContainer[] table = side == 0 ? Textures.BlockIcons.MACHINECASINGS_BOTTOM
+                : side == 1 ? Textures.BlockIcons.MACHINECASINGS_TOP : Textures.BlockIcons.MACHINECASINGS_SIDE;
+            if (table == null || metadata >= table.length) throw gap("Casings1等级背景图标表缺失");
+            container = table[metadata];
+        } else {
+            switch (metadata) {
+                case 10: container = Textures.BlockIcons.MACHINE_BRONZEPLATEDBRICKS; break;
+                case 11: container = Textures.BlockIcons.MACHINE_HEATPROOFCASING; break;
+                case 12: container = Textures.BlockIcons.MACHINE_DIM_TRANS_CASING; break;
+                case 13: container = Textures.BlockIcons.MACHINE_DIM_INJECTOR; break;
+                case 14: container = Textures.BlockIcons.MACHINE_DIM_BRIDGE; break;
+                case 15: container = Textures.BlockIcons.MACHINE_COIL_SUPERCONDUCTOR; break;
+                default: throw gap("Casings1未知背景metadata");
+            }
+        }
+        if (container == null) throw gap("Casings1原背景图标容器缺失");
+        return container.getIcon();
     }
 
     private static void add(List<Layer> output, IIcon icon, boolean flipU, int rgb, String source) {
