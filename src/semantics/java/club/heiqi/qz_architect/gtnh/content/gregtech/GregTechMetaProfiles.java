@@ -30,7 +30,7 @@ public final class GregTechMetaProfiles {
     private static final ContentRegistry<Profile> DEFAULTS;
     private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
         GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
@@ -40,6 +40,7 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_OUTPUT);
         REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.ITEM_OUTPUT);
         REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_INPUT);
+        REGISTRY.register(GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankProfile());
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, GregTechDroneProfiles.CENTRE);
         REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, GregTechDroneProfiles.DOWNLINK);
         DEFAULTS = REGISTRY.snapshot();
@@ -132,18 +133,24 @@ public final class GregTechMetaProfiles {
         }
         return SemanticFields.with(state, "profiles", values);
     }
-    public static SemanticValue remainingSource(SemanticValue state, ContentRegistry<Profile> snapshot) {
+    /** 只按本次固定快照及完整原来源判定owner，不把前一个profile删减后的树交给后一个profile校验。 */
+    static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
         SemanticValue source = SemanticFields.get(state, "properties"), profiles = SemanticFields.get(state, "profiles");
-        if (source == null || source.type != SemanticValue.Type.PROPERTIES || profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return source;
+        if ((source != null && source.type != SemanticValue.Type.PROPERTIES) || profiles == null || profiles.type != SemanticValue.Type.PROPERTIES)
+            return Collections.emptySet();
         Set<String> claimed = new LinkedHashSet<>();
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null || !profile.validate(SemanticFields.get(profiles, id)).isEmpty() || !profile.sourceProblem(source).isEmpty()) continue;
-            for (String field : profile.sourceFields()) {
+            for (String field : profile.sourceFields())
                 if (!claimed.add(field)) throw new IllegalStateException("GT profile来源字段重复认领：" + field);
-                source = SemanticFields.without(source, field);
-            }
         }
+        return claimed;
+    }
+    public static SemanticValue remainingSource(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        SemanticValue source = SemanticFields.get(state, "properties");
+        if (source == null || source.type != SemanticValue.Type.PROPERTIES) return source;
+        for (String field : claimedSourceFields(state, snapshot)) source = SemanticFields.without(source, field);
         return source;
     }
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {

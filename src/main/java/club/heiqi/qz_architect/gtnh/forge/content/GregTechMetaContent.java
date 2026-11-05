@@ -109,7 +109,7 @@ public final class GregTechMetaContent {
         state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
         String coverGap = SemanticFields.text(state, "semantic_gap");
         if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
-        return GregTechMetaState.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
+        return definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
     }
 
     public static SemanticValue observe(TileEntity tile) throws IOException { return ForgeGregTechMachines.from(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot()).observeBound(tile); }
@@ -138,8 +138,9 @@ public final class GregTechMetaContent {
         return SemanticFields.with(state, "semantic_gap", SemanticValue.text(previous == null || previous.isEmpty() ? problem : previous + ";" + problem));
     }
 
-    public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
-        observed = GregTechMachines.observation(observed, target);
+    public static SemanticValue observation(SemanticValue observed, SemanticValue target) { return observation(observed, target, null); }
+    static SemanticValue observation(SemanticValue observed, SemanticValue target, GregTechMetaBindings.Snapshot profiles) {
+        observed = profiles == null ? GregTechMachines.observation(observed, target) : profiles.observation(observed, target);
         for (String field : new String[] {"family", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"})
             if (SemanticFields.get(target, field) == null) observed = SemanticFields.without(observed, field);
         return observed;
@@ -205,7 +206,8 @@ public final class GregTechMetaContent {
         if (definition.family.equals("fluid_pipe") && tank.equals("channel_0")) return "mFluid";
         if (tank.equals("input") && definition.fluidTank != null
             && (definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_OUTPUT_ID)
-                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID))) return "mFluid";
+                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID)
+                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID))) return "mFluid";
         throw new ForgeBlockContent.HostEncodingGap("GT原型未声明流体持久槽：" + tank);
     }
 

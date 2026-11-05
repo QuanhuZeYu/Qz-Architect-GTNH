@@ -42,6 +42,7 @@ public final class GregTechMetaBindings {
         REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidOutput()); IDS.add(GregTechHatchProfiles.FLUID_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchBindings.itemOutput()); IDS.add(GregTechHatchProfiles.ITEM_OUTPUT_ID);
         REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchBindings.fluidInput()); IDS.add(GregTechHatchProfiles.FLUID_INPUT_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID);
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, new GregTechDroneBinding(true)); IDS.add(GregTechDroneProfiles.CENTRE_ID);
         REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, new GregTechDroneBinding(false)); IDS.add(GregTechDroneProfiles.DOWNLINK_ID);
     }
@@ -118,6 +119,8 @@ public final class GregTechMetaBindings {
             this.semanticRevision = semantics.revision();
             this.hatchContext = hatchContext;
         }
+        public SemanticValue normalize(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state, semantics); }
+        SemanticValue observation(SemanticValue observed, SemanticValue target) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.observation(observed, target, semantics); }
         String problem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return SemanticFields.get(state, "family") == null
             ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics, covers)
             : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.problem(state, semantics, covers); }

@@ -90,7 +90,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public Interpretation interpret(ContentRecord record) {
-        SemanticValue state = GregTechMetaState.normalize(record.value);
+        SemanticValue state = GregTechMetaState.normalize(record.value, profiles);
         String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(state, profiles, covers) : problem(state, profiles, covers);
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) problem = gap;
@@ -117,7 +117,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = GregTechMetaState.normalize(state);
+        state = GregTechMetaState.normalize(state, profiles);
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
@@ -150,6 +150,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     public static String sourceProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+        state = GregTechMetaState.normalize(state, profiles);
         String profileProblem = GregTechMetaProfiles.problem(state, profiles);
         if (!profileProblem.isEmpty()) return profileProblem;
         String coverProblem = GregTechCoverState.problem(state, covers);

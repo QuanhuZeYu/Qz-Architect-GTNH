@@ -206,12 +206,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     public Definition definition(SemanticValue state) throws ForgeBlockContent.HostEncodingGap {
-        state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
         String name = SemanticFields.text(state, "machine");
         if (names.ambiguous(name)) throw new ForgeBlockContent.HostEncodingGap("GT重名机器旧状态缺少枚举命名别名，无法唯一解析：" + name);
         Definition value = machines.get(name);
         if (value == null || registry == null || registry[value.id] != value.prototype)
             throw new ForgeBlockContent.HostEncodingGap("当前GT注册表没有唯一且有效的普通机器构造");
+        state = value.profiles.normalize(state);
         String problem = value.profiles.problem(state, covers.profiles);
         if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         if (GregTechAlignmentBinding.supported(value.prototype)
@@ -224,6 +224,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             String required = GregTechHatchBindings.requiredProfiles(value, state);
             if (!required.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(required);
         }
+        if (GregTechDigitalTankBinding.supported(value.prototype())
+            && (!value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID)
+                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID) == null
+                || value.fluidTank == null))
+            throw new ForgeBlockContent.HostEncodingGap("数字罐需要完整固定配置与真实单槽容量能力");
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
@@ -336,6 +341,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
 
         long resourceCapacity(String key) throws IOException {
+            if (key.equals("fluid") && fluidTank != null) return fluidTank.capacity();
             String method = key.equals("stored_energy") ? "maxEUStore" : key.equals("stored_steam") ? "maxSteamStore" : "getCapacity";
             try {
                 long capacity = ((Number) prototype.getClass().getMethod(method).invoke(prototype)).longValue();
@@ -431,7 +437,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines, names); }
 
     private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException {
-        state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
+        state = definition.profiles.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         // 先校验固定profile和现场空闲边界，再改任何共同字段。
         definition.profiles.preflight(definition, state, meta);
@@ -496,6 +502,24 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         definition.profiles.preflight(definition, state, meta);
     }
 
+    private static final class DigitalToken {
+        final ForgeGregTechMachines owner; final Definition definition; final TileEntity tile; final SemanticValue state; final int metadata;
+        DigitalToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
+            this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
+        }
+    }
+    private void afterDigital(TileEntity tile, SemanticValue state, int metadata, DigitalToken token) throws IOException {
+        if (token.owner != this || token.tile != tile || token.metadata != metadata || !token.state.equals(state))
+            throw new IOException("数字罐恢复token不属于本次目标与主体");
+        try {
+            if (!token.definition.matches(tile) || tile.getWorldObj() == null
+                || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) throw new IOException("数字罐恢复后身份或世界引用不符");
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            token.definition.fluidTank.afterLoad(token.definition, meta, state);
+            GregTechDigitalTankBinding.verify(token.definition, meta, state);
+            tile.markDirty(); tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
+        } catch (ReflectiveOperationException failure) { throw new IOException("数字罐原生读取后资源覆盖失败", cause(failure)); }
+    }
     /** 仅同TE配置的token；原生读取会更换内部MTE，不能保留旧MTE或用于完整替换。 */
     private static final class ConfigurationToken {
         final ForgeGregTechMachines owner;
@@ -510,6 +534,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
+        if (GregTechDigitalTankBinding.supported(desired.prototype())) {
+            if (metadata != desired.baseType) throw new ForgeBlockContent.HostEncodingGap("数字罐创造配置metadata不符");
+            desired.profiles.preflight(desired, state, null);
+            GregTechDigitalTankBinding.restorable(state);
+            return new DigitalToken(this, desired, tile, state, metadata);
+        }
         GregTechCoverContent.RestoreToken pipe = GregTechCoverContent.prepareRestore(this, tile, desired.prototype(), state, metadata, covers);
         if (pipe != null) return pipe;
         if (!GregTechAlignmentBinding.supported(desired.prototype())) return null;
@@ -523,6 +553,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof DigitalToken) { afterDigital(tile, state, metadata, (DigitalToken) token); return; }
         if (token instanceof GregTechCoverContent.RestoreToken) {
             Definition desired = definition(state);
             try { if (!desired.matches(tile)) throw new IOException("管道原生读取后的固定定义不符"); }
@@ -569,7 +600,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition bound = machines.get(SemanticFields.text(machine, "machine"));
         String contract = bound.family.equals("basic") ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE
             : bound.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
-        if (target != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) machine = GregTechMetaContent.observation(machine, target.state);
+        if (target != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) machine = GregTechMetaContent.observation(machine, target.state, bound.profiles);
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
     /** 不以用户配置完整性判断物品是否存在，来源关系gap不能允许删除已消费成品。 */
@@ -591,6 +622,16 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         Definition machine = definition(context.target.state);
         if (!machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
+        if (GregTechDigitalTankBinding.supported(machine.prototype())) {
+            GregTechDigitalTankBinding.restorable(context.target.state);
+            if (context.targetMetadata != machine.baseType || context.replacement == null) throw new ForgeBlockContent.HostEncodingGap("数字罐完整恢复缺少正确新主体");
+            try {
+                if (!machine.matches(context.replacement)) throw new ForgeBlockContent.HostEncodingGap("数字罐恢复候选原型不符");
+                Object meta = context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement);
+                GregTechDigitalTankBinding.verify(machine, meta, context.target.state);
+            } catch (ReflectiveOperationException failure) { throw new IOException("数字罐恢复候选只读检查失败", cause(failure)); }
+            return new DigitalToken(this, machine, context.replacement, context.target.state, context.targetMetadata);
+        }
         if (!machine.pipe) return null;
         if (context.targetMetadata != machine.baseType) throw new ForgeBlockContent.HostEncodingGap("管道完整替换目标metadata与固定定义不符");
         GregTechCoverContent.ReplacementToken token = GregTechCoverContent.prepareReplacement(this, context, machine.prototype(), covers);
@@ -601,6 +642,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         if (token == null) return;
+        if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }
         Definition machine = definition(context.target.state);
         try {
             if (!machine.pipe || context.targetMetadata != machine.baseType || !machine.matches(context.replacement))
@@ -617,7 +659,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     /** 正式目标覆盖声明维度；fresh来自当前TE，实物库存与未声明维度继续保留。 */
     private void writeState(SemanticValue state, NBTTagCompound tag, Definition machine) throws IOException {
-        state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
+        state = machine.profiles.normalize(state);
         tag.setInteger("mID", machine.id);
         writeDirection(tag, state, "facing", "mFacing", true);
         writeDirection(tag, state, "main_facing", "mMainFacing", false);

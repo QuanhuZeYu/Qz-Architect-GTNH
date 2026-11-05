@@ -20,9 +20,10 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalTankBinding;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchBindings;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechDroneBinding;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
@@ -34,7 +35,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.FLUID_INPUT_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -128,7 +129,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state) {
-        return controller(state) || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
+        return controller(state) || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
+            || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
             && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null
@@ -136,6 +138,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
+        if (GregTechDigitalTankBinding.supported(definition.prototype()))
+            return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";
         if (GregTechHatchBindings.configurationPrototype(definition.prototype())) return GregTechHatchBindings.requiredProfiles(definition, state);
         return "GT配置仅接受已核控制器或标准仓室";
     }
@@ -145,7 +149,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         return false;
     }
     private static SemanticValue remainder(SemanticValue state) {
-        state = GregTechAlignmentProfile.normalize(GregTechMetaState.normalize(state));
+        // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;
         profiles = SemanticFields.without(profiles, CONFIGURATION_PROFILES);

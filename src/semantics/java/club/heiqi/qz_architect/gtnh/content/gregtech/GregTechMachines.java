@@ -19,7 +19,7 @@ public final class GregTechMachines {
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return problem(state, profiles, GregTechMetaSemantics.defaultCoverProfiles()); }
 
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = GregTechMetaState.normalize(state);
+        state = GregTechMetaState.normalize(state, profiles);
         String common = GregTechMetaState.commonProblem(state, profiles, covers);
         if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
@@ -98,8 +98,11 @@ public final class GregTechMachines {
 
     /** 旧记录未声明的配置维度保持原生默认，现场比较只消费同一已声明维度。 */
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
-        observed = GregTechMetaState.normalize(observed);
-        target = GregTechMetaState.normalize(target);
+        return observation(observed, target, GregTechMetaProfiles.defaults());
+    }
+    public static SemanticValue observation(SemanticValue observed, SemanticValue target, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        observed = GregTechMetaState.normalize(observed, profiles);
+        target = GregTechMetaState.normalize(target, profiles);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
             "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
             "strong_redstone", "covers"))

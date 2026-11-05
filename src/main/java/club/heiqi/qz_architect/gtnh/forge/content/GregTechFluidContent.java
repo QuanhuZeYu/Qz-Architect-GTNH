@@ -19,6 +19,7 @@ import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
@@ -31,6 +32,7 @@ public final class GregTechFluidContent {
         TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
     private static volatile long generation;
     private static volatile GregTechFluidFacts facts = GregTechFluidFacts.EMPTY;
+    private static final GregTechDigitalTankProfile DIGITAL_PROFILE = new GregTechDigitalTankProfile();
     private static boolean installed;
     private static Supply published;
     private GregTechFluidContent() {}
@@ -150,38 +152,44 @@ public final class GregTechFluidContent {
     public static final class Tank {
         private final Class<?> type;
         private final Field fluid;
-        private final Method capacity, fill;
+        private final Method capacity, fill, set;
+        private final boolean digital;
         private final int limit;
         private final String profileId;
         private final GregTechMetaBindings.Snapshot profiles;
         private final GregTechFluidFacts facts;
         private Tank(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts) throws ReflectiveOperationException, IOException {
             this.type = prototype.getClass(); this.profiles = profiles; this.facts = facts;
-            String owner = type.getName(); profileId = owner.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
+            digital = GregTechDigitalTankBinding.supported(prototype);
+            String owner = digital ? GregTechDigitalTankBinding.BASE : type.getName();
+            profileId = digital ? GregTechDigitalTankProfile.ID : owner.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             fluid = type.getField("mFluid");
             if (fluid.getType() != FluidStack.class || !fluid.getDeclaringClass().getName().equals(TANK)) throw gap("标准仓持久单槽声明不符");
-            capacity = owned(type, "getCapacity", owner, int.class);
+            capacity = owned(type, digital ? "getRealCapacity" : "getCapacity", owner, int.class);
+            owned(type, "getCapacity", owner, int.class);
             owned(type, "getFillableStack", TANK, FluidStack.class);
-            owned(type, "setFillableStack", TANK, FluidStack.class, FluidStack.class);
+            set = owned(type, "setFillableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
             owned(type, "getDrainableStack", TANK, FluidStack.class);
-            owned(type, "setDrainableStack", TANK, FluidStack.class, FluidStack.class);
+            owned(type, "setDrainableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
             owned(type, "getFluid", TANK, FluidStack.class);
-            owned(type, "isFluidInputAllowed", owner.equals(INPUT) ? INPUT : TANK, boolean.class, FluidStack.class);
+            owned(type, "isFluidInputAllowed", digital ? owner : owner.equals(INPUT) ? INPUT : TANK, boolean.class, FluidStack.class);
             owned(type, "canTankBeFilled", owner, boolean.class);
             owned(type, "canTankBeEmptied", owner, boolean.class);
             owned(type, "drain", TANK, FluidStack.class, int.class, boolean.class);
             Method separate = owned(type, "isDrainableStackSeparate", TANK, boolean.class);
             if ((Boolean) separate.invoke(prototype)) throw gap("标准仓出现未声明的多槽分离");
-            fill = owned(type, "fill", TANK, int.class, FluidStack.class, boolean.class);
+            fill = owned(type, "fill", digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
             limit = ((Number) capacity.invoke(prototype)).intValue();
             if (limit <= 0) throw gap("标准仓发布容量不是正INT");
         }
         public String configurationId() { return profileId; }
+        public int capacity() { return limit; }
+        public boolean digital() { return digital; }
         Fluid nativeFluid(String name) throws IOException { return name.isEmpty() ? null : facts.fluid(name); }
         public void require(SemanticValue state) throws IOException {
             SemanticValue profile = GregTechMetaProfiles.values(state, profileId);
             if (profile == null) throw gap("单槽流体恢复需要正式标准仓配置");
-            String problem = profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) ? GregTechHatchProfiles.FLUID_INPUT.validate(profile)
+            String problem = digital ? DIGITAL_PROFILE.validate(profile) : profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) ? GregTechHatchProfiles.FLUID_INPUT.validate(profile)
                 : GregTechHatchProfiles.FLUID_OUTPUT.validate(profile);
             if (!problem.isEmpty()) throw gap(problem);
             for (String name : new String[] {"stored_energy", "stored_steam"}) {
@@ -191,7 +199,7 @@ public final class GregTechFluidContent {
             SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
             problem = GregTechMetaResources.fluidsProblem(fluids); if (!problem.isEmpty()) throw gap(problem);
             if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> entry : fluids.propertyValues().entrySet()) {
-                if (!entry.getKey().equals("input")) throw gap("标准Input/Output只声明input持久单槽");
+                if (!entry.getKey().equals("input")) throw gap("固定单槽能力只声明input持久槽");
                 if (desired(entry.getValue()).amount > limit) throw gap("目标流体数量超过固定标准仓容量");
             }
         }
@@ -199,6 +207,9 @@ public final class GregTechFluidContent {
         public void requireSurvival(SemanticValue state) throws IOException {
             require(state);
             SemanticValue value = input(state);
+            if (digital) GregTechDigitalTankBinding.executable(GregTechMetaProfiles.values(state, profileId));
+            if (digital && value != null && amount(state) > 0 && !GregTechDigitalTankBinding.targetAllowed(state, desired(value)))
+                throw gap("数字罐目标命名锁拒绝流体供给");
             if (profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) && value != null && amount(state) > 0
                 && !GregTechHatchBindings.targetFluidAllowed(profiles, type, state, desired(value))) throw gap("输入仓目标配方或过滤拒绝该流体");
         }
@@ -246,12 +257,53 @@ public final class GregTechFluidContent {
             requireSurvival(state);
             int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
+            if (digital) {
+                // 真实持久槽恢复与吞吐接收分离；void返回量和锁next回调不得冒充付费存量。
+                overwrite(meta, input(state));
+                if (delta(meta, state) != 0) throw new IOException("数字罐真实持液差量读回不符");
+                return;
+            }
             FluidStack incoming = desired(input(state)); incoming.amount = amount;
             try {
                 // 不调用GUI锁钩子；Output的路由模式、命名锁和lock-next仍由固定profile独占。
                 if (((Number) fill.invoke(meta, incoming, true)).intValue() != amount || delta(meta, state) != 0)
                     throw new IOException("原生标准仓只受理部分流体或完整读回不符");
             } catch (ReflectiveOperationException error) { throw new IOException("原生标准仓填充失败", ForgeGregTechMachines.cause(error)); }
+        }
+        /** 仅原新机安装路径使用：锁setter可产生零量占位，不能把它当成已有付费存量抵扣或丢tag。 */
+        public void applyInstalled(Object meta, SemanticValue state) throws IOException {
+            if (!digital) throw gap("仅数字罐使用专属新机存量恢复");
+            requireSurvival(state);
+            SemanticValue held = stored(meta);
+            if (held != null && SemanticFields.integer(held, "amount", -1) != 0) throw gap("数字罐新机已有未归属的非零资源");
+            overwrite(meta, input(state));
+        }
+        SemanticValue stored(Object meta) throws IOException {
+            if (meta == null || meta.getClass() != type) throw gap("固定单槽现场类不符");
+            try {
+                if (((Number) capacity.invoke(meta)).intValue() != limit) throw gap("固定单槽真实容量已变化");
+                FluidStack held = (FluidStack) fluid.get(meta);
+                if (held == null) return null;
+                if (held.amount < 0 || held.amount > limit) throw gap("固定单槽实际资源越界");
+                return facts.value(held).semantic();
+            } catch (ReflectiveOperationException failure) { throw new IOException("读取固定单槽资源失败", ForgeGregTechMachines.cause(failure)); }
+        }
+        void overwrite(Object meta, SemanticValue value) throws IOException {
+            if (!digital || meta == null || meta.getClass() != type) throw gap("数字罐完整槽覆盖的固定身份不符");
+            FluidStack wanted = value == null ? null : desired(value);
+            if (wanted != null && wanted.amount > limit) throw gap("数字罐完整槽覆盖超真实容量");
+            try {
+                if (((Number) capacity.invoke(meta)).intValue() != limit) throw gap("数字罐真实容量已变化");
+                set.invoke(meta, wanted);
+                if (!java.util.Objects.equals(value, stored(meta))) throw new IOException("数字罐完整资源覆盖读回不符");
+            } catch (ReflectiveOperationException failure) { throw new IOException("数字罐公开单槽写入失败", ForgeGregTechMachines.cause(failure)); }
+        }
+        /** 原NBT读取已完成后仅恢复正式资源，不调用fill和锁/void业务回调。 */
+        void afterLoad(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue state) throws IOException {
+            require(state);
+            overwrite(meta, input(state));
+            SemanticValue values = GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID);
+            GregTechDigitalTankBinding.sync(definition, values, meta);
         }
         private int checkedDelta(Object meta, SemanticValue state, long expected) throws IOException {
             if (expected < 0 || expected > Integer.MAX_VALUE) throw gap("标准仓差量超出单槽INT边界");
@@ -263,7 +315,8 @@ public final class GregTechFluidContent {
 
     static Tank bind(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts) {
         String type = prototype.getClass().getName();
-        String profile = type.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : type.equals(OUTPUT) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
+        String profile = GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID
+            : type.equals(INPUT) ? GregTechHatchProfiles.FLUID_INPUT_ID : type.equals(OUTPUT) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
         if (profile == null || !profiles.has(profile)) return null;
         try { return new Tank(prototype, profiles, facts); }
         catch (ReflectiveOperationException | IOException unavailable) { return null; }

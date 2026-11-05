@@ -64,6 +64,8 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
             boolean configuration = !Objects.equals(profile(target.state, profileId), profile(actual.state, profileId));
             long delta = delta(target.state, actual.state);
             if (delta < 0) return new Plan(Result.of(Status.CONFLICT, "保留异种流体、完整tag不同或多于目标的现场标准仓流体槽"), null);
+            if (delta == 0 && !Objects.equals(GregTechFluidContent.input(target.state), GregTechFluidContent.input(actual.state)))
+                return unsupported("单槽零量资料/存在性变更需创造精确恢复，生存保留现场");
             if (delta == 0) return configuration ? null : new Plan(Result.of(Status.SATISFIED, "标准仓流体量已满足目标"), null);
             definition.fluidTank.requireSurvival(target.state);
             Material material = GregTechFluidMaterials.material(GregTechFluidContent.input(target.state), delta);
@@ -131,6 +133,11 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
+        if (definition.fluidTank != null && definition.fluidTank.digital()) {
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            definition.fluidTank.applyInstalled(meta, state);
+            return;
+        }
         if (GregTechFluidContent.input(state) == null) return;
         if (definition.fluidTank == null) throw new IOException("新机没有固定流体资源承载能力");
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);

@@ -12,7 +12,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 public final class GregTechMetaCodec {
     private GregTechMetaCodec() {}
     public static void write(SemanticValue state, NBTTagCompound tag, ForgeGregTechMachines.Definition definition) throws IOException {
-        state = GregTechMetaState.normalize(state);
+        state = definition.profiles.normalize(state);
         if (SemanticFields.get(state, "color") != null) tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
         if (outputs != null) {

@@ -16,31 +16,54 @@ public final class GregTechMetaState {
         {"filter_disabled", "mDisableFilter"}, {"multi_stack_disabled", "mDisableMultiStack"}};
     private GregTechMetaState() {}
 
-    /** 旧 basic 记录从已保存的来源属性提升配置，保留来源本身。 */
-    public static SemanticValue normalize(SemanticValue state) {
+    /** 旧basic只从未被本用途合法profile认领的来源提升共同配置，原properties树保持原样。 */
+    public static SemanticValue normalize(SemanticValue state) { return normalize(state, GregTechMetaProfiles.defaults()); }
+
+    public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        // 只正规化旧profile形状；此入口不回调MetaState，避免来源认领与共同提升互相递归。
+        state = GregTechMetaProfiles.normalize(state);
+        java.util.Set<String> claimed = GregTechMetaProfiles.claimedSourceFields(state, profiles);
+        String conflict = commonOwnerProblem(state, claimed);
+        if (!conflict.isEmpty()) {
+            String previous = SemanticFields.text(state, "semantic_gap");
+            if (previous == null || !previous.contains(conflict))
+                state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(previous == null || previous.isEmpty() ? conflict : previous + ";" + conflict));
+        }
         SemanticValue raw = SemanticFields.get(state, "properties");
         for (String[] flag : FLAGS) {
+            if (claimed.contains(flag[1])) continue;
             SemanticValue value = SemanticFields.get(raw, flag[1]);
             if (SemanticFields.get(state, flag[0]) == null && value != null && value.type == SemanticValue.Type.BYTE
                 && (value.bits() == 0 || value.bits() == 1))
                 state = SemanticFields.with(state, flag[0], SemanticValue.bool((value.bits() != 0) ^ flag[0].equals("work_allowed")));
         }
         SemanticValue color = SemanticFields.get(raw, "mColor");
-        if (SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
+        if (!claimed.contains("mColor") && SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
             state = SemanticFields.with(state, "color", SemanticValue.intValue((int) color.bits() - 1));
         SemanticValue redstone = SemanticFields.get(raw, "mRedstoneSided");
-        if (SemanticFields.get(state, "redstone_outputs") == null && redstone != null && redstone.type == SemanticValue.Type.BYTES && redstone.bytes().length == 6) {
+        if (!claimed.contains("mRedstoneSided") && SemanticFields.get(state, "redstone_outputs") == null && redstone != null && redstone.type == SemanticValue.Type.BYTES && redstone.bytes().length == 6) {
             List<SemanticValue.Property> fields = new ArrayList<>();
             byte[] values = redstone.bytes();
             for (int i = 0; i < 6; i++) fields.add(SemanticValue.property(SIDES.get(i), SemanticValue.intValue(values[i])));
             state = SemanticFields.with(state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
         }
         for (String[] mapping : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}}) {
+            if (claimed.contains(mapping[1])) continue;
             SemanticValue value = SemanticFields.get(raw, mapping[1]);
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
                 state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
         }
-        return GregTechCoverState.normalize(GregTechMetaResources.normalize(GregTechMetaProfiles.normalize(state)));
+        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state));
+    }
+
+    private static String commonOwnerProblem(SemanticValue state, java.util.Set<String> claimed) {
+        for (String[] flag : FLAGS) if (claimed.contains(flag[1]) && SemanticFields.get(state, flag[0]) != null)
+            return "GT共同配置与profile重复声明同一来源：" + flag[0] + "/" + flag[1];
+        for (String[] field : new String[][] {{"color", "mColor"}, {"redstone_outputs", "mRedstoneSided"},
+            {"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
+            if (claimed.contains(field[1]) && SemanticFields.get(state, field[0]) != null)
+                return "GT共同配置与profile重复声明同一来源：" + field[0] + "/" + field[1];
+        return "";
     }
 
     public static SemanticValue mask(int bits) {
@@ -60,7 +83,7 @@ public final class GregTechMetaState {
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return transform(state, transform, profiles, GregTechMetaSemantics.defaultCoverProfiles()); }
 
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = normalize(state);
+        state = normalize(state, profiles);
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null) return null;
         for (String key : Arrays.asList("main_facing", "last_received_facing")) {
@@ -100,6 +123,7 @@ public final class GregTechMetaState {
     }
 
     public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+        state = normalize(state, profiles);
         String coverProblem = GregTechCoverState.problem(state, covers);
         if (!coverProblem.isEmpty()) return coverProblem;
         String profileProblem = GregTechMetaProfiles.problem(state, profiles);
