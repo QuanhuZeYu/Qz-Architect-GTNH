@@ -36,7 +36,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.FLUID_INPUT_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -132,6 +133,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static boolean declared(SemanticValue state) {
         return controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
+            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
             && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null

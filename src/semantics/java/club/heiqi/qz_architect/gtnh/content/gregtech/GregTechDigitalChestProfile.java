@@ -20,7 +20,8 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter", "mItemCount", "mItemStack")));
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
-    @Override public long maximumInterpretationBytes() { return 4L * MAX_RESOURCE_BYTES; }
+    // 本地校验、复用输出与临时字节复制随记录线性，已由Core 8P覆盖；无独立额外工作区。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public String validate(SemanticValue values) {
         if (!only(values, "void_overflow", "filter_enabled")) return "数字箱需要完整溢出与过滤开关";
         for (String key : Arrays.asList("void_overflow", "filter_enabled")) {
