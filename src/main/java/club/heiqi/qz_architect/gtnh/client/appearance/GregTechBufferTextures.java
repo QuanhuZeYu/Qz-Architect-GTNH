@@ -19,11 +19,12 @@ import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
-/** 精确265三种Filter、Chest/Super Buffer及Distributor共用原矩阵资料；正式front决定选行。 */
+/** 精确265三种Filter、Chest/Super Buffer、Distributor及Regulator共用原矩阵资料；正式front决定选行。 */
 @SideOnly(Side.CLIENT)
 final class GregTechBufferTextures {
     private static final String AUTOMATION = "gregtech.common.tileentities.automation.", FILTER = AUTOMATION + "MTEFilter", TYPE = AUTOMATION + "MTETypeFilter", RECIPE = AUTOMATION + "MTERecipeFilter",
         CHEST = AUTOMATION + "MTEChestBuffer", SUPER = AUTOMATION + "MTESuperBuffer", DISTRIBUTOR = AUTOMATION + "MTEItemDistributor",
+        REGULATOR = AUTOMATION + "MTERegulator",
         IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.", SPECIAL = IMPLEMENTATIONS + "MTESpecialFilter",
         FILTER_BASE = IMPLEMENTATIONS + "MTEFilterBase", BUFFER = IMPLEMENTATIONS + "MTEBuffer", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
@@ -36,7 +37,7 @@ final class GregTechBufferTextures {
         Object prototype = definition.prototype();
         return prototype != null && supported(prototype.getClass().getName());
     }
-    private static boolean supported(String type) { return FILTER.equals(type) || special(type) || CHEST.equals(type) || SUPER.equals(type) || DISTRIBUTOR.equals(type); }
+    private static boolean supported(String type) { return FILTER.equals(type) || special(type) || CHEST.equals(type) || SUPER.equals(type) || DISTRIBUTOR.equals(type) || REGULATOR.equals(type); }
     private static int maximumTier(String type) { return CHEST.equals(type) ? 12 : 9; }
     private static boolean special(String type) { return TYPE.equals(type) || RECIPE.equals(type); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
@@ -49,7 +50,7 @@ final class GregTechBufferTextures {
         Model fixed = model;
         return side -> fixed.layers(row(fixed.distributor, facing, side), color + 1, side);
     }
-    /** Distributor独立两行；其余五族沿Buffer六行箭头，普通图集UV交共同Layer解释。 */
+    /** Distributor独立两行；其余六族沿Buffer六行箭头，普通图集UV交共同Layer解释。 */
     private static int row(boolean distributor, int facing, int side) {
         if (facing < 0 || facing > 5 || side < 0 || side > 5) throw gap("Buffer族材质面超出六侧");
         if (distributor) return side == facing ? 0 : 1;
@@ -74,7 +75,7 @@ final class GregTechBufferTextures {
             try {
                 Field field = verify(type);
                 int tier = type.getField("mTier").getByte(prototype);
-                // 原Chest Buffer单独发布tier10..12；其它五族原型域仍到9。
+                // 原Chest Buffer单独发布tier10..12；其它六族原型域仍到9。
                 if (tier < 0 || tier > maximumTier(type.getName())) throw gap("Buffer族等级超出固定265已发布域");
                 Object[][][] source = (Object[][][]) field.get(prototype);
                 int rows = distributor ? 2 : 6;
@@ -129,7 +130,7 @@ final class GregTechBufferTextures {
         String textureOwner = DISTRIBUTOR.equals(type.getName()) ? DISTRIBUTOR : BUFFER;
         require(type, "getTexture", textureOwner, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
         require(type, "getTextureSet", textureOwner, Array.newInstance(texture, 0, 0, 0).getClass(), array);
-        // 六个精确类各自声明族图标＋glow；只读原型已生成的final矩阵。
+        // 七个精确类各自声明族图标＋glow；只读原型已生成的final矩阵。
         require(type, "getOverlayIcon", type.getName(), texture);
         require(type, "isFacingValid", BUFFER, boolean.class, ForgeDirection.class);
         require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
