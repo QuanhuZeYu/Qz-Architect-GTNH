@@ -98,6 +98,14 @@ final class GregTechMachineTextures {
         rendered(container, side, output, rgb, Boolean.TRUE.equals(field(texture, "glow")), Boolean.TRUE.equals(field(texture, "useExtFacing")), pose);
     }
 
+    /** 普通图标共用原Rendered资料解释，不构造纹理或把世界面强行转成extFacing。 */
+    static List<Layer> iconLayers(IIconContainer container, int side, int rgb, boolean emissive) {
+        if (container == null || side < 0 || side > 5) throw gap("普通图标缺少容器或合法六侧");
+        List<Layer> layers = new ArrayList<>();
+        rendered(container, side, layers, rgb, emissive, false, null);
+        return Collections.unmodifiableList(layers);
+    }
+
     /** 原Downlink两种active层均为白色、非glow、extFacing；仅读原容器数据，不构造ITexture或调用材质工厂。 */
     static List<Layer> extendedIcon(IIconContainer container, int side, Pose pose) {
         if (container == null || pose == null || side < 0 || side > 5) throw gap("扩展口层缺少图标、六侧或正式pose");

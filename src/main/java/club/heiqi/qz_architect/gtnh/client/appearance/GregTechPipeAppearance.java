@@ -92,7 +92,7 @@ public final class GregTechPipeAppearance {
         Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
         if (value == null || !value.semanticComplete || !GregTechContracts.META_PIPE.equals(value.identity))
             throw gap("缺少完整共同管线正式状态");
-        SemanticValue state = GregTechMetaState.normalize(value.state);
+        SemanticValue state = value.state;
         ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
