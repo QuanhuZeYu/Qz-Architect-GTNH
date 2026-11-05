@@ -91,8 +91,15 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
     }
     @Override public void loadComplete() {
         if (Loader.isModLoaded("gregtech")) {
-            // 普通块命名表先就绪，机器Catalog在受理时固定其机壳背景映射。
-            GregTechBlockContent.publish();
+            activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
+            for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet()) {
+                String provider = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER;
+                ForgeBlockContent.register(entry.getKey(), provider, null, entry.getValue());
+                ForgeSourceInput.register(entry.getKey(), provider, null, entry.getValue());
+                ForgeCaptureSource.registerSnapshot(entry.getKey(), provider, null, entry.getValue());
+            }
+            // 同一批Active实例先发布；只读命名投影随后与普通表共同进入机器Catalog。
+            GregTechBlockContent.publish(activeCasings);
             try {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers =
                     club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.publish(
@@ -115,13 +122,6 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 }
             } catch (IOException failure) {
                 throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
-            }
-            activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
-            for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet()) {
-                String provider = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER;
-                ForgeBlockContent.register(entry.getKey(), provider, null, entry.getValue());
-                ForgeSourceInput.register(entry.getKey(), provider, null, entry.getValue());
-                ForgeCaptureSource.registerSnapshot(entry.getKey(), provider, null, entry.getValue());
             }
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.publish();

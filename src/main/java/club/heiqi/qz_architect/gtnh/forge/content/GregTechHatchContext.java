@@ -37,6 +37,7 @@ public final class GregTechHatchContext {
         Map<SemanticValue, Entry> byName = new HashMap<>();
         Set<Integer> conflicts = new HashSet<>();
         for (GregTechBlockContent.NamedBlock block : blocks.entries) {
+            if(!block.problem().isEmpty())continue;
             if (!(block.block instanceof IHasIndexedTexture)) continue;
             int id = GTUtility.getCasingTextureIndex(block.block, block.metadata);
             if (id <= 0 || id >= 128 * 128 || id == Textures.BlockIcons.ERROR_TEXTURE_INDEX) continue;
@@ -72,6 +73,10 @@ public final class GregTechHatchContext {
         verify(entry);
         return entry.id;
     }
+    /** 返回所属Definition已冻结的命名来源，供固定内容snapshot核同一Active实例。 */
+    public GregTechBlockContent.NamedBlock sourceBlock(SemanticValue value)throws IOException {
+        if(textureId(value)==0)return null;return names.get(GregTechHatchAppearance.normalize(value)).block;
+    }
     public void preflight(SemanticValue value, Object meta) throws IOException {
         textureId(value);
         if (access == null) throw gap(accessProblem);
@@ -104,6 +109,7 @@ public final class GregTechHatchContext {
             throw gap("GT机壳纹理槽已被其他内容覆盖");
     }
     private static void verify(Entry entry) throws IOException {
+        String problem=entry.block.problem();if(!problem.isEmpty())throw gap(problem);
         if (Block.blockRegistry.getObject(entry.block.identity) != entry.block.block
             || !entry.block.identity.equals(Block.blockRegistry.getNameForObject(entry.block.block))
             || GTUtility.getCasingTextureIndex(entry.block.block, entry.block.metadata) != entry.id)

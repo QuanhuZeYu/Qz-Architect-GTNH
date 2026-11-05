@@ -34,6 +34,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     private static boolean installed;
     private final String identity;
     private final Table table;
+    private static java.util.List<NamedBlock> activeNames=Collections.emptyList();
 
     private GregTechBlockContent(String identity, Table table) { this.identity = identity; this.table = table; }
 
@@ -58,7 +59,13 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     }
 
     /** 仅由已确认加载 GT 的 loadComplete 生命周期调用，不读取本地化名称。 */
-    public static synchronized void publish() {
+    public static synchronized void publish() { publishNamed(activeNames); }
+    /** 合并本次固定Active表的CASING背景投影；普通内容注册范围保持原owner。 */
+    public static synchronized void publish(Map<String,GregTechActiveCasingContent> active) {
+        GregTechActiveCasingContent casing=active.get(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.CASING);
+        publishNamed(casing==null?Collections.emptyList():casing.readonlyNamedBlocks());
+    }
+    private static void publishNamed(java.util.List<NamedBlock> active) {
         if (!supportedHost()) return;
         Map<String, Mutable> parts = new LinkedHashMap<>();
         for (String identity : GregTechBlockSemantics.identities()) {
@@ -108,6 +115,8 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         for (Map.Entry<String, Table> block : tables.entrySet())
             for (Entry entry : block.getValue().entries.values())
                 named.add(new NamedBlock(block.getKey(), SemanticFields.text(entry.state, "variant"), block.getValue().block, entry.meta));
+        activeNames=Collections.unmodifiableList(new java.util.ArrayList<>(active));
+        named.addAll(activeNames);
         namedBlocks = new NamedBlocks(revision, named);
         GregTechMetaBindings.publishBlockTable();
     }
@@ -158,9 +167,13 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         public final String identity, variant;
         public final Block block;
         public final int metadata;
-        private NamedBlock(String identity, String variant, Block block, int metadata) {
-            this.identity = identity; this.variant = variant; this.block = block; this.metadata = metadata;
+        /** 非null只表示既有Active owner的固定来源实例；普通块投影沿原adapter。 */
+        public final GregTechActiveCasingContent activeSource;
+        private NamedBlock(String identity,String variant,Block block,int metadata){this(identity,variant,block,metadata,null);}
+        NamedBlock(String identity, String variant, Block block, int metadata,GregTechActiveCasingContent activeSource) {
+            this.identity = identity; this.variant = variant; this.block = block; this.metadata = metadata;this.activeSource=activeSource;
         }
+        public String problem(){return activeSource==null?"":activeSource.namedProblem(this);}
     }
     public static long revision() { return revision; }
     public static Map<String, Integer> coverage() {

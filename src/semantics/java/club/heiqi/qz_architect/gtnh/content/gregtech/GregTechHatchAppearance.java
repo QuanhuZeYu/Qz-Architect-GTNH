@@ -33,7 +33,10 @@ public final class GregTechHatchAppearance {
         String identity = SemanticFields.text(value, "identity");
         SemanticValue variant = SemanticFields.get(value, "variant");
         if (variant == null) return "GT仓背景缺少命名机壳变体";
-        return GregTechBlockSemantics.problem(identity, SemanticValue.properties(SemanticValue.property("variant", variant)));
+        SemanticValue state=SemanticValue.properties(SemanticValue.property("variant",variant));
+        if(GregTechActiveCasingSemantics.CASING.equals(identity))
+            return GregTechActiveCasingSemantics.problem(identity,GregTechActiveCasingSemantics.defaults(identity,state));
+        return GregTechBlockSemantics.problem(identity,state);
     }
     public static Set<String> withSourceFields(String... names) {
         Set<String> fields = new LinkedHashSet<>(Arrays.asList(names)); fields.addAll(SOURCE_FIELDS);

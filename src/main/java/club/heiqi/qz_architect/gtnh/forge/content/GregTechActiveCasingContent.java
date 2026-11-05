@@ -37,7 +37,27 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 public final class GregTechActiveCasingContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter, ForgeCaptureSource.BlockSnapshot {
     private final String identity;
     private final Table table;
-    private GregTechActiveCasingContent(String identity, Table table) { this.identity = identity; this.table = table; }
+    private final Map<String,GregTechBlockContent.NamedBlock> readonlyNames;
+    private final List<GregTechBlockContent.NamedBlock> readonlyEntries;
+    private GregTechActiveCasingContent(String identity, Table table) {
+        this.identity = identity; this.table = table;
+        Map<String,GregTechBlockContent.NamedBlock> names=new LinkedHashMap<>();
+        // 仅本Active owner的基础CASING表；30是14的活跃纹理派生，不能投影为世界变体。
+        if(GregTechActiveCasingSemantics.CASING.equals(identity)&&table.problem.isEmpty())for(Entry entry:table.entries.values())
+            if(entry.meta>=0&&entry.meta<=15){String variant=SemanticFields.text(entry.state,"variant");names.put(variant,new GregTechBlockContent.NamedBlock(identity,variant,table.block,entry.meta,this));}
+        readonlyNames=Collections.unmodifiableMap(names);readonlyEntries=Collections.unmodifiableList(new java.util.ArrayList<>(names.values()));
+    }
+    /** 固定Active表的只读canonical投影，不注册第二份内容身份或source owner。 */
+    public List<GregTechBlockContent.NamedBlock> readonlyNamedBlocks(){return readonlyEntries;}
+    public GregTechBlockContent.NamedBlock readonlyNamedBlock(String variant){return readonlyNames.get(variant);}
+    String namedProblem(GregTechBlockContent.NamedBlock named){
+        if(!GregTechActiveCasingSemantics.CASING.equals(identity)||named==null||!identity.equals(named.identity)||readonlyNames.get(named.variant)!=named
+            ||named.activeSource!=this||named.block!=table.block||named.metadata<0||named.metadata>15)return "Active仓背景不属于本次固定CASING表";
+        Entry entry=table.names.get(named.variant);if(entry==null||entry.meta!=named.metadata)return "Active仓背景canonical与基础metadata不一致";
+        try{if(table.block==null||table.block.getClass()!=Class.forName(expectedClass(identity),false,GregTechActiveCasingContent.class.getClassLoader()))return "Active仓背景原生classSpace不符";}
+        catch(ClassNotFoundException|LinkageError unavailable){return "Active仓背景原生classSpace不可用";}
+        return appearanceProblem(entry.state);
+    }
     public static Map<String, GregTechActiveCasingContent> prepare() {
         Map<String, Builder> builders = new LinkedHashMap<>();
         String problem = ""; Tracker tracker = null;
