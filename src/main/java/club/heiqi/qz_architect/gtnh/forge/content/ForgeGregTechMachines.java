@@ -16,10 +16,8 @@ import java.util.ArrayList;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -44,11 +42,12 @@ import cpw.mods.fml.common.ModContainer;
 public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     public static final String HOST = "gregtech:gt.blockmachines";
     private static final String API = "gregtech.api.GregTechAPI", BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
-    private static final ForgeGregTechMachines MISSING = new ForgeGregTechMachines(null, Collections.emptyMap(), null, null, null);
+    private static final ForgeGregTechMachines MISSING = new ForgeGregTechMachines(null, Collections.emptyMap(), GregTechMachineNames.EMPTY, null, null, null);
     private static ForgeGregTechMachines published;
     private static boolean assembling;
     private final Object[] registry;
     private final Map<String, Definition> machines;
+    private final GregTechMachineNames names;
     private final GregTechMetaBindings.Catalog bindings;
     private final GregTechCoverContent.Snapshot covers;
     private final club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics boundCapability;
@@ -58,9 +57,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final ForgeGregTechMachines adapter;
         BoundCache(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability, ForgeGregTechMachines adapter) { this.capability = capability; this.adapter = adapter; }
     }
-    private ForgeGregTechMachines(Object[] registry, Map<String, Definition> machines, GregTechMetaBindings.Catalog bindings,
+    private ForgeGregTechMachines(Object[] registry, Map<String, Definition> machines, GregTechMachineNames names, GregTechMetaBindings.Catalog bindings,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics capability, GregTechCoverContent.Snapshot covers) {
         this.registry = registry;
+        this.names = names;
         this.machines = Collections.unmodifiableMap(new HashMap<>(machines));
         this.bindings = bindings; this.boundCapability = capability; this.covers = covers;
     }
@@ -86,7 +86,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Map<String, Definition> values = new HashMap<>();
         for (Map.Entry<String, Definition> entry : machines.entrySet())
             values.put(entry.getKey(), new Definition(entry.getValue(), catalog.compose(entry.getValue().prototype), fixed));
-        return new ForgeGregTechMachines(registry, values, catalog, capability, fixed);
+        return new ForgeGregTechMachines(registry, values, names, catalog, capability, fixed);
     }
 
     public static ForgeGregTechMachines unavailable() { return MISSING; }
@@ -118,23 +118,21 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             GregTechMetaBindings.Catalog catalog = GregTechMetaBindings.catalog(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.profilesSnapshot());
             Object[] prototypes = (Object[]) Class.forName(API).getField("METATILEENTITIES").get(null);
             Map<String, Definition> values = new HashMap<>();
-            Set<String> names = new HashSet<>(), duplicate = new HashSet<>();
+            GregTechMachineNames names = GregTechMachineNames.create(prototypes);
             for (int id = 0; id < prototypes.length; id++) {
                 Object prototype = prototypes[id];
                 if (prototype == null) continue;
-                String name = (String) prototype.getClass().getMethod("getMetaName").invoke(prototype);
-                if (name == null || name.isEmpty()) continue;
-                if (!names.add(name)) duplicate.add(name);
+                String name = names.semantic(id);
+                if (name == null) continue;
                 ItemStack stack = (ItemStack) prototype.getClass().getMethod("getStackForm", long.class).invoke(prototype, 1L);
                 int type = ((Number) prototype.getClass().getMethod("getTileEntityBaseType").invoke(prototype)).intValue();
                 if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || type < 0 || type > 15
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
                 if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                values.put(name, new Definition(prototypes, id, type, prototype, key, catalog, table));
+                values.put(name, new Definition(prototypes, id, type, prototype, names.canonical(id), key, catalog, table));
             }
-            for (String name : duplicate) values.remove(name);
-            publish(new ForgeGregTechMachines(prototypes, values, catalog, null, table), true);
+            publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
 
         } catch (ReflectiveOperationException | IOException error) {
             throw new IllegalStateException("读取GT普通机器注册快照失败", cause(error));
@@ -164,7 +162,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 Map<String, Definition> values = new HashMap<>();
                 for (Map.Entry<String, Definition> entry : published.machines.entrySet())
                     values.put(entry.getKey(), new Definition(entry.getValue(), entry.getValue().profiles, table));
-                publish(new ForgeGregTechMachines(published.registry, values, published.bindings, null, table), false);
+                publish(new ForgeGregTechMachines(published.registry, values, published.names, published.bindings, null, table), false);
             } finally { assembling = false; }
         }
     }
@@ -193,7 +191,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     public Definition definition(SemanticValue state) throws ForgeBlockContent.HostEncodingGap {
         state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);
-        Definition value = machines.get(SemanticFields.text(state, "machine"));
+        String name = SemanticFields.text(state, "machine");
+        if (names.ambiguous(name)) throw new ForgeBlockContent.HostEncodingGap("GT重名机器旧状态缺少枚举命名别名，无法唯一解析：" + name);
+        Definition value = machines.get(name);
         if (value == null || registry == null || registry[value.id] != value.prototype)
             throw new ForgeBlockContent.HostEncodingGap("当前GT注册表没有唯一且有效的普通机器构造");
         String problem = value.profiles.problem(state, covers.profiles);
@@ -260,6 +260,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         private final Object prototype;
         private final MaterialContainer.Key item;
         public final String family;
+        final String nativeCanonical;
         public final boolean pipe;
         public final int circuitSlot;
         public final GregTechMetaBindings.Snapshot profiles;
@@ -267,11 +268,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechFluidContent.Tank fluidTank;
         public final GregTechEnergyContent.Store energyStore;
 
-        Definition(Object[] registry, int id, int baseType, Object prototype, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
+        Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
             this.registry = registry;
             this.id = id;
             this.baseType = baseType;
             this.prototype = prototype;
+            this.nativeCanonical = nativeCanonical;
             this.item = item;
             this.family = GregTechMetaContent.family(prototype);
             this.pipe = inherits(prototype.getClass(), "gregtech.api.metatileentity.MetaPipeEntity");
@@ -285,7 +287,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
             this.registry = previous.registry; this.id = previous.id; this.baseType = previous.baseType;
-            this.prototype = previous.prototype; this.item = previous.item; this.family = previous.family;
+            this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
             this.fluidTank = GregTechFluidContent.bind(prototype, id, profiles);
             this.energyStore = GregTechEnergyContent.bind(prototype, id);
@@ -303,9 +305,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         public boolean matches(TileEntity tile) throws ReflectiveOperationException {
             if (tile == null || !inherits(tile.getClass(), pipe ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity")) return false;
+            // 同 class、同 canonical 的旧新控制器与 Tesla 尺寸仍属于不同注册原型。
+            if (((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue() != id) return false;
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             return registry[id] == prototype && meta != null && meta.getClass() == prototype.getClass()
-                && prototype.getClass().getMethod("getMetaName").invoke(prototype).equals(meta.getClass().getMethod("getMetaName").invoke(meta));
+                && nativeCanonical.equals(meta.getClass().getMethod("getMetaName").invoke(meta));
         }
 
         long resourceCapacity(String key) throws IOException {
@@ -371,6 +375,19 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         from(ForgeBlockContent.snapshot()).configureBound(tile, state);
     }
 
+    /** 仅以本快照核对原生 canonical 与来源 mID，正式状态仍只接受语义名。 */
+    String sourceNameBound(String canonical, NBTTagCompound data) {
+        String name = names.resolve(canonical, data);
+        return machines.containsKey(name) ? name : null;
+    }
+    /** 命名能力缺口只产生拒绝状态；不填充可被当作有效身份的 machine。 */
+    SemanticValue sourceGapBound(String canonical, NBTTagCompound data) {
+        String problem = names.sourceProblem(canonical, data);
+        return problem == null ? null : SemanticValue.properties(
+            SemanticValue.property("semantic_gap", SemanticValue.text(problem)),
+            SemanticValue.property("semantic_complete", SemanticValue.bool(false)),
+            SemanticValue.property("block_entity", SemanticValue.bool(true)));
+    }
     public String contractBound(String name) {
         Definition definition = machines.get(name);
         if (definition == null) return null;
@@ -378,9 +395,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             : definition.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
     }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return captureBound(name, data, slots, true); }
-    public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException { return GregTechMetaContent.capture(machines.get(name), name, data, slots, fresh); }
+    public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
+        Definition definition = machines.get(name);
+        if (definition == null || !name.equals(names.resolve(definition.nativeCanonical, data))) return null;
+        return GregTechMetaContent.capture(definition, name, data, slots, fresh);
+    }
     public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state)); }
-    public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines); }
+    public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines, names); }
 
     private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException {
         state = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state);

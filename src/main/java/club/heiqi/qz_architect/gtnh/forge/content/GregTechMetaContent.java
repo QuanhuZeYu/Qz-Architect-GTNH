@@ -55,10 +55,14 @@ public final class GregTechMetaContent {
 
     public static SemanticValue capture(String name, NBTTagCompound data, int slots) throws IOException {
         club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent content = club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot();
-        String contract = ForgeGregTechMachines.from(content).contractBound(name);
-        if (contract == null) return null;
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
+        String resolved = machines.sourceNameBound(name, data);
+        String contract = machines.contractBound(resolved);
+        if (contract == null) contract = GregTechContracts.META_TILE;
         club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.Adapter adapter = content.adapter(contract);
-        return adapter instanceof ForgeGregTechMachines ? ((ForgeGregTechMachines) adapter).captureBound(name, data, slots, false) : null;
+        if (!(adapter instanceof ForgeGregTechMachines)) return null;
+        return resolved == null ? ((ForgeGregTechMachines) adapter).sourceGapBound(name, data)
+            : ((ForgeGregTechMachines) adapter).captureBound(resolved, data, slots, false);
     }
 
     static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
@@ -104,12 +108,16 @@ public final class GregTechMetaContent {
 
     public static SemanticValue observe(TileEntity tile) throws IOException { return ForgeGregTechMachines.from(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot()).observeBound(tile); }
 
-    static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions) throws IOException {
-        String name = GregTechCapture.basicMachineName(tile);
-        if (name == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
+    static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names) throws IOException {
+        String canonical = GregTechCapture.basicMachineName(tile);
+        if (canonical == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
+        String name = names.resolve(canonical, data);
         ForgeGregTechMachines.Definition definition = definitions.get(name);
+        if (definition == null) return null;
+        try { if (!definition.matches(tile)) return null; }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT读回身份ABI失败", ForgeGregTechMachines.cause(failure)); }
         SemanticValue state = capture(definition, name, data, ((net.minecraft.inventory.IInventory) tile).getSizeInventory(), true);
         if (state == null) return null;
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
