@@ -17,9 +17,14 @@ public final class GregTechMetaProfiles {
         SemanticValue transform(SemanticValue values, SpatialTransform transform);
         Set<String> sourceFields();
         String sourceProblem(SemanticValue source);
+        /** 完整调用额外工作区上界，含保留输出；-1表示旧扩展未报价，沿 Core 全局保守额度。 */
+        default long maximumInterpretationBytes() { return -1; }
     }
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
+    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
+        GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
@@ -36,8 +41,12 @@ public final class GregTechMetaProfiles {
         synchronized (club.heiqi.qz_architect.core.content.ContentSemantics.class) {
             ContentRegistry<Profile> next = REGISTRY.snapshot();
             next.register(id, provider, replaces, profile);
-            GregTechMetaSemantics.validatePublication();
+            Set<String> names = new LinkedHashSet<>(PROFILE_NAMES);
+            names.add(id);
+            // 新费用与全部owner在发布前验证，溢出或非法声明保持旧能力有效。
+            GregTechMetaSemantics.validateProfileBudget(budget(next, names).maximumBytes());
             REGISTRY.register(id, provider, replaces, profile);
+            PROFILE_NAMES.add(id);
             GregTechMetaSemantics.profilesChanged(next);
         }
     }
@@ -45,6 +54,16 @@ public final class GregTechMetaProfiles {
     public static ContentRegistry<Profile> defaults() { return DEFAULTS.snapshot(); }
     public static ContentRegistry<Profile> snapshot() { return REGISTRY.snapshot(); }
     public static long revision() { return REGISTRY.revision(); }
+
+    static GregTechProfileBudget budget(ContentRegistry<Profile> profiles) { return budget(profiles, PROFILE_NAMES); }
+    private static GregTechProfileBudget budget(ContentRegistry<Profile> profiles, Set<String> names) {
+        GregTechProfileBudget budget = new GregTechProfileBudget();
+        for (String name : names) {
+            Profile profile = profiles.find(name);
+            if (profile != null) budget.include(profile.maximumInterpretationBytes());
+        }
+        return budget;
+    }
 
     public static SemanticValue normalize(SemanticValue state) {
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
@@ -110,6 +129,8 @@ public final class GregTechMetaProfiles {
     }
 
     private static final class Circuit implements Profile {
+        // 内建配置校验只读、变换复用值；已有父固定项及 Core 线性包络覆盖包装。
+        @Override public long maximumInterpretationBytes() { return 0; }
         public String validate(SemanticValue value) {
             if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "电路配置不是compound";
             if (value.propertyValues().isEmpty()) return "";
@@ -123,6 +144,7 @@ public final class GregTechMetaProfiles {
         public String sourceProblem(SemanticValue source) { return ""; }
     }
     private static final class InputBus implements Profile {
+        @Override public long maximumInterpretationBytes() { return 0; }
         private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot", "texturePage", "textureIndex")));
         public String validate(SemanticValue value) {
             if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 5) return "输入总线配置必须完整声明三个开关、配方表和机壳上下文";

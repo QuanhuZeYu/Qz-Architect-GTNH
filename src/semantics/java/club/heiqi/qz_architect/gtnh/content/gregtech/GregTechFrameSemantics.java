@@ -20,10 +20,18 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechFrameSemantics implements ContentSemantics.Capability {
     public static final String CONTRACT = "gregtech:gt.blockframes", PROVIDER = "qz:gregtech-frame";
     private final GregTechCoverProfiles.Snapshot covers;
-    public GregTechFrameSemantics(GregTechCoverProfiles.Snapshot covers) { this.covers = Objects.requireNonNull(covers); }
+    public GregTechFrameSemantics(GregTechCoverProfiles.Snapshot covers) {
+        this.covers = Objects.requireNonNull(covers);
+        maximumInterpretationBytes();
+    }
     public static GregTechFrameSemantics prepare(GregTechCoverProfiles.Snapshot covers) { return new GregTechFrameSemantics(covers); }
     public GregTechCoverProfiles.Snapshot coverProfiles() { return covers; }
-    @Override public long maximumInterpretationBytes() { return 1024 * 1024; }
+    @Override public long maximumInterpretationBytes() { return Math.addExact(1024 * 1024, covers.budget().maximumBytes()); }
+
+    // 本地解释/变换闭合；六侧盖板的额外费用固定在同一快照，旧扩展继续保留全局额度。
+    @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        return covers.budget().fullyQuoted() ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
+    }
 
     @Override public Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = GregTechCoverState.normalize(record.value);

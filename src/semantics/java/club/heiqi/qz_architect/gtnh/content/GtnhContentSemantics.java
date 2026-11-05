@@ -28,6 +28,18 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
         ContentSemantics.Capability capability = new ContentSemantics.Capability() {
 
             @Override
+            public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+                // 只有main关系及材质/移动内容会委托transformState；其余门状态与结构边界闭合在本地。
+                SemanticValue state = record.value;
+                if (state == null || state.type != SemanticValue.Type.PROPERTIES
+                    || SemanticFields.get(SemanticFields.get(state, "relations"), "main") != null)
+                    return context.maximumInterpretationBytes();
+                for (String name : state.propertyValues().keySet())
+                    if (name.startsWith("material_") || name.startsWith("moving_")) return context.maximumInterpretationBytes();
+                return maximumInterpretationBytes();
+            }
+
+            @Override
             public club.heiqi.qz_architect.core.construction.ConstructionData.Neighborhood neighborhood(
                 Interpretation content) {
                 return null;

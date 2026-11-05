@@ -60,6 +60,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 public String contract(String identity) { return definition.contract; }
                 public SemanticValue decode(String identity, int metadata) { return MalisisDoorsStateCodec.decode(definition.identity, metadata); }
                 public SemanticValue extras(String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException { return GtnhSourceInput.extras(contract, state, data, captured, x, y, z); }
+                public SemanticValue extras(ForgeSourceInput input, String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException { return GtnhSourceInput.extras(input, contract, state, data, captured, x, y, z); }
             };
             ForgeSourceInput.register(definition.identity, "qz:malisisdoors", null, source);
             if (!definition.identity.equals(definition.contract)) ForgeSourceInput.register(definition.contract, "qz:malisisdoors", null, source);
@@ -80,6 +81,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             ForgeSourceInput.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, "qz:gregtech", null, new ForgeSourceInput.SourceAdapter() {
                 public SemanticValue decode(String identity, int metadata) { return null; }
                 public SemanticValue extras(String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException { return GtnhSourceInput.extras(contract, state, data, captured, x, y, z); }
+                public SemanticValue extras(ForgeSourceInput input, String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException { return GtnhSourceInput.extras(input, contract, state, data, captured, x, y, z); }
             });
         }
         if (Loader.isModLoaded("malisisdoors")) ForgeCaptureSource.registerSnapshot("malisisdoors:garage_door", "qz:malisisdoors", null, new ForgeCaptureSource.BlockSnapshot() {

@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.construction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeConstructionChunks;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeVehicleConstruction;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeVehicleHosts;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeEntityConstruction;
 
 
@@ -117,14 +118,16 @@ public final class ForgeEtFuturumBoatHost {
         catch (ReflectiveOperationException failure) { throw new IOException("读取双座船派生座位失败", failure); }
     }
 
-    private static boolean empty(Entity entity) throws IOException {
+    private static boolean empty(Entity entity, ForgeVehicleHosts.Snapshot hosts) throws IOException {
         return entity != null && !entity.isDead && entity.ridingEntity == null && entity.riddenByEntity == null
-            && ForgeEntityConstruction.normalBehavior(entity, seat(entity));
+            && ForgeEntityConstruction.normalBehavior(entity, seat(entity), hosts);
     }
 
-    public static boolean pair(Entity owner, Entity child) throws IOException {
+    public static boolean pair(Entity owner, Entity child) throws IOException { return pair(owner, child, ForgeVehicleHosts.snapshot()); }
+
+    private static boolean pair(Entity owner, Entity child, ForgeVehicleHosts.Snapshot hosts) throws IOException {
         if (!boat(owner) || !seat(child) || !installationProblem().isEmpty()
-            || !empty(owner) || !empty(child) || owner.worldObj != child.worldObj
+            || !empty(owner, hosts) || !empty(child, hosts) || owner.worldObj != child.worldObj
             || owner.getUniqueID().equals(child.getUniqueID()) || child(owner) != child
             || owner.posX != child.posX || owner.posY != child.posY || owner.posZ != child.posZ
             || owner.rotationYaw != child.rotationYaw || owner.rotationPitch != child.rotationPitch
@@ -139,15 +142,19 @@ public final class ForgeEtFuturumBoatHost {
         } catch (ReflectiveOperationException failure) { throw new IOException("检查双座船归属失败", failure); }
     }
 
-    public static boolean configuration(Entity owner) throws IOException {
-        return boat(owner) && owner.worldObj instanceof WorldServer && derivedSeat(child(owner), (WorldServer) owner.worldObj);
+    public static boolean configuration(Entity owner) throws IOException { return configuration(owner, ForgeVehicleHosts.snapshot()); }
+
+    public static boolean configuration(Entity owner, ForgeVehicleHosts.Snapshot hosts) throws IOException {
+        return boat(owner) && owner.worldObj instanceof WorldServer && derivedSeat(child(owner), (WorldServer) owner.worldObj, hosts);
     }
 
-    public static boolean derivedSeat(Entity entity, WorldServer world) throws IOException {
+    public static boolean derivedSeat(Entity entity, WorldServer world) throws IOException { return derivedSeat(entity, world, ForgeVehicleHosts.snapshot()); }
+
+    public static boolean derivedSeat(Entity entity, WorldServer world, ForgeVehicleHosts.Snapshot hosts) throws IOException {
         if (!seat(entity)) return false;
         try {
             Entity owner = (Entity) api().getBoat.invoke(entity);
-            return pair(owner, entity) && owner.addedToChunk && entity.addedToChunk
+            return pair(owner, entity, hosts) && owner.addedToChunk && entity.addedToChunk
                 && owner.chunkCoordX == entity.chunkCoordX && owner.chunkCoordY == entity.chunkCoordY && owner.chunkCoordZ == entity.chunkCoordZ
                 && world.getEntityByID(owner.getEntityId()) == owner && world.getEntityByID(entity.getEntityId()) == entity;
         } catch (ReflectiveOperationException failure) { throw new IOException("检查现场派生座位失败", failure); }
@@ -192,6 +199,10 @@ public final class ForgeEtFuturumBoatHost {
     }
 
     static Outcome execute(WorldServer world, Action action, ForgeConstructionChunks chunks, BooleanSupplier live) throws IOException {
+        return execute(world, action, chunks, live, ForgeVehicleHosts.snapshot());
+    }
+
+    static Outcome execute(WorldServer world, Action action, ForgeConstructionChunks chunks, BooleanSupplier live, ForgeVehicleHosts.Snapshot hosts) throws IOException {
         if (!live.getAsBoolean()) return unknown("双座船执行用途已失效");
         Entity owner = create(world, action.target), seat;
         if (!live(owner, null, chunks, live)) return unknown("双座船构造后用途或区块占用已失效");
@@ -203,17 +214,17 @@ public final class ForgeEtFuturumBoatHost {
             host.setBoat.invoke(seat, owner);
             if (!live(owner, seat, chunks, live)) return unknown("座位关联后用途或区块占用已失效");
             host.setSeat.invoke(owner, seat);
-            if (!live(owner, seat, chunks, live) || !pair(owner, seat)) return unknown("船体关联后派生归属已变化");
+            if (!live(owner, seat, chunks, live) || !pair(owner, seat, hosts)) return unknown("船体关联后派生归属已变化");
         } catch (ReflectiveOperationException failure) { throw new IOException("建立双座船派生归属失败", failure); }
         // 两对象在入世界前已互认，原模组下一tick不会再创建第二seat。部分受理不删除回滚，也不猜退款。
         boolean ownerAccepted = world.spawnEntityInWorld(owner);
         if (!live(owner, seat, chunks, live) || !ownerAccepted || world.getEntityByID(owner.getEntityId()) != owner
-            || !pair(owner, seat)) return unknown("双座船本体受理未完整确认，保留一次预扣");
+            || !pair(owner, seat, hosts)) return unknown("双座船本体受理未完整确认，保留一次预扣");
         boolean seatAccepted = world.spawnEntityInWorld(seat);
         if (!live(owner, seat, chunks, live) || !seatAccepted || world.getEntityByID(owner.getEntityId()) != owner
-            || world.getEntityByID(seat.getEntityId()) != seat || !pair(owner, seat)) return unknown("双座船部分受理，保留一次预扣待核对");
-        Actual after = ForgeVehicleConstruction.observe(world, action.target, chunks, false);
-        if (!live(owner, seat, chunks, live) || !pair(owner, seat)
+            || world.getEntityByID(seat.getEntityId()) != seat || !pair(owner, seat, hosts)) return unknown("双座船部分受理，保留一次预扣待核对");
+        Actual after = ForgeVehicleConstruction.observe(world, action.target, chunks, false, hosts);
+        if (!live(owner, seat, chunks, live) || !pair(owner, seat, hosts)
             || !action.target.interpretation.comparisonState().equals(SemanticFields.get(after.state, "entity")))
             return unknown("双座船受理后现场未完整匹配");
         return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "");

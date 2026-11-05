@@ -17,6 +17,8 @@ public final class GregTechCoverProfiles {
     public interface Profile {
         String problem(SemanticValue configuration);
         SemanticValue transform(SemanticValue configuration, SpatialTransform transform);
+        /** 完整调用额外工作区上界，含保留输出；-1表示旧扩展未报价，沿 Core 全局保守额度。 */
+        default long maximumInterpretationBytes() { return -1; }
     }
     /** prepare只构造纯能力并校验全部owner；返回的提交仅发布已准备的纯注册，不进入Forge。 */
     public interface Dependent {
@@ -24,11 +26,22 @@ public final class GregTechCoverProfiles {
     }
     public static final class Snapshot {
         private final ContentRegistry<Profile> profiles;
-        private Snapshot(ContentRegistry<Profile> profiles) { this.profiles = profiles.snapshot(); }
+        private final GregTechProfileBudget budget;
+        private Snapshot(ContentRegistry<Profile> profiles) { this(profiles, PROFILE_NAMES); }
+        private Snapshot(ContentRegistry<Profile> profiles, Set<String> names) {
+            this.profiles = profiles.snapshot();
+            budget = new GregTechProfileBudget();
+            for (String name : names) {
+                Profile profile = this.profiles.find(name);
+                if (profile != null) budget.includeCover(profile.maximumInterpretationBytes());
+            }
+        }
+        GregTechProfileBudget budget() { return budget; }
         public Profile find(String identity) { return profiles.find(identity); }
         public long revision() { return profiles.revision(); }
     }
     private static ContentRegistry<Profile> registry = new ContentRegistry<>("gregtech:cover_configuration");
+    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(java.util.Arrays.asList(DECORATIVE, CRAFTING, GregTechCoverControlProfiles.SHUTTER));
     private static final Snapshot DEFAULTS;
     private static final ContentRegistry<Dependent> DEPENDENTS = new ContentRegistry<>("gregtech:cover_dependents");
     private static final Set<String> DEPENDENT_NAMES = new LinkedHashSet<>();
@@ -61,7 +74,9 @@ public final class GregTechCoverProfiles {
         synchronized (ContentSemantics.class) {
             ContentRegistry<Profile> next = registry.snapshot();
             next.register(identity, provider, replaces, profile);
-            Snapshot candidate = new Snapshot(next);
+            Set<String> profileNames = new LinkedHashSet<>(PROFILE_NAMES);
+            profileNames.add(identity);
+            Snapshot candidate = new Snapshot(next, profileNames);
             ContentRegistry<Dependent> fixedDependents = DEPENDENTS.snapshot();
             List<String> names = new ArrayList<>(DEPENDENT_NAMES);
             List<Runnable> commits = new ArrayList<>(names.size());
@@ -72,9 +87,12 @@ public final class GregTechCoverProfiles {
             }
             for (Runnable commit : commits) commit.run();
             registry = next;
+            PROFILE_NAMES.add(identity);
         }
     }
     private static final class Empty implements Profile {
+        // 校验只读；变换复用配置，父能力原有固定工作区已覆盖常量包装。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String problem(SemanticValue values) {
             return values != null && values.type == SemanticValue.Type.PROPERTIES && values.propertyValues().isEmpty()
                 ? "" : "工作台盖板配置必须为空properties";
@@ -82,6 +100,7 @@ public final class GregTechCoverProfiles {
         @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return values; }
     }
     private static final class Passage implements Profile {
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String problem(SemanticValue values) {
             if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != 4)
                 return "装饰盖板需要四项通行配置";

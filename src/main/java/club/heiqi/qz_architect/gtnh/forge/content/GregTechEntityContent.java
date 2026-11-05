@@ -33,6 +33,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEntitySemantics;
 import club.heiqi.qz_architect.platform.forge.ForgeCaptureSource;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeEntityConstruction;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeEntityHosts;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeVehicleHosts;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaEntityCapture;
@@ -155,13 +156,16 @@ public final class GregTechEntityContent {
             return Collections.singletonList(new Material(identity, item.getItemDamage(), 1));
         }
         @Override public Entity create(WorldServer world, Target target) throws IOException {
+            return create(world, target, ForgeVehicleHosts.snapshot());
+        }
+        @Override public Entity create(WorldServer world, Target target, ForgeVehicleHosts.Snapshot hosts) throws IOException {
             String problem = installationProblem(target.interpretation);
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
             String source = source(GregTechEntityRuntime.POWDER_CLASS);
             try {
                 Class<?> type = (Class<?>) EntityList.stringToClassMapping.get(source);
                 EntityTNTPrimed entity = (EntityTNTPrimed) type.getConstructor(World.class).newInstance(world);
-                if (!ForgeEntityConstruction.normalBehavior(entity)) throw new ForgeBlockContent.HostEncodingGap("GT火药桶构造器附加了未声明扩展行为");
+                if (!ForgeEntityConstruction.normalBehavior(entity, false, hosts)) throw new ForgeBlockContent.HostEncodingGap("GT火药桶构造器附加了未声明扩展行为");
                 entity.readFromNBT(tag(target.interpretation, source));
                 entity.dimension = world.provider.dimensionId;
                 double[] point = EntityPose.position(SemanticFields.get(target.interpretation.state, "pose"));
@@ -176,8 +180,11 @@ public final class GregTechEntityContent {
             } catch (ReflectiveOperationException invalid) { throw new IOException("GT265火药桶候选构造失败", invalid); }
         }
         @Override public boolean matches(Entity raw, Interpretation target) throws IOException {
+            return matches(raw, target, ForgeVehicleHosts.snapshot());
+        }
+        @Override public boolean matches(Entity raw, Interpretation target, ForgeVehicleHosts.Snapshot hosts) throws IOException {
             if (!raw.getClass().getName().equals(GregTechEntityRuntime.POWDER_CLASS) || raw.isDead || raw.ridingEntity != null
-                || raw.riddenByEntity != null || !ForgeEntityConstruction.normalBehavior(raw)) return false;
+                || raw.riddenByEntity != null || !ForgeEntityConstruction.normalBehavior(raw, false, hosts)) return false;
             EntityTNTPrimed entity = (EntityTNTPrimed) raw;
             double[] point = EntityPose.position(SemanticFields.get(target.state, "pose")), velocity = GregTechEntitySemantics.vector(SemanticFields.get(target.state, "velocity"));
             if (entity.posX != point[0] || entity.posY != point[1] || entity.posZ != point[2] || entity.motionX != velocity[0]

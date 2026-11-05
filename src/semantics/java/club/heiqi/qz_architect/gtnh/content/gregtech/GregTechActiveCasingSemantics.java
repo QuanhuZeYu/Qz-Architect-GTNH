@@ -89,6 +89,11 @@ public final class GregTechActiveCasingSemantics implements ContentSemanticsProv
         }
         return "";
     }
+    // 机壳解释与姿态变换闭合；观测属性复用不可变树，线性资料归 Core 包络。
+    @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        return maximumInterpretationBytes();
+    }
+
     @Override public Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = defaults(record.contract, record.value);
         String invalid = problem(record.contract, state), variant = SemanticFields.text(state, "variant");

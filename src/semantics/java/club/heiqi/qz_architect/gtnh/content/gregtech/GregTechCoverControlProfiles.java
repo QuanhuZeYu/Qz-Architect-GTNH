@@ -15,6 +15,7 @@ public final class GregTechCoverControlProfiles {
     private GregTechCoverControlProfiles() {}
     public static GregTechCoverProfiles.Profile shutter() { return new Shutter(); }
     private static final class Shutter implements GregTechCoverProfiles.Profile {
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String problem(SemanticValue values) {
             if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != 1
                 || !SHUTTER_MODES.contains(SemanticFields.text(values, "mode"))) return "快门盖板需要唯一命名mode配置";

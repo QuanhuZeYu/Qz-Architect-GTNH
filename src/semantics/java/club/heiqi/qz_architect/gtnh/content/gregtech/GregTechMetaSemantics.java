@@ -15,8 +15,25 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     private final club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles;
     private static final GregTechCoverProfiles.Snapshot DEFAULT_COVERS = GregTechCoverProfiles.defaults();
     private final GregTechCoverProfiles.Snapshot covers;
+    private final GregTechProfileBudget profileBudget;
     private static volatile GregTechMetaSemantics published;
-    private GregTechMetaSemantics(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) { this.profiles = profiles.snapshot(); this.covers = covers; }
+    private GregTechMetaSemantics(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+        this.profiles = profiles.snapshot();
+        this.covers = covers;
+        this.profileBudget = GregTechMetaProfiles.budget(this.profiles);
+        maximumInterpretationBytes();
+    }
+
+    @Override public long maximumInterpretationBytes() {
+        return Math.addExact(ContentSemantics.Capability.super.maximumInterpretationBytes(),
+            Math.addExact(profileBudget.maximumBytes(), covers.budget().maximumBytes()));
+    }
+
+    // 常规状态仅在本地变换；配置与盖板开放子能力的全部额外费用由固定快照负责。
+    @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        return profileBudget.fullyQuoted() && covers.budget().fullyQuoted()
+            ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
+    }
 
     /** 在既有 GtnhContentSemantics.install 之后安装；显式接管旧 basic 合同。 */
     public static void install() {
@@ -37,6 +54,11 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         for (String contract : Arrays.asList(GregTechContracts.BASIC_MACHINE, GregTechContracts.META_TILE, GregTechContracts.META_PIPE))
             if (!"qz:gregtech-meta".equals(ContentSemantics.provider(contract)))
                 throw new IllegalStateException("GT配置重发布不能覆盖已接管纯语义能力：" + contract);
+    }
+
+    static void validateProfileBudget(long bytes) {
+        validatePublication();
+        Math.addExact(65536, Math.addExact(bytes, published == null ? 0 : published.covers.budget().maximumBytes()));
     }
 
     static void profilesChanged(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {

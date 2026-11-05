@@ -26,6 +26,7 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         private final String identity;
         private final boolean malisis;
         private final SemanticValue[] projections;
+        private final ForgeSourceInput sourceInput;
         private static final String[] DOOR_CONFIGURATION = { "door_centered", "door_movement", "door_opening_time",
             "door_sound", "door_redstone", "door_double_door", "door_auto_close_time" };
 
@@ -103,6 +104,7 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         public MalisisBlockAdapter(String identity, boolean malisis, boolean vanillaProjection) {
             this.identity = identity;
             this.malisis = malisis;
+            this.sourceInput = new ForgeSourceInput();
             projections = vanillaProjection ? new SemanticValue[16] : null;
             if (projections == null) return;
             // 旧卡片保留原版目标语义；候选编码的方向来自已声明的替换宿主规则。
@@ -118,6 +120,15 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
                 }
                 projections[metadata] = vanilla;
             }
+        }
+
+        private MalisisBlockAdapter(MalisisBlockAdapter source, ForgeSourceInput sourceInput) {
+            this.identity = source.identity; this.malisis = source.malisis;
+            this.projections = source.projections; this.sourceInput = sourceInput;
+        }
+
+        @Override public ForgeBlockContent.Adapter snapshot(String identity, club.heiqi.qz_architect.core.content.ContentSemantics semantics, ForgeSourceInput sourceInput) {
+            return new MalisisBlockAdapter(this, sourceInput);
         }
 
         private SemanticValue decode(int metadata) {
@@ -154,7 +165,7 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         @Override
         public SemanticValue observe(int metadata, NBTTagCompound data) {
             try {
-                SemanticValue state = ForgeSourceInput.observe(
+                SemanticValue state = sourceInput.observeContent(
                     malisis && projections == null ? MalisisDoorsContracts.source(identity).contract : identity,
                     metadata,
                     data);
@@ -233,7 +244,7 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
             }
         }
         SemanticValue state = vanillaProjection ? adapter.observe(metadata, data)
-            : ForgeSourceInput.observe(identity, metadata, data);
+            : sourceInput.observeContent(identity, metadata, data);
         if (club.heiqi.qz_architect.content.vanilla.VanillaChestNames.supports(identity)) {
             String name = club.heiqi.qz_architect.platform.forge.construction.ForgeChestNames.name(tile);
             state = SemanticFields.with(state, name == null ? "semantic_gap" : "name",

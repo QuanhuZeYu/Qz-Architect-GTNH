@@ -53,6 +53,7 @@ public final class GregTechHatchProfiles {
         return source == null || source.type == SemanticValue.Type.PROPERTIES ? "" : "GT仓来源属性不是compound";
     }
     private abstract static class Fixed implements GregTechMetaProfiles.Profile {
+        @Override public long maximumInterpretationBytes() { return 0; }
         private final Set<String> source;
         Fixed(String... fields) { source = fields(fields); }
         @Override public Set<String> sourceFields() { return source; }

@@ -30,6 +30,17 @@ public final class GregTechEntitySemantics implements ContentSemantics.Capabilit
 
     @Override public long maximumInterpretationBytes() { return 4L * 1024 * 1024; }
 
+    /**
+     * 完整调用只操作自身树：每个航点读/写三个DOUBLE、三个double[3]和一个三值列表；
+     * 航点集合与根字段均浅拷贝，输入、输出及中间容器随资料线性增长，归 Core 的8P包络。
+     * 固定部分至多为记录姿态、目标姿态和盘旋姿态，单姿态四个三值向量；
+     * 另有速度、四个控制器向量及校验数组，沿 Core 既有64KiB固定项，无按最大航点数预分配。
+     * 原4MiB maximum继续用于未细化的跨能力路径。
+     */
+    @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        return ContentSemantics.Capability.super.maximumInterpretationBytes();
+    }
+
     @Override public Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = SemanticFields.get(record.value, "data");
         if (state == null) state = record.value;

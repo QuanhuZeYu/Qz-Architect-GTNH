@@ -61,12 +61,15 @@ public final class GtnhVehicleAdapters {
             public boolean customCreation() { return true; }
             public Entity create(WorldServer world, Target target) throws IOException { return ForgeEtFuturumBoatHost.create(world, target); }
             public boolean configuration(Entity entity) throws IOException { return ForgeEtFuturumBoatHost.configuration(entity); }
+            public boolean configuration(Entity entity, ForgeVehicleHosts.Snapshot hosts) throws IOException { return ForgeEtFuturumBoatHost.configuration(entity, hosts); }
             public boolean boat() { return true; }
             public boolean ignoreOccupant(Entity entity, WorldServer world) throws IOException { return ForgeEtFuturumBoatHost.derivedSeat(entity, world); }
+            public boolean ignoreOccupant(Entity entity, WorldServer world, ForgeVehicleHosts.Snapshot hosts) throws IOException { return ForgeEtFuturumBoatHost.derivedSeat(entity, world, hosts); }
             public String problem(String identity) throws IOException { return ForgeEtFuturumBoatHost.installationProblem(); }
             public List<Material> materials(Interpretation value) throws IOException { return ForgeEtFuturumBoatHost.materials(); }
             public NBTTagCompound encode(Interpretation value) throws IOException { return ForgeEtFuturumBoatInput.encode(value); }
             public Outcome execute(WorldServer world, Action action, ForgeConstructionChunks chunks, BooleanSupplier live) throws IOException { return ForgeEtFuturumBoatHost.execute(world, action, chunks, live); }
+            public Outcome execute(WorldServer world, Action action, ForgeConstructionChunks chunks, BooleanSupplier live, ForgeVehicleHosts.Snapshot hosts) throws IOException { return ForgeEtFuturumBoatHost.execute(world, action, chunks, live, hosts); }
         });
     }
 }

@@ -29,6 +29,10 @@ public final class GregTechPadSemantics implements ContentSemanticsProvider {
     public static Set<String> variants() { return VARIANTS; }
     public void install() {
         ContentSemantics.register(IDENTITY, PROVIDER, null, new ContentSemantics.Capability() {
+            // 薄垫解释与固有上方变换闭合，不调用其他语义能力。
+            @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+                return maximumInterpretationBytes();
+            }
             public Interpretation interpret(ContentRecord record) throws IOException { return resolve(record); }
             public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
                 SpatialTransform transform) { return SpatialState.transform(defaults(state), transform); }

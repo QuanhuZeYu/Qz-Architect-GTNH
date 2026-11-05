@@ -12,6 +12,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 对外正面、实际上方与镜像构成唯一物理姿态，不保留原生重复枚举。 */
 public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:alignment";
+    // 只重建三个标量姿态字段及三轴数组，归父固定项与 Core 线性包络。
+    @Override public long maximumInterpretationBytes() { return 0; }
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFacing", "eRotation", "eFlip")));
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 3) return "GT姿态需要forward/up/mirrored三项";

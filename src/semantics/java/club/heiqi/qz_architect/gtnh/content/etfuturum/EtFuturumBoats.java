@@ -18,6 +18,11 @@ public final class EtFuturumBoats implements ContentSemantics.Capability {
 
     public static void install() { ContentSemantics.register(BOAT, "qz:etfuturum_boat", null, new EtFuturumBoats()); }
 
+    // 船体解释与姿态变换闭合，不调用其他语义能力。
+    @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        return maximumInterpretationBytes();
+    }
+
     @Override public ConstructionData.Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = SemanticFields.get(record.value, "data");
         if (state == null) state = record.value;

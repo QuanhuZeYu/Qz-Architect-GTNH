@@ -28,6 +28,10 @@ public final class GregTechOreSemantics implements ContentSemanticsProvider {
 
     public void install() {
         ContentSemantics.Capability capability = new ContentSemantics.Capability() {
+            // 矿石解释与各向同性变换闭合，不调用其他语义能力。
+            @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+                return maximumInterpretationBytes();
+            }
             public Interpretation interpret(ContentRecord record) throws IOException { return resolve(record); }
             public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
                 SpatialTransform transform) {

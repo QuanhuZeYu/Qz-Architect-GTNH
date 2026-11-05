@@ -11,6 +11,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 首批空闲控制器配置；运行中配方、已维修状态和未知子类字段不转为免费配置。 */
 public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:multiblock_standard";
+    @Override public long maximumInterpretationBytes() { return 0; }
     private static final String[] ZERO_INTS = {"mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mPollution", "mRuntime", "lastParallel", "mOutputItemsLength", "mOutputFluidsLength"};
     private static final String[] MAINTENANCE = {"mWrench", "mScrewdriver", "mSoftMallet", "mSoftHammer", "mHardHammer", "mSolderingTool", "mCrowbar"};
     private static final Set<String> SOURCE;

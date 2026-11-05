@@ -18,6 +18,9 @@ import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts.F
 public final class GtnhSourceInput {
     private GtnhSourceInput() {}
     public static SemanticValue extras(String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException {
+        return extras(new ForgeSourceInput(), contract, state, data, captured, x, y, z);
+    }
+    public static SemanticValue extras(ForgeSourceInput input, String contract, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException {
         if (contract.equals("gregtech:basic_machine") && data != null
             && !captured
             && data.hasKey("Inventory", 9)
@@ -57,10 +60,11 @@ public final class GtnhSourceInput {
                     .startsWith("net.malisis.doors.");
                 Definition nestedDefinition = modded ? MalisisDoorsContracts.source(identity) : null;
                 String nestedContract = nestedDefinition == null ? identity : nestedDefinition.contract;
-                SemanticValue nested = decode(identity, data.getInteger(pair[1]), modded);
+                SemanticValue nested = decode(input, identity, data.getInteger(pair[1]), modded);
                 if (pair[0].equals("BlockID") && data.hasKey("copiedTileEntity", 10)) {
                     NBTTagCompound copied = data.getCompoundTag("copiedTileEntity");
                     nested = extras(
+                        input,
                         nestedContract,
                         nested,
                         copied,
@@ -87,13 +91,13 @@ public final class GtnhSourceInput {
                         SemanticValue.property("identity", SemanticValue.text(nestedContract)),
                         SemanticValue.property(
                             "state",
-                            decode(identity, data.getInteger("metadata"), nestedDefinition != null))));
+                            decode(input, identity, data.getInteger("metadata"), nestedDefinition != null))));
             }
             if (data.hasKey("Directions", 9)) {
-                net.minecraft.nbt.NBTTagList input = data.getTagList("Directions", 10);
+                net.minecraft.nbt.NBTTagList directions = data.getTagList("Directions", 10);
                 java.util.List<SemanticValue> values = new java.util.ArrayList<>();
-                for (int i = 0; i < input.tagCount(); i++) {
-                    NBTTagCompound entry = input.getCompoundTagAt(i);
+                for (int i = 0; i < directions.tagCount(); i++) {
+                    NBTTagCompound entry = directions.getCompoundTagAt(i);
                     int facing = entry.getInteger("direction");
                     if (!entry.hasKey("direction", 3) || facing < 0 || facing >= 6)
                         throw new IOException("来源方向集合缺少有效方向");
@@ -131,7 +135,7 @@ public final class GtnhSourceInput {
                         relation = SemanticFields.with(
                             relation,
                             "state",
-                            decode(ownerDefinition.identity, data.getInteger("mainBlockMeta"), true));
+                            decode(input, ownerDefinition.identity, data.getInteger("mainBlockMeta"), true));
                     } else state = gap(state, "主格链接缺少明确语义身份");
                     state = putMissing(
                         state,
@@ -219,5 +223,5 @@ public final class GtnhSourceInput {
 
     private static SemanticValue putMissing(SemanticValue state, String key, SemanticValue value) { return SemanticFields.get(state, key) == null ? SemanticFields.with(state, key, value) : state; }
     private static SemanticValue gap(SemanticValue state, String message) { return SemanticFields.with(state, "semantic_gap", SemanticValue.text(message)); }
-    private static SemanticValue decode(String identity, int metadata, boolean modded) { return ForgeSourceInput.decode(modded && MalisisDoorsContracts.source(identity) != null ? MalisisDoorsContracts.source(identity).contract : identity, metadata); }
+    private static SemanticValue decode(ForgeSourceInput input, String identity, int metadata, boolean modded) { return input.decodeContent(modded && MalisisDoorsContracts.source(identity) != null ? MalisisDoorsContracts.source(identity).contract : identity, metadata); }
 }

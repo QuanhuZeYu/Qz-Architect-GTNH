@@ -36,6 +36,10 @@ public final class GregTechEffectSemantics implements ContentSemanticsProvider {
 
     public void install() {
         ContentSemantics.Capability capability = new ContentSemantics.Capability() {
+            // 特效解释与基底变换闭合，线性资料由 Core 的8倍包络承担。
+            @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+                return maximumInterpretationBytes();
+            }
             public Interpretation interpret(ContentRecord record) throws IOException { return resolve(record); }
             public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
                 SpatialTransform transform) { return GregTechEffectSemantics.transform(state, transform); }

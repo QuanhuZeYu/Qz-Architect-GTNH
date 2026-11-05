@@ -17,7 +17,12 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 
 public final class GtnhBeaconAdapter implements ForgeBlockContent.Adapter {
     private final ForgeBlockContent.Adapter delegate;
-    private GtnhBeaconAdapter(ForgeBlockContent.Adapter delegate) { this.delegate = delegate; }
+    private final ForgeSourceInput sourceInput;
+    private GtnhBeaconAdapter(ForgeBlockContent.Adapter delegate) { this(delegate, new ForgeSourceInput()); }
+    private GtnhBeaconAdapter(ForgeBlockContent.Adapter delegate, ForgeSourceInput sourceInput) { this.delegate = delegate; this.sourceInput = sourceInput; }
+    @Override public ForgeBlockContent.Adapter snapshot(String identity, club.heiqi.qz_architect.core.content.ContentSemantics semantics, ForgeSourceInput sourceInput) {
+        return new GtnhBeaconAdapter(delegate.snapshot(identity, semantics, sourceInput), sourceInput);
+    }
     public static void install() {
         Block block = (Block) Block.blockRegistry.getObject(ForgeBeaconReplacement.HOST);
         if (!ForgeBeaconReplacement.host(ForgeBeaconReplacement.HOST, block)) return;
@@ -37,7 +42,7 @@ public final class GtnhBeaconAdapter implements ForgeBlockContent.Adapter {
     public Interpretation observe(ForgeBlockContent content, String host, int metadata, TileEntity tile, Interpretation target) throws IOException {
         NBTTagCompound data = null;
         if (tile != null) { data = new NBTTagCompound(); tile.writeToNBT(data); }
-        SemanticValue state = ForgeSourceInput.observe(ForgeBeaconReplacement.CONTRACT, metadata, data);
+        SemanticValue state = sourceInput.observeContent(ForgeBeaconReplacement.CONTRACT, metadata, data);
         if (ForgeBeaconReplacement.HOST.equals(host) && !ForgeBeaconReplacement.observed(metadata, tile, data)) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("替换信标的实体或配置尚未声明兼容映射"));
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(tile != null));
         return content.semantics().interpret(new ContentRecord(new RecordRef(ContentRecord.ENTRY, 0), ForgeBeaconReplacement.CONTRACT, state), SpatialTransform.identity(1, 1, 1));
