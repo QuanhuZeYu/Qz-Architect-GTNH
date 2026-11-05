@@ -55,8 +55,10 @@ final class GregTechDroneSource implements ForgeVehicleHosts.Behavior {
     }
 
     private static boolean inactiveCatwalk(Object property) throws IOException {
-        // Catwalk 2.4.2-GTNH 的高速/滑梯标志会改变运动与音效，只有原生非活动默认值属于本次准入。
-        if ((Integer) catwalkField(property, "timeout", int.class) != -10
+        // Forge只初始化EntityConstructing时已有的EEP；Catwalk在LivingUpdate懒注册保留构造默认0，构造期init则为-10。
+        int timeout = (Integer) catwalkField(property, "timeout", int.class);
+        // Catwalk 2.4.2-GTNH 的高速/滑梯标志会改变运动与音效，只准入两条已证生命周期的非活动默认值。
+        if ((timeout != 0 && timeout != -10)
             || Double.doubleToRawLongBits((Double) catwalkField(property, "multiplier", double.class)) != Double.doubleToRawLongBits(0.0D)
             || (Boolean) catwalkField(property, "isInList", boolean.class)
             || (Boolean) catwalkField(property, "highSpeedLadder", boolean.class)
