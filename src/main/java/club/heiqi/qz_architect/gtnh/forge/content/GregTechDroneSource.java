@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import java.io.IOException;
+import java.lang.reflect.Field;
 import java.util.Map;
 
 import net.minecraft.entity.Entity;
@@ -9,9 +11,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.IExtendedEntityProperties;
 
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeVehicleHosts;
 
-/** 仅承认已核对的 Drone 原生来源默认附加资料，不解释非默认注入或油浸行为。 */
+/** 仅承认已核对的 Drone 原生来源默认附加资料，不解释非默认注入、油浸或梯子行为。 */
 final class GregTechDroneSource implements ForgeVehicleHosts.Behavior {
     private static final float DRONE_SIZE = 0.2F;
     private static final int SIZE_BITS = Float.floatToRawIntBits(DRONE_SIZE);
@@ -26,11 +29,19 @@ final class GregTechDroneSource implements ForgeVehicleHosts.Behavior {
         return entity != null && GregTechEntityRuntime.DRONE_CLASS.equals(entity.getClass().getName());
     }
 
-    @Override public boolean extensions(Entity entity, Map<?, ?> properties) {
+    @Override public boolean extensions(Entity entity, Map<?, ?> properties) throws IOException {
         if (!drone(entity)) return false;
         for (Object property : properties.values()) {
             if (!(property instanceof IExtendedEntityProperties)) return false;
             String type = property.getClass().getName();
+            if (type.equals("com.thecodewarrior.catwalks.util.CatwalkEntityProperties")) {
+                if (!inactiveCatwalk(property)) return false;
+                // 2.4.2-GTNH 的 save/load 均为空；空保存仅佐证，准入仍先核实际非活动字段。
+                NBTTagCompound saved = new NBTTagCompound();
+                ((IExtendedEntityProperties) property).saveNBTData(saved);
+                if (!saved.hasNoTags()) return false;
+                continue;
+            }
             String key;
             if (type.equals("com.kentington.thaumichorizons.common.lib.EntityInfusionProperties")) key = "CreatureInfusion";
             else if (type.equals("buildcraft.oiltweak.OilTweakProperties")) key = "oiltweak.inOil";
@@ -41,6 +52,30 @@ final class GregTechDroneSource implements ForgeVehicleHosts.Behavior {
             if (saved.func_150296_c().size() != 1 || !isDefaultField(key, saved.getTag(key))) return false;
         }
         return true;
+    }
+
+    private static boolean inactiveCatwalk(Object property) throws IOException {
+        // Catwalk 2.4.2-GTNH 的高速/滑梯标志会改变运动与音效，只有原生非活动默认值属于本次准入。
+        if ((Integer) catwalkField(property, "timeout", int.class) != -10
+            || Double.doubleToRawLongBits((Double) catwalkField(property, "multiplier", double.class)) != Double.doubleToRawLongBits(0.0D)
+            || (Boolean) catwalkField(property, "isInList", boolean.class)
+            || (Boolean) catwalkField(property, "highSpeedLadder", boolean.class)
+            || (Boolean) catwalkField(property, "isSlidingDownLadder", boolean.class)) return false;
+        // 坐标由初始化及 Living 更新记录；自动飞行随后可移位，历史记录不要求等于当前位置。
+        for (String name : new String[] {"lastStepX", "lastStepY", "lastStepZ", "lastPosX", "lastPosY", "lastPosZ"})
+            if (!Double.isFinite((Double) catwalkField(property, name, double.class))) return false;
+        return true;
+    }
+
+    private static Object catwalkField(Object property, String name, Class<?> expected) throws IOException {
+        try {
+            Field field = property.getClass().getField(name);
+            if (field.getType() != expected)
+                throw new ForgeBlockContent.HostEncodingGap("Catwalk非活动属性公开字段类型不符：" + name);
+            return field.get(property);
+        } catch (ReflectiveOperationException failure) {
+            throw new ForgeBlockContent.HostEncodingGap("Catwalk非活动属性公开字段ABI不可用：" + name + "（" + failure.getClass().getSimpleName() + "）");
+        }
     }
 
     @Override public boolean derivedData(Entity entity, NBTTagCompound data) {
