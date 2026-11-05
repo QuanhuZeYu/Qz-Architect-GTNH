@@ -74,7 +74,15 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");if(inventory!=null&&(SemanticFields.integer(inventory,"slots",-1)!=(inputPrototype(definition.prototype())?1:0)||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "压缩总线正式普通库存须保持本族backing且items为空";
         return GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));
     }
-    static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){if(!supported(prototype))return null;try{return new Store(inputPrototype(prototype)?new InputFacts(registry,id,prototype,canonical):new OutputFacts(registry,id,prototype,canonical),profiles);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
+    static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){
+        if(!supported(prototype))return null;
+        try{return new Store(inputPrototype(prototype)?new InputFacts(registry,id,prototype,canonical):new OutputFacts(registry,id,prototype,canonical),profiles);}
+        catch(ReflectiveOperationException|IOException unavailable){
+            // 只在事实发布失败处保留原异常；现场仍使用固定快照，不重探或以宽owner回退。
+            org.apache.logging.log4j.LogManager.getLogger(GregTechCompressedInputBinding.class).warn("本机压缩总线原生事实准入失败："+canonical+" #"+id,unavailable);
+            return null;
+        }
+    }
     private enum Policy { INPUT, OUTPUT }
     /** 两族只共用本地AE存量ABI；布局、普通配置和原生声明分别由自己的事实子类核准。 */
     private abstract static class Facts {
@@ -138,7 +146,9 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     private static final class OutputFacts extends Facts {
         OutputFacts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
             super(registry,id,prototype,canonical,Policy.OUTPUT,OUTPUT_TYPE,OUTPUT,2743,"output");
-            GregTechInventoryAbi.get(type,COMMON);GregTechInventoryAbi.set(type,COMMON);
+            GregTechInventoryAbi.get(type,COMMON);
+            // MetaTileEntity在Common之上覆写setter；反射getMethod按最近public声明者核，不按底层数组实现猜。
+            GregTechInventoryAbi.set(type,META);
             owned(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
             owned(type,"getLockedItem",OUTPUT,ItemStack.class);owned(type,"setLockedItem",OUTPUT,void.class,ItemStack.class);owned(type,"clearLock",OUTPUT,void.class);
             shape(prototype);
