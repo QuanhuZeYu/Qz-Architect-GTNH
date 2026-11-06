@@ -229,7 +229,15 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
                     || (Integer) call(owned(type, "getManualSlot", owner, int.class), prototype) != 1) throw gap("ME总线电路/手动本地槽映射变化");
             }
             put = item ? owned(type, "allowPutStack", owner, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class) : null;
-            if (!item) { owned(type, "canTankBeFilled", owner, boolean.class); owned(type, "canTankBeEmptied", owner, boolean.class); }
+            if (!item) {
+                owned(type, "canTankBeFilled", owner, boolean.class); owned(type, "canTankBeEmptied", owner, boolean.class);
+                // 父disableFilter仅属继承冗余的前提：ME关闭本地输入，工具操作归补货策略。
+                owned(type, "doesEmptyContainers", owner, boolean.class);
+                owned(type, "onScrewdriverRightClick", owner, void.class, ForgeDirection.class,
+                    net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
+                owned(type, "fill", TANK, int.class, FluidStack.class, boolean.class);
+                checkField(type.getField("disableFilter"), INPUT, boolean.class, false);
+            }
             getMinimum = owned(type, item ? "getMinAutoPullStackSize" : "getMinAutoPullAmount", owner, int.class);
             setMinimum = owned(type, item ? "setMinAutoPullStackSize" : "setMinAutoPullAmount", owner, void.class, int.class);
             getRefresh = owned(type, "getAutoPullRefreshTime", owner, int.class); setRefresh = owned(type, "setAutoPullRefreshTime", owner, void.class, int.class);
