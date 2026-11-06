@@ -25,6 +25,7 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 /** 265标准仓室只组合精确持久闭包；复杂GT类型保持Object，反射与命名能力在probe时冻结。 */
 public final class GregTechHatchBindings implements GregTechMetaBindings.Binding {
     public static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
+    public static final String MUFFLER = "gregtech.api.metatileentity.implementations.MTEHatchMuffler";
     public static final String HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch";
     public static final String OUTPUT = "gregtech.api.metatileentity.implementations.MTEHatchOutput";
     public static final String OUTPUT_BUS = "gregtech.api.metatileentity.implementations.MTEHatchOutputBus";
@@ -57,18 +58,20 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
     public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
+    /** 普通Muffler仅九个已核原型，未知高级排气仓不借appearance准入。 */
+    public static boolean mufflerPrototype(Object prototype) { return prototype != null && MUFFLER.equals(prototype.getClass().getName()); }
     /** 仅供共同wrapper选择已核分支；实际受理仍须检查Definition固定profile与完整目标。 */
     public static boolean outputPrototype(Object prototype) {
         return prototype != null && (fluidType(prototype.getClass().getName()) || itemType(prototype.getClass().getName()));
     }
     /** 标准仓、既有downlink及四种本地能源端口的配置入口，输出分类仍保持原范围。 */
     public static boolean configurationPrototype(Object prototype) {
-        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype) || energyPrototype(prototype));
+        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype) || energyPrototype(prototype) || mufflerPrototype(prototype));
     }
     private boolean accepts(Class<?> type) {
         String name = type.getName();
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
-            : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name);
+            : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name) || MUFFLER.equals(name);
     }
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
@@ -102,6 +105,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (humongous(definition.prototype())) {
             if(definition.inputFacts==null)throw gap("Humongous来源缺少固定布局事实");
             String layout=definition.inputFacts.sourceProblem(source,slots);if(!layout.isEmpty())throw gap(layout);
+        }
+        if(mufflerPrototype(definition.prototype())) {
+            if(definition.mufflerFacts==null)throw gap("Muffler来源缺少固定零槽零资源事实");
+            definition.mufflerFacts.source(source,slots);
         }
         if (energyType(access.type.getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         NBTTagCompound owned = new NBTTagCompound();
@@ -139,6 +146,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.compressedInput==null)throw gap("压缩输出总线配置缺固定本机库事实");
             definition.compressedInput.shape(meta==null?definition.prototype():meta);
         }
+        if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta==null?definition.prototype():meta);
         if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
@@ -166,6 +174,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (!values.equals(GregTechHatchProfiles.itemOutput(observed))) throw gap("GT物品输出总线完整锁定物品读回不符");
         }
         if(compressed!=null&&!compressed.equals(definition.compressedInput.read(meta)))throw new IOException("压缩输出总线锁或背景应用改变LONG资源");
+        if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta);
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
@@ -190,7 +199,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         String type = definition.prototype().getClass().getName();
         String specific = GregTechDroneBinding.DOWNLINK.equals(type) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID : inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
-        if (specific == null && !energyType(type)) return "GT仓配置不属于已核精确仓室族";
+        if (specific == null && !energyType(type) && !mufflerPrototype(definition.prototype())) return "GT仓配置不属于已核精确仓室族";
         for (String id : specific == null ? new String[] {GregTechHatchProfiles.APPEARANCE_ID} : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
             if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
                 return "GT仓目标缺少固定配置能力：" + id;
@@ -200,6 +209,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.inputFacts==null||definition.fluidTank==null)return "Humongous缺少固定三槽布局或2B单槽流体能力";
             String problem=definition.inputFacts.targetProblem(state);if(!problem.isEmpty())return problem;
         }
+        if(mufflerPrototype(definition.prototype())){
+            if(definition.mufflerFacts==null)return "Muffler缺少固定零槽零资源事实";
+            return definition.mufflerFacts.targetProblem(state);
+        }
         if (energyType(type)) {
             if (definition.energyStore == null) return "能源仓缺少固定原生EU事实";
             SemanticValue inventory = SemanticFields.get(state,"inventory");
@@ -208,6 +221,13 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 return "能源仓正式库存必须保持原生零槽真实空布局";
         }
         return "";
+    }
+    public static boolean mufflerConfigurationAvailable(ForgeGregTechMachines.Definition definition){
+        return definition!=null&&mufflerPrototype(definition.prototype())&&definition.mufflerFacts!=null&&definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
+    }
+    public static void mufflerNativeAvailable(ForgeGregTechMachines.Definition definition,Object meta)throws IOException {
+        if(!mufflerPrototype(definition.prototype())||definition.mufflerFacts==null)throw gap("Muffler缺固定原生事实");
+        definition.mufflerFacts.shape(meta);
     }
     public static void energyNativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         if (!energyPrototype(definition.prototype())) return;
@@ -232,6 +252,78 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static byte nativeMode(String mode) throws IOException {
         for (byte index = 0; index < NATIVE_MODES.length; index++) if (NATIVE_MODES[index].equals(mode)) return index;
         throw gap("GT输出仓没有目标命名模式的原生编码");
+    }
+    /** 仅初次发布绑定本机成品与原型身份；普通profile/盖板重组直接沿用。 */
+    static final class MufflerFacts {
+        final Object[] registry;final Object prototype;final int id,metadata,tierValue,itemId;final String canonical,itemName;final Item item;final Class<?> type,baseType;
+        final Field registryField,tier,fluid;final Method name,realInventory,capacity,euCapacity,steamCapacity,energy,steam,base,baseMeta,baseId;final Method[] containerModes;
+        MufflerFacts(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key itemKey)throws ReflectiveOperationException,IOException {
+            this.registry=registry;this.id=id;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();tierValue=id-90;
+            if(id<91||id>99||!String.format(java.util.Locale.ROOT,"hatch.muffler.tier.%02d",tierValue).equals(canonical))throw gap("Muffler仅接91..99及已发布canonical");
+            Class<?> parent=type;for(String expected:new String[]{MUFFLER,HATCH,TANK,TIERED,META,COMMON}){
+                if(parent!=Class.forName(expected,false,type.getClassLoader()))throw gap("Muffler原父链/classSpace变化");parent=parent.getSuperclass();
+            }
+            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
+            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()
+                ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Muffler注册表ABI不符");
+            tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Muffler tier ABI不符");
+            fluid=mutable(type,"mFluid",TANK,net.minecraftforge.fluids.FluidStack.class);
+            name=owned(type,"getMetaName",COMMON,String.class);realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);
+            GregTechInventoryAbi.size(type,COMMON);GregTechInventoryAbi.get(type,COMMON);GregTechInventoryAbi.set(type,META); // setter最近声明者是Meta，不能按底层数组猜Common。
+            capacity=owned(type,"getCapacity",COMMON,int.class);euCapacity=owned(type,"maxEUStore",META,long.class);steamCapacity=owned(type,"maxSteamStore",META,long.class);
+            energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
+            containerModes=new Method[]{owned(type,"doesFillContainers",HATCH,boolean.class),owned(type,"doesEmptyContainers",HATCH,boolean.class),owned(type,"canTankBeFilled",HATCH,boolean.class),owned(type,"canTankBeEmptied",HATCH,boolean.class)};
+            base=owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
+            baseType=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,type.getClassLoader());
+            baseMeta=owned(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=owned(baseType,"getMetaTileID",baseType.getName(),int.class);
+            itemName=itemKey.identity;Object nativeItem=Item.itemRegistry.getObject(itemName);
+            if(!(nativeItem instanceof Item)||nativeItem.getClass()!=Class.forName("gregtech.common.blocks.ItemMachines",false,type.getClassLoader())||itemKey.damage!=id)throw gap("Muffler成品不是本次发布ItemMachines/id");
+            item=(Item)nativeItem;itemId=Item.getIdFromItem(item);shape(prototype);
+        }
+        void published()throws IOException {
+            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||prototype.getClass()!=type||tier.getByte(prototype)!=tierValue||!canonical.equals(call(name,prototype))
+                ||Item.itemRegistry.getObject(itemName)!=item||Item.getItemById(itemId)!=item||!itemName.equals(Item.itemRegistry.getNameForObject(item)))throw gap("Muffler固定注册、原型或成品引用变化");}
+            catch(IllegalAccessException failure){throw new IOException("Muffler发布事实读取失败",failure);}
+        }
+        void shape(Object value)throws IOException {
+            published();try {
+                if(value==null||value.getClass()!=type||tier.getByte(value)!=tierValue||!canonical.equals(call(name,value))||!(value instanceof net.minecraft.inventory.IInventory)
+                    ||((net.minecraft.inventory.IInventory)value).getSizeInventory()!=0)throw gap("Muffler现场身份、tier或公开零槽不符");
+                ItemStack[] inventory=(ItemStack[])call(realInventory,value);if(inventory==null||inventory.length!=0)throw gap("Muffler底层库存不是原零槽");
+                if((Integer)call(capacity,value)!=0||(Long)call(euCapacity,value)!=0||(Long)call(steamCapacity,value)!=0)throw gap("Muffler原生容量不再是全零");
+                for(Method mode:containerModes)if(!Boolean.FALSE.equals(call(mode,value)))throw gap("Muffler原固定容器/流体能力变化");
+                Object tile=call(base,value);if(tile==null||tile.getClass()!=baseType||call(baseMeta,tile)!=value||(Integer)call(baseId,tile)!=id)throw gap("Muffler载体与MTE引用不符");
+                if(fluid.get(value)!=null||(Long)call(energy,value)!=0||(Long)call(steam,value)!=0)throw gap("Muffler保留非空mFluid或raw能源，不能按零资源恢复");
+                if(value!=prototype){net.minecraft.tileentity.TileEntity live=(net.minecraft.tileentity.TileEntity)tile;
+                    if(live.getWorldObj()==null||live.getWorldObj().isRemote||live.getWorldObj().getTileEntity(live.xCoord,live.yCoord,live.zCoord)!=live||live.getWorldObj().getBlockMetadata(live.xCoord,live.yCoord,live.zCoord)!=metadata)throw gap("Muffler现场world/metadata引用变化");}
+            }catch(IllegalAccessException failure){throw new IOException("Muffler原生零资源读取失败",failure);}
+        }
+        void source(NBTTagCompound source,int slots)throws IOException {
+            published();if(slots!=0||!source.hasKey("Inventory",9))throw gap("Muffler来源必须保原零槽Inventory");
+            net.minecraft.nbt.NBTTagList list=(net.minecraft.nbt.NBTTagList)source.getTag("Inventory");if(list.tagCount()!=0||(list.func_150303_d()!=0&&list.func_150303_d()!=10))throw gap("Muffler来源Inventory非空或列表类型不符");
+            if(source.hasKey("mFluid"))throw gap("Muffler来源含原生持液，保留raw与已知资源");
+            for(String field:new String[]{"mStoredEnergy","mStoredSteam"})if(source.hasKey(field)&&(!source.hasKey(field,4)||source.getLong(field)!=0))throw gap("Muffler来源能源必须为LONG0："+field);
+        }
+        String targetProblem(SemanticValue state) {
+            SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");
+            if(inventory!=null&&(SemanticFields.integer(inventory,"slots",-1)!=0||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "Muffler正式库存只能原零槽空布局";
+            SemanticValue resources=SemanticFields.get(state,"resources");if(resources!=null){
+                if(resources.type!=SemanticValue.Type.PROPERTIES)return "Muffler正式资源不是compound";
+                for(Map.Entry<String,SemanticValue> entry:resources.propertyValues().entrySet()){
+                    String key=entry.getKey();SemanticValue value=entry.getValue();
+                    if((key.equals("stored_energy")||key.equals("stored_steam"))&&value.type==SemanticValue.Type.LONG&&value.bits()==0)continue;
+                    if(key.equals("fluids")&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().isEmpty())continue;
+                    return "Muffler不承担非零或未知正式资源："+key;
+                }
+            }
+            return "";
+        }
+    }
+    static MufflerFacts bindMuffler(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key item) {
+        if(!mufflerPrototype(prototype))return null;
+        try{return new MufflerFacts(registry,id,metadata,prototype,canonical,item);}catch(ReflectiveOperationException|IOException unavailable){
+            org.apache.logging.log4j.LogManager.getLogger(GregTechHatchBindings.class).warn("Muffler固定原生事实准入失败："+canonical+" #"+id,unavailable);return null;
+        }
     }
     /** 原型构造4槽，newMetaEntity经Input(String...)创建3槽；只0/1是真实库存。 */
     static final class InputFacts {
@@ -322,7 +414,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         final Map<String, Object> recipes;
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
-            String name = type.getName(), owner = energyType(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
+            String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
             if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             Class<?> root = type;
             String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
@@ -333,7 +425,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 if (root == null || !ancestor.equals(root.getName())) throw gap("GT仓持久继承闭包已变化：" + ancestor);
                 root = root.getSuperclass();
             }
-            String persistenceOwner = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)||GregTechMultiInputBinding.TYPE.equals(name)?name:energyType(name) ? HATCH : owner;
+            String persistenceOwner = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)||GregTechMultiInputBinding.TYPE.equals(name)?name:energyType(name) || MUFFLER.equals(name) ? HATCH : owner;
             owned(type,"saveNBTData",persistenceOwner,void.class,NBTTagCompound.class);
             owned(type,"loadNBTData",persistenceOwner,void.class,NBTTagCompound.class);
             if (HUMONGOUS.equals(name)) {
@@ -342,6 +434,14 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 owned(type,"canTankBeFilled",INPUT,boolean.class);owned(type,"canTankBeEmptied",INPUT,boolean.class);
                 Method update=owned(type,"updateTexture",HATCH,void.class,int.class);
                 if(!Modifier.isFinal(update.getModifiers()))throw gap("Humongous背景更新不再是原final方法");
+                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
+            }
+            if(MUFFLER.equals(name)) {
+                owned(type,"isValidSlot",MUFFLER,boolean.class,int.class);
+                owned(type,"isFacingValid",MUFFLER,boolean.class,Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader()));
+                owned(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
+                Method update=owned(type,"updateTexture",HATCH,void.class,int.class);
+                if(!Modifier.isFinal(update.getModifiers()))throw gap("Muffler背景更新不再是原final方法");
                 owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
             }
             if (energyType(name)) {
@@ -414,6 +514,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         }
         void nativeAvailable(Object meta) throws IOException {
             if (meta == null || meta.getClass() != type) throw gap("GT仓现场类与固定原型不符");
+            if(MUFFLER.equals(type.getName())&&(!(meta instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)meta).getSizeInventory()!=0))throw gap("Muffler原公开库存必须为零槽");
             if (energyType(type.getName()) && (!(meta instanceof net.minecraft.inventory.IInventory) || ((net.minecraft.inventory.IInventory)meta).getSizeInventory() != 0))
                 throw gap("能源仓原生库存不再是零槽布局");
         }

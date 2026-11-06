@@ -303,6 +303,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechCompressedInputBinding.Store compressedInput;
         private final GregTechFluidContent.Tank tankFacts;
         final GregTechHatchBindings.InputFacts inputFacts;
+        final GregTechHatchBindings.MufflerFacts mufflerFacts;
         private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
         final GregTechEnergyModeBindings.Facts modeFacts;
@@ -326,6 +327,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 && ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).allowSelectCircuit()
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
+            this.mufflerFacts=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,nativeCanonical,item);
             this.compressedInput = GregTechCompressedInputBinding.bind(registry,id,prototype,nativeCanonical,profiles);
             this.fluidFacts = GregTechFluidContent.facts();
             this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
@@ -353,6 +355,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.compressedInput=previous.compressedInput==null?null:previous.compressedInput.withProfiles(profiles);
             this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
+            this.mufflerFacts=previous.mufflerFacts;
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
             // 配置/盖板/流体重组复用原EU事实；不重读多安培原型运行量改变旧用途容量。
@@ -595,7 +598,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static boolean ordinaryLocalConfiguration(Object prototype) {
-        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype);
+        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
@@ -614,6 +617,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                         desired.fluidTank.require(state);desired.fluidTank.stored(meta);
                     }
                 }
+                if(GregTechHatchBindings.mufflerPrototype(desired.prototype()))GregTechHatchBindings.mufflerNativeAvailable(desired,meta);
                 if(desired.compressedInput!=null){desired.compressedInput.require(state);desired.compressedInput.read(meta);}
                 if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype())) desired.energyStore.raw(tile);
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
@@ -665,6 +669,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 throw new IOException("GT原生读取后的控制器或世界引用不符");
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             configure(tile, state, prepared.definition);
+            if(GregTechHatchBindings.mufflerPrototype(prepared.definition.prototype())){
+                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                GregTechHatchBindings.mufflerNativeAvailable(prepared.definition,current);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("Muffler原load后完整附件读回不符");
+            }
             if(prepared.definition.compressedInput!=null){
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 prepared.definition.compressedInput.verifyRestored(prepared.definition,current,state);
@@ -732,6 +742,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if(GregTechHatchBindings.mufflerPrototype(definition.prototype()))try{
+            GregTechHatchBindings.mufflerNativeAvailable(definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
+        }catch(ReflectiveOperationException failure){throw new IOException("Muffler移除前原生零资源核对失败",cause(failure));}
         if(GregTechCompressedInputBinding.supported(definition.prototype()))try{
             if(definition.compressedInput==null)throw new ForgeBlockContent.HostEncodingGap("压缩总线移除缺固定资源事实");
             definition.compressedInput.read(tile.getClass().getMethod("getMetaTileEntity").invoke(tile));

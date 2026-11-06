@@ -111,6 +111,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         EntityPlayer player = player(world, actor);
         if (tile == null || player == null) return unchanged("GT配置对象或操作玩家已失效");
+        Object originalMuffler=null;
         try {
             if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !ownerMatches(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
             Interpretation before = observe(world, p, tile, action, content);
@@ -120,18 +121,25 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if (!Objects.equals(remainder(before.comparisonState(), definition), remainder(action.target.interpretation.comparisonState(), definition)))
                 return unchanged("GT配置对象主体、资源、附件或其它配置存在差异");
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            if(mufflerConfiguration(definition))originalMuffler=meta;
             preflight.check(definition, action.state, meta);
+            if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unchanged("Muffler写前MTE实例已变化");
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !ownerMatches(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("GT配置对象公开身份ABI失败", ForgeGregTechMachines.cause(invalid)); }
         try {
             machines.configureBound(tile, action.state);
+            if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler原位配置后MTE实例变化",null);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !ownerMatches(tile, actor)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken) return unknown("GT配置对象配置后现场或归属变化", null);
             Interpretation after = observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.identity.equals(after.identity)
                 || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("GT配置对象正式配置读回不符", null);
+            if(originalMuffler!=null){
+                if(tile!=world.getTileEntity(p[0],p[1],p[2])||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler完整观察后MTE引用变化",null);
+                GregTechHatchBindings.mufflerNativeAvailable(definition,originalMuffler);
+            }
             return new Outcome(Disposition.APPLIED, true, Collections.emptyList(), Collections.emptyList(), "GT配置对象配置完成");
         } catch (IOException | ReflectiveOperationException | RuntimeException error) { return unknown("GT配置对象配置已发起但未完整确认", ForgeGregTechMachines.cause(error)); }
     }
@@ -155,8 +163,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null
                 || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null
-                // 四能源仓只拥有appearance；必须由本用途固定Definition核exact，不能泛开其它appearance-only原型。
-                || GregTechHatchBindings.energyPrototype(definition.prototype()) && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
+                // 仅固定Definition的已核appearance-only族；不泛开未知Hatch或任意appearance声明。
+                || (GregTechHatchBindings.energyPrototype(definition.prototype()) || GregTechHatchBindings.mufflerPrototype(definition.prototype()))
+                    && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
@@ -180,12 +189,19 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         for (String id : CONFIGURATION_PROFILES)
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
+        if(mufflerConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
+            if(!Objects.equals(SemanticFields.get(left,key),SemanticFields.get(right,key)))return true;
         // 仅固定压缩族联动原InputBus配置与logical ghost；普通InputBus不随此入口扩大资格。
         return compressedConfiguration(definition)
             && (!Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.INPUT_BUS), GregTechMetaProfiles.values(right, GregTechMetaProfiles.INPUT_BUS))
                 || !Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.CIRCUIT), GregTechMetaProfiles.values(right, GregTechMetaProfiles.CIRCUIT)));
     }
+    private static boolean mufflerConfiguration(ForgeGregTechMachines.Definition definition){
+        return GregTechHatchBindings.mufflerConfigurationAvailable(definition);
+    }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
+        // 普通Muffler无其它用户模式；仅这一本机族允许共同朝向/颜色/工作开关与背景同次零料配置。
+        if(mufflerConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;
