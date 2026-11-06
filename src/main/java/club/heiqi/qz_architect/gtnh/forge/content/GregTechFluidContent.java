@@ -177,18 +177,19 @@ public final class GregTechFluidContent {
             owned(type, "getDrainableStack", TANK, FluidStack.class);
             owned(type, "setDrainableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
             owned(type, "getFluid", TANK, FluidStack.class);
-            owned(type, "isFluidInputAllowed", digital ? owner : input ? GregTechHatchBindings.INPUT : TANK, boolean.class, FluidStack.class);
+            owned(type, "isFluidInputAllowed", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : input ? GregTechHatchBindings.INPUT : TANK, boolean.class, FluidStack.class);
             owned(type, "canTankBeFilled", input ? GregTechHatchBindings.INPUT : owner, boolean.class);
             owned(type, "canTankBeEmptied", input ? GregTechHatchBindings.INPUT : owner, boolean.class);
             owned(type, "drain", TANK, FluidStack.class, int.class, boolean.class);
             Method separate = owned(type, "isDrainableStackSeparate", TANK, boolean.class);
             if ((Boolean) separate.invoke(prototype)) throw gap("标准仓出现未声明的多槽分离");
-            fill = owned(type, "fill", digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
+            fill = owned(type, "fill", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
             limit = ((Number) capacity.invoke(prototype)).intValue();
             if (limit <= 0 || inputFacts!=null && limit!=2000000000) throw gap("标准仓发布容量不是所属固定正INT");
             if(inputFacts!=null)inputFacts.shape(prototype);
             if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,prototype);
             if (GregTechTieredTankBinding.supported(prototype)) GregTechTieredTankBinding.nativeAvailable(profiles, prototype, prototype);
+            if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, prototype);
         }
         private Tank(Tank previous,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
             this.prototype=previous.prototype;this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
@@ -202,6 +203,7 @@ public final class GregTechFluidContent {
             if(inputFacts!=null)inputFacts.shape(meta);
             if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,meta);
             if (GregTechTieredTankBinding.supported(prototype)) GregTechTieredTankBinding.nativeAvailable(profiles, prototype, meta);
+            if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, meta);
         }
         public String configurationId() { return profileId; }
         public int capacity() { return limit; }

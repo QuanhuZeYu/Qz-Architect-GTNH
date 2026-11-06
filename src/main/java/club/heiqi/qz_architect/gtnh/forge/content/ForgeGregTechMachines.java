@@ -1014,6 +1014,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         machine.profiles.preflightActor(machine, configuration, null, operator);
         machine.profiles.preflightLocalInventory(machine, configuration, context.world, context.actor);
         if (context.phase == 1) GregTechCraftingInputBinding.preflightPlacement(machine, context.target.state, context.world, context.x, context.y, context.z, operator);
+        if (context.phase == 0) GregTechAirIntakeBinding.preflightPlacement(machine, context.target.state, context.world);
         if (machine.digitalChest != null) {
             if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
             try {

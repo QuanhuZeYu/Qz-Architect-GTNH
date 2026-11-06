@@ -185,6 +185,14 @@ public final class GregTechMachineAppearance {
             GregTechTieredTankTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechDataEndpointTextures.matches(definition)) return new Prepared(host, state,
             GregTechDataEndpointTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechAirIntakeTextures.matches(definition)) return new Prepared(host, state,
+            GregTechAirIntakeTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechRackTextures.matches(definition)) return new Prepared(host, state,
+            GregTechRackTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechObjectHolderTextures.matches(definition)) return new Prepared(host, state,
+            GregTechObjectHolderTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechUncertaintyTextures.matches(definition)) return new Prepared(host, state,
+            GregTechUncertaintyTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechCraftingInputTextures.matches(definition)) return new Prepared(host, state,
             GregTechCraftingInputTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic) return new Prepared(host, state,

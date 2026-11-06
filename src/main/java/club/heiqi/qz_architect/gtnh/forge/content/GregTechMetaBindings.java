@@ -125,6 +125,10 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID);
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, new GregTechDroneBinding(true)); IDS.add(GregTechDroneProfiles.CENTRE_ID);
         REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, new GregTechDroneBinding(false)); IDS.add(GregTechDroneProfiles.DOWNLINK_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAirIntakeProfile.ID, "qz:gregtech", null, new GregTechAirIntakeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAirIntakeProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRackProfile.ID, "qz:gregtech", null, new GregTechRackBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRackProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechObjectHolderProfile.ID, "qz:gregtech", null, new GregTechObjectHolderBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechObjectHolderProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechUncertaintyProfile.ID, "qz:gregtech", null, new GregTechUncertaintyBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechUncertaintyProfile.ID);
     }
     private GregTechMetaBindings() {}
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */
