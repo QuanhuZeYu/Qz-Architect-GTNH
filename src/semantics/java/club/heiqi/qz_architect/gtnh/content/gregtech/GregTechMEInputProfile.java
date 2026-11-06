@@ -20,8 +20,6 @@ public final class GregTechMEInputProfile implements GregTechMetaProfiles.Profil
         this.item = item;
         Set<String> fields = new LinkedHashSet<>(Arrays.asList("version", "slots", "proxy", "additionalConnection", "refreshTime"));
         fields.add(item ? "autoStock" : "autoPull"); fields.add(item ? "minAutoPullStackSize" : "minAmount");
-        // 旧镜像根仍只有运行归属；不从其数量构造材料或准入条件。
-        fields.add(item ? "sizes" : "storedFluids");
         // Fluid继承Input.saveNBTData写此字段，但ME螺丝刀已改为补货策略，
         // 填罐/容器/物品槽入口均关闭，AE模板与补货不消费父过滤；它不是ME玩家配置。
         if (!item) fields.add("disableFilter");

@@ -21,9 +21,7 @@ public final class GregTechMEOutputProfile implements GregTechMetaProfiles.Profi
     private GregTechMEOutputProfile(boolean item) {
         this.item = item;
         Set<String> fields = new LinkedHashSet<>(Arrays.asList("cacheMode", "checkMode", "myPriority", "refreshTime",
-            "additionalConnection", "cache", "baseCapacity", "proxy"));
-        // 原外层load把旧cache根迁入真实产物；资源解码负责解释，配置不读其形状或数量。
-        fields.addAll(item ? Arrays.asList("cachedStack", "cachedItems", "lockedItem") : Arrays.asList("cachedFluids", "mMode", "lockedFluidName"));
+            "additionalConnection", "baseCapacity", "proxy"));
         // ME的store/filter、工具与自有GUI均由provider接管；父锁字段只保raw，不是本族玩家配置。
         source = Collections.unmodifiableSet(fields);
     }

@@ -14,8 +14,13 @@ final class GregTechAbi {
         return Class.forName(name, false, loader);
     }
     static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments)
-        throws ReflectiveOperationException {
-        return type.getMethod(name, arguments);
+        throws ReflectiveOperationException, IOException {
+        Method method = type.getMethod(name, arguments);
+        int flags = method.getModifiers();
+        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result
+            || !java.lang.reflect.Modifier.isPublic(flags) || java.lang.reflect.Modifier.isStatic(flags))
+            throw new IOException("GT方法声明变化：" + name);
+        return method;
     }
     static Object call(Method method, Object target, Object... arguments) throws IOException {
         try { return method.invoke(target, arguments); }

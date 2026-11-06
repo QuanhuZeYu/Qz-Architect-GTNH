@@ -54,7 +54,7 @@ public final class GregTechDroneProfiles {
         private final Set<String> source;
         Centre() {
             Set<String> fields = new LinkedHashSet<>(STANDARD.sourceFields());
-            fields.addAll(Arrays.asList("key", "useRender", "sort", "Group", "activeGroup", "dynamicUpdate", "productionData", "connectionNames", "connectionGroups", "drone"));
+            fields.addAll(Arrays.asList("key", "useRender", "sort", "Group", "activeGroup", "dynamicUpdate", "drone"));
             source = Collections.unmodifiableSet(fields);
         }
         @Override public Set<String> sourceFields() { return source; }

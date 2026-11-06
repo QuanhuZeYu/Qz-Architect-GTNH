@@ -144,6 +144,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (work != null && work.type != SemanticValue.Type.BOOLEAN) return "GT工作许可不是BOOLEAN";
         SemanticValue facing = SemanticFields.get(state, "facing");
         if (facing != null && (facing.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(facing.text()))) return "GT朝向不可表达";
+        // 旧记录的 properties 可能含更早版本捕获的运行根；它们不属于目标语义，按有界边界忽略，不回放也不猜测。
         SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
         return fluidProblem.isEmpty() ? "" : fluidProblem;
