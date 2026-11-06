@@ -225,6 +225,7 @@ public final class GregTechMetaContent {
         boolean multi=GregTechMultiInputBinding.supported(definition.prototype());
         for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
             String slot=(String)key;
+            if (definition.family.equals("basic") && slot.equals("mOutputFluid")) continue; // 配方待产物不成为初装料。
             if(!definition.profiles.localFluidSource(definition,slot))continue;
             if(multi){int index=-1;for(int i=0;i<4;i++)if(slot.equals("mFluid"+i)){index=i;break;}
                 if(index<0)continue;slot=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.slot(index);}
@@ -266,6 +267,9 @@ public final class GregTechMetaContent {
         }
         SemanticValue state = capture(definition, name, data, slots, true);
         if (state == null) return null;
+        try { state = definition.profiles.observeConfiguration(definition, tile.getClass().getMethod("getMetaTileEntity").invoke(tile), state); }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT配置现场读回失败", ForgeGregTechMachines.cause(failure)); }
+        catch (ForgeBlockContent.HostEncodingGap unavailable) { state = gap(state, unavailable.getMessage()); }
         if (!definition.pipe) try { state = definition.profiles.machineConfiguration().observe(state, tile); }
         catch (IOException unavailable) { state = gap(state, unavailable.getMessage()); }
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }

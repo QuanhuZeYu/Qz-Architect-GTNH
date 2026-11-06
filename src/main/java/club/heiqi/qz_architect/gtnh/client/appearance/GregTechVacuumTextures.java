@@ -53,10 +53,6 @@ final class GregTechVacuumTextures {
             up = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "up"));
         boolean horizontal = SemanticFields.flag(pose, "mirrored");
         int rotation = rotation(forward, up, horizontal);
-        SemanticValue activeValue = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
-        if (activeValue != null && (activeValue.type != SemanticValue.Type.BYTE || activeValue.bits() < 0 || activeValue.bits() > 1))
-            throw gap("来源mActive不是0/1 BYTE");
-        boolean active = activeValue != null && activeValue.bits() != 0;
         long revision = GregTechMachineResources.revision();
         boolean fixedBottom = GregTechMachineResources.fixedBottom(), glow = GregTechMachineResources.glowEnabled();
         Object[][] pages = Textures.BlockIcons.casingTexturePages;
@@ -70,8 +66,8 @@ final class GregTechVacuumTextures {
             if (layers.isEmpty()) throw gap("FrostProof底纹不可见");
             if (side == forward) {
                 GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, horizontal, fixedBottom);
-                add(layers, active ? Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_ACTIVE : Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, uv, false);
-                if (glow) add(layers, active ? Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_ACTIVE_GLOW : Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW, uv, true);
+                add(layers, Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, uv, false);
+                if (glow) add(layers, Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW, uv, true);
             }
             faces[side] = Collections.unmodifiableList(layers);
         }

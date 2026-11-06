@@ -30,6 +30,14 @@ public final class GregTechMetaResources {
             SemanticValue declared = resources.get(key);
             if (key.equals("fluids")) {
                 if (legacy != null) legacy = legacyFluids(legacy, SemanticFields.text(state, "family"),GregTechMultiInputProfile.active(state,profiles));
+                // basic合同没有family字段；配方待产物只保原来源，新建目标采用正常初始态。
+                if (SemanticFields.get(state, "family") == null) {
+                    if (legacy != null && legacy.type == SemanticValue.Type.PROPERTIES) legacy = SemanticFields.without(legacy, "recipe_output");
+                    if (declared != null && declared.type == SemanticValue.Type.PROPERTIES) {
+                        declared = SemanticFields.without(declared, "recipe_output");
+                        resources.put(key, declared);
+                    }
+                }
             }
             if (declared != null && legacy != null && !declared.equals(legacy))
                 state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT资源新旧字段冲突：" + key));

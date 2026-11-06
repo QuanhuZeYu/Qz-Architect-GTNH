@@ -31,7 +31,7 @@ public final class GregTechMetaProfiles {
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
     private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
-        GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechChiselBusProfile.ID, GregTechSolidifierProfile.ID, GregTechAdvancedMufflerProfile.ID, GregTechFluidPipeProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
+        GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechChiselBusProfile.ID, GregTechSolidifierProfile.ID, GregTechAdvancedMufflerProfile.ID, GregTechFluidPipeProfile.ID, GregTechAutoChiselProfile.ID, GregTechJukeboxProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechMultiInputProfile.ID, GregTechCompressedInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
@@ -71,6 +71,8 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechSolidifierProfile.ID, "qz:gregtech", null, GregTechSolidifierProfile.INSTANCE);
         REGISTRY.register(GregTechAdvancedMufflerProfile.ID, "qz:gregtech", null, GregTechAdvancedMufflerProfile.INSTANCE);
         REGISTRY.register(GregTechFluidPipeProfile.ID, "qz:gregtech", null, GregTechFluidPipeProfile.INSTANCE);
+        REGISTRY.register(GregTechAutoChiselProfile.ID, "qz:gregtech", null, GregTechAutoChiselProfile.INSTANCE);
+        REGISTRY.register(GregTechJukeboxProfile.ID, "qz:gregtech", null, GregTechJukeboxProfile.INSTANCE);
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}
@@ -215,7 +217,7 @@ public final class GregTechMetaProfiles {
         for (String field : claimedSourceFields(state, snapshot)) source = SemanticFields.without(source, field);
         if (GregTechFluidPipeProfile.automaticTopology(state)) source = SemanticFields.without(source, "mConnections");
         source = GregTechHatchObservation.remainingSource(state, source, snapshot);
-        return GregTechRecipeContext.remainingSource(state, source, snapshot);
+        return GregTechJukeboxProfile.remainingRuntimeSource(state, GregTechRecipeContext.remainingSource(state, source, snapshot));
     }
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
         observed = GregTechFluidPipeProfile.observation(observed, target);

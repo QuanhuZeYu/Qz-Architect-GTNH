@@ -56,6 +56,7 @@ public final class GregTechMachines {
         for (java.util.Map.Entry<String, SemanticValue> field : properties.propertyValues().entrySet()) {
             String key = field.getKey();
             SemanticValue value = field.getValue();
+            if (machineRuntime && (key.equals("mOutputFluid") || key.startsWith("mOutputItem"))) continue;
             if (machineRuntime && Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime", "mWasShutdown", "mActive",
                 "shutDownReasonID", "shutDownReason", "mRedstone", "mRedstoneSided", "mNeedsSteamVenting").contains(key)) continue;
             if (Arrays.asList("id", "mOwnerName", "mOwnerUuid", "shutDownReasonID").contains(key)) {

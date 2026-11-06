@@ -160,6 +160,8 @@ public final class GregTechMachineAppearance {
         if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
+        if (GregTechJukeboxTextures.matches(definition))
+            return new Prepared(host, state, GregTechJukeboxTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechLongDistanceAppearance.matches(definition))
             return new Prepared(host, state, GregTechLongDistanceAppearance.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechEnergyModeTextures.matches(definition))
@@ -178,22 +180,14 @@ public final class GregTechMachineAppearance {
         int main = direction(state, "main_facing"), output = direction(state, "facing");
         if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
         if (main == output) throw gap("主面与输出面不能相同");
-        boolean active = active(state);
         Machine machine = machine(part.blockContent, definition);
         return new Prepared(host, state, side -> {
             // getTexture的水平主面分支；showPipeFacing准入声明为常量true。
             int row = side == main ? 2 : side == output ? (side == 0 ? 8 : side == 1 ? 10 : 12)
                 : side == 0 ? 6 : side == 1 ? 4 : 0;
-            return machine.layers(row + (active ? 0 : 1), color + 1, side);
+            // 投影表达新放置后的静止外观；运行活动量由原机生命周期产生。
+            return machine.layers(row + 1, color + 1, side);
         });
-    }
-
-    private static boolean active(SemanticValue state) {
-        SemanticValue value = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
-        if (value == null) return false; // BaseMetaTileEntity读NBT缺省false，工作许可独立于活动纹理。
-        if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1)
-            throw gap("来源mActive不是0/1 BYTE");
-        return value.bits() != 0;
     }
 
     private static int direction(SemanticValue state, String field) {

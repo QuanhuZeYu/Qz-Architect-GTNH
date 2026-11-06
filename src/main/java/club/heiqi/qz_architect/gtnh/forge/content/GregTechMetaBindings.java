@@ -54,6 +54,8 @@ public final class GregTechMetaBindings {
         /** 现有profile默认完整重编码；拥有派生运行态的配置可保留未改变的现场字段。 */
         default void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { for (String key : profile.sourceFields()) tag.removeTag(key); }
         SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException;
+        /** 原保存入口可能在首次tick前省略配置；现场读回由同一固定模块提供。 */
+        default SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return values; }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException;
@@ -64,6 +66,8 @@ public final class GregTechMetaBindings {
     private static final Set<String> IDS = new LinkedHashSet<>();
     static {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID, "qz:gregtech", null, new GregTechAutoChiselBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID, "qz:gregtech", null, new GregTechJukeboxBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID, "qz:gregtech", null, new GregTechFluidPipeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID);
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
@@ -300,6 +304,17 @@ public final class GregTechMetaBindings {
                 }
             }
             return new Captured(profiles, resources, gap);
+        }
+        SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue state) throws IOException {
+            SemanticValue profiles = SemanticFields.get(state, "profiles");
+            for (Entry entry : entries) {
+                SemanticValue value = entry.binding.observeConfiguration(definition, meta, SemanticFields.get(profiles, entry.id));
+                if (value == null) continue;
+                String problem = entry.profile.validate(value);
+                if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+                profiles = SemanticFields.with(profiles, entry.id, value);
+            }
+            return SemanticFields.with(state, "profiles", profiles == null ? SemanticValue.properties() : profiles);
         }
         public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
             Set<Integer> slots=new LinkedHashSet<>();

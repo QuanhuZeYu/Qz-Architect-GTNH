@@ -21,7 +21,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
-/** 两个精确能源模式原型的矩阵资料；Wet按共同工作许可，GT++按活动状态选原行。 */
+/** 两个精确能源模式原型的矩阵资料；Wet按共同工作许可，GT++固定初始空闲行。 */
 @SideOnly(Side.CLIENT)
 final class GregTechEnergyModeTextures {
     private static final String IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.", WET = IMPLEMENTATIONS + "MTEWetTransformer",
@@ -53,10 +53,7 @@ final class GregTechEnergyModeTextures {
             // Base读缺席mWorks为false再取反，工作许可缺省true；half_mode与mActive不影响Wet贴图。
             mode = work == null || SemanticFields.flag(state, "work_allowed");
         } else {
-            SemanticValue active = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
-            if (active != null && (active.type != SemanticValue.Type.BYTE || active.bits() < 0 || active.bits() > 1))
-                throw gap("GT++来源mActive不是0/1 BYTE");
-            mode = active != null && active.bits() != 0;
+            mode = false; // 新放置的空闲外观；原机随后决定活动状态。
         }
         return side -> fixed.layers(row(fixed.wet, mode, facing, side), color + 1, side);
     }
