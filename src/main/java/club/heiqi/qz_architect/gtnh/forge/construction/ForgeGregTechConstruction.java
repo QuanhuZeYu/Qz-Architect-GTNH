@@ -209,7 +209,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             String required = machine.profiles.resourceContents(target);
             if (!required.isEmpty()) {
                 try {
-                    if (required.equals("stored_energy") && machine.energyStore != null) machine.energyStore.require(target);
+                    if (machine.energyStore != null && (required.equals("stored_energy") || required.equals("stored_steam") && machine.energyStore.steamPowered())) machine.energyStore.require(target);
                     else if(machine.multiInput!=null)machine.multiInput.requireSurvival(target,SemanticValue.properties());
                     else if (machine.fluidTank != null) machine.fluidTank.requireSurvival(target);
                     else return "GT生存恢复缺少资源供给能力：" + required;

@@ -54,7 +54,8 @@ public final class GregTechMetaResources {
             String tank = entry.getKey();
             if(multi&&tank.equals("mFluid"))continue; // 原父单槽是首正量派生镜像，完整raw仍在properties。
             if(multi)for(int i=0;i<4;i++)if(tank.equals("mFluid"+i)){tank=GregTechMultiInputProfile.slot(i);break;}
-            if (tank.equals("mFluid")) tank = "fluid_pipe".equals(family) ? "channel_0" : "input";
+            if ("fluid_pipe".equals(family) && GregTechFluidPipeProfile.sourceIndex(tank) >= 0) tank = GregTechFluidPipeProfile.slot(GregTechFluidPipeProfile.sourceIndex(tank));
+            else if (tank.equals("mFluid")) tank = "input";
             else if (tank.equals("mFluidOut")) tank = "output";
             else if (tank.equals("mOutputFluid")) tank = "recipe_output";
             SemanticValue fluid = entry.getValue();

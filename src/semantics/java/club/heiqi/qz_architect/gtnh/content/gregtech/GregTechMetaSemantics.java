@@ -25,7 +25,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public long maximumInterpretationBytes() {
-        return Math.addExact(ContentSemantics.Capability.super.maximumInterpretationBytes(),
+        return Math.addExact(Math.addExact(ContentSemantics.Capability.super.maximumInterpretationBytes(), GregTechMetaState.MACHINE_CONFIGURATION_WORKSPACE_BYTES),
             Math.addExact(profileBudget.maximumBytes(), covers.budget().maximumBytes()));
     }
 
@@ -58,7 +58,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
 
     static void validateProfileBudget(long bytes) {
         validatePublication();
-        Math.addExact(65536, Math.addExact(bytes, published == null ? 0 : published.covers.budget().maximumBytes()));
+        Math.addExact(Math.addExact(65536, GregTechMetaState.MACHINE_CONFIGURATION_WORKSPACE_BYTES), Math.addExact(bytes, published == null ? 0 : published.covers.budget().maximumBytes()));
     }
 
     static void profilesChanged(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
@@ -121,7 +121,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
-            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
+            if (!Arrays.asList("machine", "family", "machine_input_disabled", "machine_output_disabled", "machine_muffled", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
         String common = GregTechMetaState.commonProblem(state, profiles, covers);
         if (!common.isEmpty()) return common;
         String family = SemanticFields.text(state, "family");

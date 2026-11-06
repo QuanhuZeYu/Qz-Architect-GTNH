@@ -9,7 +9,8 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 普通单方块机以构造名、朝向和公开配置自足表达；库存独立施工，流体尚无安装工作。 */
 public final class GregTechMachines {
     public static final List<String> CONFIGURATION = Arrays.asList("facing", "main_facing", "work_allowed",
-        "auto_output_items", "auto_output_fluids", "input_from_output_side", "filter_disabled", "multi_stack_disabled");
+        "auto_output_items", "auto_output_fluids", "input_from_output_side", "filter_disabled", "multi_stack_disabled",
+        "machine_input_disabled", "machine_output_disabled", "machine_muffled");
     private static final List<String> DIRECTIONS = Arrays.asList("down", "up", "north", "south", "west", "east");
 
     private GregTechMachines() {}
@@ -56,7 +57,7 @@ public final class GregTechMachines {
             String key = field.getKey();
             SemanticValue value = field.getValue();
             if (machineRuntime && Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime", "mWasShutdown", "mActive",
-                "shutDownReasonID", "shutDownReason", "mRedstone", "mRedstoneSided").contains(key)) continue;
+                "shutDownReasonID", "shutDownReason", "mRedstone", "mRedstoneSided", "mNeedsSteamVenting").contains(key)) continue;
             if (Arrays.asList("id", "mOwnerName", "mOwnerUuid", "shutDownReasonID").contains(key)) {
                 if (value.type != SemanticValue.Type.TEXT) return "GT来源文本类型错误：" + key;
             } else if (Arrays.asList("x", "y", "z", "mID", "nbtVersion", "mMainFacing").contains(key)) {
@@ -67,9 +68,11 @@ public final class GregTechMachines {
                 if (value.type != SemanticValue.Type.LONG || value.bits() < 0) return "GT来源能量类型或数量错误：" + key;
             } else if (key.equals("mColor") || key.equals("mStrongRedstone")) {
                 if (value.type != SemanticValue.Type.BYTE || (key.equals("mColor") ? value.bits() < 0 || value.bits() > 16 : value.bits() < 0 || value.bits() > 63)) return "GT侧面或染色编码无效：" + key;
-            } else if (Arrays.asList("mOtherUpgrades", "mLockUpgrade", "mMuffler", "mBatteries", "mLiBatteries",
-                "mInputDisabled", "mOutputDisabled").contains(key)) {
+            } else if (Arrays.asList("mOtherUpgrades", "mLockUpgrade", "mBatteries", "mLiBatteries").contains(key)) {
                 if (value.type != SemanticValue.Type.BYTE || value.bits() != 0) return "GT未支持的非默认配置或类型：" + key;
+            } else if (Arrays.asList("mInputDisabled", "mOutputDisabled", "mMuffler").contains(key)) {
+                if (!machineRuntime) return "GT机器共同配置来源超出当前能力族：" + key;
+                if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1) return "GT来源布尔类型错误：" + key;
             // 过滤与多堆叠已提升为正式配置，并由施工及读回共同消费。
             } else if (Arrays.asList("mWasShutdown", "mActive", "mWorks", "mRedstone", "mFluidTransfer", "mItemTransfer",
                 "mAllowInputFromOutputSide", "mDisableFilter", "mDisableMultiStack").contains(key)) {
@@ -107,7 +110,8 @@ public final class GregTechMachines {
         observed = GregTechMetaState.normalize(observed, profiles);
         target = GregTechMetaState.normalize(target, profiles);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
-            "input_from_output_side", "filter_disabled", "multi_stack_disabled", "color", "redstone_outputs",
+            "input_from_output_side", "filter_disabled", "multi_stack_disabled", "machine_input_disabled",
+            "machine_output_disabled", "machine_muffled", "color", "redstone_outputs",
             "strong_redstone", "covers"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
         return GregTechMetaProfiles.observation(GregTechMetaResources.observation(observed, target), target);

@@ -35,6 +35,105 @@ public final class GregTechMetaContent {
         definitions = Collections.unmodifiableMap(new HashMap<>(values));
     }
 
+    /** 每个既有Snapshot固定一次载体ABI；输入/输出没有public setter，消音沿public setter通知。 */
+    static MachineConfigurationFacts bindMachineConfiguration(Object prototype) {
+        if (ForgeGregTechMachines.inherits(prototype.getClass(), "gregtech.api.metatileentity.MetaPipeEntity"))
+            return new MachineConfigurationFacts(false, prototype.getClass(), null, null, null, null, null, null, "");
+        try {
+            Class<?> owner = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, prototype.getClass().getClassLoader());
+            java.lang.reflect.Field input = machineFlag(owner, "mInputDisabled"), output = machineFlag(owner, "mOutputDisabled");
+            java.lang.reflect.Method getBase = prototype.getClass().getMethod("getBaseMetaTileEntity");
+            java.lang.reflect.Method getMuffler = owner.getMethod("isMuffled"), setMuffler = owner.getMethod("setMuffler", boolean.class);
+            if (!getBase.getReturnType().getName().equals("gregtech.api.interfaces.tileentity.IGregTechTileEntity")
+                || !getBase.getDeclaringClass().getName().equals("gregtech.api.metatileentity.MetaTileEntity")
+                || !java.lang.reflect.Modifier.isFinal(getBase.getModifiers()) || java.lang.reflect.Modifier.isStatic(getBase.getModifiers())
+                || getMuffler.getReturnType() != boolean.class || getMuffler.getDeclaringClass() != owner
+                || setMuffler.getReturnType() != void.class || setMuffler.getDeclaringClass() != owner
+                || java.lang.reflect.Modifier.isStatic(getMuffler.getModifiers()) || java.lang.reflect.Modifier.isStatic(setMuffler.getModifiers()))
+                throw new NoSuchMethodException("BaseMetaTileEntity共同开关方法ABI不符");
+            return new MachineConfigurationFacts(true, prototype.getClass(), owner, input, output, getBase, getMuffler, setMuffler, "");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+            return new MachineConfigurationFacts(true, prototype.getClass(), null, null, null, null, null, null,
+                "GT机器共同开关固定ABI不可用：" + unavailable.getClass().getSimpleName());
+        }
+    }
+
+    private static java.lang.reflect.Field machineFlag(Class<?> owner, String name) throws ReflectiveOperationException {
+        java.lang.reflect.Field field = owner.getDeclaredField(name);
+        int modifiers = field.getModifiers();
+        if (field.getType() != boolean.class || !java.lang.reflect.Modifier.isPrivate(modifiers)
+            || java.lang.reflect.Modifier.isStatic(modifiers) || java.lang.reflect.Modifier.isFinal(modifiers))
+            throw new NoSuchFieldException("BaseMetaTileEntity共同开关字段ABI不符：" + name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    public static final class MachineConfigurationFacts {
+        private final boolean machine;
+        private final Class<?> metaType, owner;
+        private final java.lang.reflect.Field input, output;
+        private final java.lang.reflect.Method getBase, getMuffler, setMuffler;
+        private final String problem;
+        private MachineConfigurationFacts(boolean machine, Class<?> metaType, Class<?> owner, java.lang.reflect.Field input,
+            java.lang.reflect.Field output, java.lang.reflect.Method getBase, java.lang.reflect.Method getMuffler,
+            java.lang.reflect.Method setMuffler, String problem) {
+            this.machine = machine; this.metaType = metaType; this.owner = owner; this.input = input; this.output = output;
+            this.getBase = getBase; this.getMuffler = getMuffler; this.setMuffler = setMuffler; this.problem = problem;
+        }
+        public String problem() { return problem; }
+        public boolean available() { return machine && problem.isEmpty(); }
+        public void preflight(SemanticValue state, Object meta) throws IOException {
+            String invalid = GregTechMetaState.machineConfigurationProblem(state);
+            if (!invalid.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(invalid);
+            boolean declared = false;
+            for (String[] flag : GregTechMetaState.MACHINE_FLAGS) if (SemanticFields.get(state, flag[0]) != null) declared = true;
+            if (!declared) return;
+            if (!machine) throw new ForgeBlockContent.HostEncodingGap("GT管线不承载机器共同开关");
+            if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+            if (meta != null) {
+                if (!metaType.isInstance(meta)) throw new ForgeBlockContent.HostEncodingGap("GT机器共同开关MTE类型与固定原型不符");
+                try { requireTile(getBase.invoke(meta)); }
+                catch (ReflectiveOperationException failure) { throw new IOException("GT机器共同开关载体ABI调用失败", ForgeGregTechMachines.cause(failure)); }
+            }
+        }
+        private void requireTile(Object tile) throws ForgeBlockContent.HostEncodingGap {
+            if (!available() || !owner.isInstance(tile)) throw new ForgeBlockContent.HostEncodingGap(
+                problem.isEmpty() ? "GT机器共同开关缺少固定BaseMetaTileEntity现场" : problem);
+        }
+        SemanticValue observe(SemanticValue state, TileEntity tile) throws IOException {
+            requireTile(tile);
+            try {
+                state = SemanticFields.with(state, "machine_input_disabled", SemanticValue.bool(input.getBoolean(tile)));
+                state = SemanticFields.with(state, "machine_output_disabled", SemanticValue.bool(output.getBoolean(tile)));
+                return SemanticFields.with(state, "machine_muffled", SemanticValue.bool((Boolean) getMuffler.invoke(tile)));
+            } catch (ReflectiveOperationException failure) { throw new IOException("GT机器共同开关读回失败", ForgeGregTechMachines.cause(failure)); }
+        }
+        void apply(SemanticValue state, TileEntity tile) throws IOException {
+            requireTile(tile);
+            boolean writeStarted = false;
+            try {
+                if (SemanticFields.get(state, "machine_input_disabled") != null && input.getBoolean(tile) != SemanticFields.flag(state, "machine_input_disabled")) {
+                    writeStarted = true;
+                    input.setBoolean(tile, SemanticFields.flag(state, "machine_input_disabled"));
+                }
+                if (SemanticFields.get(state, "machine_output_disabled") != null && output.getBoolean(tile) != SemanticFields.flag(state, "machine_output_disabled")) {
+                    writeStarted = true;
+                    output.setBoolean(tile, SemanticFields.flag(state, "machine_output_disabled"));
+                }
+                if (SemanticFields.get(state, "machine_muffled") != null && (Boolean) getMuffler.invoke(tile) != SemanticFields.flag(state, "machine_muffled")) {
+                    writeStarted = true;
+                    setMuffler.invoke(tile, SemanticFields.flag(state, "machine_muffled"));
+                }
+            } catch (ReflectiveOperationException failure) { throw new IOException("GT机器共同开关写入已发起，需由调用方核实回执", ForgeGregTechMachines.cause(failure)); }
+            finally { if (writeStarted) tile.markDirty(); }
+        }
+        void write(SemanticValue state, NBTTagCompound tag) throws IOException {
+            preflight(state, null);
+            for (String[] flag : GregTechMetaState.MACHINE_FLAGS)
+                if (SemanticFields.get(state, flag[0]) != null) tag.setBoolean(flag[1], SemanticFields.flag(state, flag[0]));
+        }
+    }
+
     public static String family(Object prototype) {
         String base = "gregtech.api.metatileentity.";
         for (String[] type : new String[][] {{"implementations.MTEBasicMachine", "basic"}, {"implementations.MTECable", "cable"},
@@ -133,12 +232,16 @@ public final class GregTechMetaContent {
             if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.put(slot, ForgeSemanticNbt.project(fluid));
         }
         state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
+        state = GregTechFluidPipeBinding.captureState(definition, data, state);
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
         String previous = SemanticFields.text(state, "semantic_gap");
         state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
         String coverGap = SemanticFields.text(state, "semantic_gap");
         if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
-        return definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
+        state = definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
+        if (!definition.pipe && !definition.profiles.machineConfiguration().problem().isEmpty())
+            state = gap(state, definition.profiles.machineConfiguration().problem());
+        return state;
     }
 
     public static SemanticValue observe(TileEntity tile) throws IOException { return ForgeGregTechMachines.from(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot()).observeBound(tile); }
@@ -163,6 +266,8 @@ public final class GregTechMetaContent {
         }
         SemanticValue state = capture(definition, name, data, slots, true);
         if (state == null) return null;
+        if (!definition.pipe) try { state = definition.profiles.machineConfiguration().observe(state, tile); }
+        catch (IOException unavailable) { state = gap(state, unavailable.getMessage()); }
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
         catch (ForgeBlockContent.HostEncodingGap coverGap) { state = gap(state, coverGap.getMessage()); }
         String problem = definition.profiles.sourceProblem(state, definition.covers.profiles);
@@ -186,17 +291,21 @@ public final class GregTechMetaContent {
     public static void configure(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { ForgeGregTechMachines.configure(tile, state); }
 
     static void configure(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
+        state = definition.profiles.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         definition.profiles.preflight(definition, state, meta);
+        definition.profiles.machineConfiguration().preflight(state, meta);
         if (SemanticFields.get(state, "color") != null) tile.getClass().getMethod("setColorization", byte.class).invoke(tile, (byte) SemanticFields.integer(state, "color", -1));
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
         if (outputs != null) for (String side : GregTechMetaState.SIDES)
             tile.getClass().getMethod("setOutputRedstoneSignal", ForgeDirection.class, byte.class).invoke(tile,
                 ForgeDirection.valueOf(side.toUpperCase(java.util.Locale.ROOT)), (byte) SemanticFields.integer(outputs, side, 0));
         if (SemanticFields.get(state, "strong_redstone") != null) tile.getClass().getMethod("setStrongRedstone", byte.class).invoke(tile, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
+        if (!definition.pipe) definition.profiles.machineConfiguration().apply(state, tile);
         definition.profiles.apply(definition, state, meta);
         if (ForgeGregTechMachines.inherits(tile.getClass(), "gregtech.api.metatileentity.BaseMetaPipeEntity")) {
-            if (SemanticFields.get(state, "connections") != null) {
+            if (SemanticFields.get(state, "connections") != null
+                && !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.automaticTopology(state)) {
                 byte bits = (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0));
                 // 只写本格公开持久状态；connect/disconnect 会修改邻格，不用于单格事务。
                 tile.getClass().getField("mConnections").setByte(tile, bits);
@@ -216,7 +325,8 @@ public final class GregTechMetaContent {
             SemanticValue amount = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
             // 已核本地能源策略的raw LONG含overcap是原可保存值；额定cap仅属于增量操作写前条件。
             // 资格独立于appearance捕获成功，旧磨粉机及其它族仍走原容量上界。
-            if (key.equals("stored_energy") && definition.energyStore != null && definition.energyStore.preservesRawEnergy()) {
+            if (definition.energyStore != null && (key.equals("stored_energy") && definition.energyStore.preservesRawEnergy()
+                || key.equals("stored_steam") && definition.energyStore.preservesRawSteam())) {
                 definition.energyStore.require(state);
                 continue;
             }
@@ -231,6 +341,7 @@ public final class GregTechMetaContent {
             if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput缺固定四槽资源能力");
             definition.multiInput.require(state);return;
         }
+        if (GregTechFluidPipeBinding.supported(definition.prototype())) { GregTechFluidPipeBinding.requireResources(definition, state); return; }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids == null) return;
         for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
@@ -247,6 +358,7 @@ public final class GregTechMetaContent {
     }
 
     static String tankField(ForgeGregTechMachines.Definition definition, String tank) throws IOException {
+        if (GregTechFluidPipeBinding.supported(definition.prototype())) return GregTechFluidPipeBinding.tankField(definition, tank);
         if(definition.multiInput!=null){int index=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.index(tank);
             if(index<0)throw new ForgeBlockContent.HostEncodingGap("MultiInput未声明正式槽："+tank);return "mFluid"+index;}
         if (definition.family.equals("basic")) {

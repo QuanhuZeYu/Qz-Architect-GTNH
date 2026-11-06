@@ -149,7 +149,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        return definition.profiles.supportsLocalConfiguration(definition)
+        return !definition.pipe && definition.profiles.machineConfiguration().available()
+            || definition.profiles.supportsLocalConfiguration(definition)
             || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
@@ -176,7 +177,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";
         if (GregTechHatchBindings.configurationPrototype(definition.prototype())) return GregTechHatchBindings.requiredProfiles(definition, state);
-        return "GT配置仅接受已核控制器或标准仓室";
+        return !definition.pipe && definition.profiles.machineConfiguration().available() ? "" : "GT配置仅接受已核共同能力、控制器或标准仓室";
     }
     private static boolean compressedConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.compressedInput != null
@@ -185,6 +186,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         if(definition.profiles.localConfigurationChanged(definition,left,right))return true;
+        if (!definition.pipe) for (String[] flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS)
+            if (!Objects.equals(SemanticFields.get(left, flag[0]), SemanticFields.get(right, flag[0]))) return true;
         for (String id : CONFIGURATION_PROFILES)
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
         if(commonConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
@@ -203,6 +206,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。
         if(commonConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
+        if (!definition.pipe) for (String[] flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS) state = SemanticFields.without(state, flag[0]);
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;

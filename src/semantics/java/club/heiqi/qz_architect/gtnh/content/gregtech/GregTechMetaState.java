@@ -14,6 +14,11 @@ public final class GregTechMetaState {
     public static final String[][] FLAGS = {{"work_allowed", "mWorks"}, {"auto_output_items", "mItemTransfer"},
         {"auto_output_fluids", "mFluidTransfer"}, {"input_from_output_side", "mAllowInputFromOutputSide"},
         {"filter_disabled", "mDisableFilter"}, {"multi_stack_disabled", "mDisableMultiStack"}};
+    /** 载体机器的自动传输门与消音；管线 input_disabled 继续表示六面集合。 */
+    public static final String[][] MACHINE_FLAGS = {{"machine_input_disabled", "mInputDisabled"},
+        {"machine_output_disabled", "mOutputDisabled"}, {"machine_muffled", "mMuffler"}};
+    /** 包含三个新增布尔属性及规范化/变换暂存，随既有共同配置工作区在准入前报价。 */
+    public static final long MACHINE_CONFIGURATION_WORKSPACE_BYTES = 4096;
     private GregTechMetaState() {}
 
     /** 旧basic只从未被本用途合法profile认领的来源提升共同配置，原properties树保持原样。 */
@@ -45,6 +50,13 @@ public final class GregTechMetaState {
                 && (value.bits() == 0 || value.bits() == 1))
                 state = SemanticFields.with(state, flag[0], SemanticValue.bool((value.bits() != 0) ^ flag[0].equals("work_allowed")));
         }
+        if (machine) for (String[] flag : MACHINE_FLAGS) {
+            if (claimed.contains(flag[1]) || SemanticFields.get(state, flag[0]) != null) continue;
+            SemanticValue value = SemanticFields.get(raw, flag[1]);
+            // 旧卡缺省与原生load一致为false；损坏来源保raw交由类型边界拒绝。
+            if (value == null || value.type == SemanticValue.Type.BYTE && (value.bits() == 0 || value.bits() == 1))
+                state = SemanticFields.with(state, flag[0], SemanticValue.bool(value != null && value.bits() != 0));
+        }
         SemanticValue color = SemanticFields.get(raw, "mColor");
         if (!claimed.contains("mColor") && SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
             state = SemanticFields.with(state, "color", SemanticValue.intValue((int) color.bits() - 1));
@@ -56,6 +68,7 @@ public final class GregTechMetaState {
             state = SemanticFields.with(state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
         }
         for (String[] mapping : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}}) {
+            if (mapping[0].equals("connections") && GregTechFluidPipeProfile.automaticTopology(state)) continue;
             if (claimed.contains(mapping[1])) continue;
             SemanticValue value = SemanticFields.get(raw, mapping[1]);
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
@@ -65,6 +78,8 @@ public final class GregTechMetaState {
     }
 
     private static String commonOwnerProblem(SemanticValue state, java.util.Set<String> claimed) {
+        for (String[] flag : MACHINE_FLAGS) if (claimed.contains(flag[1]))
+            return "GT机器共同配置来源被profile重复认领：" + flag[0] + "/" + flag[1];
         for (String[] flag : FLAGS) if (claimed.contains(flag[1]) && SemanticFields.get(state, flag[0]) != null)
             return "GT共同配置与profile重复声明同一来源：" + flag[0] + "/" + flag[1];
         for (String[] field : new String[][] {{"color", "mColor"}, {"redstone_outputs", "mRedstoneSided"},
@@ -78,6 +93,19 @@ public final class GregTechMetaState {
         List<SemanticValue> sides = new ArrayList<>();
         for (int i = 0; i < 6; i++) if ((bits & (1 << i)) != 0) sides.add(SemanticValue.text(SIDES.get(i)));
         return SemanticValue.list(sides);
+    }
+
+    /** 三个共同机器开关只在旧basic或machine族准入，空间变换保留布尔值。 */
+    public static String machineConfigurationProblem(SemanticValue state) {
+        String family = SemanticFields.text(state, "family");
+        boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(family);
+        for (String[] flag : MACHINE_FLAGS) {
+            SemanticValue value = SemanticFields.get(state, flag[0]);
+            if (value == null) continue;
+            if (!machine) return "GT机器共同配置超出当前能力族：" + family + "/" + flag[0];
+            if (value.type != SemanticValue.Type.BOOLEAN) return "GT机器共同配置不是BOOLEAN：" + flag[0];
+        }
+        return "";
     }
 
     public static int bits(SemanticValue sides) {
@@ -132,6 +160,8 @@ public final class GregTechMetaState {
 
     public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
         state = normalize(state, profiles);
+        String machineProblem = machineConfigurationProblem(state);
+        if (!machineProblem.isEmpty()) return machineProblem;
         String coverProblem = GregTechCoverState.problem(state, covers);
         if (!coverProblem.isEmpty()) return coverProblem;
         String profileProblem = GregTechMetaProfiles.problem(state, profiles);

@@ -64,6 +64,7 @@ public final class GregTechMetaBindings {
     private static final Set<String> IDS = new LinkedHashSet<>();
     static {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID, "qz:gregtech", null, new GregTechFluidPipeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID);
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID);
@@ -136,7 +137,11 @@ public final class GregTechMetaBindings {
         }
         Catalog withProfiles(ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return new Catalog(host, names, profiles, hatchContext); }
         Snapshot compose(Object prototype) {
-            List<Entry> values = new ArrayList<>(); Set<String> fields = new LinkedHashSet<>();
+            return compose(prototype, GregTechMetaContent.bindMachineConfiguration(prototype));
+        }
+        Snapshot compose(Object prototype, GregTechMetaContent.MachineConfigurationFacts machineConfiguration) {
+            List<Entry> values = new ArrayList<>();
+            Set<String> fields = new LinkedHashSet<>(java.util.Arrays.asList("mInputDisabled", "mOutputDisabled", "mMuffler"));
             Set<String> resources = new LinkedHashSet<>(java.util.Arrays.asList("fluids", "stored_energy", "stored_steam"));
             for (String id : names) {
                 Binding binding = host.find(id).bindEntry(prototype);
@@ -147,7 +152,7 @@ public final class GregTechMetaBindings {
                 for (String key : profile.resourceKeys()) if (!resources.add(key)) throw new IllegalStateException("GT配置资源重复认领：" + key);
                 values.add(new Entry(id, binding, profile));
             }
-            return new Snapshot(values, host.revision(), semantics, hatchContext);
+            return new Snapshot(values, host.revision(), semantics, hatchContext, machineConfiguration);
         }
     }
     private static final class Entry {
@@ -166,8 +171,11 @@ public final class GregTechMetaBindings {
         private final List<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
         private final GregTechHatchContext hatchContext;
+        private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
+        public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
         public GregTechHatchContext hatchContext() { return hatchContext; }
-        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext) {
+        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration) {
+            this.machineConfiguration = java.util.Objects.requireNonNull(machineConfiguration);
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
             this.hostRevision = hostRevision;
             this.semantics = semantics.snapshot();
@@ -222,7 +230,7 @@ public final class GregTechMetaBindings {
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
         public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
-            GregTechResourceOperations result = null;
+            GregTechResourceOperations result = GregTechFluidPipeBinding.operations(definition);
             for (Entry entry : entries) {
                 GregTechResourceOperations candidate = entry.binding.resourceOperations(definition);
                 if (candidate == null) continue;
@@ -323,6 +331,7 @@ public final class GregTechMetaBindings {
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             // 旧独立/内嵌背景在同固定语义快照中归为观察，不能继续喂配置writer。
             state=normalize(state);
+            machineConfiguration.preflight(state, meta);
             Binding appearance=binding(GregTechHatchProfiles.APPEARANCE_ID);
             if(appearance!=null){
                 String problem=GregTechHatchBindings.requiredAppearance(definition,state);if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);

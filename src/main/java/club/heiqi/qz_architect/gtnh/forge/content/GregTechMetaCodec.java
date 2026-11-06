@@ -24,17 +24,19 @@ public final class GregTechMetaCodec {
             tag.setByteArray("mRedstoneSided", values);
         }
         for (String[] field : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
-            if (SemanticFields.get(state, field[0]) != null) tag.setByte(field[1], (byte) (GregTechMetaState.bits(SemanticFields.get(state, field[0]))
+            if (SemanticFields.get(state, field[0]) != null && !(field[0].equals("connections")
+                && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.automaticTopology(state))) tag.setByte(field[1], (byte) (GregTechMetaState.bits(SemanticFields.get(state, field[0]))
                 | (field[0].equals("connections") ? SemanticFields.integer(state, "connection_flags", 0) : 0)));
         // 收货历史不从目标编码；同TE保fresh当前值，新TE沿原生load默认。
         // profile先清理来源并编码命名配置；存储资源由正式resources独占，须在其后写回。
         definition.profiles.write(definition, state, tag, existing);
+        definition.profiles.machineConfiguration().write(state, tag);
         for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
             SemanticValue value = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, field[0]);
             if (value != null) tag.setLong(field[1], value.bits());
         }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
-        if (fluids != null) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
+        if (fluids != null && !GregTechFluidPipeBinding.supported(definition.prototype())) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
             tag.setTag(GregTechMetaContent.tankField(definition, fluid.getKey()), fluidTag(fluid.getValue()));
         if (SemanticFields.get(state, "covers") != null) tag.setTag("gt.covers", GregTechCoverContent.encodeForRestore(state, definition.covers));
     }

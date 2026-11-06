@@ -85,7 +85,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         GregTechCoverContent.Snapshot fixed = capability == null ? covers : GregTechCoverContent.rebind(covers, capability.coverProfiles());
         Map<String, Definition> values = new HashMap<>();
         for (Map.Entry<String, Definition> entry : machines.entrySet())
-            values.put(entry.getKey(), new Definition(entry.getValue(), catalog.compose(entry.getValue().prototype), fixed));
+            values.put(entry.getKey(), new Definition(entry.getValue(), catalog.compose(entry.getValue().prototype, entry.getValue().profiles.machineConfiguration()), fixed));
         return new ForgeGregTechMachines(registry, values, names, catalog, capability, fixed);
     }
 
@@ -431,7 +431,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 && nativeCanonical.equals(meta.getClass().getMethod("getMetaName").invoke(meta));
         }
 
+        public GregTechFluidFacts fluidFacts() { return fluidFacts; }
         long resourceCapacity(String key) throws IOException {
+            if (key.equals("stored_steam") && energyStore != null && energyStore.preservesRawSteam()) return energyStore.nominalSteamCapacity();
             if (key.equals("stored_energy") && energyStore != null) return energyStore.nominalCapacity();
             if (key.equals("fluid") && multiInput != null) return multiInput.capacity();
             if (key.equals("fluid") && fluidTank != null) return fluidTank.capacity();
@@ -689,6 +691,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Object prototype=definition.prototype();
         return definition.profiles.supportsLocalConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
+    private static boolean restoreConfiguration(Definition definition) {
+        return ordinaryLocalConfiguration(definition) || !definition.pipe && definition.profiles.machineConfiguration().available();
+    }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
         if (ordinaryLocalConfiguration(desired)) {
@@ -715,7 +720,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 }
                 if(GregTechHatchBindings.mufflerPrototype(desired.prototype()))GregTechHatchBindings.mufflerNativeAvailable(desired,meta);
                 if(desired.compressedInput!=null){desired.compressedInput.require(state);desired.compressedInput.read(meta);}
-                if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype())) desired.energyStore.raw(tile);
+                if (GregTechHatchBindings.energyPrototype(desired.prototype()) || GregTechEnergyModeBindings.supported(desired.prototype()) || GregTechEnergyContent.basicPrototype(desired.prototype())) {
+                    if (desired.energyStore == null) throw new ForgeBlockContent.HostEncodingGap("basic覆写前缺少固定能源与待产物保护事实");
+                    desired.energyStore.raw(tile);
+                    if (desired.energyStore.steamPowered()) desired.energyStore.rawSteam(tile);
+                }
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
             return new ConfigurationToken(this,desired,tile,state,metadata);
         }
@@ -735,7 +744,24 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
         GregTechCoverContent.RestoreToken pipe = GregTechCoverContent.prepareRestore(this, tile, desired.prototype(), state, metadata, covers);
         if (pipe != null) return pipe;
-        if (!GregTechAlignmentBinding.supported(desired.prototype())) return null;
+        if (!GregTechAlignmentBinding.supported(desired.prototype())) {
+            if (desired.pipe || !desired.profiles.machineConfiguration().available()) return null;
+            if (metadata != desired.baseType) throw new ForgeBlockContent.HostEncodingGap("共同配置载体metadata不符");
+            try {
+                Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                // 宿主先准备fresh，再由原load绑定mID/MTE；新载体不能要求预先匹配目标。
+                if (meta != null) {
+                    if (!desired.matches(tile)) throw new ForgeBlockContent.HostEncodingGap("共同配置原位覆写须保持固定原型");
+                    if (GregTechEnergyContent.basicPrototype(desired.prototype())) {
+                        if (desired.energyStore == null) throw new ForgeBlockContent.HostEncodingGap("basic覆写前缺少固定能源与待产物保护事实");
+                        desired.energyStore.raw(tile);
+                        if (desired.energyStore.steamPowered()) desired.energyStore.rawSteam(tile);
+                    }
+                }
+                preflightProfiles(desired, state, meta);
+                return new ConfigurationToken(this, desired, tile, state, metadata);
+            } catch (ReflectiveOperationException failure) { throw new IOException("GT共同配置载体资格读取失败", cause(failure)); }
+        }
         try {
             // 新建载体允许尚未绑定MTE；既有同类控制器必须先通过空闲与真实limits预检。
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
@@ -794,15 +820,17 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 SemanticValue expectedCovers=SemanticFields.get(state,"covers");
                 if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("输入仓原load后盖板读回不符");
             }
-            if (GregTechHatchBindings.energyPrototype(prepared.definition.prototype()) || GregTechEnergyModeBindings.supported(prepared.definition.prototype())) {
+            if (GregTechHatchBindings.energyPrototype(prepared.definition.prototype()) || GregTechEnergyModeBindings.supported(prepared.definition.prototype()) || GregTechEnergyContent.basicPrototype(prepared.definition.prototype())) {
+                if (prepared.definition.energyStore == null) throw new IOException("basic原load后缺少固定能源事实");
                 prepared.definition.energyStore.verifyRestored(tile,state);
+                if (prepared.definition.energyStore.steamPowered()) prepared.definition.energyStore.verifySteamRestored(tile,state);
                 // 背景及盖板属于独立owner；新MTE能源读回不能替代它们的完整恢复确认。
                 SemanticValue expectedCovers = SemanticFields.get(state,"covers");
                 if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))
                     throw new IOException("能源仓原生加载后盖板完整读回不符");
             }
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if (!ordinaryLocalConfiguration(prepared.definition))
+            if (GregTechAlignmentBinding.supported(prepared.definition.prototype()) && !ordinaryLocalConfiguration(prepared.definition))
                 meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
             tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (ReflectiveOperationException error) { throw new IOException("GT原生读取后配置刷新失败", cause(error)); }
@@ -851,6 +879,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if (GregTechEnergyContent.basicPrototype(definition.prototype())) {
+            if (definition.energyStore == null) throw new ForgeBlockContent.HostEncodingGap("basic移除前缺少固定能源与待产物保护事实");
+            long eu = definition.energyStore.raw(tile);
+            long steam = definition.energyStore.steamPowered() ? definition.energyStore.rawSteam(tile) : 0;
+            // 原生掉落不保存这两种余额；没有所属迁移入口时保留原机。
+            if (eu != 0) return "stored_energy";
+            if (steam != 0) return "stored_steam";
+        }
         if(GregTechLongDistanceBinding.supported(definition.prototype()))try{
             if(definition.longDistanceFacts==null)throw new ForgeBlockContent.HostEncodingGap("长距端点移除前缺固定本地事实");
             definition.longDistanceFacts.shape(tile.getClass().getMethod("getMetaTileEntity").invoke(tile),false);
@@ -929,7 +965,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException failure) { throw new IOException("数字罐恢复候选只读检查失败", cause(failure)); }
             return new DigitalToken(this, machine, context.replacement, context.target.state, context.targetMetadata);
         }
-        if (ordinaryLocalConfiguration(machine)) {
+        if (restoreConfiguration(machine)) {
             if(context.targetMetadata!=machine.baseType||context.replacement==null)throw new ForgeBlockContent.HostEncodingGap("本地配置族完整恢复缺少正确新主体");
             try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("本地配置族恢复候选原型不符");}
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
@@ -960,7 +996,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token == null) return;
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
-            if(!ordinaryLocalConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
+            if(!restoreConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
             afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token);return;
         }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
@@ -993,7 +1029,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
-        if (GregTechHatchBindings.inputPrototype(machine.prototype()) || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
+        if (!GregTechFluidPipeBinding.supported(machine.prototype()) && (GregTechHatchBindings.inputPrototype(machine.prototype()) || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null)) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
         GregTechMetaCodec.write(state, tag, machine, existing);
         if(machine.multiInput!=null)machine.multiInput.writeTag(state,tag);
     }

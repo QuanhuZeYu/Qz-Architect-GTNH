@@ -25,7 +25,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** MIT；EU差量位于其它配置wrapper外，仅接管自己的INSTALL，不把局部资源动作重定为整机材料。 */
+/** MIT；EU/steam 正差位于其它配置 wrapper 外，沿固定 Store 介质复用共同预扣与原生增量。 */
 public final class GregTechEnergyConstruction implements ConstructionCapability {
     private final ConstructionCapability delegate;
     private final ForgeBlockContent content;
@@ -53,92 +53,116 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
             || !actual.identity.equals(target.identity)
             || !Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"))) return null;
         try {
-            long wanted = GregTechEnergyMaterials.amount(target.state), held = GregTechEnergyMaterials.amount(actual.state);
-            if (wanted == 0 && held == 0) return null;
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
             if (definition.energyStore == null || !definition.energyStore.supports(target.identity)) return null;
-            if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty()) return unsupported("EU动作需要完整目标与现场解释");
-            if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("EU资源动作只受理已核单体原型");
+            boolean steam = definition.energyStore.steamPowered();
+            long wanted = GregTechEnergyMaterials.amount(target.state, steam), held = GregTechEnergyMaterials.amount(actual.state, steam);
+            if (wanted == 0 && held == 0) return null;
+            if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty()) return unsupported("能源动作需要完整目标与现场解释");
+            if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("能源资源动作只受理已核单体原型");
             definition.energyStore.require(target.state);
-            if (!Objects.equals(remainder(target.comparisonState()), remainder(actual.state))) return null;
-            if (held > wanted) return new Plan(Result.of(Status.CONFLICT, "保留多于目标的现场EU，不抽走能源"), null);
-            if (held == wanted) return new Plan(Result.of(Status.SATISFIED, "未裁剪EU余额已满足目标"), null);
-            if (held >= definition.energyStore.nominalCapacity()) return unsupported("EU写前余额已满或overcap，原增量拒绝且保留现场");
-            Material material = GregTechEnergyMaterials.material(Math.subtractExact(wanted, held));
-            return new Plan(new Result(Status.NEEDED, material, "仅补齐已核原型EU正差量"),
+            if (!Objects.equals(remainder(target.comparisonState(), steam), remainder(actual.state, steam))) return null;
+            if (held > wanted) return new Plan(Result.of(Status.CONFLICT, "保留多于目标的现场能源，不抽走能源"), null);
+            if (held == wanted) return new Plan(Result.of(Status.SATISFIED, "未裁剪能源余额已满足目标"), null);
+            long capacity = steam ? definition.energyStore.nominalSteamCapacity() : definition.energyStore.nominalCapacity();
+            if (held >= capacity) return unsupported("能源写前余额已满或 overcap，原增量拒绝且保留现场");
+            Material material = GregTechEnergyMaterials.material(Math.subtractExact(wanted, held), steam);
+            return new Plan(new Result(Status.NEEDED, material, "仅补齐已核原型能源正差量"),
                 new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, target.state, true, actual)),
                     force, Collections.singletonList(material), Collections.emptyList()));
-        } catch (IOException invalid) { return unsupported("EU能力或规范不可用：" + invalid.getMessage()); }
+        } catch (IOException invalid) { return unsupported("能源能力或规范不可用：" + invalid.getMessage()); }
     }
 
     public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
-            || action.materials.size() != 1 || !GregTechEnergyMaterials.ID.equals(action.materials.get(0).identity)) return null;
-        if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
+        try { if (!owns(action, content)) return null; }
+        catch (IOException | RuntimeException failure) {
+            return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
+                "能源动作归属只读核对失败，未发起写入", ForgeGregTechMachines.cause(failure));
+        }
+        if (action.placements.size() != 1 || action.materials.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
             || action.target.interpretation == null || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty()
-            || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("EU行动或授权不完整");
+            || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("能源行动或授权不完整");
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
         ForgeGregTechMachines.Definition definition;
         long delta;
+        boolean steam;
         try {
             definition = machines.definition(action.state);
+            steam = definition.energyStore != null && definition.energyStore.steamPowered();
             if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity) || tile == null || !definition.matches(tile) || !owner(tile, actor)
-                || player(world, actor) == null) return unchanged("EU所属机器或玩家已变化");
+                || player(world, actor) == null) return unchanged("能源所属机器或玩家已变化");
             Interpretation before = observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
-                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("EU expected现场已变化");
+                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("能源 expected现场已变化");
             Plan checked = local(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
                 true, action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
-            if (checked == null || checked.action == null || !same(action.materials.get(0), checked.action.materials.get(0))) return unchanged("EU差量与完整材料预扣不符");
-            delta = checked.action.materials.get(0).count;
-            definition.energyStore.prepare(tile, action.state, delta);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor))
-                return unchanged("EU写入前机器或授权变化");
+            if (checked == null || checked.action == null || !same(action.materials.get(0), checked.action.materials.get(0))) return unchanged("能源差量与完整材料预扣不符");
+            delta = Math.subtractExact(GregTechEnergyMaterials.amount(action.state, steam), GregTechEnergyMaterials.amount(before.comparisonState(), steam));
+            if (steam) definition.energyStore.prepareSteam(tile, action.state, delta);
+            else definition.energyStore.prepare(tile, action.state, delta);
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor) || player(world, actor) == null)
+                return unchanged("能源写入前机器或授权变化");
         } catch (ReflectiveOperationException | IOException | RuntimeException failure) {
             return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "EU只读预检失败，未发起写入", ForgeGregTechMachines.cause(failure));
+                "能源只读预检失败，未发起写入", ForgeGregTechMachines.cause(failure));
         }
         long actualDelta;
-        try { actualDelta = definition.energyStore.write(tile, action.state, delta); }
+        try { actualDelta = steam ? definition.energyStore.writeSteam(tile, action.state, delta) : definition.energyStore.write(tile, action.state, delta); }
         catch (ForgeBlockContent.HostEncodingGap beforeWrite) { return unchanged(beforeWrite.getMessage()); }
-        catch (IOException | RuntimeException failure) { return unknown("EU写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
+        catch (IOException | RuntimeException failure) { return unknown("能源写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
         try {
             if (actualDelta > 0) { tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]); }
             Interpretation after = observe(world, p, tile, action, content);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)
                 || player(world,actor) == null || world.getBlockMetadata(p[0],p[1],p[2]) != action.expected.sourceToken
-                || after == null || !action.target.interpretation.identity.equals(after.identity) || !after.semanticComplete || !after.problem.isEmpty()) return unknown("EU原生调用后现场、身份或授权变化", null);
+                || after == null || !action.target.interpretation.identity.equals(after.identity) || !after.semanticComplete || !after.problem.isEmpty()) return unknown("能源原生调用后现场、身份或授权变化", null);
             if (actualDelta == 0) {
                 // false只是未接纳；只有原身份及完整正式现场均不变，才允许共同层结算为未写入。
                 return Objects.equals(action.expected.state,after.comparisonState())
-                    ? unchanged("原生EU未受理且完整现场不变") : unknown("原生EU未受理但其它正式状态变化",null);
+                    ? unchanged("原生能源未受理且完整现场不变") : unknown("原生能源未受理但其它正式状态变化",null);
             }
             if (actualDelta != delta || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState()))
-                return unknown("EU实际增量或完整目标读回不符", null);
-            Material used = GregTechEnergyMaterials.material(actualDelta);
-            if (!same(used,action.materials.get(0))) return unknown("EU实际用量键与共同预扣不符",null);
-            return new Outcome(Disposition.APPLIED, true, Collections.singletonList(used), Collections.emptyList(), "EU真实正差量已写入并完整回证");
-        } catch (ReflectiveOperationException | IOException | RuntimeException failure) { return unknown("EU写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
+                return unknown("能源实际增量或完整目标读回不符", null);
+            Material used = GregTechEnergyMaterials.material(actualDelta, steam);
+            if (!same(used,action.materials.get(0))) return unknown("能源实际用量键与共同预扣不符",null);
+            return new Outcome(Disposition.APPLIED, true, Collections.singletonList(used), Collections.emptyList(), "能源真实正差量已写入并完整回证");
+        } catch (ReflectiveOperationException | IOException | RuntimeException failure) { return unknown("能源写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
     }
 
-    /** 空气中新机已付成品与整份EU；非空原生能量不能静默抵扣这份预扣。 */
+    /** 空气中新机已付成品与整份所选能源；非空原余额不能静默抵扣共同预扣。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException {
-        long amount = GregTechEnergyMaterials.amount(state);
-        if (amount == 0) {
-            if (definition.energyStore != null && definition.energyStore.preservesRawEnergy()) definition.energyStore.verifyRestored(tile,state);
+        if (definition.energyStore == null) {
+            if (GregTechEnergyMaterials.amount(state) != 0 || GregTechEnergyMaterials.amount(state, true) != 0)
+                throw new IOException("新机没有对应固定能源承载能力");
             return;
         }
-        if (definition.energyStore == null) throw new IOException("新机没有固定EU承载能力");
-        definition.energyStore.prepare(tile, state, amount);
-        long actualDelta = definition.energyStore.write(tile, state, amount);
-        if (actualDelta != amount) throw new IOException("新机原生EU实际增量不等整份预扣，安装已发生");
-        definition.energyStore.verifyRestored(tile,state);
+        definition.energyStore.require(state);
+        boolean steam = definition.energyStore.steamPowered();
+        long amount = GregTechEnergyMaterials.amount(state, steam);
+        if (amount != 0) {
+            if (steam) definition.energyStore.prepareSteam(tile, state, amount);
+            else definition.energyStore.prepare(tile, state, amount);
+            long actualDelta = steam ? definition.energyStore.writeSteam(tile, state, amount) : definition.energyStore.write(tile, state, amount);
+            if (actualDelta != amount) throw new IOException("新机原生能源实际增量不等整份预扣，安装已发生");
+        }
+        definition.energyStore.verifyRestored(tile, state);
+        if (steam) definition.energyStore.verifySteamRestored(tile, state);
     }
-    private static SemanticValue remainder(SemanticValue state) {
+    /** 所选资源的正差动作由本 owner 认领；共享 fluid 材料键不作为 steam 动作的单独标记。 */
+    private static boolean owns(Action action, ForgeBlockContent content) throws IOException {
+        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
+            || action.target.interpretation == null) return false;
+        if (action.materials.stream().anyMatch(material -> GregTechEnergyMaterials.ID.equals(material.identity))) return true;
+        ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
+        if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity)) return false;
+        boolean steam = definition.energyStore.steamPowered();
+        return GregTechEnergyMaterials.amount(action.state, steam) != GregTechEnergyMaterials.amount(action.expected.state, steam);
+    }
+    private static SemanticValue remainder(SemanticValue state, boolean steam) {
         SemanticValue resources = SemanticFields.get(state, "resources");
-        return resources == null ? state : SemanticFields.with(state, "resources", SemanticFields.without(resources, "stored_energy"));
+        return resources == null ? state : SemanticFields.with(state, "resources", SemanticFields.without(resources, steam ? "stored_steam" : "stored_energy"));
     }
     private static boolean same(Material a, Material b) {
         return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
