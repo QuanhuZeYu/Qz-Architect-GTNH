@@ -32,6 +32,16 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     public static boolean item(Object prototype){return prototype!=null&&ITEM_TYPE.equals(prototype.getClass().getName());}
     public static boolean supported(Object prototype){return prototype!=null&&(TYPE.equals(prototype.getClass().getName())||item(prototype));}
     @Override public boolean probe(Object prototype){return supported(prototype);}
+    @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition,Object meta)throws IOException{
+        if(!item(definition.prototype()))return -1;
+        return facts(definition).localInventory(meta==null?definition.prototype():meta,meta==null).length;
+    }
+    @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition,SemanticValue state,TileEntity tile,Object meta)throws IOException{
+        if(!item(definition.prototype()))return null;
+        try{if(!definition.matches(tile))throw gap("长距Item库存缺固定本地身份");}
+        catch(ReflectiveOperationException failure){throw new IOException("长距Item库存身份读取失败",ForgeGregTechMachines.cause(failure));}
+        return facts(definition).localAccess(meta);
+    }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition){return configurationAvailable(definition);}
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition,SemanticValue state){return required(definition,state);}
     public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition){return definition!=null&&supported(definition.prototype())&&definition.longDistanceFacts!=null&&definition.profiles.has(GregTechLongDistanceProfile.ID);}

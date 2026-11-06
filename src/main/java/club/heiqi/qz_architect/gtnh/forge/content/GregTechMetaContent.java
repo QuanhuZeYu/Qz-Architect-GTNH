@@ -67,12 +67,23 @@ public final class GregTechMetaContent {
 
     static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
         if (definition == null) return null;
-        // Item公开IInventory是远端代理，来源Inventory始终是Common保存的真实本地一槽。
-        if(GregTechLongDistanceBinding.item(definition.prototype()))slots=1;
+        // 固定模块决定来源的物理布局，虚拟或远端代理不进入普通库存。
+        String layoutProblem = "";
+        try {
+            int localSlots = definition.profiles.captureInventorySlots(definition, null);
+            if (localSlots >= 0) {
+                // 新捕获的负槽数保留前置现场拒绝；固定源布局仅用于继续解析已知材料。
+                if (fresh && slots < 0) layoutProblem = "GT捕获未取得有效的所属本地库存现场布局";
+                slots = localSlots;
+            }
+        } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+            layoutProblem = unavailable.getMessage();
+        }
         SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
                 SemanticValue.property("family", SemanticValue.text(definition.family)));
         state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(data));
+        if (!layoutProblem.isEmpty()) state = gap(state, layoutProblem);
         if (!definition.pipe && !definition.family.equals("basic") && data.hasKey("mFacing", 2)) {
             int side = data.getShort("mFacing");
             if (side >= 0 && side < 6) state = SemanticFields.with(state, "facing", SemanticValue.text(GregTechMetaState.SIDES.get(side)));
@@ -89,7 +100,7 @@ public final class GregTechMetaContent {
                 if (data.hasKey(field[1])) resources = SemanticFields.with(resources, field[0], ForgeSemanticNbt.project(data.getTag(field[1])));
             state = SemanticFields.with(state, "resources", resources);
         }
-        if (!captured.problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(captured.problem));
+        if (!captured.problem.isEmpty()) state = gap(state, captured.problem);
         if(GregTechHatchBindings.humongous(definition.prototype())) {
             if(definition.inputFacts==null)state=gap(state,"Humongous来源缺固定原型4/现场3布局事实");
             else try {
@@ -115,6 +126,7 @@ public final class GregTechMetaContent {
         boolean multi=GregTechMultiInputBinding.supported(definition.prototype());
         for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
             String slot=(String)key;
+            if(!definition.profiles.localFluidSource(definition,slot))continue;
             if(multi){int index=-1;for(int i=0;i<4;i++)if(slot.equals("mFluid"+i)){index=i;break;}
                 if(index<0)continue;slot=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.slot(index);}
             NBTTagCompound fluid = data.getCompoundTag((String) key);
@@ -142,13 +154,13 @@ public final class GregTechMetaContent {
         try { if (!definition.matches(tile)) return null; }
         catch (ReflectiveOperationException failure) { throw new IOException("GT读回身份ABI失败", ForgeGregTechMachines.cause(failure)); }
         int slots;
-        try{
-            if(GregTechLongDistanceBinding.item(definition.prototype())){
-                if(definition.longDistanceFacts==null)throw new ForgeBlockContent.HostEncodingGap("长距Item观察缺固定本地库存事实");
-                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                slots=definition.longDistanceFacts.localInventory(meta,false).length;
-            }else slots=((net.minecraft.inventory.IInventory)tile).getSizeInventory();
-        }catch(ReflectiveOperationException failure){throw new IOException("长距Item本地库存观察失败",ForgeGregTechMachines.cause(failure));}
+        try {
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            slots = definition.profiles.captureInventorySlots(definition, meta);
+            if (slots < 0) slots = ((IInventory) tile).getSizeInventory();
+        } catch (ReflectiveOperationException failure) {
+            throw new IOException("GT所属本地库存观察失败", ForgeGregTechMachines.cause(failure));
+        }
         SemanticValue state = capture(definition, name, data, slots, true);
         if (state == null) return null;
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
@@ -285,7 +297,12 @@ public final class GregTechMetaContent {
     static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner, ForgeGregTechMachines.Definition fixed) {
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if (!(meta instanceof IInventory) || !(tile instanceof IInventory)) return null;
+            if (fixed == null || !fixed.matches(tile))
+                throw new IllegalStateException("GT库存缺少匹配的固定原型，不能回退到代理库存");
+            if (!(meta instanceof IInventory) || !(tile instanceof IInventory))
+                throw new IllegalStateException("GT固定库存载体不再提供原库存接口，不能回退到默认库存");
+            ForgeInventoryConstruction.Access local = fixed.profiles.localInventory(fixed, owner.state, tile, meta);
+            if (local != null) return local;
             if (fixed != null && fixed.digitalChest != null && fixed.profiles.resourceProblem(owner.state).isEmpty()
                 && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.resource(owner.state) != null)
                 return new ForgeInventoryConstruction.Access() {
@@ -303,11 +320,6 @@ public final class GregTechMetaContent {
                     public int size(){return fixed.compressedInput.ordinarySlots();}public ItemStack get(int slot){return null;}public boolean accepts(int slot,ItemStack item){return false;}public int limit(int slot,ItemStack item){return 0;}
                     public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
                 };
-            }
-            if(GregTechLongDistanceBinding.item(meta)){
-                if(fixed==null||fixed.longDistanceFacts==null||!fixed.matches(tile))throw new IllegalStateException("长距Item库存缺固定本地事实");
-                try{return fixed.longDistanceFacts.localAccess(meta);}
-                catch(IOException unavailable){throw new IllegalStateException("长距Item本地只读库存资格失效",unavailable);}
             }
             if(fixed!=null&&GregTechLongDistanceBinding.supported(fixed.prototype())) {
                 if(fixed.longDistanceFacts==null)throw new IllegalStateException("长距端点缺固定本地库存事实");
@@ -357,6 +369,7 @@ public final class GregTechMetaContent {
                     tile.markDirty();
                 }
             };
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT库存载体失败", ForgeGregTechMachines.cause(error)); }
+        } catch (IOException unavailable) { throw new IllegalStateException("GT所属本地库存不可用，不能回退为代理库存", unavailable); }
+        catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT库存载体失败", ForgeGregTechMachines.cause(error)); }
     }
 }

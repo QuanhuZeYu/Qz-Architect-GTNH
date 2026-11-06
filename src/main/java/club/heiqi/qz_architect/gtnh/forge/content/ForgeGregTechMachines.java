@@ -521,19 +521,25 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return definition.family.equals("basic") ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE
             : definition.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
     }
-    /** 捕获snapshot持有本adapter；Item尺寸只取固定事实的真实本地数组，绝不回退到远端IInventory代理。 */
-    public int captureInventorySlotsBound(TileEntity tile)throws IOException{
-        try{
-            Object meta=tile==null?null:tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if(GregTechLongDistanceBinding.item(meta)){
-                // 布局准备只读原生身份，不在正文配额取得前复制整份NBT。
-                int id=((Number)tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
-                Definition definition=machines.get(names.semantic(id));
-                if(definition==null||definition.longDistanceFacts==null||!definition.matches(tile))throw new ForgeBlockContent.HostEncodingGap("长距Item捕获缺固定本地库存事实");
-                return definition.longDistanceFacts.localInventory(meta,false).length;
-            }
-            return tile instanceof net.minecraft.inventory.IInventory?((net.minecraft.inventory.IInventory)tile).getSizeInventory():-1;
-        }catch(ReflectiveOperationException failure){throw new IOException("GT捕获本地库存尺寸失败",cause(failure));}
+    /** 捕获snapshot持有本adapter；布局由固定模块提供，不在正文配额前复制NBT或访问代理。 */
+    public int captureInventorySlotsBound(TileEntity tile) throws IOException {
+        if (tile == null) return -1;
+        try {
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            if (meta == null) return -1;
+            int id = ((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
+            Definition definition = machines.get(names.semantic(id));
+            // 未能唯一解析的GT来源仍保留原NBT，由内容解释交付身份缺口。
+            if (definition == null || !definition.matches(tile)) return -1;
+            int slots = definition.profiles.captureInventorySlots(definition, meta);
+            if (slots >= 0) return slots;
+            return tile instanceof net.minecraft.inventory.IInventory ? ((net.minecraft.inventory.IInventory) tile).getSizeInventory() : -1;
+        } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+            // 个别能力缺口保留原NBT，正文按所属模块交付semantic_gap；不得尝试代理库存。
+            return -1;
+        } catch (ReflectiveOperationException failure) {
+            throw new IOException("GT捕获本地库存尺寸失败", cause(failure));
+        }
     }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return captureBound(name, data, slots, true); }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
@@ -612,7 +618,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             machine.compressedInput.requireRetainedZero(meta,state);
         }catch(ReflectiveOperationException failure){throw new IOException("压缩库创造原位配置资格读取失败",cause(failure));}
-        writeState(state, fresh, machine);
+        writeState(state, fresh, machine, true);
         return true;
     }
     private static void preflightProfiles(Definition definition, SemanticValue state, Object meta) throws IOException {
@@ -933,11 +939,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             machine.nativeEncoding.require();
             if(machine.compressedInput!=null)machine.compressedInput.requireNewResource(value.state);
             // 完整替换由本版本Host的RestoreContext钩子裁决；同TE配置token仍单独使用。
-            writeState(value.state, tag, machine);
+            writeState(value.state, tag, machine, false);
         }
     }
     /** 正式目标覆盖声明维度；fresh来自当前TE，实物库存与未声明维度继续保留。 */
-    private void writeState(SemanticValue state, NBTTagCompound tag, Definition machine) throws IOException {
+    private void writeState(SemanticValue state, NBTTagCompound tag, Definition machine, boolean existing) throws IOException {
         state = machine.profiles.normalize(state);
         tag.setInteger("mID", machine.id);
         writeDirection(tag, state, "facing", "mFacing", true);
@@ -947,7 +953,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
         if (GregTechHatchBindings.inputPrototype(machine.prototype()) || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
-        GregTechMetaCodec.write(state, tag, machine);
+        GregTechMetaCodec.write(state, tag, machine, existing);
         if(machine.multiInput!=null)machine.multiInput.writeTag(state,tag);
     }
 

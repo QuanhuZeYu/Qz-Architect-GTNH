@@ -7,6 +7,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -24,6 +26,12 @@ public final class GregTechMetaBindings {
         /** 本地玩家配置由所属固定模块声明，共同施工不维护具体型号名单。 */
         default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
         default String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
+        /** -1表示未接管；meta为null时只给来源的固定布局，现场只读本地形状。接管失败须交付缺口。 */
+        default int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { return -1; }
+        /** 与布局声明配对，避免虚拟库存或代理库存回退到通用IInventory。 */
+        default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return null; }
+        /** 所属模块可限制通用流体枚举；网络镜像和ghost不成为真实本地资源。 */
+        default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         boolean probe(Object prototype);
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -43,6 +51,8 @@ public final class GregTechMetaBindings {
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException;
+        /** 同TE的预编码角色由施工入口传入；拥有原生失效动作的模块可保原配置，交apply执行正常setter。 */
+        default void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { write(definition, values, tag); }
     }
     private static final ContentRegistry<Binding> REGISTRY = new ContentRegistry<>("gregtech:configuration_host");
     private static final Set<String> IDS = new LinkedHashSet<>();
@@ -65,6 +75,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID,"qz:gregtech",null,new GregTechPHSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToxicSensorProfile.ID,"qz:gregtech",null,new GregTechToxicSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToxicSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID,"qz:gregtech",null,new GregTechNeutronSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.ITEM_ID,"qz:gregtech",null,new GregTechMEInputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.ITEM_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID,"qz:gregtech",null,new GregTechMEInputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID, "qz:gregtech", null, new GregTechMultiInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.WET)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.GTPLUS)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID);
@@ -148,6 +160,35 @@ public final class GregTechMetaBindings {
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
             this.hatchContext = hatchContext;
+        }
+        public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+            int result = -1;
+            for (Entry entry : entries) {
+                int slots = entry.binding.captureInventorySlots(definition, meta);
+                if (slots < -1) throw new IOException("GT所属本地库存声明了非法槽数");
+                if (slots < 0) continue;
+                if (result >= 0) throw new IOException("GT本地库存被多个所属模块重复接管");
+                result = slots;
+            }
+            return result;
+        }
+        ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
+            ForgeInventoryConstruction.Access result = null;
+            for (Entry entry : entries) {
+                int slots = entry.binding.captureInventorySlots(definition, meta);
+                ForgeInventoryConstruction.Access view = entry.binding.localInventory(definition, state, tile, meta);
+                if (slots < -1 || (slots < 0) != (view == null))
+                    throw new IOException("GT所属本地库存布局与访问视图声明不一致");
+                if (view == null) continue;
+                if (view.size() != slots) throw new IOException("GT所属本地库存访问视图槽数不一致");
+                if (result != null) throw new IOException("GT本地库存被多个所属模块重复接管");
+                result = view;
+            }
+            return result;
+        }
+        boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) {
+            for (Entry entry : entries) if (!entry.binding.localFluidSource(definition, root)) return false;
+            return true;
         }
         public SemanticValue normalize(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state, semantics); }
         SemanticValue observation(SemanticValue observed, SemanticValue target) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.observation(observed, target, semantics); }
@@ -295,14 +336,15 @@ public final class GregTechMetaBindings {
                 if (value != null) entry.binding.apply(definition, value, meta);
             }
         }
-        void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {
+        void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag, boolean existing) throws IOException {
             state = normalize(state);
             preflight(definition, state, null);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
                 if (value == null) continue;
                 entry.binding.clearSource(entry.profile, tag);
-                entry.binding.write(definition, value, tag);
+                if (existing) entry.binding.writeExisting(definition, value, tag);
+                else entry.binding.write(definition, value, tag);
                 entry.binding.writeResources(definition, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), entry.profile), tag);
             }
         }

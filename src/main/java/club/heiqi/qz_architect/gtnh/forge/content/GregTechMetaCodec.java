@@ -12,6 +12,9 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 public final class GregTechMetaCodec {
     private GregTechMetaCodec() {}
     public static void write(SemanticValue state, NBTTagCompound tag, ForgeGregTechMachines.Definition definition) throws IOException {
+        write(state, tag, definition, false);
+    }
+    static void write(SemanticValue state, NBTTagCompound tag, ForgeGregTechMachines.Definition definition, boolean existing) throws IOException {
         state = definition.profiles.normalize(state);
         if (SemanticFields.get(state, "color") != null) tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
@@ -25,7 +28,7 @@ public final class GregTechMetaCodec {
                 | (field[0].equals("connections") ? SemanticFields.integer(state, "connection_flags", 0) : 0)));
         // 收货历史不从目标编码；同TE保fresh当前值，新TE沿原生load默认。
         // profile先清理来源并编码命名配置；存储资源由正式resources独占，须在其后写回。
-        definition.profiles.write(definition, state, tag);
+        definition.profiles.write(definition, state, tag, existing);
         for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
             SemanticValue value = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, field[0]);
             if (value != null) tag.setLong(field[1], value.bits());

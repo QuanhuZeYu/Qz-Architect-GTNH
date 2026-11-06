@@ -1,35 +1,26 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Map;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile;
-import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
-/** 精确pH Sensor的GUI配置owner；共同设置、背景观察与真实资源仍由原职责提供。 */
-public final class GregTechPHSensorBinding implements GregTechMetaBindings.Binding {
-    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
+/** pH叶保留Definition固定Facts及完整world/source/target/retained门禁，不降为其它传感器的最小交集。 */
+public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<GregTechPHSensorBinding.Facts> {
     public static final String TYPE = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor";
-    private static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
-        TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity",
-        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
+    private static final Sensor SENSOR = new Sensor(TYPE, 9407, "hatch.phsensor", 7, GregTechPHSensorProfile.ID, GregTechPHSensorProfile.INSTANCE, "pH Sensor");
+    public GregTechPHSensorBinding() { super(SENSOR, "mThreshold", "mInverted"); }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
-    @Override public boolean probe(Object prototype) { return supported(prototype); }
     public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) {
         return definition != null && supported(definition.prototype()) && definition.phSensorFacts != null && definition.profiles.has(GregTechPHSensorProfile.ID);
     }
@@ -39,35 +30,29 @@ public final class GregTechPHSensorBinding implements GregTechMetaBindings.Bindi
         String problem = GregTechPHSensorProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechPHSensorProfile.ID));
         return problem.isEmpty() ? definition.phSensorFacts.targetProblem(state) : problem;
     }
-    @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
-        return TYPE.equals(declaringOwner) && configurationAvailable(definition)
-            && definition.profiles.binding(GregTechPHSensorProfile.ID) == this;
-    }
-    private static Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
+    @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override protected boolean available(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
+    @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
+    private static Facts fixedFacts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (!supported(definition.prototype()) || definition.id != 9407 || definition.phSensorFacts == null) throw gap("pH Sensor缺固定9407原生事实");
         return definition.phSensorFacts;
     }
-    public static void nativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { facts(definition).shape(meta, false); }
-    @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
-        facts(definition).source(source, slots);
+    @Override protected Facts facts(ForgeGregTechMachines.Definition definition) throws IOException { return fixedFacts(definition); }
+    public static void nativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { fixedFacts(definition).shape(meta, false); }
+    @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) {
         return GregTechPHSensorProfile.values(source.getDouble("mThreshold"), source.getBoolean("mInverted"));
     }
-    @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
-        String problem = GregTechPHSensorProfile.INSTANCE.validate(value); if (!problem.isEmpty()) throw gap(problem);
-        facts(definition).shape(meta == null ? definition.prototype() : meta, meta == null);
-    }
-    @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
-        preflight(definition, value, meta); Facts facts = facts(definition);
-        NBTTagCompound retained = facts.retained(meta);
-        // 与原GUI相同的两个公开setter；不改isOn、active、pH、红石输出或控制器运行对象。
+    @Override protected void configure(Facts facts, SemanticValue value, Object meta) throws IOException {
+        // 与原GUI相同的两个公开setter；不写isOn、active、pH、红石或控制器对象。
         call(facts.setThreshold, meta, GregTechPHSensorProfile.threshold(value));
         call(facts.setInverted, meta, SemanticFields.flag(value, "inverted"));
-        if (!value.equals(facts.configuration(meta))) throw new IOException("pH Sensor阈值/反相公开读回不符");
-        facts.shape(meta, false);
-        if (!retained.equals(facts.retained(meta))) throw new IOException("pH Sensor设置改变了其余持久资料");
     }
-    @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
-        preflight(definition, value, null);
+    @Override protected boolean configurationMatches(Facts facts, SemanticValue value, Object meta) throws IOException { return value.equals(facts.configuration(meta)); }
+    @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {
+        // 沿原Binding默认合同消费本次profile的声明，不把替换profile清理范围改成内建常量。
+        for (String key : profile.sourceFields()) tag.removeTag(key);
+    }
+    @Override protected void encode(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) {
         tag.setDouble("mThreshold", GregTechPHSensorProfile.threshold(value));
         tag.setBoolean("mInverted", SemanticFields.flag(value, "inverted"));
     }
@@ -79,43 +64,23 @@ public final class GregTechPHSensorBinding implements GregTechMetaBindings.Bindi
             org.apache.logging.log4j.LogManager.getLogger(GregTechPHSensorBinding.class).warn("pH Sensor固定事实准入失败：" + canonical + " #" + id, unavailable); return null;
         }
     }
-    static final class Facts {
-        final Object[] registry; final Object prototype; final int metadata, itemId; final String canonical, itemName;
-        final Class<?> type, baseType; final Field registryField, tier, fluid; final Item item;
-        final Method name, real, size, capacity, energy, steam, euCapacity, steamCapacity, base, baseMeta, baseId, save,
-            getThreshold, setThreshold, isInverted, setInverted;
-        final Method[] containerModes;
+    static final class Facts extends GregTechSensorBindingBase.Facts {
+        final int metadata, itemId; final String canonical, itemName;
+        final Item item;
+        final Method save, getThreshold, setThreshold, isInverted, setInverted;
+        final ZeroResources resources;
         Facts(Object[] registry, int id, int metadata, Object prototype, String canonical, MaterialContainer.Key itemKey) throws ReflectiveOperationException, IOException {
-            this.registry = registry; this.prototype = prototype; this.metadata = metadata; this.canonical = canonical; type = prototype.getClass();
+            super(SENSOR, prototype, registry);
+            this.metadata = metadata; this.canonical = canonical;
             if (id != 9407 || !"hatch.phsensor".equals(canonical)) throw gap("pH Sensor只接9407及原canonical");
-            ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {TYPE, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechPHSensorBinding.class.getClassLoader()))
-                    throw gap("pH Sensor父链/classSpace变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())
-                || !registryField.getType().isArray() || !registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")) throw gap("pH Sensor注册表ABI变化");
-            tier = type.getField("mTier");
-            if (!tier.getDeclaringClass().getName().equals(TIERED) || tier.getType() != byte.class || Modifier.isStatic(tier.getModifiers()) || !Modifier.isFinal(tier.getModifiers())) throw gap("pH Sensor tier ABI变化");
-            fluid = type.getField("mFluid");
-            if (!fluid.getDeclaringClass().getName().equals(TANK) || fluid.getType() != FluidStack.class || Modifier.isStatic(fluid.getModifiers()) || Modifier.isFinal(fluid.getModifiers())) throw gap("pH Sensor继承流体ABI变化");
-            name = owned(type, "getMetaName", COMMON, String.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            size = GregTechInventoryAbi.size(type, COMMON); GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
+            ClassLoader loader = type.getClassLoader();
+            GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
             getThreshold = owned(type, "getThreshold", TYPE, double.class); setThreshold = owned(type, "setThreshold", TYPE, void.class, double.class);
             isInverted = owned(type, "isInverted", TYPE, boolean.class); setInverted = owned(type, "setInverted", TYPE, void.class, boolean.class);
             save = owned(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class); owned(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
             owned(type, "initDefaultModes", TYPE, void.class, NBTTagCompound.class); owned(type, "isFacingValid", TYPE, boolean.class, ForgeDirection.class);
             owned(type, "isValidSlot", TYPE, boolean.class, int.class);
-            capacity = owned(type, "getCapacity", COMMON, int.class); euCapacity = owned(type, "maxEUStore", META, long.class); steamCapacity = owned(type, "maxSteamStore", META, long.class);
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            containerModes = new Method[] {owned(type, "doesFillContainers", HATCH, boolean.class), owned(type, "doesEmptyContainers", HATCH, boolean.class),
-                owned(type, "canTankBeFilled", HATCH, boolean.class), owned(type, "canTankBeEmptied", HATCH, boolean.class)};
-            base = owned(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
-            baseType = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            resources = new ZeroResources(SENSOR, type);
             itemName = itemKey.identity; Object nativeItem = Item.itemRegistry.getObject(itemName);
             if (!(nativeItem instanceof Item) || nativeItem.getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader) || itemKey.damage != 9407) throw gap("pH Sensor成品引用不是本机ItemMachines");
             item = (Item) nativeItem; itemId = Item.getIdFromItem(item); shape(prototype, true);
@@ -127,21 +92,20 @@ public final class GregTechPHSensorBinding implements GregTechMetaBindings.Bindi
                     throw gap("pH Sensor固定注册、原型或成品引用变化");
             } catch (IllegalAccessException failure) { throw new IOException("pH Sensor发布事实读取失败", failure); }
         }
-        void shape(Object value, boolean detached) throws IOException {
-            published();
-            try {
-                if (value == null || value.getClass() != type || tier.getByte(value) != 7 || !canonical.equals(call(name, value)) || (Integer) call(size, value) != 0) throw gap("pH Sensor现场身份/tier/公开零槽变化");
-                ItemStack[] inventory = (ItemStack[]) call(real, value); if (inventory == null || inventory.length != 0) throw gap("pH Sensor底层库存不是原零槽");
-                if ((Integer) call(capacity, value) != 0 || (Long) call(euCapacity, value) != 0 || (Long) call(steamCapacity, value) != 0) throw gap("pH Sensor额定资源容量变化");
-                for (Method mode : containerModes) if (!Boolean.FALSE.equals(call(mode, value))) throw gap("pH Sensor固定容器/流体能力变化");
-                if (fluid.get(value) != null || (Long) call(energy, value) != 0 || (Long) call(steam, value) != 0) throw gap("pH Sensor保留非空继承流体或raw能源，缺少正常恢复入口");
-                Object carrier = call(base, value);
-                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != value || (Integer) call(baseId, carrier) != 9407) throw gap("pH Sensor载体与原MTE引用变化");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("pH Sensor现场缺服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("pH Sensor现场world/metadata引用变化");
-            } catch (IllegalAccessException failure) { throw new IOException("pH Sensor零资源形状读取失败", failure); }
+        @Override void resources(Object meta) throws IOException { resources.verify(meta); }
+        @Override void carrier(Object value, Object carrier, boolean detached) throws IOException {
+            if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != value || (Integer) call(baseId, carrier) != 9407) throw gap("pH Sensor载体与原MTE引用变化");
+            TileEntity tile = (TileEntity) carrier;
+            if (tile.getWorldObj() == null) { if (!detached) throw gap("pH Sensor现场缺服务端世界"); }
+            else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
+                || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("pH Sensor现场world/metadata引用变化");
+        }
+        @Override ApplyGuard beforeApply(Object meta) throws IOException {
+            NBTTagCompound retained = retained(meta);
+            return () -> {
+                shape(meta, false);
+                if (!retained.equals(retained(meta))) throw new IOException("pH Sensor设置改变了其余持久资料");
+            };
         }
         void source(NBTTagCompound source, int slots) throws IOException {
             published();
@@ -176,14 +140,4 @@ public final class GregTechPHSensorBinding implements GregTechMetaBindings.Bindi
             return tag;
         }
     }
-    private static Method owned(Class<?> type, String method, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(method, arguments);
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(value.getModifiers()) || Modifier.isStatic(value.getModifiers())) throw gap("pH Sensor公开ABI最近声明不符：" + method);
-        return value;
-    }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("pH Sensor公开配置ABI失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-    }
-    private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }
