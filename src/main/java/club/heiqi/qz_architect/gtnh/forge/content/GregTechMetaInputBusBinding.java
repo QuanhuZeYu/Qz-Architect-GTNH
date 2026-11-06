@@ -21,7 +21,11 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
             recipes = Collections.unmodifiableMap(values);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT命名配方表失败", error); }
     }
-    public boolean probe(Object prototype) { return ForgeGregTechMachines.inherits(prototype.getClass(), TYPE); }
+    public boolean probe(Object prototype) {
+        // 模式供应器只有真实编码模式槽，正常GUI没有输入总线的排序/过滤/限堆开关。
+        return prototype != null && !GregTechPatternProviderBinding.supported(prototype)
+            && ForgeGregTechMachines.inherits(prototype.getClass(), TYPE);
+    }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"})
             if (!source.hasKey(key, 1) || source.getByte(key) < 0 || source.getByte(key) > 1) throw new ForgeBlockContent.HostEncodingGap("GT输入总线缺少明确模式：" + key);

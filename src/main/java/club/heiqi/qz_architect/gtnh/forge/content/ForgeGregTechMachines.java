@@ -907,6 +907,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         Definition machine = definition(context.target.state);
+        machine.profiles.preflightLocalInventory(machine, context.target.state, context.world);
         if (machine.digitalChest != null) {
             if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
             try {

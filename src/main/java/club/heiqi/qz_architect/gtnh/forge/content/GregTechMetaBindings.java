@@ -35,6 +35,10 @@ public final class GregTechMetaBindings {
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
         boolean probe(Object prototype);
+        /** 所属模块在固定原型上冻结事实；旧实现沿用既有probe，新模块无需向Definition追加型号字段。 */
+        default Binding bindEntry(Object prototype) { return probe(prototype) ? this : null; }
+        /** 需要世界资料的真实物品准入，在主体写入之前由所属模块核对。 */
+        default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {}
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             NBTTagCompound source = new NBTTagCompound();
@@ -81,6 +85,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID,"qz:gregtech",null,new GregTechMEInputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.ITEM_ID,"qz:gregtech",null,new GregTechMEOutputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.ITEM_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.FLUID_ID,"qz:gregtech",null,new GregTechMEOutputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.FLUID_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDataAccessProfile.ID, "qz:gregtech", null, new GregTechDataAccessBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDataAccessProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPatternProviderProfile.ID, "qz:gregtech", null, new GregTechPatternProviderBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPatternProviderProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID, "qz:gregtech", null, new GregTechMultiInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.WET)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.GTPLUS)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID);
@@ -130,8 +136,8 @@ public final class GregTechMetaBindings {
             List<Entry> values = new ArrayList<>(); Set<String> fields = new LinkedHashSet<>();
             Set<String> resources = new LinkedHashSet<>(java.util.Arrays.asList("fluids", "stored_energy", "stored_steam"));
             for (String id : names) {
-                Binding binding = host.find(id);
-                if (!binding.probe(prototype)) continue;
+                Binding binding = host.find(id).bindEntry(prototype);
+                if (binding == null) continue;
                 GregTechMetaProfiles.Profile profile = semantics.find(id);
                 if (profile == null) throw new IllegalStateException("GT宿主profile缺少纯语义：" + id);
                 for (String field : profile.sourceFields()) if (!fields.add(field)) throw new IllegalStateException("GT配置来源字段重复认领：" + field);
@@ -222,6 +228,9 @@ public final class GregTechMetaBindings {
                 result = candidate;
             }
             return result;
+        }
+        public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {
+            for (Entry entry : entries) entry.binding.preflightLocalInventory(definition, state, world);
         }
         public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;
