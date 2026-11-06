@@ -1,8 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,15 +22,9 @@ public final class GregTechHatchContext {
     private final Map<Integer, Entry> indices;
     private final Map<SemanticValue, Entry> names;
     private final Set<Integer> ambiguous;
-    private final Access access;
-    private final String accessProblem;
 
     GregTechHatchContext(GregTechBlockContent.NamedBlocks blocks) {
         revision = blocks.revision;
-        Access abi = null; String problem = "";
-        try { abi = new Access(); }
-        catch (ReflectiveOperationException | LinkageError unavailable) { problem = "GT265仓背景公开ABI不可用：" + unavailable.getClass().getSimpleName(); }
-        access = abi; accessProblem = problem;
         Map<Integer, Entry> byIndex = new HashMap<>();
         Map<SemanticValue, Entry> byName = new HashMap<>();
         Set<Integer> conflicts = new HashSet<>();
@@ -77,27 +69,6 @@ public final class GregTechHatchContext {
     public GregTechBlockContent.NamedBlock sourceBlock(SemanticValue value)throws IOException {
         if(textureId(value)==0)return null;return names.get(GregTechHatchAppearance.normalize(value)).block;
     }
-    public void preflight(SemanticValue value, Object meta) throws IOException {
-        textureId(value);
-        if (access == null) throw gap(accessProblem);
-        if (meta != null && !access.type.isInstance(meta)) throw gap("GT仓背景目标没有MTEHatch能力");
-    }
-    public void apply(SemanticValue value, Object meta) throws IOException {
-        preflight(value, meta);
-        if (meta == null) throw gap("GT仓背景写入缺少现场MTE");
-        int id = textureId(value);
-        call(access.update, meta, id);
-        NBTTagCompound observed = new NBTTagCompound();
-        call(access.save, meta, observed);
-        if (!GregTechHatchAppearance.normalize(value).equals(capture(observed))) throw gap("GT仓背景公开API写后读回不符");
-        Object texture = call(access.texture, meta);
-        if (id == 0 && texture != null) throw gap("GT仓tier_default背景读回不符");
-        if (id != 0) verifyTexture(value, texture);
-    }
-    public void write(SemanticValue value, NBTTagCompound tag) throws IOException {
-        int id = textureId(value);
-        tag.setInteger("texturePage", id >> 7); tag.setInteger("textureIndex", id & 127);
-    }
     /** 只读取原纹理的公开块数据；未知或被覆盖的槽不伪装成命名机壳。 */
     public void verifyTexture(SemanticValue value, Object texture) throws IOException {
         int id = textureId(value);
@@ -114,26 +85,6 @@ public final class GregTechHatchContext {
             || !entry.block.identity.equals(Block.blockRegistry.getNameForObject(entry.block.block))
             || GTUtility.getCasingTextureIndex(entry.block.block, entry.block.metadata) != entry.id)
             throw gap("GT机壳当前注册或原生纹理编码已变化");
-    }
-    /** 复杂GT类只冻结公开方法ABI，不形成编译继承依赖或直写私有纹理字段。 */
-    private static final class Access {
-        final Class<?> type;
-        final Method update, save, texture;
-        Access() throws ReflectiveOperationException {
-            type = Class.forName("gregtech.api.metatileentity.implementations.MTEHatch");
-            update = type.getMethod("updateTexture", int.class);
-            save = type.getMethod("saveNBTData", NBTTagCompound.class);
-            texture = type.getMethod("getCasingTexture");
-            if (update.getDeclaringClass() != type || update.getReturnType() != void.class || !Modifier.isFinal(update.getModifiers())
-                || save.getDeclaringClass() != type || save.getReturnType() != void.class || texture.getDeclaringClass() != type
-                || !texture.getReturnType().getName().equals("gregtech.api.interfaces.ITexture")) throw new NoSuchMethodException("MTEHatch公开背景方法声明变化");
-        }
-    }
-    private static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException | RuntimeException failure) {
-            throw new IOException("GT仓背景公开API失败：" + method.getName(), ForgeGregTechMachines.cause(failure));
-        }
     }
     private static final class Entry {
         final GregTechBlockContent.NamedBlock block;

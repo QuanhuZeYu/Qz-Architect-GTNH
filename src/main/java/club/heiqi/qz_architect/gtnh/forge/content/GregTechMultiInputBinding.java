@@ -137,16 +137,17 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
                 if(!saved.hasKey("mFluid"+i,10)||!GregTechMetaCodec.fluidTag(value).equals(saved.getCompoundTag("mFluid"+i)))throw gap("MultiInput逐槽原save与公开getter完整读回不符");result=SemanticFields.with(result,GregTechMultiInputProfile.slot(i),value);}
             return result;
         }
-        public void requireSurvival(SemanticValue state,SemanticValue before)throws IOException {
+        public void requireSurvival(SemanticValue state,SemanticValue before)throws IOException {requireSurvival(state,before,facts.prototype);}
+        private void requireSurvival(SemanticValue state,SemanticValue before,Object meta)throws IOException {
             require(state);int[] delta=deltas(fluidState(state),before);if(delta==null)throw gap("MultiInput生存保留异种、减少或删除槽位");
-            for(int i=0;i<4;i++)if(delta[i]>0&&!GregTechHatchBindings.targetFluidAllowed(profiles,facts.type,state,desired(SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i)))))throw gap("MultiInput目标过滤/recipe拒绝新流体");
+            for(int i=0;i<4;i++)if(delta[i]>0&&!GregTechHatchBindings.targetFluidAllowed(profiles,facts.type,state,meta,desired(SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i)))))throw gap("MultiInput目标过滤/recipe拒绝新流体");
         }
         public void preflightConfiguration(ForgeGregTechMachines.Definition definition,SemanticValue state,Object meta)throws IOException {
             if(definition.multiInput!=this)throw gap("MultiInput配置预检不属于固定Definition");
             require(state);profiles.preflight(definition,state,meta);
         }
         public Session prepare(Object meta,SemanticValue state,boolean simulate)throws IOException {
-            SemanticValue before=read(meta);requireSurvival(state,before);int[] delta=deltas(fluidState(state),before);if(delta==null)throw gap("MultiInput当前槽布局冲突");
+            SemanticValue before=read(meta);requireSurvival(state,before,meta);int[] delta=deltas(fluidState(state),before);if(delta==null)throw gap("MultiInput当前槽布局冲突");
             if(!Boolean.TRUE.equals(call(facts.canFill,meta)))throw gap("MultiInput原输入能力拒绝填充");
             Session session=new Session(this,meta,state,before,delta);if(simulate)session.simulate();return session;
         }
@@ -183,8 +184,11 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         }
     }
     private static String requiredLayout(SemanticValue state,GregTechMetaBindings.Snapshot profiles) {
+        state=profiles.normalize(state);String sourceGap=SemanticFields.text(state,"semantic_gap");if(sourceGap!=null&&!sourceGap.isEmpty())return sourceGap;
         if(!profiles.has(GregTechMultiInputProfile.ID)||!profiles.has(GregTechHatchProfiles.FLUID_INPUT_ID)||!profiles.has(GregTechHatchProfiles.APPEARANCE_ID))return "MultiInput缺固定layout/Input/appearance能力";
-        for(String id:new String[]{GregTechMultiInputProfile.ID,GregTechHatchProfiles.FLUID_INPUT_ID,GregTechHatchProfiles.APPEARANCE_ID})if(GregTechMetaProfiles.values(state,id)==null)return "MultiInput缺正式配置："+id;
+        SemanticValue appearance=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.observed(profiles.normalize(state));
+        if(appearance!=null){String invalid=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.validate(appearance);if(!invalid.isEmpty())return invalid;}
+        for(String id:new String[]{GregTechMultiInputProfile.ID,GregTechHatchProfiles.FLUID_INPUT_ID})if(GregTechMetaProfiles.values(state,id)==null)return "MultiInput缺正式配置："+id;
         return GregTechMultiInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechMultiInputProfile.ID));
     }
     public static SemanticValue fluidState(SemanticValue state){SemanticValue value=GregTechMetaResources.resource(state,"fluids");return value==null?SemanticValue.properties():value;}

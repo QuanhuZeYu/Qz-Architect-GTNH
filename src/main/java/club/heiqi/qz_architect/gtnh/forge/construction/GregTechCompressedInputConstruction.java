@@ -41,7 +41,7 @@ public final class GregTechCompressedInputConstruction implements ConstructionCa
             definition.compressedInput.require(target.state);definition.compressedInput.require(actual.state);if(!remainder(target.comparisonState(),definition).equals(remainder(actual.state,definition)))return null;
             SemanticValue wanted=GregTechCompressedInputProfile.resource(target.state),held=GregTechCompressedInputProfile.resource(actual.state);List<Material> materials;
             try{materials=GregTechDigitalChestProfile.materials(GregTechCompressedInputProfile.delta(wanted,held));}catch(IllegalArgumentException conflict){return new Plan(Result.of(Status.CONFLICT,conflict.getMessage()),null);}
-            if(GregTechCompressedInputProfile.addsZero(wanted,held))return unsupported("压缩库新增零量模板身份需创造恢复");
+            if(GregTechCompressedInputProfile.addsZero(wanted,held))return unsupported("新增零数量身份没有正常配置入口");
             if(materials.isEmpty())return configuration(target.state,definition).equals(configuration(actual.state,definition))?new Plan(Result.of(Status.SATISFIED,"压缩库逐槽完整key/LONG已满足"),null):null;
             definition.compressedInput.requireSurvival(target.state,held);
             return new Plan(Result.of(Status.NEEDED,"单次补齐本地AE库正差量"),new Action(Operation.INSTALL,Collections.singletonList(new Placement(actual.target,actual.identity,target.state,true,actual)),force,materials,Collections.emptyList()));

@@ -218,6 +218,14 @@ public final class GregTechMetaBindings {
             return "";
         }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+            // 旧独立/内嵌背景在同固定语义快照中归为观察，不能继续喂配置writer。
+            state=normalize(state);
+            Binding appearance=binding(GregTechHatchProfiles.APPEARANCE_ID);
+            if(appearance!=null){
+                String problem=GregTechHatchBindings.requiredAppearance(definition,state);if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);
+                SemanticValue observed=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.observed(state);
+                appearance.preflight(definition,observed==null?club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.tierDefault():observed,meta);
+            }
             boolean ownsResources = false;
             for (Entry entry : entries) if (!entry.profile.resourceKeys().isEmpty()) ownsResources = true;
             if (meta != null && ownsResources) {

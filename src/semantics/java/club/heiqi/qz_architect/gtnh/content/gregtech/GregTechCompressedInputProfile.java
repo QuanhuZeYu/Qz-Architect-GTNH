@@ -16,16 +16,26 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
     public static final String ID="gregtech:compressed_input_bus",RESOURCE="compressed_items";
     public static final GregTechCompressedInputProfile INSTANCE=new GregTechCompressedInputProfile();
     private static final Set<String> SOURCE=Collections.unmodifiableSet(new java.util.LinkedHashSet<>(java.util.Arrays.asList("inv","stackLimitOverride")));
+    private static final String NEGATIVE_LIMIT="本机压缩总线负stack_limit没有正常配置入口，保留原值与已知资源";
     private GregTechCompressedInputProfile() {}
     @Override public long maximumInterpretationBytes(){return 0;}
     @Override public Set<String> sourceFields(){return SOURCE;}
     @Override public Set<String> resourceKeys(){return Collections.singleton(RESOURCE);}
-    @Override public String validate(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit!=null&&limit.type==SemanticValue.Type.LONG?"":"本机压缩总线stack_limit必须为signed LONG";}
-    @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
+    @Override public String validate(SemanticValue value){
+        if(!configurationShape(value))return "本机压缩总线stack_limit必须为LONG";
+        // 原新机默认stackCapacity；带NBT拆装/普通输出棒可得到0，跨tier输出棒可带更高正值。负值不是容量哨兵。
+        return SemanticFields.get(value,"stack_limit").bits()<0?NEGATIVE_LIMIT:"";
+    }
+    @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){
+        // 不可回放的负值仍按原类型保留，让解释给出配置缺口并继续报价已知资源。
+        return configurationShape(value)?value:null;
+    }
+    private static boolean configurationShape(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit!=null&&limit.type==SemanticValue.Type.LONG;}
     @Override public String sourceProblem(SemanticValue source){
         if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "本机压缩总线来源不是compound";
         SemanticValue limit=SemanticFields.get(source,"stackLimitOverride"),inv=SemanticFields.get(source,"inv");
         if(limit!=null&&limit.type!=SemanticValue.Type.LONG)return "stackLimitOverride来源不是LONG";
+        if(limit!=null&&limit.bits()<0)return NEGATIVE_LIMIT;
         if(inv==null||inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";
         SemanticValue slots=SemanticFields.get(inv,"inv");
         if(slots!=null&&slots.type==SemanticValue.Type.PROPERTIES){

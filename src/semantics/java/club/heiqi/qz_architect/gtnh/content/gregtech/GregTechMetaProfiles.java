@@ -100,7 +100,10 @@ public final class GregTechMetaProfiles {
         }
         return Collections.unmodifiableMap(owners);
     }
-    public static SemanticValue normalize(SemanticValue state) {
+    public static SemanticValue normalize(SemanticValue state) { return normalize(state, DEFAULTS); }
+    public static SemanticValue normalize(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        state = GregTechHatchObservation.normalize(state, snapshot);
+        state = GregTechRecipeContext.normalize(state, snapshot);
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
         if (legacy == null) return GregTechAlignmentProfile.normalize(state);
         SemanticValue profiles = SemanticFields.get(state, "profiles");
@@ -112,9 +115,17 @@ public final class GregTechMetaProfiles {
         if (current == null) profiles = SemanticFields.with(profiles, CIRCUIT, legacy);
         return GregTechAlignmentProfile.normalize(SemanticFields.with(SemanticFields.without(state, "ghost_circuit"), "profiles", profiles));
     }
-    public static SemanticValue values(SemanticValue state, String id) { return SemanticFields.get(SemanticFields.get(normalize(state), "profiles"), id); }
+    public static SemanticValue values(SemanticValue state, String id) { return values(state, id, DEFAULTS); }
+    public static SemanticValue values(SemanticValue state, String id, ContentRegistry<Profile> snapshot) {
+        return SemanticFields.get(SemanticFields.get(normalize(state, snapshot), "profiles"), id);
+    }
 
     public static String problem(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        state = normalize(state, snapshot);
+        String observedProblem = GregTechHatchAppearance.problem(state, snapshot);
+        if (!observedProblem.isEmpty()) return observedProblem;
+        observedProblem = GregTechRecipeContext.problem(state, snapshot);
+        if (!observedProblem.isEmpty()) return observedProblem;
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null) return "";
         if (profiles.type != SemanticValue.Type.PROPERTIES) return "GT配置profiles不是compound";
@@ -123,7 +134,7 @@ public final class GregTechMetaProfiles {
             if (profile == null) return "GT未知配置profile：" + id;
             String problem = profile.validate(SemanticFields.get(profiles, id));
             if (!problem.isEmpty()) return id + ":" + problem;
-            problem = profile.sourceProblem(SemanticFields.get(state, "properties"));
+            problem = profile.sourceProblem(GregTechHatchObservation.nativeSource(SemanticFields.get(state, "properties")));
             if (!problem.isEmpty()) return id + ":" + problem;
         }
         return "";
@@ -133,8 +144,12 @@ public final class GregTechMetaProfiles {
         return transform(state, transform, snapshot, state);
     }
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<Profile> snapshot, SemanticValue sourceState) {
+        state = normalize(state, snapshot);
+        state = GregTechHatchObservation.transform(state, transform, snapshot, sourceState);
+        if (state == null) return null;
         SemanticValue values = SemanticFields.get(state, "profiles");
         if (values == null) return state;
+        if (values.type != SemanticValue.Type.PROPERTIES) return null;
         for (String id : values.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null) return null;
@@ -147,9 +162,10 @@ public final class GregTechMetaProfiles {
     /** 只按本次固定快照及完整原来源判定owner，不把前一个profile删减后的树交给后一个profile校验。 */
     static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
         SemanticValue source = SemanticFields.get(state, "properties"), profiles = SemanticFields.get(state, "profiles");
-        if ((source != null && source.type != SemanticValue.Type.PROPERTIES) || profiles == null || profiles.type != SemanticValue.Type.PROPERTIES)
-            return Collections.emptySet();
-        Set<String> claimed = new LinkedHashSet<>();
+        if (source != null && source.type != SemanticValue.Type.PROPERTIES || GregTechRecipeContext.ambiguous(state)) return Collections.emptySet();
+        Set<String> claimed = new LinkedHashSet<>(GregTechHatchObservation.claimedSourceFields(state, snapshot));
+        source = GregTechHatchObservation.nativeSource(source);
+        if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return claimed;
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null || !profile.validate(SemanticFields.get(profiles, id)).isEmpty() || !profile.sourceProblem(source).isEmpty()) continue;
@@ -159,10 +175,12 @@ public final class GregTechMetaProfiles {
         return claimed;
     }
     public static SemanticValue remainingSource(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        state = normalize(state, snapshot);
         SemanticValue source = SemanticFields.get(state, "properties");
         if (source == null || source.type != SemanticValue.Type.PROPERTIES) return source;
         for (String field : claimedSourceFields(state, snapshot)) source = SemanticFields.without(source, field);
-        return source;
+        source = GregTechHatchObservation.remainingSource(state, source, snapshot);
+        return GregTechRecipeContext.remainingSource(state, source, snapshot);
     }
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
         SemanticValue current = SemanticFields.get(observed, "profiles"), wanted = SemanticFields.get(target, "profiles");
@@ -188,35 +206,45 @@ public final class GregTechMetaProfiles {
         public Set<String> sourceFields() { return Collections.emptySet(); }
         public String sourceProblem(SemanticValue source) { return ""; }
     }
+    /** 旧五字段必须确为原背景别名；其它额外字段不能借迁移被删掉。 */
+    static String inputBusProblem(SemanticValue value) {
+        if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "输入总线配置不是compound";
+        boolean legacy = SemanticFields.get(value, "hatch_appearance") != null;
+        Set<String> names = new LinkedHashSet<>(Arrays.asList("sorting_enabled", "filter_enabled", "stack_limit_enabled"));
+        boolean recipe = SemanticFields.get(value, "recipe_map") != null;
+        if (recipe) names.add("recipe_map");
+        if (legacy) names.add("hatch_appearance");
+        if (legacy && !recipe || !value.propertyValues().keySet().equals(names)) return "输入总线需要三个开关，旧四/五字段仅可多配方表及背景别名";
+        for (String key : Arrays.asList("sorting_enabled", "filter_enabled", "stack_limit_enabled")) {
+            SemanticValue flag = SemanticFields.get(value, key);
+            if (flag == null || flag.type != SemanticValue.Type.BOOLEAN) return "输入总线开关不是BOOLEAN：" + key;
+        }
+        if (recipe && SemanticFields.text(value, "recipe_map") == null) return "输入总线旧配方表必须为TEXT，空文本表示未绑定";
+        if (!legacy) return "";
+        SemanticValue appearance = SemanticFields.get(value, "hatch_appearance");
+        if (appearance.type == SemanticValue.Type.PROPERTIES && !GregTechHatchAppearance.CASING.equals(SemanticFields.text(appearance, "context")))
+            return "输入总线旧默认背景必须为TEXT tier_default";
+        return GregTechHatchAppearance.validate(appearance);
+    }
     private static final class InputBus implements Profile {
         @Override public long maximumInterpretationBytes() { return 0; }
-        private static final Set<String> SOURCE = GregTechHatchAppearance.withSourceFields("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot");
+        private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot")));
         public String validate(SemanticValue value) {
-            if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 5) return "输入总线配置必须完整声明三个开关、配方表和机壳上下文";
-            for (String key : Arrays.asList("sorting_enabled", "filter_enabled", "stack_limit_enabled")) {
-                SemanticValue flag = SemanticFields.get(value, key);
-                if (flag == null || flag.type != SemanticValue.Type.BOOLEAN) return "输入总线开关不是BOOLEAN：" + key;
-            }
-            if (SemanticFields.text(value, "recipe_map") == null) return "输入总线缺少命名配方表，空文本表示未绑定";
-            SemanticValue appearance = SemanticFields.get(value, "hatch_appearance");
-            // InputBus默认捕获仍为旧TEXT，compound仅准入共同命名casing。
-            if (appearance != null && appearance.type == SemanticValue.Type.PROPERTIES
-                && !GregTechHatchAppearance.CASING.equals(SemanticFields.text(appearance, "context")))
-                return "输入总线默认机壳背景必须为TEXT tier_default";
-            return GregTechHatchAppearance.validate(appearance);
+            String problem = inputBusProblem(value);
+            if (!problem.isEmpty()) return problem;
+            return value.propertyValues().size() == 3 ? "" : "输入总线正式配置只含三个玩家开关";
         }
         public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return SOURCE; }
         public String sourceProblem(SemanticValue source) {
             if (source == null) return "";
+            if (source.type != SemanticValue.Type.PROPERTIES) return "输入总线来源不是compound";
             for (String key : Arrays.asList("disableSort", "disableFilter", "disableLimited")) {
                 SemanticValue flag = SemanticFields.get(source, key);
                 if (flag != null && (flag.type != SemanticValue.Type.BYTE || flag.bits() < 0 || flag.bits() > 1)) return "输入总线来源布尔无效：" + key;
             }
             SemanticValue migration = SemanticFields.get(source, "migrationCircuitSlot");
             if (migration == null || migration.type != SemanticValue.Type.BYTE || migration.bits() != 1) return "输入总线旧电路槽编码尚未迁移";
-            String appearance = GregTechHatchAppearance.sourceProblem(source);
-            if (!appearance.isEmpty()) return appearance;
             SemanticValue recipe = SemanticFields.get(source, "recipeMap");
             return recipe == null || recipe.type == SemanticValue.Type.TEXT ? "" : "输入总线来源配方表不是TEXT";
         }

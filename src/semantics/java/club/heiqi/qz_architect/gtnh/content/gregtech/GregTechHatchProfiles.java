@@ -47,7 +47,7 @@ public final class GregTechHatchProfiles {
         return name != null;
     }
 
-    // 已发布InputBus仍沿其原五字段profile；标准输入/输出仓独立认领机壳profile。
+    // APPEARANCE注册项只负责观察来源；InputBus三个玩家开关独立认领。
     private static Set<String> fields(String... names) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(names)));
     }
@@ -70,19 +70,23 @@ public final class GregTechHatchProfiles {
     private static final class Appearance extends Fixed {
         Appearance() { super(GregTechHatchAppearance.SOURCE_FIELDS.toArray(new String[0])); }
         @Override public String validate(SemanticValue values) {
-            // 默认形状参与完整状态比较，必须与该profile的捕获compound保持一致。
-            if (values == null || values.type != SemanticValue.Type.PROPERTIES) return "独立仓室背景配置必须为compound";
+            if (values == null || values.type != SemanticValue.Type.PROPERTIES) return "仓室背景观测必须为compound";
             return GregTechHatchAppearance.validate(values);
         }
         @Override public String sourceProblem(SemanticValue source) { return GregTechHatchAppearance.sourceProblem(source); }
     }
+    static String fluidInputProblem(SemanticValue values, boolean legacy) {
+        boolean recipe = SemanticFields.get(values, "recipe_map") != null;
+        if (!only(values, recipe && legacy ? 2 : 1, "filter_enabled", "recipe_map"))
+            return "GT液体输入仓正式配置只含过滤开关，旧记录可多配方表";
+        SemanticValue filter = SemanticFields.get(values, "filter_enabled");
+        if (filter == null || filter.type != SemanticValue.Type.BOOLEAN) return "GT液体输入仓过滤开关必须为BOOLEAN";
+        return recipe && SemanticFields.text(values, "recipe_map") == null ? "GT液体输入仓旧配方表必须为TEXT，空文本表示未绑定" : "";
+    }
     private static final class FluidInput extends Fixed {
         FluidInput() { super("disableFilter", "recipeMap", "mFluid"); }
         @Override public String validate(SemanticValue values) {
-            if (!only(values, 2, "filter_enabled", "recipe_map")) return "GT液体输入仓需要完整过滤开关和命名配方表";
-            SemanticValue filter = SemanticFields.get(values, "filter_enabled");
-            if (filter == null || filter.type != SemanticValue.Type.BOOLEAN) return "GT液体输入仓过滤开关必须为BOOLEAN";
-            return SemanticFields.text(values, "recipe_map") == null ? "GT液体输入仓配方表必须为TEXT，空文本表示未绑定" : "";
+            return fluidInputProblem(values, false);
         }
         @Override public String sourceProblem(SemanticValue source) {
             String problem = compound(source);

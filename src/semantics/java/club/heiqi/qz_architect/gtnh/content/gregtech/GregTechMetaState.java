@@ -21,7 +21,7 @@ public final class GregTechMetaState {
 
     public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         // 只正规化旧profile形状；此入口不回调MetaState，避免来源认领与共同提升互相递归。
-        state = GregTechMetaProfiles.normalize(state);
+        state = GregTechMetaProfiles.normalize(state, profiles);
         java.util.Set<String> claimed = GregTechMetaProfiles.claimedSourceFields(state, profiles);
         String conflict = commonOwnerProblem(state, claimed);
         if (!conflict.isEmpty()) {

@@ -116,7 +116,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         try {
             GregTechMetaBindings.Catalog catalog = GregTechMetaBindings.catalog(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.profilesSnapshot());
-            Object[] prototypes = (Object[]) Class.forName(API).getField("METATILEENTITIES").get(null);
+            Class<?> apiType=Class.forName(API);
+            Object[] prototypes = (Object[]) apiType.getField("METATILEENTITIES").get(null);
+            NativeEncoding machineEncoding=NativeEncoding.bind(false,apiType.getClassLoader()),pipeEncoding=NativeEncoding.bind(true,apiType.getClassLoader());
             Map<String, Definition> values = new HashMap<>();
             GregTechMachineNames names = GregTechMachineNames.create(prototypes);
             for (int id = 0; id < prototypes.length; id++) {
@@ -130,7 +132,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
                 if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                values.put(name, new Definition(prototypes, id, type, prototype, names.canonical(id), key, catalog, table));
+                values.put(name, new Definition(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
             }
             publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
 
@@ -287,6 +289,31 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return error instanceof InvocationTargetException ? ((InvocationTargetException) error).getCause() : error;
     }
 
+    /** typed标签骨架只在GT发布时由当前原生空载体生成；每格不重新发现类型/版本。 */
+    private static final class NativeEncoding {
+        final Class<?> type,versionOwner;final java.lang.reflect.Field versionField;final String nativeId,problem;final int version;
+        private NativeEncoding(Class<?> type,Class<?> versionOwner,java.lang.reflect.Field versionField,String nativeId,int version,String problem){this.type=type;this.versionOwner=versionOwner;this.versionField=versionField;this.nativeId=nativeId;this.version=version;this.problem=problem;}
+        static NativeEncoding bind(boolean pipe,ClassLoader loader){
+            try{
+                Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
+                if(nativeType!=Class.forName(nativeType.getName(),false,ForgeGregTechMachines.class.getClassLoader())||!TileEntity.class.isAssignableFrom(nativeType))throw new IOException("GT恢复载体classSpace不符");
+                Class<?> mod=Class.forName("gregtech.GTMod",false,loader);
+                if(mod!=Class.forName(mod.getName(),false,ForgeGregTechMachines.class.getClassLoader()))throw new IOException("GT版本字段classSpace不符");
+                java.lang.reflect.Field field=mod.getField("NBT_VERSION");int flags=field.getModifiers();
+                if(field.getDeclaringClass()!=mod||field.getType()!=int.class||!java.lang.reflect.Modifier.isPublic(flags)||!java.lang.reflect.Modifier.isStatic(flags)||!java.lang.reflect.Modifier.isFinal(flags))throw new IOException("GT当前NBT_VERSION原声明不符");
+                int version=field.getInt(null);if(version<=0)throw new IOException("GT当前NBT_VERSION不是正版本");
+                // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
+                TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);
+                if(!saved.hasKey("id",8)||saved.getString("id").isEmpty())throw new IOException("GT原注册typed id缺失");
+                return new NativeEncoding(nativeType,mod,field,saved.getString("id"),version,"");
+            }catch(ReflectiveOperationException|IOException|LinkageError unavailable){
+                org.apache.logging.log4j.LogManager.getLogger(ForgeGregTechMachines.class).warn("GT正式恢复编码骨架不可用："+(pipe?"pipe":"machine"),unavailable);
+                return new NativeEncoding(null,null,null,"",0,"GT正式恢复编码骨架不可用："+unavailable.getClass().getSimpleName());
+            }
+        }
+        void require()throws IOException{if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);}
+        void project(NBTTagCompound tag){if(problem.isEmpty()){tag.setString("id",nativeId);tag.setInteger("nbtVersion",version);}}
+    }
     public static final class Definition {
         private final Object[] registry;
         public final int id, baseType;
@@ -298,6 +325,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final int circuitSlot;
         public final GregTechMetaBindings.Snapshot profiles;
         public final GregTechCoverContent.Snapshot covers;
+        private final NativeEncoding nativeEncoding;
         public final GregTechFluidContent.Tank fluidTank;
         public final GregTechMultiInputBinding.Store multiInput;
         public final GregTechCompressedInputBinding.Store compressedInput;
@@ -314,8 +342,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final GregTechDistributorBinding.Facts distributorFacts;
         final GregTechRegulatorBinding.Facts regulatorFacts;
 
-        Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers) throws ReflectiveOperationException {
-            this.registry = registry;
+        Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers,NativeEncoding nativeEncoding) throws ReflectiveOperationException {
+            this.registry = registry;this.nativeEncoding=nativeEncoding;
             this.id = id;
             this.baseType = baseType;
             this.prototype = prototype;
@@ -355,6 +383,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.compressedInput=previous.compressedInput==null?null:previous.compressedInput.withProfiles(profiles);
             this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
+            this.nativeEncoding=previous.nativeEncoding;
             this.mufflerFacts=previous.mufflerFacts;
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
@@ -547,6 +576,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
         // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
         GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
+        if(machine.compressedInput!=null)try{
+            // 同TE只可保留现场相同槽的既有零身份；编码器本身不猜新建/保留角色。
+            Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            machine.compressedInput.requireRetainedZero(meta,state);
+        }catch(ReflectiveOperationException failure){throw new IOException("压缩库创造原位配置资格读取失败",cause(failure));}
         writeState(state, fresh, machine);
         return true;
     }
@@ -852,6 +886,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public void writeTag(ForgeBlockContent content, Interpretation value, NBTTagCompound tag, club.heiqi.qz_architect.core.space.SpatialTransform transform, long x, long y, long z) throws IOException {
         if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity)) {
             Definition machine = definition(value.state);
+            machine.nativeEncoding.require();
+            if(machine.compressedInput!=null)machine.compressedInput.requireNewResource(value.state);
             // 完整替换由本版本Host的RestoreContext钩子裁决；同TE配置token仍单独使用。
             writeState(value.state, tag, machine);
         }
@@ -872,28 +908,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {
-        String identity = value.identity;
-        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(identity)) {
-            remove(
-                tag,
-                "mID",
-                "mFacing",
-                "mMainFacing",
-                "mWorks",
-                "mItemTransfer",
-                "mFluidTransfer",
-                "mAllowInputFromOutputSide",
-                "mDisableFilter", "mDisableMultiStack", "mRedstoneSided", "mStrongRedstone", "mColor",
-                "mStoredEnergy", "mStoredSteam", "mFluid", "mFluidOut", "mOutputFluid",
-                "mConnections", "mDisableInput", "mLastReceivedFrom",
-                "Inventory", "gt.covers");
-            List<String> fluids = new ArrayList<>();
-            for (Object key : tag.func_150296_c()) if (tag.hasKey((String) key, 10)) {
-                NBTTagCompound fluid = tag.getCompoundTag((String) key);
-                if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.add((String) key);
-            }
-            for (String key : fluids) tag.removeTag(key);
-        }
+        if(!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(value.identity))return;
+        // encodeTag在本回调前已把旧properties变成NBT。完整新TE只从正式owner重编码，
+        // 不能等beforeRestore再补救已load的owner/历史/active/light/背景/recipe等来源状态。
+        // 同TE configure(fresh)不经过此入口，保留现场归属、历史及原controller派生上下文。
+        for(Object key:new ArrayList<>(tag.func_150296_c()))tag.removeTag((String)key);
+        Definition machine=machines.get(SemanticFields.text(value.state,"machine"));
+        if(machine!=null)machine.nativeEncoding.project(tag); // 不可用时由writeTag明确gap，绝不写版本0。
     }
 
 

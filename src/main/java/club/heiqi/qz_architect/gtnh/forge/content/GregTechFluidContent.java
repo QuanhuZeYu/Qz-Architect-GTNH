@@ -151,6 +151,7 @@ public final class GregTechFluidContent {
     /** 与Definition共持不可变流体事实、公开单槽ABI和发布时容量；现场只重核原生可用性。 */
     public static final class Tank {
         private final Class<?> type;
+        private final Object prototype;
         private final Field fluid;
         private final Method capacity, fill, set;
         private final boolean digital;
@@ -160,7 +161,7 @@ public final class GregTechFluidContent {
         private final GregTechFluidFacts facts;
         private final GregTechHatchBindings.InputFacts inputFacts;
         private Tank(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts, GregTechHatchBindings.InputFacts inputFacts) throws ReflectiveOperationException, IOException {
-            this.type = prototype.getClass(); this.profiles = profiles; this.facts = facts; this.inputFacts=inputFacts;
+            this.prototype=prototype;this.type = prototype.getClass(); this.profiles = profiles; this.facts = facts; this.inputFacts=inputFacts;
             boolean input=GregTechHatchBindings.inputPrototype(prototype);
             if(GregTechHatchBindings.humongous(prototype)&&inputFacts==null)throw gap("Humongous流体绑定缺少固定原型4/现场3事实");
             digital = GregTechDigitalTankBinding.supported(prototype);
@@ -187,7 +188,7 @@ public final class GregTechFluidContent {
             if(inputFacts!=null)inputFacts.shape(prototype);
         }
         private Tank(Tank previous,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
-            this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
+            this.prototype=previous.prototype;this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
             this.digital=previous.digital;this.limit=previous.limit;this.profileId=previous.profileId;this.inputFacts=previous.inputFacts;this.profiles=profiles;this.facts=facts;
         }
         Tank withProfiles(GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
@@ -220,18 +221,19 @@ public final class GregTechFluidContent {
             }
         }
         /** 生存供给才核Input目标过滤；创造可精确恢复当前过滤不接收的合法存量。 */
-        public void requireSurvival(SemanticValue state) throws IOException {
+        public void requireSurvival(SemanticValue state) throws IOException {requireSurvival(state,prototype);}
+        private void requireSurvival(SemanticValue state,Object meta)throws IOException {
             require(state);
             SemanticValue value = input(state);
             if (digital) GregTechDigitalTankBinding.executable(GregTechMetaProfiles.values(state, profileId));
             if (digital && value != null && amount(state) > 0 && !GregTechDigitalTankBinding.targetAllowed(state, desired(value)))
                 throw gap("数字罐目标命名锁拒绝流体供给");
             if (profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) && value != null && amount(state) > 0
-                && !GregTechHatchBindings.targetFluidAllowed(profiles, type, state, desired(value))) throw gap("输入仓目标配方或过滤拒绝该流体");
+                && !GregTechHatchBindings.targetFluidAllowed(profiles, type, state,meta, desired(value))) throw gap("输入仓目标配方或过滤拒绝该流体");
         }
         public void preflightConfiguration(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             if (definition.fluidTank != this) throw gap("流体配置预检不属于固定Definition");
-            requireSurvival(state); profiles.preflight(definition, state, meta);
+            requireSurvival(state,meta==null?prototype:meta); profiles.preflight(definition, state, meta);
         }
         private FluidStack desired(SemanticValue value) throws IOException {
             byte[] data = GregTechFluidMaterials.data(value);
@@ -261,7 +263,7 @@ public final class GregTechFluidContent {
         }
         /** 目标配置已经生效时只读fill(false)；尚未生效的配置由所属action在写边界内先应用。 */
         public void prepare(Object meta, SemanticValue state, long expectedDelta) throws IOException {
-            requireSurvival(state);
+            requireSurvival(state,meta);
             int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
             FluidStack incoming = desired(input(state)); incoming.amount = amount;
@@ -270,7 +272,7 @@ public final class GregTechFluidContent {
             } catch (ReflectiveOperationException error) { throw new IOException("原生标准仓填充预检失败", ForgeGregTechMachines.cause(error)); }
         }
         public void write(Object meta, SemanticValue state, long expectedDelta) throws IOException {
-            requireSurvival(state);
+            requireSurvival(state,meta);
             int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
             if (digital) {

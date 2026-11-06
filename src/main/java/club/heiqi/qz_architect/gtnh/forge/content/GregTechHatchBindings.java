@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
@@ -77,6 +78,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
     }
     @Override public boolean probe(Object prototype) {
+        // 旧InputBus已由自身binding认领；同一观察能力不借用输出仓的配置ABI或扩写权限。
+        if(kind==Kind.APPEARANCE&&prototype!=null&&ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus"))return true;
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());
@@ -101,7 +104,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source,
         NBTTagCompound physical, int slots) throws IOException {
-        Access access = access(definition);
+        Access access = kind==Kind.APPEARANCE?null:access(definition);
         if (humongous(definition.prototype())) {
             if(definition.inputFacts==null)throw gap("Humongous来源缺少固定布局事实");
             String layout=definition.inputFacts.sourceProblem(source,slots);if(!layout.isEmpty())throw gap(layout);
@@ -110,7 +113,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.mufflerFacts==null)throw gap("Muffler来源缺少固定零槽零资源事实");
             definition.mufflerFacts.source(source,slots);
         }
-        if (energyType(access.type.getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
+        if (energyType(definition.prototype().getClass().getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         NBTTagCompound owned = new NBTTagCompound();
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
         String problem = profile.sourceProblem(ForgeSemanticNbt.project(owned));
@@ -122,8 +125,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             return GregTechHatchProfiles.fluidOutput(NATIVE_MODES[source.getByte("mMode")], fluid);
         }
         if (kind == Kind.INPUT) {
-            String recipe = source.hasKey("recipeMap") ? access.canonicalRecipe(source.getString("recipeMap")) : "";
-            return GregTechHatchProfiles.fluidInput(!source.getBoolean("disableFilter"), recipe);
+            if(source.hasKey("recipeMap"))access.canonicalRecipe(source.getString("recipeMap"));
+            // recipeMap保留在共同properties，由固定纯观察owner迁移；正式配置仅过滤开关。
+            return SemanticValue.properties(SemanticValue.property("filter_enabled",SemanticValue.bool(!source.getBoolean("disableFilter"))));
         }
         // lockedItem在独立字段，不在Inventory中；不修改physical，也不产生物品需求。
         return GregTechHatchProfiles.itemOutput(source.hasKey("lockedItem")
@@ -132,8 +136,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String problem = profile.validate(values);
         if (!problem.isEmpty()) throw gap(problem);
-        Access access = access(definition);
-        access.nativeAvailable(meta == null ? definition.prototype() : meta);
+        Access access=null;
+        if(kind==Kind.APPEARANCE&&ForgeGregTechMachines.inherits(definition.prototype().getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")){
+            if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("输入总线观察现场类与固定原型不符");
+        }else{access=access(definition);access.nativeAvailable(meta == null ? definition.prototype() : meta);}
         if(humongous(definition.prototype())) {
             if(definition.inputFacts==null)throw gap("Humongous配置缺少固定布局事实");
             definition.inputFacts.shape(meta==null?definition.prototype():meta);
@@ -147,26 +153,23 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             definition.compressedInput.shape(meta==null?definition.prototype():meta);
         }
         if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta==null?definition.prototype():meta);
-        if (kind == Kind.APPEARANCE) definition.profiles.hatchContext().preflight(values, meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
-        if (kind == Kind.INPUT) access.recipe(SemanticFields.text(values, "recipe_map"));
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
+        if(kind==Kind.APPEARANCE)return; // 观察预检保持只读，任何调用都不触原背景setter。
         if (meta == null) throw gap("GT仓配置缺少现场MTE");
         Access access = access(definition);
         SemanticValue compressed=GregTechCompressedInputBinding.outputPrototype(definition.prototype())?definition.compressedInput.read(meta):null;
-        if (kind == Kind.APPEARANCE) {
-            definition.profiles.hatchContext().apply(values, meta);
-        } else if (kind == Kind.FLUID) {
+        if (kind == Kind.FLUID) {
             call(access.setMode, meta, nativeMode(SemanticFields.text(values, "mode")));
             // setMode会按现场流体选择默认锁；正式锁定身份在其后明确覆盖，零资源不被补充。
             call(access.setFluid, meta, access.fluid(SemanticFields.text(values, "locked_fluid"), definition));
             if (!values.equals(access.fluidState(meta, definition))) throw gap("GT液体输出仓模式或完整锁定身份读回不符");
         } else if (kind == Kind.INPUT) {
             access.applyInput(meta, values);
-            if (!values.equals(access.inputState(meta))) throw gap("GT液体输入仓过滤或命名配方表读回不符");
+            if (SemanticFields.flag(values,"filter_enabled")!=access.filterEnabled(meta)) throw gap("GT液体输入仓过滤开关读回不符");
         } else {
             call(access.setItem, meta, access.stack(SemanticFields.get(values, "locked_item")));
             ItemStack actual = (ItemStack) call(access.getItem, meta);
@@ -176,19 +179,21 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(compressed!=null&&!compressed.equals(definition.compressedInput.read(meta)))throw new IOException("压缩输出总线锁或背景应用改变LONG资源");
         if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta);
     }
+    @Override public void clearSource(GregTechMetaProfiles.Profile profile,NBTTagCompound tag){
+        if(kind==Kind.APPEARANCE)return;
+        // 派生recipe不从目标重编码；同TE保现场fresh，全新TE已统一清源。
+        for(String field:profile.sourceFields())if(kind!=Kind.INPUT||!field.equals("recipeMap"))tag.removeTag(field);
+    }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
+        if(kind==Kind.APPEARANCE)return; // 原生目标只编码正式配置，观察值没有writer。
         if(humongous(definition.prototype()))InputFacts.project(tag);
-        if (kind == Kind.APPEARANCE) {
-            definition.profiles.hatchContext().write(values, tag);
-        } else if (kind == Kind.FLUID) {
+        if (kind == Kind.FLUID) {
             tag.setByte("mMode", nativeMode(SemanticFields.text(values, "mode")));
             String fluid = SemanticFields.text(values, "locked_fluid");
             if (fluid.isEmpty()) tag.removeTag("lockedFluidName"); else tag.setString("lockedFluidName", fluid);
         } else if (kind == Kind.INPUT) {
             tag.setBoolean("disableFilter", !SemanticFields.flag(values, "filter_enabled"));
-            String recipe = SemanticFields.text(values, "recipe_map");
-            if (recipe.isEmpty()) tag.removeTag("recipeMap"); else tag.setString("recipeMap", recipe);
         } else {
             SemanticValue item = SemanticFields.get(values, "locked_item");
             if (item.propertyValues().isEmpty()) tag.removeTag("lockedItem");
@@ -200,9 +205,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String type = definition.prototype().getClass().getName();
         String specific = GregTechDroneBinding.DOWNLINK.equals(type) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID : inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
         if (specific == null && !energyType(type) && !mufflerPrototype(definition.prototype())) return "GT仓配置不属于已核精确仓室族";
-        for (String id : specific == null ? new String[] {GregTechHatchProfiles.APPEARANCE_ID} : new String[] {GregTechHatchProfiles.APPEARANCE_ID, specific})
-            if (!definition.profiles.has(id) || SemanticFields.get(SemanticFields.get(state, "profiles"), id) == null)
-                return "GT仓目标缺少固定配置能力：" + id;
+        String appearance=requiredAppearance(definition,state);if(!appearance.isEmpty())return appearance;
+        if(specific!=null&&(!definition.profiles.has(specific)||GregTechMetaProfiles.values(state,specific)==null))
+            return "GT仓目标缺少固定配置能力："+specific;
         if(GregTechMultiInputBinding.TYPE.equals(type)){String problem=GregTechMultiInputBinding.required(definition,state);if(!problem.isEmpty())return problem;}
         if(GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type)){String problem=GregTechCompressedInputBinding.required(definition,state);if(!problem.isEmpty())return problem;}
         if (HUMONGOUS.equals(type)) {
@@ -222,6 +227,17 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         }
         return "";
     }
+    /** 观察能力随所属快照固定；观察缺省不构成可写目标，具名纹理映射只供捕获/预览。 */
+    public static boolean observesAppearance(ForgeGregTechMachines.Definition definition){
+        return definition!=null&&(definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID)||definition.profiles.has(GregTechMetaProfiles.INPUT_BUS));
+    }
+    public static String requiredAppearance(ForgeGregTechMachines.Definition definition,SemanticValue state){
+        if(!observesAppearance(definition))return "GT仓缺少固定背景观察能力";
+        SemanticValue normalized=definition.profiles.normalize(state);String problem=SemanticFields.text(normalized,"semantic_gap");
+        if(problem!=null&&!problem.isEmpty())return problem;
+        SemanticValue observed=GregTechHatchAppearance.observed(normalized);
+        return observed==null?"":GregTechHatchAppearance.validate(observed);
+    }
     public static boolean mufflerConfigurationAvailable(ForgeGregTechMachines.Definition definition){
         return definition!=null&&mufflerPrototype(definition.prototype())&&definition.mufflerFacts!=null&&definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
     }
@@ -238,7 +254,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (binding instanceof GregTechHatchBindings) ((GregTechHatchBindings)binding).access(definition).nativeAvailable(meta);
     }
     /** 只读核固定Input binding内的目标recipe/filter；不临时修改现场再模拟fill。 */
-    static boolean targetFluidAllowed(GregTechMetaBindings.Snapshot profiles, Class<?> type, SemanticValue state, net.minecraftforge.fluids.FluidStack fluid) throws IOException {
+    static boolean targetFluidAllowed(GregTechMetaBindings.Snapshot profiles, Class<?> type, SemanticValue state,Object meta, net.minecraftforge.fluids.FluidStack fluid) throws IOException {
         GregTechMetaBindings.Binding host = profiles.binding(GregTechHatchProfiles.FLUID_INPUT_ID);
         if (!(host instanceof GregTechHatchBindings) || ((GregTechHatchBindings) host).kind != Kind.INPUT)
             throw gap("输入仓缺少固定目标流体资格binding");
@@ -246,8 +262,16 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         SemanticValue values = GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID);
         if (access == null || values == null) throw gap("输入仓目标资格不在所属固定快照内");
         String problem = GregTechHatchProfiles.FLUID_INPUT.validate(values); if (!problem.isEmpty()) throw gap(problem);
-        Object recipe = access.recipe(SemanticFields.text(values, "recipe_map"));
+        if(meta==null||meta.getClass()!=type)throw gap("输入仓过滤缺少当前原生context");
+        Object recipe = access.currentRecipe(meta);
         return !SemanticFields.flag(values, "filter_enabled") || recipe == null || Boolean.TRUE.equals(call(access.containsFluid, recipe, fluid));
+    }
+    private static final Pattern LEGACY_RECIPE=Pattern.compile("(.+)_[0-9]+_[0-9]+_[0-9]+_[0-9]+_[0-9]+");
+    static String canonicalRecipe(String source,Map<String,?> recipes)throws IOException{
+        if(source.isEmpty())return "";
+        Matcher legacy=LEGACY_RECIPE.matcher(source);String name=legacy.find()?legacy.group(1):source;
+        if(!recipes.containsKey(name))throw gap("GT输入端来源配方表不在固定命名快照内："+source);
+        return name;
     }
     private static byte nativeMode(String mode) throws IOException {
         for (byte index = 0; index < NATIVE_MODES.length; index++) if (NATIVE_MODES[index].equals(mode)) return index;
@@ -403,7 +427,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         try{return new InputFacts(registry,id,prototype,canonical);}catch(ReflectiveOperationException|IOException unavailable){return null;}
     }
     private static final class Access {
-        private static final Pattern LEGACY_RECIPE = Pattern.compile("(.+)_[0-9]+_[0-9]+_[0-9]+_[0-9]+_[0-9]+");
         final Class<?> type;
         final Method getMode, setMode, getFluid, setFluid, fluidName, getItem, setItem;
         final Map<String, Object> fluids;
@@ -432,24 +455,18 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 owned(type,"getCapacity",HUMONGOUS,int.class);
                 owned(type,"isFluidInputAllowed",INPUT,boolean.class,net.minecraftforge.fluids.FluidStack.class);
                 owned(type,"canTankBeFilled",INPUT,boolean.class);owned(type,"canTankBeEmptied",INPUT,boolean.class);
-                Method update=owned(type,"updateTexture",HATCH,void.class,int.class);
-                if(!Modifier.isFinal(update.getModifiers()))throw gap("Humongous背景更新不再是原final方法");
                 owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
             }
             if(MUFFLER.equals(name)) {
                 owned(type,"isValidSlot",MUFFLER,boolean.class,int.class);
                 owned(type,"isFacingValid",MUFFLER,boolean.class,Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader()));
                 owned(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
-                Method update=owned(type,"updateTexture",HATCH,void.class,int.class);
-                if(!Modifier.isFinal(update.getModifiers()))throw gap("Muffler背景更新不再是原final方法");
                 owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
             }
             if (energyType(name)) {
                 owned(type,"isValidSlot",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,int.class);
                 Class<?> direction = Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader());
                 owned(type,"isFacingValid",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,direction);
-                Method update = owned(type,"updateTexture",HATCH,void.class,int.class);
-                if (!Modifier.isFinal(update.getModifiers())) throw gap("能源仓公开背景更新不再是原final方法");
                 owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
             }
             Class<?> hatch = Class.forName(HATCH, false, type.getClassLoader());
@@ -524,29 +541,16 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (value == null) throw gap("GT输入仓固定能力快照缺少命名配方表：" + name);
             return value;
         }
-        String canonicalRecipe(String source) throws IOException {
-            if (source.isEmpty()) return "";
-            // GT265原格式为name后接五段十进制数字，按原find/group(1)规则去尾。
-            // 捕获是固定输入映射：只查所属recipes，不能由原live resolver改判旧用途。
-            Matcher legacy = LEGACY_RECIPE.matcher(source);
-            String name = legacy.find() ? legacy.group(1) : source;
-            if (!recipes.containsKey(name)) throw gap("GT输入仓来源配方表不在固定命名快照内：" + source);
-            return name;
-        }
+        String canonicalRecipe(String source)throws IOException{return GregTechHatchBindings.canonicalRecipe(source,recipes);}
         void applyInput(Object meta, SemanticValue values) throws IOException {
-            Object recipe = recipe(SemanticFields.text(values, "recipe_map"));
             try {
                 disableFilter.setBoolean(meta, !SemanticFields.flag(values, "filter_enabled"));
-                recipeMap.set(meta, recipe);
             } catch (IllegalAccessException failure) { throw new IOException("写入GT输入仓公开配置字段失败", failure); }
         }
-        SemanticValue inputState(Object meta) throws IOException {
-            try {
-                Object recipe = recipeMap.get(meta);
-                String name = recipe == null ? "" : (String) recipeName.get(recipe);
-                if (recipe != null && recipes.get(name) != recipe) throw gap("GT输入仓当前配方表不在固定命名快照内");
-                return GregTechHatchProfiles.fluidInput(!disableFilter.getBoolean(meta), name);
-            } catch (IllegalAccessException failure) { throw new IOException("读回GT输入仓公开配置字段失败", failure); }
+        boolean filterEnabled(Object meta)throws IOException{try{return !disableFilter.getBoolean(meta);}catch(IllegalAccessException failure){throw new IOException("读回GT过滤开关失败",failure);}}
+        Object currentRecipe(Object meta)throws IOException{
+            try{Object recipe=recipeMap.get(meta);if(recipe!=null&&recipes.get((String)recipeName.get(recipe))!=recipe)throw gap("GT输入仓当前配方表不在固定命名快照内");return recipe;}
+            catch(IllegalAccessException failure){throw new IOException("读取GT现场派生配方上下文失败",failure);}
         }
         Object fluid(String name, ForgeGregTechMachines.Definition definition) throws IOException {
             if (definition.fluidTank != null) return definition.fluidTank.nativeFluid(name);

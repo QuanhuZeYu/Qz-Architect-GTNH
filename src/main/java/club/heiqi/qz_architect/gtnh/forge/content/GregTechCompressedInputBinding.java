@@ -17,14 +17,18 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import gregtech.api.interfaces.IOutputBus;
+import gregtech.api.util.GTUtility;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 
 /** exact本机BusInventory；仅原insertAEItem定点付费，不借配方INT代理、全局ME或强制写。 */
 public final class GregTechCompressedInputBinding implements GregTechMetaBindings.Binding {
@@ -37,7 +41,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     public static boolean supported(Object prototype){return inputPrototype(prototype)||outputPrototype(prototype);}
     public static String[] configurationIds(Object prototype){
         return inputPrototype(prototype)?new String[]{GregTechMetaProfiles.INPUT_BUS,GregTechMetaProfiles.CIRCUIT,GregTechCompressedInputProfile.ID}
-            :outputPrototype(prototype)?new String[]{club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.ITEM_OUTPUT_ID,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.APPEARANCE_ID,GregTechCompressedInputProfile.ID}:new String[0];
+            :outputPrototype(prototype)?new String[]{club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.ITEM_OUTPUT_ID,GregTechCompressedInputProfile.ID}:new String[0];
     }
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return inputPrototype(definition.prototype())?Collections.singleton(0):Collections.emptySet();}
@@ -53,7 +57,9 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
             if(items.tagCount()!=0||(items.func_150303_d()!=0&&items.func_150303_d()!=10))throw gap("压缩输出总线来源普通Inventory必须为空compound列表");
         }
         if(source.hasKey("stackLimitOverride")&&!source.hasKey("stackLimitOverride",4))throw gap("stackLimitOverride来源必须为LONG");
-        return SemanticValue.properties(SemanticValue.property("stack_limit",SemanticValue.longValue(source.getLong("stackLimitOverride"))));
+        SemanticValue value=SemanticValue.properties(SemanticValue.property("stack_limit",SemanticValue.longValue(source.getLong("stackLimitOverride"))));
+        String problem=GregTechCompressedInputProfile.INSTANCE.validate(value);if(!problem.isEmpty())throw gap(problem);
+        return value;
     }
     @Override public void preflightResources(ForgeGregTechMachines.Definition definition,SemanticValue resources)throws IOException {store(definition).requireResource(SemanticFields.get(resources,GregTechCompressedInputProfile.RESOURCE));}
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException {
@@ -70,6 +76,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     public static String required(ForgeGregTechMachines.Definition definition,SemanticValue state) {
         if(!supported(definition.prototype()))return "";
         if(definition.compressedInput==null)return "压缩总线缺固定AE库存事实";
+        String appearance=GregTechHatchBindings.requiredAppearance(definition,state);if(!appearance.isEmpty())return appearance;
         for(String id:configurationIds(definition.prototype()))if(!definition.profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)return "压缩总线缺固定配置："+id;
         SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");if(inventory!=null&&(SemanticFields.integer(inventory,"slots",-1)!=(inputPrototype(definition.prototype())?1:0)||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "压缩总线正式普通库存须保持本族backing且items为空";
         return GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));
@@ -226,17 +233,50 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
             for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechDigitalChestStore.restoreTemplate(key);long cap;
                 try{cap=Math.multiplyExact((long)item.getMaxStackSize(),limit);}catch(ArithmeticException overflow){throw gap("目标stack_limit乘物品maxStack超LONG");}
                 if(cap<=0||GregTechCompressedInputProfile.amount(entry)>cap)throw gap("目标限额不容纳正差量");
-                if(facts.policy==Policy.INPUT&&!GregTechMetaInputBusBinding.targetItemAllowed(profiles,state,item))throw gap("压缩总线目标过滤/recipe拒绝该物品");
+                requireItemAllowed(state,facts.prototype,item);
                 if(limited)for(int j=0;j<i;j++){SemanticValue earlier=GregTechCompressedInputProfile.slot(target,j);if(earlier!=null&&key.equals(SemanticFields.get(earlier,"item")))throw gap("原limited模式拒同key第二槽，保留现场");}
             }
         }
+        private void requireItemAllowed(SemanticValue state,Object meta,ItemStack item)throws IOException {
+            if(facts.policy==Policy.INPUT){
+                if(!GregTechMetaInputBusBinding.targetItemAllowed(profiles,state,meta,item))throw gap("压缩输入总线当前过滤/recipe拒绝该物品");
+                return;
+            }
+            SemanticValue config=GregTechMetaProfiles.values(state,GregTechHatchProfiles.ITEM_OUTPUT_ID);
+            String problem=GregTechHatchProfiles.ITEM_OUTPUT.validate(config);if(!problem.isEmpty())throw gap(problem);
+            GTUtility.ItemId id=GTUtility.ItemId.create(item);SemanticValue locked=SemanticFields.get(config,"locked_item");
+            // 与原ItemEjectionHelper相同：只限制本次新增，原库在改锁前形成的其它key仍保留。
+            if(!locked.propertyValues().isEmpty()&&!id.matches(ForgeInventoryCodec.stack(locked)))throw gap("压缩输出总线目标锁拒绝新增物品的完整键");
+            if(meta!=facts.prototype){
+                if(!(meta instanceof IOutputBus))throw gap("压缩输出总线缺原本机过滤接口");
+                IOutputBus output=(IOutputBus)meta;
+                if(output.isFiltered()&&!output.isFilteredToItem(id))throw gap("压缩输出总线当前锁拒绝新增物品的完整键");
+            }
+        }
         public Session prepare(Object meta,SemanticValue target,boolean simulate)throws IOException {require(target);SemanticValue before=read(meta);requireSurvival(target,before);long[] delta=deltas(target,before);Session session=new Session(this,meta,target,before,delta);session.limits();if(simulate)session.simulate();return session;}
-        private long[] deltas(SemanticValue state,SemanticValue before)throws IOException {SemanticValue target=GregTechCompressedInputProfile.resource(state);try{GregTechCompressedInputProfile.delta(target,before);}catch(IllegalArgumentException|ArithmeticException conflict){throw gap(conflict.getMessage());}if(GregTechCompressedInputProfile.addsZero(target,before))throw gap("压缩库新增零身份仅创造精确恢复");long[] result=new long[facts.slots];for(int i=0;i<result.length;i++)result[i]=Math.subtractExact(GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(target,i)),GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(before,i)));return result;}
+        private long[] deltas(SemanticValue state,SemanticValue before)throws IOException {SemanticValue target=GregTechCompressedInputProfile.resource(state);try{GregTechCompressedInputProfile.delta(target,before);}catch(IllegalArgumentException|ArithmeticException conflict){throw gap(conflict.getMessage());}if(GregTechCompressedInputProfile.addsZero(target,before))throw gap("压缩库新增零数量身份没有正常配置入口");long[] result=new long[facts.slots];for(int i=0;i<result.length;i++)result[i]=Math.subtractExact(GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(target,i)),GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(before,i)));return result;}
         public void verifyRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue target)throws IOException {require(target);if(!GregTechCompressedInputProfile.resource(target).equals(read(meta)))throw new IOException("压缩库native新MTE完整Cnt/key布局读回不符");if(facts.policy==Policy.INPUT)GregTechMetaCircuitBinding.verify(definition,target,meta);
             else{
                 String id=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.ITEM_OUTPUT_ID;GregTechMetaBindings.Binding binding=profiles.binding(id);NBTTagCompound source=ordinary(meta);
                 if(binding==null||!Objects.equals(GregTechMetaProfiles.values(target,id),binding.capture(definition,source,(NBTTagCompound)source.copy(),0)))throw new IOException("压缩输出总线原load后完整锁定物品读回不符");
             }
+        }
+        /** 完整新恢复没有原库可保留，必须在编码/移除前核准。 */
+        public void requireNewResource(SemanticValue state)throws IOException {requireFreshResource(GregTechCompressedInputProfile.resource(state));}
+        /** 原位配置可保留已经自然形成的零身份，不能从空/正量或其它key新造一个零身份。 */
+        public void requireRetainedZero(Object meta,SemanticValue state)throws IOException {
+            require(state);SemanticValue before=read(meta),target=GregTechCompressedInputProfile.resource(state);
+            for(SemanticValue entry:SemanticFields.get(target,"slots").list())if(GregTechCompressedInputProfile.amount(entry)==0){
+                SemanticValue held=GregTechCompressedInputProfile.slot(before,SemanticFields.integer(entry,"slot",-1));
+                if(!entry.equals(held))throw gap("压缩库原位配置只能保留原槽完整相同的自然零身份");
+            }
+        }
+        private void requireFreshResource(SemanticValue value)throws IOException {
+            try{GregTechCompressedInputProfile.totals(value);}catch(IllegalArgumentException|ArithmeticException invalid){throw gap(invalid.getMessage());}
+            // 自然运行的零身份可读取并保原库；fresh编码不能把内部残余重造为玩家零模板配置。
+            for(SemanticValue entry:SemanticFields.get(value,"slots").list())
+                if(GregTechCompressedInputProfile.amount(entry)==0)throw gap("压缩库零数量身份尚无正常玩法的完整恢复能力，保留来源与已知资源");
+            requireResource(value);
         }
         void writeResource(SemanticValue value,NBTTagCompound tag)throws IOException {requireResource(value);NBTTagList list=new NBTTagList();for(SemanticValue entry:SemanticFields.get(value,"slots").list()){Object ae=create(SemanticFields.get(entry,"item"),GregTechCompressedInputProfile.amount(entry));NBTTagCompound raw=new NBTTagCompound();call(facts.aeSave,ae,raw);raw.setInteger("index",SemanticFields.integer(entry,"slot",-1));list.appendTag(raw);}NBTTagCompound inv=new NBTTagCompound();inv.setTag("inv",list);tag.setTag("inv",inv);}
         private Object create(SemanticValue key,long count)throws IOException {Object ae=call(facts.aeCreate,null,GregTechDigitalChestStore.restoreTemplate(key));if(ae==null||ae.getClass()!=facts.aeType)throw gap("AEItemStack.create未返回固定原类型");call(facts.aeSetCount,ae,count);return ae;}
@@ -252,6 +292,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
                 if(net.minecraft.item.Item.itemRegistry.getObject(SemanticFields.text(key,"identity"))!=templates[i].getItem())throw gap("压缩库本次完整物品原生引用变化");}
             try{if(call(store.facts.ae,meta)!=inventory||store.facts.array.get(inventory)!=array||call(store.facts.realInventory,meta)!=backing||call(store.facts.handler,meta)!=proxy||!ItemStack.areItemStacksEqual(ghost,store.ghost(meta))||!ordinary.equals(store.ordinary(meta)))throw gap("压缩库行动中库/ghost引用或内容变化");}catch(IllegalAccessException failure){throw new IOException("AE数组引用读取失败",failure);}}
         private Object input(int slot)throws IOException {
+            store.requireItemAllowed(state,meta,templates[slot]);
             Object value=call(store.facts.aeCreate,null,templates[slot].copy());
             if(value==null||value.getClass()!=store.facts.aeType)throw gap("本次AE输入不是固定原类型");call(store.facts.aeSetCount,value,delta[slot]);return value;
         }

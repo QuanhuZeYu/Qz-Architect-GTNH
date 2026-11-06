@@ -69,15 +69,12 @@ final class GregTechHatchTextures {
         Class<?> type = prototype.getClass();
         int energyKind = energyKind(type.getName());
         final int kind;
-        final SemanticValue appearance;
         final GregTechMachineTextures.Pose pose;
         if (inputBus(type.getName())) {
             kind = INPUT_KIND; pose = null;
-            // 普通及压缩InputBus复用正式五字段背景；AE实物与电路位置由非客户端事实核。
-            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS);
-            appearance = GregTechHatchAppearance.normalize(SemanticFields.get(profile, "hatch_appearance"));
-            if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || !GregTechHatchAppearance.validate(appearance).isEmpty())
-                throw gap("输入总线缺少正式机壳背景配置");
+            // 普通及压缩InputBus只读自身正式开关；背景由共同捕获观察提供，AE实物与电路位置仍由非客户端核。
+            if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS) == null)
+                throw gap("输入总线缺少固定正式配置");
             if (COMPRESSED_INPUT.equals(type.getName())) {
                 if (!definition.profiles.has(GregTechCompressedInputProfile.ID)) throw gap("压缩InputBus缺少固定配置与资源owner");
                 String configProblem = GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechCompressedInputProfile.ID));
@@ -89,10 +86,8 @@ final class GregTechHatchTextures {
             pose = null;
             String specific = kind == FLUID_INPUT_KIND || kind == MULTI_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
                 : kind == ITEM_OUTPUT_KIND ? GregTechHatchProfiles.ITEM_OUTPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
-            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
-            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !definition.profiles.has(specific)
-                || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty() || GregTechMetaProfiles.values(state, specific) == null)
-                throw gap("标准输入/输出仓缺少固定配置与机壳背景");
+            if (!definition.profiles.has(specific) || GregTechMetaProfiles.values(state, specific) == null)
+                throw gap("标准输入/输出仓缺少固定正式配置");
             if (COMPRESSED_OUTPUT.equals(type.getName())) {
                 if (!definition.profiles.has(GregTechCompressedInputProfile.ID)) throw gap("压缩OutputBus缺少固定配置与资源owner");
                 String configProblem = GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechCompressedInputProfile.ID));
@@ -103,32 +98,25 @@ final class GregTechHatchTextures {
                 String layoutProblem = GregTechMultiInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechMultiInputProfile.ID));
                 if (!layoutProblem.isEmpty()) throw gap(layoutProblem);
             }
-            appearance = GregTechHatchAppearance.normalize(profile);
         } else if (MUFFLER.equals(type.getName())) {
             kind = MUFFLER_KIND; pose = null;
-            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
-            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty())
-                throw gap("普通Muffler缺少固定命名机壳背景配置");
-            appearance = GregTechHatchAppearance.normalize(profile);
         } else if (energyKind >= 0) {
             kind = energyKind; pose = null;
-            SemanticValue profile = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
-            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || !GregTechHatchProfiles.APPEARANCE.validate(profile).isEmpty())
-                throw gap("能源仓缺少固定命名机壳背景配置");
-            appearance = GregTechHatchAppearance.normalize(profile);
         } else if (DOWNLINK.equals(type.getName())) {
             kind = DOWNLINK_KIND;
-            SemanticValue config = GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID),
-                background = GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID);
-            if (!definition.profiles.has(GregTechDroneProfiles.DOWNLINK_ID) || !definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID)
-                || !GregTechDroneProfiles.DOWNLINK.validate(config).isEmpty() || !GregTechHatchProfiles.APPEARANCE.validate(background).isEmpty())
-                throw gap("Downlink缺少固定key/rotation与命名机壳配置");
+            SemanticValue config = GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID);
+            if (!definition.profiles.has(GregTechDroneProfiles.DOWNLINK_ID) || !GregTechDroneProfiles.DOWNLINK.validate(config).isEmpty())
+                throw gap("Downlink缺少固定key/rotation配置");
             if (facing < 0 || facing > 5 || !GregTechMetaState.SIDES.get(facing).equals(SemanticFields.text(state, "facing")))
                 throw gap("Downlink正式front与共同六侧不符");
             pose = new GregTechMachineTextures.Pose(GregTechAlignmentProfile.rotationPose(GregTechMetaState.SIDES.get(facing),
                 GregTechDroneProfiles.ROTATIONS.indexOf(SemanticFields.text(config, "rotation")), 0));
-            appearance = GregTechHatchAppearance.normalize(background);
         } else throw gap("尚未声明该Hatch原型的前面材质：" + type.getName());
+        if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID)) throw gap("仓室缺少固定背景观察能力");
+        // 捕获背景只作预览；新旧资料统一由纯入口读取，施工时默认或控制器派生归其它职责。
+        final SemanticValue appearance = GregTechHatchAppearance.observed(state);
+        String appearanceProblem = GregTechHatchAppearance.validate(appearance);
+        if (!appearanceProblem.isEmpty()) throw gap("仓室背景观察不可用：" + appearanceProblem);
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("颜色或六侧朝向无效");
         int tier, amperes;
         IIconContainer module;

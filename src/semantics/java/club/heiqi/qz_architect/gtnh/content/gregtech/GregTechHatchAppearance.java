@@ -7,18 +7,31 @@ import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
-/** 仓室背景使用命名机壳；原纹理页只用于来源合法性，两个profile共用声明。 */
+/** 仓室背景是控制器提供的命名观测；原纹理页只用于来源合法性。 */
 public final class GregTechHatchAppearance {
     public static final String TIER_DEFAULT = "tier_default", CASING = "casing";
     public static final Set<String> SOURCE_FIELDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("texturePage", "textureIndex")));
     private static final SemanticValue DEFAULT = SemanticValue.properties(SemanticValue.property("context", SemanticValue.text(TIER_DEFAULT)));
     private GregTechHatchAppearance() {}
     public static SemanticValue tierDefault() { return DEFAULT; }
+    /** 只读当前及旧记录，不查询全局注册表；正式迁移使用所属固定profile能力。 */
+    public static SemanticValue observed(SemanticValue state) { return GregTechHatchObservation.observed(state); }
+    public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        return GregTechHatchObservation.normalize(state, profiles);
+    }
+    public static boolean hasObserved(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        return GregTechHatchObservation.hasObserved(state, profiles);
+    }
+    public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        state = normalize(state, profiles);
+        String gap = SemanticFields.text(state, "semantic_gap");
+        return gap == null ? GregTechHatchObservation.problem(state, profiles) : gap;
+    }
     public static SemanticValue casing(String identity, String variant) {
         return SemanticValue.properties(SemanticValue.property("context", SemanticValue.text(CASING)),
             SemanticValue.property("identity", SemanticValue.text(identity)), SemanticValue.property("variant", SemanticValue.text(variant)));
     }
-    /** InputBus旧TEXT保持其持久形状；比较和宿主编码统一为共同值。 */
+    /** 旧InputBus的TEXT别名只在解释时迁为共同观察，持久记录保持原形状。 */
     public static SemanticValue normalize(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.TEXT && TIER_DEFAULT.equals(value.text()) ? DEFAULT : value;
     }

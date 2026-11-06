@@ -34,7 +34,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 已核控制器和标准仓室只配置明确profile差异；成品、附件和真实库存保持共同职责。 */
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
-        GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.FLUID_INPUT_ID,
+        GregTechHatchProfiles.FLUID_INPUT_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
@@ -158,14 +158,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
-            || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) != null
-            && (GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_INPUT_ID) != null
-                || GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID) != null
-                || GregTechMetaProfiles.values(state, GregTechHatchProfiles.ITEM_OUTPUT_ID) != null
-                || GregTechMetaProfiles.values(state, GregTechDroneProfiles.DOWNLINK_ID) != null
-                // 仅固定Definition的已核appearance-only族；不泛开未知Hatch或任意appearance声明。
-                || (GregTechHatchBindings.energyPrototype(definition.prototype()) || GregTechHatchBindings.mufflerPrototype(definition.prototype()))
-                    && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID));
+            // 只读背景不再是目标profile；真实配置资格仍由同一固定Definition和supported核。
+            || definition!=null&&GregTechHatchBindings.configurationPrototype(definition.prototype())
+                && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
@@ -200,7 +195,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         return GregTechHatchBindings.mufflerConfigurationAvailable(definition);
     }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        // 普通Muffler无其它用户模式；仅这一本机族允许共同朝向/颜色/工作开关与背景同次零料配置。
+        // 普通Muffler无其它用户模式；仅这一本机族允许共同朝向/颜色/工作开关零料配置，背景仍归观察。
         if(mufflerConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
