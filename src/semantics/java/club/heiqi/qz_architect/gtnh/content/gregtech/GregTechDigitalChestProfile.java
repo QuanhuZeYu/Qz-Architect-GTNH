@@ -20,6 +20,8 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter", "mItemCount", "mItemStack")));
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
+    @Override public Set<String> resourceSourceFields() { return new java.util.LinkedHashSet<>(java.util.Arrays.asList("mItemCount", "mItemStack", "Inventory")); }
+    @Override public boolean initialResource(String key, club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) { return contents.inventory; }
     // 本地校验、复用输出与临时字节复制随记录线性，已由Core 8P覆盖；无独立额外工作区。
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public String validate(SemanticValue values) {

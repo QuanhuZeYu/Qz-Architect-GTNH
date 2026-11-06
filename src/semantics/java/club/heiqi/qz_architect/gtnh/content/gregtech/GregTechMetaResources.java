@@ -98,10 +98,10 @@ public final class GregTechMetaResources {
     }
     public static List<Material> materials(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         List<Material> materials = new ArrayList<>();
-        SemanticValue resources = SemanticFields.get(normalize(state), "resources");
+        SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
         for (GregTechMetaProfiles.Profile profile : new java.util.LinkedHashSet<>(owners(state, profiles).values())) {
             SemanticValue values = owned(resources, profile);
-            if (profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));
+            if (!values.propertyValues().isEmpty() && profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));
         }
         return java.util.Collections.unmodifiableList(materials);
     }
@@ -134,11 +134,7 @@ public final class GregTechMetaResources {
             if (!KEYS.contains(key) && !owners.containsKey(key)) return "GT含未声明的正式资源：" + key;
         for (GregTechMetaProfiles.Profile owner : new java.util.LinkedHashSet<>(owners.values())) {
             SemanticValue values = owned(resources, owner);
-            boolean declared = false;
-            SemanticValue configured = SemanticFields.get(state, "profiles");
-            if (configured != null && configured.type == SemanticValue.Type.PROPERTIES)
-                for (String id : configured.propertyValues().keySet()) if (profiles.find(id) == owner) declared = true;
-            if (values.propertyValues().isEmpty() && !declared) continue;
+            if (values.propertyValues().isEmpty()) continue; // owner配置存在不等于本用途声明资源目标。
             String problem = owner.resourceProblem(values);
             if (!problem.isEmpty()) return problem;
         }
@@ -195,9 +191,9 @@ public final class GregTechMetaResources {
         }
         SemanticValue fluids = resource(state, "fluids");
         if (fluids != null && fluids.type == SemanticValue.Type.PROPERTIES && !fluids.propertyValues().isEmpty()) return "fluids";
-        SemanticValue resources = SemanticFields.get(normalize(state), "resources");
+        SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
         for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : owners(state, profiles).entrySet())
-            if (!entry.getValue().resourceMaterials(owned(resources, entry.getValue())).isEmpty()) return entry.getKey();
+            if (!owned(resources, entry.getValue()).propertyValues().isEmpty() && !entry.getValue().resourceMaterials(owned(resources, entry.getValue())).isEmpty()) return entry.getKey();
         return "";
     }
 }

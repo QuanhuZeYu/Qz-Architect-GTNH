@@ -32,6 +32,8 @@ public final class GregTechMEOutputProfile implements GregTechMetaProfiles.Profi
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return source; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(GregTechMEOutputResources.resourceKey(item)); }
+    @Override public Set<String> resourceSourceFields() { return new java.util.LinkedHashSet<>(item ? java.util.Arrays.asList("cache", "cachedStack", "cachedItems") : java.util.Arrays.asList("cache", "cachedFluids")); }
+    @Override public boolean initialResource(String key, club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) { return false; }
     @Override public String resourceProblem(SemanticValue resources) {
         SemanticValue cache = SemanticFields.get(resources, GregTechMEOutputResources.resourceKey(item));
         return cache == null ? "ME输出缺少完整缓存资源" : GregTechMEOutputResources.validate(item, cache);

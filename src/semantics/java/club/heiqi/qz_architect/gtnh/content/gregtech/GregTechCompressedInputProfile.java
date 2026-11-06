@@ -21,6 +21,8 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
     @Override public long maximumInterpretationBytes(){return 0;}
     @Override public Set<String> sourceFields(){return SOURCE;}
     @Override public Set<String> resourceKeys(){return Collections.singleton(RESOURCE);}
+    @Override public Set<String> resourceSourceFields(){return Collections.singleton("inv");}
+    @Override public boolean initialResource(String key, club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents){return contents.inventory;}
     @Override public String validate(SemanticValue value){
         if(!configurationShape(value))return "本机压缩总线stack_limit必须为LONG";
         // 原新机默认stackCapacity；带NBT拆装/普通输出棒可得到0，跨tier输出棒可带更高正值。负值不是容量哨兵。
@@ -36,7 +38,8 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
         SemanticValue limit=SemanticFields.get(source,"stackLimitOverride"),inv=SemanticFields.get(source,"inv");
         if(limit!=null&&limit.type!=SemanticValue.Type.LONG)return "stackLimitOverride来源不是LONG";
         if(limit!=null&&limit.bits()<0)return NEGATIVE_LIMIT;
-        if(inv==null||inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";
+        if(inv==null)return ""; // 初装库存缺席时只校验配置；完整捕获仍由所属宿主核原inv。
+        if(inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";
         SemanticValue slots=SemanticFields.get(inv,"inv");
         if(slots!=null&&slots.type==SemanticValue.Type.PROPERTIES){
             // 原生NBT列表沿Host统一投影保留元素类型；正式资源slots仍独立使用LIST。

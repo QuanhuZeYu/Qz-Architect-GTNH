@@ -213,7 +213,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         }
         public void require(SemanticValue state)throws IOException {
             for(String id:configurationIds(facts.prototype))if(!profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)throw gap("压缩库缺固定或正式配置："+id);
-            String cfg=GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));if(!cfg.isEmpty())throw gap(cfg);requireResource(GregTechCompressedInputProfile.resource(state));
+            String cfg=GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));if(!cfg.isEmpty())throw gap(cfg);if(GregTechCompressedInputProfile.resource(state)!=null)requireResource(GregTechCompressedInputProfile.resource(state));
             SemanticValue resources=SemanticFields.get(state,"resources");if(resources!=null)for(String key:resources.propertyValues().keySet()){
                 if(key.equals(GregTechCompressedInputProfile.RESOURCE))continue;SemanticValue value=SemanticFields.get(resources,key);
                 if((key.equals("stored_energy")||key.equals("stored_steam"))&&value.type==SemanticValue.Type.LONG&&value.bits()==0||key.equals("fluids")&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().isEmpty())continue;throw gap("压缩库不承担额外资源："+key);}
@@ -228,7 +228,8 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         public SemanticValue configurationState(Object meta,SemanticValue target)throws IOException {return SemanticFields.with(target,"resources",SemanticFields.with(SemanticFields.get(target,"resources"),GregTechCompressedInputProfile.RESOURCE,read(meta)));}
         public void preflightConfiguration(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue target)throws IOException {require(target);definition.profiles.preflight(definition,configurationState(meta,target),meta);}
         public void requireSurvival(SemanticValue state,SemanticValue before)throws IOException {
-            require(state);long[] delta=deltas(state,before);long limit=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();
+            require(state);if(GregTechCompressedInputProfile.resource(state)==null)return;
+            long[] delta=deltas(state,before);long limit=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();
             SemanticValue target=GregTechCompressedInputProfile.resource(state);boolean limited=facts.policy==Policy.INPUT&&SemanticFields.flag(GregTechMetaProfiles.values(state,GregTechMetaProfiles.INPUT_BUS),"stack_limit_enabled");
             for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechDigitalChestStore.restoreTemplate(key);long cap;
                 try{cap=Math.multiplyExact((long)item.getMaxStackSize(),limit);}catch(ArithmeticException overflow){throw gap("目标stack_limit乘物品maxStack超LONG");}
@@ -255,17 +256,18 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         }
         public Session prepare(Object meta,SemanticValue target,boolean simulate)throws IOException {require(target);SemanticValue before=read(meta);requireSurvival(target,before);long[] delta=deltas(target,before);Session session=new Session(this,meta,target,before,delta);session.limits();if(simulate)session.simulate();return session;}
         private long[] deltas(SemanticValue state,SemanticValue before)throws IOException {SemanticValue target=GregTechCompressedInputProfile.resource(state);try{GregTechCompressedInputProfile.delta(target,before);}catch(IllegalArgumentException|ArithmeticException conflict){throw gap(conflict.getMessage());}if(GregTechCompressedInputProfile.addsZero(target,before))throw gap("压缩库新增零数量身份没有正常配置入口");long[] result=new long[facts.slots];for(int i=0;i<result.length;i++)result[i]=Math.subtractExact(GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(target,i)),GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(before,i)));return result;}
-        public void verifyRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue target)throws IOException {require(target);if(!GregTechCompressedInputProfile.resource(target).equals(read(meta)))throw new IOException("压缩库native新MTE完整Cnt/key布局读回不符");if(facts.policy==Policy.INPUT)GregTechMetaCircuitBinding.verify(definition,target,meta);
+        public void verifyRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue target)throws IOException {require(target);if(GregTechCompressedInputProfile.resource(target)!=null&&!GregTechCompressedInputProfile.resource(target).equals(read(meta)))throw new IOException("压缩库native新MTE完整Cnt/key布局读回不符");if(facts.policy==Policy.INPUT)GregTechMetaCircuitBinding.verify(definition,target,meta);
             else{
                 String id=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.ITEM_OUTPUT_ID;GregTechMetaBindings.Binding binding=profiles.binding(id);NBTTagCompound source=ordinary(meta);
                 if(binding==null||!Objects.equals(GregTechMetaProfiles.values(target,id),binding.capture(definition,source,(NBTTagCompound)source.copy(),0)))throw new IOException("压缩输出总线原load后完整锁定物品读回不符");
             }
         }
         /** 完整新恢复没有原库可保留，必须在编码/移除前核准。 */
-        public void requireNewResource(SemanticValue state)throws IOException {requireFreshResource(GregTechCompressedInputProfile.resource(state));}
+        public void requireNewResource(SemanticValue state)throws IOException {if(GregTechCompressedInputProfile.resource(state)!=null)requireFreshResource(GregTechCompressedInputProfile.resource(state));}
         /** 原位配置可保留已经自然形成的零身份，不能从空/正量或其它key新造一个零身份。 */
         public void requireRetainedZero(Object meta,SemanticValue state)throws IOException {
-            require(state);SemanticValue before=read(meta),target=GregTechCompressedInputProfile.resource(state);
+            require(state);if(GregTechCompressedInputProfile.resource(state)==null)return;
+            SemanticValue before=read(meta),target=GregTechCompressedInputProfile.resource(state);
             for(SemanticValue entry:SemanticFields.get(target,"slots").list())if(GregTechCompressedInputProfile.amount(entry)==0){
                 SemanticValue held=GregTechCompressedInputProfile.slot(before,SemanticFields.integer(entry,"slot",-1));
                 if(!entry.equals(held))throw gap("压缩库原位配置只能保留原槽完整相同的自然零身份");

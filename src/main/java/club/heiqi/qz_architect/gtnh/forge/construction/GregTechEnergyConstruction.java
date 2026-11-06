@@ -56,6 +56,7 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
             if (definition.energyStore == null || !definition.energyStore.supports(target.identity)) return null;
             boolean steam = definition.energyStore.steamPowered();
+            if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(target.state, steam ? "stored_steam" : "stored_energy") == null) return null;
             long wanted = GregTechEnergyMaterials.amount(target.state, steam), held = GregTechEnergyMaterials.amount(actual.state, steam);
             if (wanted == 0 && held == 0) return null;
             if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty()) return unsupported("能源动作需要完整目标与现场解释");

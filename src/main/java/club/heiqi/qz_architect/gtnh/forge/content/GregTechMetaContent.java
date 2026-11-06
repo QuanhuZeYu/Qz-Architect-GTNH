@@ -329,7 +329,7 @@ public final class GregTechMetaContent {
             SemanticValue amount = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, key);
             // 已核本地能源策略的raw LONG含overcap是原可保存值；额定cap仅属于增量操作写前条件。
             // 资格独立于appearance捕获成功，旧磨粉机及其它族仍走原容量上界。
-            if (definition.energyStore != null && (key.equals("stored_energy") && definition.energyStore.preservesRawEnergy()
+            if (amount != null && definition.energyStore != null && (key.equals("stored_energy") && definition.energyStore.preservesRawEnergy()
                 || key.equals("stored_steam") && definition.energyStore.preservesRawSteam())) {
                 definition.energyStore.require(state);
                 continue;
@@ -339,13 +339,13 @@ public final class GregTechMetaContent {
         }
         if(GregTechCompressedInputBinding.supported(definition.prototype())){
             if(definition.compressedInput==null)throw new ForgeBlockContent.HostEncodingGap("压缩库缺固定资源事实");
-            definition.compressedInput.require(state);return;
+            if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE) != null) definition.compressedInput.require(state);return;
         }
         if(GregTechMultiInputBinding.supported(definition.prototype())){
             if(definition.multiInput==null)throw new ForgeBlockContent.HostEncodingGap("MultiInput缺固定四槽资源能力");
-            definition.multiInput.require(state);return;
+            if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) definition.multiInput.require(state);return;
         }
-        if (GregTechFluidPipeBinding.supported(definition.prototype())) { GregTechFluidPipeBinding.requireResources(definition, state); return; }
+        if (GregTechFluidPipeBinding.supported(definition.prototype())) { if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) GregTechFluidPipeBinding.requireResources(definition, state); return; }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids == null) return;
         for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {

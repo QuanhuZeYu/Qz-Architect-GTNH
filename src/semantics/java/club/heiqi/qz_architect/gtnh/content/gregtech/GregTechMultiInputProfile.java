@@ -13,11 +13,14 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechMultiInputProfile implements GregTechMetaProfiles.Profile {
     public static final String ID="gregtech:multi_input_layout";
     private static final Set<String> SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluid0","mFluid1","mFluid2","mFluid3")));
+    // 原265逐槽持久根与父类首正量镜像均须在正常配置的原生 load 前保留。
+    private static final Set<String> RESOURCE_SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluid","mFluid0","mFluid1","mFluid2","mFluid3")));
     public static final GregTechMultiInputProfile INSTANCE=new GregTechMultiInputProfile();
     private GregTechMultiInputProfile() {}
     public static SemanticValue values(){return SemanticValue.properties(SemanticValue.property("slot_count",SemanticValue.intValue(4)));}
     @Override public long maximumInterpretationBytes(){return 0;}
     @Override public Set<String> sourceFields(){return SOURCE;}
+    @Override public Set<String> resourceSourceFields(){return RESOURCE_SOURCE;}
     @Override public String validate(SemanticValue value){return values().equals(value)?"":"MultiInput布局必须明确slot_count INT4";}
     @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     @Override public String sourceProblem(SemanticValue source){

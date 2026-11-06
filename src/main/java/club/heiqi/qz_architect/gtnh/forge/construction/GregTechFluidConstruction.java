@@ -59,6 +59,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
             if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty())
                 return unsupported("流体资源动作需要完整目标与现场解释");
             if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("流体资源只受理标准单槽仓");
+            if (GregTechMetaResources.resource(target.state, "fluids") == null) return null;
             definition.fluidTank.require(target.state); definition.fluidTank.require(actual.state);
             String profileId = definition.fluidTank.configurationId();
             if (!Objects.equals(remainder(target.comparisonState(), profileId), remainder(actual.state, profileId))) return null;
@@ -135,6 +136,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
+        if (GregTechMetaResources.resource(state,"fluids")==null) return;
         if(definition.multiInput!=null){GregTechMultiFluidConstruction.applyInstalled(tile,state,definition);return;}
         if (definition.fluidTank != null && definition.fluidTank.digital()) {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);

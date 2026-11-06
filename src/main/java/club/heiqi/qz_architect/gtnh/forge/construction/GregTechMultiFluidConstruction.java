@@ -25,6 +25,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding;
@@ -43,6 +44,7 @@ final class GregTechMultiFluidConstruction {
             if(!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("MultiInput资源动作仅受理单格四槽");
             definition.multiInput.require(target.state);definition.multiInput.require(actual.state);
             if(!Objects.equals(remainder(target.comparisonState()),remainder(actual.state)))return null;
+            if (GregTechMetaResources.resource(target.state,"fluids")==null) return null;
             SemanticValue wanted=GregTechMultiInputBinding.fluidState(target.state),before=GregTechMultiInputBinding.fluidState(actual.state);
             int[] delta=GregTechMultiInputBinding.deltas(wanted,before);
             if(delta==null)return new Plan(Result.of(Status.CONFLICT,"MultiInput保留异种/tag变化、槽位减少或删除的现场"),null);

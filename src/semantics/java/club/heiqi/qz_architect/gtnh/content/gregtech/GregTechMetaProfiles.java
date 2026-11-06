@@ -25,6 +25,12 @@ public final class GregTechMetaProfiles {
         default long maximumInterpretationBytes() { return -1; }
         /** 同一固定profile声明其成品资源；旧配置默认不拥有资源。 */
         default Set<String> resourceKeys() { return Collections.emptySet(); }
+        /** 资源所属原根与配置根分离；缺席目标时普通配置须保留现场原根。 */
+        default Set<String> resourceSourceFields() { return Collections.emptySet(); }
+        /** owner 决定该资源是否属于本次初装；默认是真实配置附件，不随普通存量开关变化。 */
+        default boolean initialResource(String key, club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) { return true; }
+        /** 滤芯等配置实物仍沿 Host 库存收费，独立于普通初装库存。 */
+        default boolean configurationInventory() { return false; }
         default String resourceProblem(SemanticValue resources) { return ""; }
         default java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue resources) { return Collections.emptyList(); }
     }

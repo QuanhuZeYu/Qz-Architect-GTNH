@@ -634,9 +634,24 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         definition.profiles.preflight(definition, state, meta);
     }
 
+    /** 只持有本次原生load缺席目标的真实资源回证；不投影Actual，不恢复运行态。 */
+    private SemanticValue retainedResources(TileEntity tile, SemanticValue target) throws IOException {
+        try { if (tile == null || tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == null) return null; }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT配置前资源身份读取失败", cause(failure)); }
+        SemanticValue observed = observeBound(tile);
+        SemanticValue resources = SemanticFields.get(observed, "resources"), wanted = SemanticFields.get(target, "resources");
+        if (resources == null) return SemanticValue.properties();
+        Map<String, SemanticValue> held = new java.util.TreeMap<>(resources.propertyValues());
+        if (wanted != null && wanted.type == SemanticValue.Type.PROPERTIES) held.keySet().removeAll(wanted.propertyValues().keySet());
+        return SemanticFields.value(held);
+    }
+    private void verifyRetainedResources(TileEntity tile, SemanticValue target, SemanticValue held) throws IOException {
+        if (held != null && !held.equals(retainedResources(tile, target))) throw new IOException("GT未声明资源目标的真实存量在原生load后变化");
+    }
     private static final class ChestToken {
         final ForgeGregTechMachines owner; final Definition definition; final TileEntity tile; final SemanticValue state; final int metadata;
-        ChestToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) { this.owner=owner;this.definition=definition;this.tile=tile;this.state=state;this.metadata=metadata; }
+        final SemanticValue retained;
+        ChestToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) throws IOException { this.owner=owner;this.definition=definition;this.tile=tile;this.state=state;this.metadata=metadata;this.retained=owner.retainedResources(tile,state); }
     }
     private void afterChest(TileEntity tile, SemanticValue state, int metadata, ChestToken token) throws IOException {
         if (token.owner!=this || token.tile!=tile || token.metadata!=metadata || !token.state.equals(state)) throw new IOException("数字箱token不属于本次正式目标");
@@ -644,13 +659,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (!token.definition.matches(tile) || tile.getWorldObj()==null || tile.getWorldObj().getTileEntity(tile.xCoord,tile.yCoord,tile.zCoord)!=tile) throw new IOException("数字箱原生读取后主体变化");
             Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             token.definition.digitalChest.write(meta,state,false);
+            verifyRetainedResources(tile,state,token.retained);
             tile.markDirty();tile.getWorldObj().markBlockForUpdate(tile.xCoord,tile.yCoord,tile.zCoord);
         } catch (ReflectiveOperationException failure) { throw new IOException("数字箱原生读取后恢复失败",cause(failure)); }
     }
     private static final class DigitalToken {
         final ForgeGregTechMachines owner; final Definition definition; final TileEntity tile; final SemanticValue state; final int metadata;
-        DigitalToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
-            this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
+        final SemanticValue retained;
+        DigitalToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) throws IOException {
+            this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;this.retained=owner.retainedResources(tile,state);
         }
     }
     private void afterDigital(TileEntity tile, SemanticValue state, int metadata, DigitalToken token) throws IOException {
@@ -662,6 +679,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             token.definition.fluidTank.afterLoad(token.definition, meta, state);
             GregTechDigitalTankBinding.verify(token.definition, meta, state);
+            verifyRetainedResources(tile,state,token.retained);
             tile.markDirty(); tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (ReflectiveOperationException failure) { throw new IOException("数字罐原生读取后资源覆盖失败", cause(failure)); }
     }
@@ -675,15 +693,17 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final GregTechResourceOperations resources;
         final Object resourceToken;
         final boolean restoreResources;
-        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
+        final SemanticValue retained;
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) throws IOException {
             this(owner,definition,tile,state,metadata,null,null);
         }
-        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken) {
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken) throws IOException {
             this(owner,definition,tile,state,metadata,resources,resourceToken,true);
         }
-        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken, boolean restoreResources) {
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken, boolean restoreResources) throws IOException {
             this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
             this.resources = resources; this.resourceToken = resourceToken; this.restoreResources = restoreResources;
+            this.retained=owner.retainedResources(tile,state);
         }
     }
 
@@ -834,6 +854,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))
                     throw new IOException("能源仓原生加载后盖板完整读回不符");
             }
+            verifyRetainedResources(tile,state,prepared.retained);
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if (GregTechAlignmentBinding.supported(prepared.definition.prototype()) && !ordinaryLocalConfiguration(prepared.definition))
                 meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
@@ -1039,9 +1060,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
-        if (!GregTechFluidPipeBinding.supported(machine.prototype()) && (GregTechHatchBindings.inputPrototype(machine.prototype()) || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null)) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
+        if (!GregTechFluidPipeBinding.supported(machine.prototype()) && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
         GregTechMetaCodec.write(state, tag, machine, existing);
-        if(machine.multiInput!=null)machine.multiInput.writeTag(state,tag);
+        if(machine.multiInput!=null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids")!=null)machine.multiInput.writeTag(state,tag);
     }
 
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {

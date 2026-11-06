@@ -40,7 +40,6 @@ public final class GregTechMachines {
         if (SemanticFields.get(state, "facing") == null) return "GT机器缺少正式输出朝向";
 
         SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
-        if (fluids == null) return "GT机器尚未声明流体状态";
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
         if (!fluidProblem.isEmpty()) return fluidProblem;
         return sourceProblem(GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers),

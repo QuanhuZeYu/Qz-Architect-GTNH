@@ -24,6 +24,11 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         maximumInterpretationBytes();
     }
 
+    @Override public SemanticValue constructionState(ContentSemantics context, String identity, SemanticValue state,
+        club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) throws java.io.IOException {
+        return GregTechInitialContents.project(state, profiles, contents);
+    }
+
     @Override public long maximumInterpretationBytes() {
         return Math.addExact(Math.addExact(ContentSemantics.Capability.super.maximumInterpretationBytes(), GregTechMetaState.MACHINE_CONFIGURATION_WORKSPACE_BYTES),
             Math.addExact(profileBudget.maximumBytes(), covers.budget().maximumBytes()));

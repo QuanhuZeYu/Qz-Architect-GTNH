@@ -125,13 +125,16 @@ public final class GregTechDigitalChestStore {
         if(!Boolean.TRUE.equals(call(pull,meta,tile,1,side,(Object)null))) throw gap("数字箱原生外部访问或AE关系资格拒绝");
     }
     public void validateLayout(Object meta,SemanticValue state,boolean survival) throws IOException {
-        SemanticValue value=GregTechDigitalChestProfile.resource(state); require(value); nativeAvailable(meta);
+        SemanticValue value=GregTechDigitalChestProfile.resource(state);
+        nativeAvailable(meta);
         for(String key:new String[]{"stored_energy","stored_steam"}) { SemanticValue energy=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,key);
             if(energy!=null&&energy.bits()!=0)throw gap("数字箱owner不承担其它能源资源恢复");
         }
         SemanticValue fluids=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids");
         if(fluids!=null&&!fluids.propertyValues().isEmpty())throw gap("数字箱owner不承担流体资源恢复");
         SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID); String problem=new GregTechDigitalChestProfile().validate(cfg); if(!problem.isEmpty())throw gap(problem);
+        if(value==null)return; // 未声明布局目标仍先核配置与其它资源归属，不读取原型库存。
+        require(value);
         ItemStack template=restoreStack(SemanticFields.get(value,"template"));
         if(template!=null&&matter(template))throw gap("数字箱MatterCluster内含转换尚无完整恢复合同");
         int bulk=SemanticFields.integer(value,"bulk",-1);
@@ -161,6 +164,7 @@ public final class GregTechDigitalChestStore {
     }
     /** 仅供generic空库存unit所属主体确认；创造与正式写后读回仍核精确布局。 */
     public boolean sameOwnedTotals(Object meta,SemanticValue target,SemanticValue observed)throws IOException {
+        if(GregTechDigitalChestProfile.resource(target)==null)return true;
         validateLayout(meta,target,false);validateLayout(meta,observed,false);
         return GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(target))
             .equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(observed)));
@@ -176,6 +180,7 @@ public final class GregTechDigitalChestStore {
         return SemanticFields.with(state,"resources",resources);
     }
     public void write(Object meta,SemanticValue state,boolean survival) throws IOException {
+        if(GregTechDigitalChestProfile.resource(state)==null)return; // 缺席不是空布局，配置不写真实存量。
         validateLayout(meta,state,false); SemanticValue value=GregTechDigitalChestProfile.resource(state);
         boolean inserting=survival&&newInput(value,observe(meta));
         if(inserting)inputAllowed(state);

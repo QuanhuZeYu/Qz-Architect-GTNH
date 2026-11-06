@@ -271,7 +271,7 @@ public final class GregTechEnergyContent {
                 throw gap("EU策略不接纳流体资源");
             SemanticValue slots=SemanticFields.get(state,"inventory"),items=SemanticFields.get(slots,"items");
             // basic 只固定完整布局；已有物品及持液由完整 expected/读回与所属资源 owner 计价保护。
-            if((slots!=null||basic())&&(slots==null||slots.type!=SemanticValue.Type.PROPERTIES
+            if(slots!=null&&(slots.type!=SemanticValue.Type.PROPERTIES
                 ||SemanticFields.integer(slots,"slots",-1)!=facts.slots||items==null||items.type!=SemanticValue.Type.LIST
                 ||!basic()&&!items.list().isEmpty()))throw gap("能源目标库存布局与固定原型不符");
         }
@@ -284,12 +284,12 @@ public final class GregTechEnergyContent {
             catch(ReflectiveOperationException failure){throw new IOException("读取固定原生能源事实失败",ForgeGregTechMachines.cause(failure));}
         }
         public void verifyRestored(TileEntity tile,SemanticValue state)throws IOException {
-            require(state);if(raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
+            require(state);if(GregTechMetaResources.resource(state,"stored_energy")!=null&&raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
             if(facts.mode!=null)try{facts.mode.verifyState(facts.live(tile),state);}
             catch(ReflectiveOperationException failure){throw new IOException("能源模式加载后原生资格失败",ForgeGregTechMachines.cause(failure));}
         }
         public void verifySteamRestored(TileEntity tile,SemanticValue state)throws IOException {
-            require(state);if(rawSteam(tile)!=steamAmount(state))throw new IOException("steam 原生加载后的未裁剪 LONG 余额与目标不符");
+            require(state);if(GregTechMetaResources.resource(state,"stored_steam")!=null&&rawSteam(tile)!=steamAmount(state))throw new IOException("steam 原生加载后的未裁剪 LONG 余额与目标不符");
         }
         private static final class Prepared {
             final Object machine;final long held;

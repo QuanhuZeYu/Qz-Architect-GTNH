@@ -16,6 +16,8 @@ public final class GregTechDigitalTankProfile implements GregTechMetaProfiles.Pr
         "mOutputFluid", "mVoidOverflow", "mVoidFluidFull", "mLockFluid", "mAllowInputFromOutputSide", "mDisableFilter", "lockedFluidName", "mFluid")));
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
+    // mFluid 是真实持液；缺席初装目标时由 Snapshot 在清配置前保 fresh 原根。
+    @Override public Set<String> resourceSourceFields() { return Collections.singleton("mFluid"); }
     @Override public String validate(SemanticValue values) {
         if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != 7)
             return "数字罐需要完整六开关与命名锁";

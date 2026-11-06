@@ -139,7 +139,8 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         }
         public void requireSurvival(SemanticValue state,SemanticValue before)throws IOException {requireSurvival(state,before,facts.prototype);}
         private void requireSurvival(SemanticValue state,SemanticValue before,Object meta)throws IOException {
-            require(state);int[] delta=deltas(fluidState(state),before);if(delta==null)throw gap("MultiInput生存保留异种、减少或删除槽位");
+            require(state);if(GregTechMetaResources.resource(state,"fluids")==null)return;
+            int[] delta=deltas(fluidState(state),before);if(delta==null)throw gap("MultiInput生存保留异种、减少或删除槽位");
             for(int i=0;i<4;i++)if(delta[i]>0&&!GregTechHatchBindings.targetFluidAllowed(profiles,facts.type,state,meta,desired(SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i)))))throw gap("MultiInput目标过滤/recipe拒绝新流体");
         }
         public void preflightConfiguration(ForgeGregTechMachines.Definition definition,SemanticValue state,Object meta)throws IOException {
@@ -151,7 +152,7 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
             if(!Boolean.TRUE.equals(call(facts.canFill,meta)))throw gap("MultiInput原输入能力拒绝填充");
             Session session=new Session(this,meta,state,before,delta);if(simulate)session.simulate();return session;
         }
-        public void verifyRestored(Object meta,SemanticValue state)throws IOException {require(state);if(!fluidState(state).equals(read(meta)))throw new IOException("MultiInput新MTE四槽完整资源读回不符");}
+        public void verifyRestored(Object meta,SemanticValue state)throws IOException {require(state);if(GregTechMetaResources.resource(state,"fluids")!=null&&!fluidState(state).equals(read(meta)))throw new IOException("MultiInput新MTE四槽完整资源读回不符");}
         void writeTag(SemanticValue state,NBTTagCompound tag)throws IOException {
             require(state);tag.removeTag("mFluid");for(int i=0;i<4;i++)tag.removeTag("mFluid"+i);
             boolean mirror=false;for(int i=0;i<4;i++){SemanticValue value=SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i));if(value==null)continue;NBTTagCompound fluid=GregTechMetaCodec.fluidTag(value);tag.setTag("mFluid"+i,fluid);if(!mirror&&SemanticFields.integer(value,"amount",0)>0){tag.setTag("mFluid",fluid.copy());mirror=true;}}

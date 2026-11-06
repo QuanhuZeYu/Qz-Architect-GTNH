@@ -36,7 +36,7 @@ public final class GregTechCompressedInputConstruction implements ConstructionCa
     private static Plan local(Actual actual,Mode mode,boolean force,ForgeBlockContent content){
         if(mode!=Mode.SURVIVAL||actual==null||actual.target==null||actual.target.interpretation==null||actual.state==null||!actual.tileEntity)return null;Interpretation target=actual.target.interpretation;
         if(!actual.identity.equals(target.identity)||!Objects.equals(SemanticFields.text(target.state,"machine"),SemanticFields.text(actual.state,"machine")))return null;
-        try{ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content).definition(target.state);if(definition.compressedInput==null)return null;
+        try{ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content).definition(target.state);if(definition.compressedInput==null || GregTechCompressedInputProfile.resource(target.state)==null)return null;
             if(!target.semanticComplete||!target.problem.isEmpty()||!actual.problem.isEmpty()||!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("压缩库动作需要完整单格目标与现场");
             definition.compressedInput.require(target.state);definition.compressedInput.require(actual.state);if(!remainder(target.comparisonState(),definition).equals(remainder(actual.state,definition)))return null;
             SemanticValue wanted=GregTechCompressedInputProfile.resource(target.state),held=GregTechCompressedInputProfile.resource(actual.state);List<Material> materials;
@@ -69,7 +69,7 @@ public final class GregTechCompressedInputConstruction implements ConstructionCa
         }catch(ReflectiveOperationException|IOException|RuntimeException failure){return unknown("压缩库首次写入后异常，保留全部预扣",ForgeGregTechMachines.cause(failure));}
     }
     public static void applyInstalled(TileEntity tile,SemanticValue state,ForgeGregTechMachines.Definition definition)throws IOException,ReflectiveOperationException {
-        if(definition.compressedInput==null)return;Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);SemanticValue before=definition.compressedInput.read(meta);if(!before.equals(GregTechCompressedInputProfile.empty()))throw new IOException("压缩库新机AE槽必须全部null，不能抵扣原存量");
+        if(definition.compressedInput==null || GregTechCompressedInputProfile.resource(state)==null)return;Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);SemanticValue before=definition.compressedInput.read(meta);if(!before.equals(GregTechCompressedInputProfile.empty()))throw new IOException("压缩库新机AE槽必须全部null，不能抵扣原存量");
         definition.compressedInput.prepare(meta,state,true).write();definition.compressedInput.verifyRestored(definition,meta,state);
     }
     private static SemanticValue configuration(SemanticValue state,ForgeGregTechMachines.Definition definition){SemanticValue profiles=SemanticFields.get(state,"profiles"),cfg=SemanticValue.properties();for(String id:GregTechCompressedInputBinding.configurationIds(definition.prototype()))cfg=SemanticFields.with(cfg,id,SemanticFields.get(profiles,id));return cfg;}

@@ -43,7 +43,7 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
         if(GregTechDigitalChestProfile.resource(target.state)==null||!actual.identity.equals(target.identity)||!Objects.equals(SemanticFields.text(actual.state,"machine"),SemanticFields.text(target.state,"machine")))return null;
         try{
             ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content).definition(target.state);
-            if(definition.digitalChest==null)return null;
+            if(definition.digitalChest==null || GregTechDigitalChestProfile.resource(target.state)==null)return null;
             if(!target.semanticComplete||!target.problem.isEmpty()||!actual.problem.isEmpty())return unsupported("数字箱需要完整目标与现场资源解释");
             if(!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("数字箱仅受理单主体布局owner");
             if(!remainder(target.comparisonState(),true).equals(remainder(actual.state,true)))return null;
@@ -95,7 +95,7 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
         }catch(IOException|ReflectiveOperationException|RuntimeException failure){return unknown("数字箱写入已发起，保留预扣与现场",ForgeGregTechMachines.cause(failure));}
     }
     public static void applyInstalled(TileEntity tile,SemanticValue state,ForgeGregTechMachines.Definition definition)throws IOException,ReflectiveOperationException{
-        if(definition.digitalChest==null)return;
+        if(definition.digitalChest==null || GregTechDigitalChestProfile.resource(state)==null)return;
         Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         SemanticValue before=definition.digitalChest.observe(meta);
         if(!GregTechDigitalChestProfile.totals(before).isEmpty())throw new IOException("数字箱新机出现未归属原资源");

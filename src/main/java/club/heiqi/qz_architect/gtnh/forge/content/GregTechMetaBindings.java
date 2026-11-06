@@ -235,12 +235,13 @@ public final class GregTechMetaBindings {
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
         public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
             GregTechResourceOperations result = GregTechFluidPipeBinding.operations(definition);
+            if (result != null) result = new GregTechOptionalResources(result, Collections.singleton("fluids"));
             for (Entry entry : entries) {
                 GregTechResourceOperations candidate = entry.binding.resourceOperations(definition);
                 if (candidate == null) continue;
                 if (entry.profile.resourceKeys().isEmpty()) throw new IOException("GT资源施工能力缺少所属语义资源声明");
                 if (result != null) throw new IOException("GT原型资源施工被多个固定模块接管");
-                result = candidate;
+                result = new GregTechOptionalResources(candidate, entry.profile.resourceKeys());
             }
             return result;
         }
@@ -375,7 +376,8 @@ public final class GregTechMetaBindings {
                 SemanticValue value = SemanticFields.get(profiles, id);
                 String problem = found.profile.validate(value);
                 if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
-                found.binding.preflightResources(definition, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), found.profile));
+                SemanticValue owned = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), found.profile);
+                if (!owned.propertyValues().isEmpty()) found.binding.preflightResources(definition, owned);
                 found.binding.preflight(definition, value, meta);
             }
         }
@@ -393,10 +395,20 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
                 if (value == null) continue;
+                SemanticValue owned = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), entry.profile);
+                boolean resourceTarget = !owned.propertyValues().isEmpty();
+                // 配置与存量同处一个原compound时，清配置只能清配置；缺席资源保持fresh载体资料。
+                NBTTagCompound retained = new NBTTagCompound();
+                if (!resourceTarget) for (String root : entry.profile.resourceSourceFields())
+                    if (tag.hasKey(root)) retained.setTag(root, tag.getTag(root).copy());
                 entry.binding.clearSource(entry.profile, tag);
                 if (existing) entry.binding.writeExisting(definition, value, tag);
                 else entry.binding.write(definition, value, tag);
-                entry.binding.writeResources(definition, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), entry.profile), tag);
+                if (resourceTarget) entry.binding.writeResources(definition, owned, tag);
+                else for (String root : entry.profile.resourceSourceFields()) {
+                    if (retained.hasKey(root)) tag.setTag(root, retained.getTag(root));
+                    else tag.removeTag(root);
+                }
             }
         }
     }

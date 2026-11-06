@@ -85,6 +85,7 @@ public final class GregTechHatchProfiles {
     }
     private static final class FluidInput extends Fixed {
         FluidInput() { super("disableFilter", "recipeMap", "mFluid"); }
+        @Override public Set<String> resourceSourceFields() { return Collections.singleton("mFluid"); }
         @Override public String validate(SemanticValue values) {
             return fluidInputProblem(values, false);
         }
@@ -102,6 +103,7 @@ public final class GregTechHatchProfiles {
     }
     private static final class FluidOutput extends Fixed {
         FluidOutput() { super("mMode", "lockedFluidName", "mFluid"); }
+        @Override public Set<String> resourceSourceFields() { return Collections.singleton("mFluid"); }
         @Override public String validate(SemanticValue values) {
             if (!only(values, 2, "mode", "locked_fluid") || !MODES.contains(SemanticFields.text(values, "mode")))
                 return "GT液体输出仓必须声明命名输出模式和锁定流体";
