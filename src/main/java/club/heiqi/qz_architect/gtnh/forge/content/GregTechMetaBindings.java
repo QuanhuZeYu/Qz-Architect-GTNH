@@ -34,6 +34,8 @@ public final class GregTechMetaBindings {
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
+        /** 固定所属模块声明原生构造会生成的精确运行类；共同身份仍由注册ID和原生名验证。 */
+        default boolean acceptsRuntimeClass(ForgeGregTechMachines.Definition definition, Class<?> actual) { return false; }
         boolean probe(Object prototype);
         /** 所属模块在固定原型上冻结事实；旧实现沿用既有probe，新模块无需向Definition追加型号字段。 */
         default Binding bindEntry(Object prototype) { return probe(prototype) ? this : null; }
@@ -75,6 +77,9 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID, "qz:gregtech", null, new GregTechMiningBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.PUMP_ID, "qz:gregtech", null, new GregTechMiningBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.PUMP_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile.ID, "qz:gregtech", null, new GregTechIndustrialApiaryBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppCableProfile.ID, "qz:gregtech", null, new GregTechGtppCableBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppCableProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.MASTER_ID, "qz:gregtech", null, new GregTechCraftingInputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.MASTER_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID, "qz:gregtech", null, new GregTechCraftingInputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID, "qz:gregtech", null, new GregTechFluidPipeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID);
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
@@ -240,6 +245,12 @@ public final class GregTechMetaBindings {
         public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.materials(state, semantics); }
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
+        boolean runtimeClassMatches(ForgeGregTechMachines.Definition definition, Object meta) {
+            if (meta == null) return false;
+            if (meta.getClass() == definition.prototype().getClass()) return true;
+            for (Entry entry : entries) if (entry.binding.acceptsRuntimeClass(definition, meta.getClass())) return true;
+            return false;
+        }
         public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
             GregTechResourceOperations result = GregTechFluidPipeBinding.operations(definition);
             if (result != null) result = new GregTechOptionalResources(result, Collections.singleton("fluids"));

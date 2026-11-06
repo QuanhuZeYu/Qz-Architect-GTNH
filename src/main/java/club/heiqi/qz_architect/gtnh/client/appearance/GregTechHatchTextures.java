@@ -408,7 +408,8 @@ final class GregTechHatchTextures {
         return table[index];
     }
 
-    private static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color, ForgeBlockContent source) {
+    /** 同包所属仓口复用固定背景解析，资源代次与Active owner校验由此入口统一维护。 */
+    static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color, ForgeBlockContent source) {
         if (textureId != 0) {
             Object texture = Textures.BlockIcons.getCasingTextureForId(textureId);
             try {

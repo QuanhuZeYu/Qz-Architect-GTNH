@@ -41,7 +41,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent;
 
 /**
- * MIT；265标准电缆、流体管、物品管的自有面网格候选。
+ * MIT；265标准电缆、GT++ Cable、流体管、物品管的自有面网格。
  * 纹理和几何只消费同一宿主快照的原型事实与正式目标连接，玩家工具的临时隐藏模式归现场显示。
  * 本类不注册Frame或覆盖已有分发；主控按正式family把本renderer接入既有外观注册入口。
  */
@@ -97,7 +97,7 @@ public final class GregTechPipeAppearance {
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
         catch (IOException invalid) { throw gap(invalid.getMessage()); }
-        Prototype prototype = new Prototype(definition.prototype(), definition.family);
+        Prototype prototype = new Prototype(definition);
         BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
         if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
@@ -227,10 +227,20 @@ public final class GregTechPipeAppearance {
         final boolean insulated, restrictive;
         final int channels;
         final short[] rgba;
-        Prototype(Object value, String family) {
+        final boolean cable;
+        final IIconContainer cableIcon;
+        Prototype(ForgeGregTechMachines.Definition definition) {
+            Object value = definition.prototype(); String family = definition.family;
             if (value == null) throw gap("固定Definition缺少原型");
             Class<?> actual = value.getClass();
             type = actual.getName();
+            if (GregTechGtppCableTextures.matches(definition)) {
+                GregTechGtppCableTextures.Facts facts = GregTechGtppCableTextures.describe(definition);
+                thickness = facts.thickness; insulated = facts.insulated; cableIcon = facts.wireIcon; rgba = facts.rgba();
+                material = null; cable = true; restrictive = false; channels = 1;
+                return;
+            }
+            cable = CABLE.equals(type);
             if (CABLE.equals(type) && "cable".equals(family)) {
                 MTECable cable = (MTECable) value;
                 thickness = cable.mThickNess; material = cable.mMaterial; insulated = cable.mInsulated;
@@ -251,6 +261,7 @@ public final class GregTechPipeAppearance {
                 throw gap(type + "缺少实际材料图标或四通道颜色");
             if (channels <= 0) throw gap("流体通道数量无效：" + channels);
             rgba = material.mRGBa.clone();
+            cableIcon = cable ? materialIcon(MaterialIconRegistry.IconType.WIRE.ordinal()) : null;
         }
         private void requireAbi(Class<?> actual) {
             try {
@@ -274,7 +285,7 @@ public final class GregTechPipeAppearance {
         }
         Object[] textures(int side, boolean connected, int color, int disabled) {
             List<ITexture> result = new ArrayList<>();
-            if (CABLE.equals(type)) cable(result, connected, color);
+            if (cable) cable(result, connected, color);
             else {
                 OrePrefixes prefix;
                 if (!connected) prefix = OrePrefixes.pipe;
@@ -294,7 +305,7 @@ public final class GregTechPipeAppearance {
             return result.toArray(new ITexture[0]);
         }
         private void cable(List<ITexture> result, boolean connected, int color) {
-            IIconContainer wire = materialIcon(MaterialIconRegistry.IconType.WIRE.ordinal());
+            IIconContainer wire = cableIcon;
             if (!insulated) result.add(texture(wire, modulation(color, rgba)));
             else if (!connected || thickness < .124F)
                 result.add(texture(Textures.BlockIcons.INSULATION_FULL, modulation(color, Dyes.CABLE_INSULATION.getRGBA())));

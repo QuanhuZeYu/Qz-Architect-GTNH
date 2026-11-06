@@ -361,9 +361,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.item = item;
             this.family = GregTechMetaContent.family(prototype);
             this.pipe = inherits(prototype.getClass(), "gregtech.api.metatileentity.MetaPipeEntity");
-            this.circuitSlot = prototype instanceof gregtech.api.interfaces.IConfigurationCircuitSupport
-                && ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).allowSelectCircuit()
-                ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
+            this.circuitSlot = GregTechMetaCircuitBinding.slot(prototype);
             this.profiles = catalog.compose(prototype); this.covers = covers;
             this.mufflerFacts=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,nativeCanonical,item);
             this.longDistanceFacts=GregTechLongDistanceBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
@@ -427,7 +425,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // 同 class、同 canonical 的旧新控制器与 Tesla 尺寸仍属于不同注册原型。
             if (((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue() != id) return false;
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            return registry[id] == prototype && meta != null && meta.getClass() == prototype.getClass()
+            return registry[id] == prototype && profiles.runtimeClassMatches(this, meta)
                 && nativeCanonical.equals(meta.getClass().getMethod("getMetaName").invoke(meta));
         }
 

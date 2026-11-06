@@ -13,7 +13,15 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
 /** 只认领配置电路的IntSlot；实际物品库存仍由公共InventoryConstruction负责。 */
 final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
-    public boolean probe(Object prototype) { return prototype instanceof IConfigurationCircuitSupport && ((IConfigurationCircuitSupport) prototype).allowSelectCircuit(); }
+    /** 父类工具接口可能继承到零槽仓；只有实际本地槽或所属模块的明确映射才能声明ghost。 */
+    static int slot(Object prototype) {
+        if (!(prototype instanceof IConfigurationCircuitSupport) || !((IConfigurationCircuitSupport) prototype).allowSelectCircuit()) return -1;
+        int slot = ((IConfigurationCircuitSupport) prototype).getCircuitSlot();
+        if (slot < 0) return -1;
+        if (GregTechCompressedInputBinding.inputPrototype(prototype)) return slot;
+        return prototype instanceof IInventory && slot < ((IInventory) prototype).getSizeInventory() ? slot : -1;
+    }
+    public boolean probe(Object prototype) { return slot(prototype) >= 0; }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         boolean compressed=GregTechCompressedInputBinding.inputPrototype(definition.prototype());
         int rawSlot=compressed?0:definition.circuitSlot;
