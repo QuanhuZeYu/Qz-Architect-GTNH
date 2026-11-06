@@ -19,6 +19,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** exact HeatSensor3009的免费GUI配置；固定原型事实随所属Binding快照持有，执行只调原公开setter。 */
 public final class GregTechHeatSensorBinding implements GregTechMetaBindings.Binding {
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
     public static final String TYPE = "gregtech.common.tileentities.machines.MTEHeatSensor";
     public static final int META_ID = 3009;
     private static final String CANONICAL = "hatch.heatsensor";

@@ -21,6 +21,9 @@ public final class GregTechMetaBindings {
     public interface Binding {
         /** 由所属模块声明已核的单格原生默认回调；普通物品放置仍负责执行。 */
         default boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) { return false; }
+        /** 本地玩家配置由所属固定模块声明，共同施工不维护具体型号名单。 */
+        default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
+        default String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
         boolean probe(Object prototype);
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -60,6 +63,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLongDistanceProfile.ID,"qz:gregtech",null,new GregTechLongDistanceBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLongDistanceProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile.ID,"qz:gregtech",null,new GregTechHeatSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID,"qz:gregtech",null,new GregTechPHSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToxicSensorProfile.ID,"qz:gregtech",null,new GregTechToxicSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToxicSensorProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID,"qz:gregtech",null,new GregTechNeutronSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID, "qz:gregtech", null, new GregTechMultiInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.WET)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.GTPLUS)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID);
@@ -162,6 +167,27 @@ public final class GregTechMetaBindings {
         public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.materials(state, semantics); }
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
+        public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;
+            return false;
+        }
+        public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+            // 可用性只决定路由；事实缺失也必须让所属模块交付缺口。
+            for (Entry entry : entries) {
+                String problem = entry.binding.localConfigurationProblem(definition, state);
+                if (!problem.isEmpty()) return problem;
+            }
+            return "";
+        }
+        public boolean localConfigurationChanged(ForgeGregTechMachines.Definition definition, SemanticValue left, SemanticValue right) {
+            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)
+                && !java.util.Objects.equals(GregTechMetaProfiles.values(left, entry.id), GregTechMetaProfiles.values(right, entry.id))) return true;
+            return false;
+        }
+        public SemanticValue localConfigurationRemainder(ForgeGregTechMachines.Definition definition, SemanticValue values) {
+            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) values = SemanticFields.without(values, entry.id);
+            return values;
+        }
         Binding binding(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return entry.binding; return null; }
         boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
             for (Entry entry : entries) if (entry.binding.permitsLocalDefaultModes(definition, declaringOwner)) return true;

@@ -35,6 +35,8 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToxicSensorProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
@@ -54,11 +56,12 @@ final class GregTechHatchTextures {
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
         HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", MUFFLER = HATCH + "Muffler",
         HEAT_SENSOR = "gregtech.common.tileentities.machines.MTEHeatSensor", PH_SENSOR = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor",
+        TOXIC_SENSOR = "gregtech.common.tileentities.machines.multi.MTEToxicResidueSensor", NEUTRON_SENSOR = "goodgenerator.blocks.tileEntity.GTMetaTileEntity.MTENeutronSensor",
         ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
         ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
-        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12;
+        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -105,8 +108,10 @@ final class GregTechHatchTextures {
             kind = MUFFLER_KIND; pose = null;
         } else if (sensorKind >= 0) {
             kind = sensorKind; pose = null;
-            String profile = kind == HEAT_SENSOR_KIND ? GregTechHeatSensorProfile.ID : GregTechPHSensorProfile.ID;
-            if (definition.pipe || definition.id != (kind == HEAT_SENSOR_KIND ? 3009 : 9407) || !definition.profiles.has(profile))
+            String profile = kind == HEAT_SENSOR_KIND ? GregTechHeatSensorProfile.ID : kind == PH_SENSOR_KIND ? GregTechPHSensorProfile.ID
+                : kind == TOXIC_SENSOR_KIND ? GregTechToxicSensorProfile.ID : GregTechNeutronSensorProfile.ID;
+            int metaId = kind == HEAT_SENSOR_KIND ? 3009 : kind == PH_SENSOR_KIND ? 9407 : kind == TOXIC_SENSOR_KIND ? 3019 : 32012;
+            if (definition.pipe || definition.id != metaId || !definition.profiles.has(profile))
                 throw gap("传感器缺少精确型号与固定所属profile");
         } else if (energyKind >= 0) {
             kind = energyKind; pose = null;
@@ -148,7 +153,7 @@ final class GregTechHatchTextures {
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
         if (kind == MUFFLER_KIND && (tier < 1 || tier > 9)) throw gap("普通Muffler原型等级超出1..9");
-        if (sensorKind >= 0 && tier != 7) throw gap("传感器原型等级不是固定tier7");
+        if (sensorKind >= 0 && tier != (sensorKind == NEUTRON_SENSOR_KIND ? 5 : 7)) throw gap("传感器原型等级与固定型号不符");
         if (HUMONGOUS.equals(type.getName()) && tier != 13) throw gap("Humongous输入仓原型不是固定tier13");
         if (COMPRESSED_INPUT.equals(type.getName()) && (tier < 6 || tier > 13)) throw gap("压缩InputBus原型等级超出6..13");
         if (COMPRESSED_OUTPUT.equals(type.getName()) && (tier < 6 || tier > 13)) throw gap("压缩OutputBus原型等级超出6..13");
@@ -192,7 +197,7 @@ final class GregTechHatchTextures {
             if (layers.isEmpty()) throw gap("普通Muffler机壳背景不可见");
             if (front) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_MUFFLER, side, 0xFFFFFF, false));
             result = Collections.unmodifiableList(layers);
-        } else if (kind == HEAT_SENSOR_KIND || kind == PH_SENSOR_KIND) {
+        } else if (kind == HEAT_SENSOR_KIND || kind == PH_SENSOR_KIND || kind == TOXIC_SENSOR_KIND || kind == NEUTRON_SENSOR_KIND) {
             // 原两态共有的静态前口层；active特有glow属于运行外观，本片段不读取active或传感器读数。
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("传感器机壳背景不可见");
@@ -266,8 +271,11 @@ final class GregTechHatchTextures {
         return ENERGY.equals(type) ? ENERGY_KIND : DYNAMO.equals(type) ? DYNAMO_KIND
             : ENERGY_MULTI.equals(type) ? ENERGY_MULTI_KIND : DYNAMO_MULTI.equals(type) ? DYNAMO_MULTI_KIND : -1;
     }
-    /** 两个已核型号共用标准前口资料入口，不读取threshold、active、被测对象或其它运行态。 */
-    private static int sensorKind(String type) { return HEAT_SENSOR.equals(type) ? HEAT_SENSOR_KIND : PH_SENSOR.equals(type) ? PH_SENSOR_KIND : -1; }
+    /** 已核传感器型号共用标准前口资料入口，不读取threshold、active、被测对象或其它运行态。 */
+    private static int sensorKind(String type) {
+        return HEAT_SENSOR.equals(type) ? HEAT_SENSOR_KIND : PH_SENSOR.equals(type) ? PH_SENSOR_KIND
+            : TOXIC_SENSOR.equals(type) ? TOXIC_SENSOR_KIND : NEUTRON_SENSOR.equals(type) ? NEUTRON_SENSOR_KIND : -1;
+    }
     private static int energyBand(int amperes) { return amperes > 64 ? 4 : amperes > 16 ? 3 : amperes > 4 ? 2 : amperes > 2 ? 1 : 0; }
     private static Object energyOverlay(int kind, int tier, int amperes) {
         boolean input = kind == ENERGY_KIND || kind == ENERGY_MULTI_KIND;

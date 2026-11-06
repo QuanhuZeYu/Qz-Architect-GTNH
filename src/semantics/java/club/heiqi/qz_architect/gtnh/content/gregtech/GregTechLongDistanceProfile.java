@@ -8,7 +8,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
-/** 长距液体端点的medium是成品固有属性；原target缓存只保留在来源中，由正常管网运行重建。 */
+/** 长距端点的medium是成品固有属性；原target缓存只保留在来源中，由正常管网运行重建。 */
 public final class GregTechLongDistanceProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:long_distance_pipeline";
     public static final GregTechLongDistanceProfile INSTANCE = new GregTechLongDistanceProfile();
@@ -20,7 +20,7 @@ public final class GregTechLongDistanceProfile implements GregTechMetaProfiles.P
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public String validate(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().keySet().equals(FIELDS)
-            && "fluid".equals(SemanticFields.text(value, "medium")) ? "" : "长距端点只声明固有medium=fluid";
+            && Arrays.asList("fluid", "item").contains(SemanticFields.text(value, "medium")) ? "" : "长距端点只声明成品固有medium=fluid/item";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
         return validate(value).isEmpty() ? value : null;

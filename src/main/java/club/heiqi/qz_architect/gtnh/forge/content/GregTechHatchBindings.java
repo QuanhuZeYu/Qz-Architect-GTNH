@@ -81,7 +81,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         // 观察只消费固定来源资料；配置ABI、容量与真实库存由所属binding独立准入。
         if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
-            ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype));
+            ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
+            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());

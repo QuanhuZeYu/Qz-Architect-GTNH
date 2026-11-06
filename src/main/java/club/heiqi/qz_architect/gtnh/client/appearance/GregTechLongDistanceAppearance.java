@@ -19,10 +19,10 @@ import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
-/** MIT；仅2700流体端点的四行材质资料，网络发现和选中peer不参与图层。 */
+/** MIT；两种长距端点的四行材质资料，网络发现和选中peer不参与图层。 */
 @SideOnly(Side.CLIENT)
 final class GregTechLongDistanceAppearance {
-    private static final String DISTANCE = "gregtech.common.tileentities.machines.long_distance.", FLUID = DISTANCE + "MTELongDistancePipelineFluid",
+    private static final String DISTANCE = "gregtech.common.tileentities.machines.long_distance.", FLUID = DISTANCE + "MTELongDistancePipelineFluid", ITEM = DISTANCE + "MTELongDistancePipelineItem",
         BASE = DISTANCE + "MTELongDistancePipelineBase", IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.",
         NON_ELECTRIC = IMPLEMENTATIONS + "MTEBasicHullNonElectric", HULL = IMPLEMENTATIONS + "MTEBasicHull",
         TANK = IMPLEMENTATIONS + "MTEBasicTank", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
@@ -33,11 +33,12 @@ final class GregTechLongDistanceAppearance {
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
         Object prototype = definition.prototype();
-        return prototype != null && FLUID.equals(prototype.getClass().getName());
+        return prototype != null && (FLUID.equals(prototype.getClass().getName()) && definition.id == 2700
+            || ITEM.equals(prototype.getClass().getName()) && definition.id == 2701);
     }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
-        if (!matches(definition) || definition.pipe || definition.id != 2700) throw gap("不是精确2700流体端点原型");
-        if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("长距离流体端点缺少合法正式染色或六侧front");
+        if (!matches(definition) || definition.pipe) throw gap("不是精确型号匹配的长距端点原型");
+        if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("长距离端点缺少合法正式染色或六侧front");
         long revision = GregTechMachineResources.revision();
         if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
         Model model = MODELS.get(definition);
@@ -63,7 +64,7 @@ final class GregTechLongDistanceAppearance {
             try {
                 Class<?> type = prototype.getClass();
                 Field texturesField = verify(type);
-                if (type.getField("mTier").getByte(prototype) != 1) throw gap("原2700端点不是固定tier1");
+                if (type.getField("mTier").getByte(prototype) != 1) throw gap("原长距端点不是固定tier1");
                 Object[][][] source = (Object[][][]) texturesField.get(prototype);
                 if (source == null || source.length != 4) throw gap("原长距离端点材质不是四行矩阵");
                 textures = new Object[4][][];
@@ -87,7 +88,7 @@ final class GregTechLongDistanceAppearance {
             if (result == null) {
                 // 原前/后基础口层及两种侧面glow组合已在final矩阵中，交现Layer统一解释RGB/UV/pass与选项。
                 result = GregTechMachineTextures.layers(textures[row][color], side);
-                if (result.isEmpty()) throw gap("长距离流体端点原材质行不可见");
+                if (result.isEmpty()) throw gap("长距离端点原材质行不可见");
                 if (revision != GregTechMachineResources.revision()) throw gap("长距离端点材质准备期间资源变化");
                 layers.put(key, result);
             }
@@ -95,10 +96,10 @@ final class GregTechLongDistanceAppearance {
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {
-        if (!FLUID.equals(type.getName())) throw gap("未知长距离端点子类不在精确域");
+        if (!FLUID.equals(type.getName()) && !ITEM.equals(type.getName())) throw gap("未知长距离端点子类不在精确域");
         Class<?> ancestor = type.getSuperclass();
         for (String expected : new String[] {BASE, NON_ELECTRIC, HULL, TANK, TIERED, META, COMMON}) {
-            if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("长距离流体端点精确继承闭包已变化");
+            if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("长距离端点精确继承闭包已变化");
             ancestor = ancestor.getSuperclass();
         }
         if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
@@ -110,7 +111,7 @@ final class GregTechLongDistanceAppearance {
         if (textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()) throw gap("长距离端点原材质字段数组类型变化");
         require(type, "getTexture", BASE, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
         require(type, "getTextureSet", BASE, Array.newInstance(texture, 0, 0, 0).getClass(), array);
-        require(type, "getTextureOverlays", FLUID, array);
+        require(type, "getTextureOverlays", type.getName(), array);
         require(type, "isFacingValid", HULL, boolean.class, ForgeDirection.class);
         require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
         require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
@@ -127,5 +128,5 @@ final class GregTechLongDistanceAppearance {
         for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
         return false;
     }
-    private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT长距离流体端点外观：" + reason); }
+    private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT长距离端点外观：" + reason); }
 }

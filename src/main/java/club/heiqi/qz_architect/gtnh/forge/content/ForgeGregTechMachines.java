@@ -198,6 +198,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             ForgeBlockContent.register(contract, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);
         ForgeBlockContent.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, "qz:gregtech", first ? null : "qz:gregtech", value);
         GregTechMetaContent.publish(value.machines);
+        // 每次发布持有同一机器表；捕获用途固定闭包后，不逐格重新查询全局能力。
+        club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.registerSnapshot(HOST, "qz:gregtech", "qz:gregtech",
+            new club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.BlockSnapshot() {
+                @Override public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); }
+                @Override public int inventorySlots(TileEntity tile) throws IOException { return value.captureInventorySlotsBound(tile); }
+            });
         published = value;
     }
 
@@ -234,12 +240,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (GregTechDigitalChestBinding.supported(value.prototype())
             && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
-        String heatSensor=GregTechHeatSensorBinding.required(value,state);
-        if(!heatSensor.isEmpty())throw new ForgeBlockContent.HostEncodingGap(heatSensor);
-        String phSensor=GregTechPHSensorBinding.required(value,state);
-        if(!phSensor.isEmpty())throw new ForgeBlockContent.HostEncodingGap(phSensor);
-        String longDistance=GregTechLongDistanceBinding.required(value,state);
-        if(!longDistance.isEmpty())throw new ForgeBlockContent.HostEncodingGap(longDistance);
+        String localConfiguration=value.profiles.localConfigurationProblem(value,state);
+        if(!localConfiguration.isEmpty())throw new ForgeBlockContent.HostEncodingGap(localConfiguration);
         String compressed=GregTechCompressedInputBinding.required(value,state);
         if(!compressed.isEmpty())throw new ForgeBlockContent.HostEncodingGap(compressed);
         String buffer = GregTechBufferBinding.requiredProfiles(value,state);
@@ -519,6 +521,20 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return definition.family.equals("basic") ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE
             : definition.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
     }
+    /** 捕获snapshot持有本adapter；Item尺寸只取固定事实的真实本地数组，绝不回退到远端IInventory代理。 */
+    public int captureInventorySlotsBound(TileEntity tile)throws IOException{
+        try{
+            Object meta=tile==null?null:tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            if(GregTechLongDistanceBinding.item(meta)){
+                // 布局准备只读原生身份，不在正文配额取得前复制整份NBT。
+                int id=((Number)tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
+                Definition definition=machines.get(names.semantic(id));
+                if(definition==null||definition.longDistanceFacts==null||!definition.matches(tile))throw new ForgeBlockContent.HostEncodingGap("长距Item捕获缺固定本地库存事实");
+                return definition.longDistanceFacts.localInventory(meta,false).length;
+            }
+            return tile instanceof net.minecraft.inventory.IInventory?((net.minecraft.inventory.IInventory)tile).getSizeInventory():-1;
+        }catch(ReflectiveOperationException failure){throw new IOException("GT捕获本地库存尺寸失败",cause(failure));}
+    }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return captureBound(name, data, slots, true); }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
         Definition definition = machines.get(name);
@@ -646,12 +662,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
     }
 
-    private static boolean ordinaryLocalConfiguration(Object prototype) {
-        return GregTechHeatSensorBinding.supported(prototype) || GregTechPHSensorBinding.supported(prototype) || GregTechLongDistanceBinding.supported(prototype) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
+    private static boolean ordinaryLocalConfiguration(Definition definition) {
+        Object prototype=definition.prototype();
+        return definition.profiles.supportsLocalConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
-        if (ordinaryLocalConfiguration(desired.prototype())) {
+        if (ordinaryLocalConfiguration(desired)) {
             if(metadata!=desired.baseType)throw new ForgeBlockContent.HostEncodingGap("本地配置族创造配置metadata不符");
             try {
                 if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("本地配置族原位配置必须保持原型身份");
@@ -750,7 +767,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     throw new IOException("能源仓原生加载后盖板完整读回不符");
             }
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if (!ordinaryLocalConfiguration(prepared.definition.prototype()))
+            if (!ordinaryLocalConfiguration(prepared.definition))
                 meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
             tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (ReflectiveOperationException error) { throw new IOException("GT原生读取后配置刷新失败", cause(error)); }
@@ -871,7 +888,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException failure) { throw new IOException("数字罐恢复候选只读检查失败", cause(failure)); }
             return new DigitalToken(this, machine, context.replacement, context.target.state, context.targetMetadata);
         }
-        if (ordinaryLocalConfiguration(machine.prototype())) {
+        if (ordinaryLocalConfiguration(machine)) {
             if(context.targetMetadata!=machine.baseType||context.replacement==null)throw new ForgeBlockContent.HostEncodingGap("本地配置族完整恢复缺少正确新主体");
             try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("本地配置族恢复候选原型不符");}
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
@@ -898,7 +915,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token == null) return;
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
-            if(!ordinaryLocalConfiguration(prepared.definition.prototype()))throw new IOException("完整恢复配置token族不符");
+            if(!ordinaryLocalConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
             afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token);return;
         }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }

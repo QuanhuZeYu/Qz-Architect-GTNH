@@ -67,6 +67,8 @@ public final class GregTechMetaContent {
 
     static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
         if (definition == null) return null;
+        // Item公开IInventory是远端代理，来源Inventory始终是Common保存的真实本地一槽。
+        if(GregTechLongDistanceBinding.item(definition.prototype()))slots=1;
         SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
                 SemanticValue.property("family", SemanticValue.text(definition.family)));
@@ -139,7 +141,15 @@ public final class GregTechMetaContent {
         if (definition == null) return null;
         try { if (!definition.matches(tile)) return null; }
         catch (ReflectiveOperationException failure) { throw new IOException("GT读回身份ABI失败", ForgeGregTechMachines.cause(failure)); }
-        SemanticValue state = capture(definition, name, data, ((net.minecraft.inventory.IInventory) tile).getSizeInventory(), true);
+        int slots;
+        try{
+            if(GregTechLongDistanceBinding.item(definition.prototype())){
+                if(definition.longDistanceFacts==null)throw new ForgeBlockContent.HostEncodingGap("长距Item观察缺固定本地库存事实");
+                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                slots=definition.longDistanceFacts.localInventory(meta,false).length;
+            }else slots=((net.minecraft.inventory.IInventory)tile).getSizeInventory();
+        }catch(ReflectiveOperationException failure){throw new IOException("长距Item本地库存观察失败",ForgeGregTechMachines.cause(failure));}
+        SemanticValue state = capture(definition, name, data, slots, true);
         if (state == null) return null;
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
         catch (ForgeBlockContent.HostEncodingGap coverGap) { state = gap(state, coverGap.getMessage()); }
@@ -294,8 +304,13 @@ public final class GregTechMetaContent {
                     public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
                 };
             }
+            if(GregTechLongDistanceBinding.item(meta)){
+                if(fixed==null||fixed.longDistanceFacts==null||!fixed.matches(tile))throw new IllegalStateException("长距Item库存缺固定本地事实");
+                try{return fixed.longDistanceFacts.localAccess(meta);}
+                catch(IOException unavailable){throw new IllegalStateException("长距Item本地只读库存资格失效",unavailable);}
+            }
             if(fixed!=null&&GregTechLongDistanceBinding.supported(fixed.prototype())) {
-                if(fixed.longDistanceFacts==null)throw new IllegalStateException("长距Fluid2700缺固定本地库存事实");
+                if(fixed.longDistanceFacts==null)throw new IllegalStateException("长距端点缺固定本地库存事实");
                 try{fixed.longDistanceFacts.shape(meta,false);}catch(IOException unavailable){throw new IllegalStateException("长距本地slot0资格失效",unavailable);}
             }
             final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed));

@@ -22,6 +22,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 精确pH Sensor的GUI配置owner；共同设置、背景观察与真实资源仍由原职责提供。 */
 public final class GregTechPHSensorBinding implements GregTechMetaBindings.Binding {
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
     public static final String TYPE = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor";
     private static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity",
