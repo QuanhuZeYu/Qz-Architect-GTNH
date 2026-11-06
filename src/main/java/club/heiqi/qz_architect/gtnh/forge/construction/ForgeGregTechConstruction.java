@@ -120,6 +120,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
         try {
             machine.profiles.preflightLocalInventory(machine, action.state, world, actor);
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechCraftingInputBinding.preflightPlacement(machine, action.state, world, p[0], p[1], p[2], player);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }

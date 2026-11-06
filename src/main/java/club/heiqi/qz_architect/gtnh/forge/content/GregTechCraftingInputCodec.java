@@ -59,6 +59,11 @@ final class GregTechCraftingInputCodec {
     static SemanticValue slave(boolean reverse, boolean linked, SemanticValue offset) {
         return SemanticValue.properties(SemanticValue.property("reverse_recipes", SemanticValue.bool(reverse)), SemanticValue.property("linked", SemanticValue.bool(linked)), SemanticValue.property("master_offset", offset));
     }
+    static void requireActor(World world, EntityPlayer actor) throws IOException {
+        if (world == null || world.isRemote || !(actor instanceof net.minecraft.entity.player.EntityPlayerMP)
+            || actor.isDead || actor.worldObj != world || !world.playerEntities.contains(actor))
+            throw gap("Slave复制配置需要当前同World真实服务端玩家");
+    }
     static final class SourceFacts {
         final Object prototype; final Class<?> type, baseType; final boolean slave; final int id, slots, tier, metadata;
         final Object[] registry; final Field registryField, tierField; final Method name, size, real, base, baseMeta, baseId, allSides, customName, copied;
@@ -111,7 +116,10 @@ final class GregTechCraftingInputCodec {
             return (ItemStack[]) contents;
         }
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-            definition(definition); shape(meta); Object host = call(base, meta);
+            definition(definition); return live(meta);
+        }
+        TileEntity live(Object meta) throws IOException {
+            published(); shape(meta); Object host = call(base, meta);
             if (!baseType.isInstance(host) || !(host instanceof TileEntity) || call(baseMeta, host) != meta || !Integer.valueOf(id).equals(call(baseId, host))) throw gap("ME合成输入当前载体身份变化");
             TileEntity tile = (TileEntity) host;
             if (tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) throw gap("ME合成输入需要当前服务端真实现场"); return tile;
@@ -128,27 +136,86 @@ final class GregTechCraftingInputCodec {
         }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Method setSides, setName, paste, pattern; final Class<?> patternType;
+        final SourceFacts source; final Method setSides, setName, paste, link, saved, pattern; final Class<?> patternType;
+        final SourceFacts[] masters;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
-            owned(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class); owned(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);
+            owned(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class); saved = owned(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);
             owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
-            if (source.slave) { paste = owned(type, "pasteCopiedData", type.getName(), boolean.class, EntityPlayer.class, NBTTagCompound.class); setSides = setName = pattern = null; patternType = null; }
-            else {
-                paste = null; setSides = owned(type, "setConnectsToAllSides", type.getName(), void.class, boolean.class); setName = owned(type, "setCustomName", type.getName(), void.class, String.class);
+            if (source.slave) {
+                paste = owned(type, "pasteCopiedData", type.getName(), boolean.class, EntityPlayer.class, NBTTagCompound.class);
+                Class<?> masterType = Class.forName(GregTechCraftingInputBinding.MASTER_TYPE, false, type.getClassLoader());
+                link = owned(type, "trySetMasterFromCoord", type.getName(), masterType, int.class, int.class, int.class);
+                masters = new SourceFacts[2];
+                for (int index = 0; index < masters.length; index++) {
+                    int id = 2714 + index; Object prototype = source.registry.length > id ? source.registry[id] : null;
+                    if (!GregTechCraftingInputBinding.supported(prototype, false)) throw gap("Slave缺少固定原生Master原型：" + id);
+                    masters[index] = new SourceFacts(prototype, false);
+                }
+                setSides = setName = pattern = null; patternType = null;
+            } else {
+                paste = link = null; masters = null; setSides = owned(type, "setConnectsToAllSides", type.getName(), void.class, boolean.class); setName = owned(type, "setCustomName", type.getName(), void.class, String.class);
                 mapped(type, "setInventorySlotContents", "func_70299_a", type.getName(), void.class, int.class, ItemStack.class); patternType = Class.forName("appeng.api.implementations.ICraftingPatternItem", false, type.getClassLoader());
                 Class<?> details = Class.forName("appeng.api.networking.crafting.ICraftingPatternDetails", false, type.getClassLoader());
                 pattern = owned(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
             }
         }
+        LinkTarget target(World world, int x, int y, int z, SemanticValue value) throws IOException {
+            if (!source.slave || !SemanticFields.flag(value, "linked")) return null;
+            source.published();
+            if (world == null || world.isRemote) throw gap("Slave关系需要真实服务端World");
+            java.util.List<SemanticValue> offset = SemanticFields.get(value, "master_offset").list();
+            int[] position = new int[3], origin = {x, y, z};
+            try {
+                for (int axis = 0; axis < position.length; axis++) position[axis] = Math.toIntExact(Math.addExact((long) origin[axis], offset.get(axis).bits()));
+            } catch (ArithmeticException outside) { throw gap("Slave相对Master坐标超出宿主INT范围"); }
+            if (position[1] < 0 || position[1] >= world.getHeight()
+                || !world.getChunkProvider().chunkExists(position[0] >> 4, position[2] >> 4)) throw gap("Slave目标Master不在当前已加载合法格位");
+            TileEntity tile = world.getTileEntity(position[0], position[1], position[2]);
+            if (tile == null || !source.baseType.isInstance(tile)) throw gap("Slave唯一目标格位缺少真实Master载体");
+            Object master = call(source.baseMeta, tile);
+            for (SourceFacts fixed : masters) if (master != null && master.getClass() == fixed.type
+                && Integer.valueOf(fixed.id).equals(call(source.baseId, tile)) && fixed.live(master) == tile) {
+                LinkTarget target = new LinkTarget(position, tile, master, fixed); target.verify(world); return target;
+            }
+            throw gap("Slave唯一目标格位不是固定2714/2715 Master");
+        }
+        private static final class LinkTarget {
+            final int[] position; final TileEntity tile; final Object master; final SourceFacts fixed;
+            LinkTarget(int[] position, TileEntity tile, Object master, SourceFacts fixed) { this.position = position; this.tile = tile; this.master = master; this.fixed = fixed; }
+            void verify(World world) throws IOException {
+                if (tile.getWorldObj() != world || tile.xCoord != position[0] || tile.yCoord != position[1] || tile.zCoord != position[2]
+                    || !world.getChunkProvider().chunkExists(position[0] >> 4, position[2] >> 4) || fixed.live(master) != tile)
+                    throw gap("Slave正常入口边界的唯一Master身份已变化");
+            }
+        }
         void apply(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value, EntityPlayer actor) throws IOException {
-            TileEntity tile = source.live(definition, meta); SemanticValue before = source.configuration(definition, meta); if (value.equals(before)) return;
+            TileEntity tile = source.live(definition, meta); SemanticValue before = source.configuration(definition, meta);
+            if (value.equals(before) && (!source.slave || !SemanticFields.flag(value, "linked"))) return;
             if (source.slave) {
-                if (SemanticFields.flag(value, "linked")) throw gap("Slave已知相对关系待跨内容依赖阶段，当前不建立未来链接");
-                if (SemanticFields.flag(before, "linked")) throw gap("Slave已有真实链接，未链接目标不能暗清现场关系");
-                if (actor == null || actor.worldObj != tile.getWorldObj() || actor.isDead) throw gap("Slave正常复制配置需要当前真实玩家");
+                if (!SemanticFields.flag(value, "linked") && SemanticFields.flag(before, "linked")) throw gap("Slave已有真实链接，未链接目标不能暗清现场关系");
+                requireActor(tile.getWorldObj(), actor);
+                LinkTarget target = target(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, value);
                 NBTTagCompound copy = new NBTTagCompound(); copy.setString("type", "craftingInputProxy"); copy.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
+                if (target != null) {
+                    target.verify(tile.getWorldObj());
+                    NBTTagCompound position = new NBTTagCompound();
+                    position.setInteger("x", target.position[0]); position.setInteger("y", target.position[1]); position.setInteger("z", target.position[2]);
+                    // 此compound仅作原生复制API参数；不load/write Slave NBT来伪造链接。
+                    copy.setTag("master", position);
+                }
+                source.live(definition, meta); requireActor(tile.getWorldObj(), actor);
                 if (!Boolean.TRUE.equals(call(paste, meta, actor, copy))) throw gap("Slave正常复制配置未受理");
+                if (target != null) {
+                    target.verify(tile.getWorldObj()); requireActor(tile.getWorldObj(), actor);
+                    if (call(link, meta, target.position[0], target.position[1], target.position[2]) != target.master)
+                        throw gap("Slave正常链接入口未返回唯一当前Master");
+                    target.verify(tile.getWorldObj());
+                }
+                NBTTagCompound persisted = new NBTTagCompound(), position = new NBTTagCompound();
+                call(saved, meta, persisted); position.setInteger("x", tile.xCoord); position.setInteger("y", tile.yCoord); position.setInteger("z", tile.zCoord);
+                if (!value.equals(capture(true, persisted, position))) throw gap("Slave正常链接后持久坐标或反序配置不符");
+                // 不固定后续phase1的Master对象；其退役后的缓存重联继续沿GT原生命周期。
             } else {
                 try { source.optimization.setBoolean(meta, SemanticFields.flag(value, "optimization_disabled")); source.show.setBoolean(meta, SemanticFields.flag(value, "show_pattern"));
                     source.sort.setBoolean(meta, SemanticFields.flag(value, "sort_disabled")); source.filter.setBoolean(meta, SemanticFields.flag(value, "filter_disabled")); source.limited.setBoolean(meta, SemanticFields.flag(value, "one_stack_disabled")); }

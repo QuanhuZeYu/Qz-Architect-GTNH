@@ -21,8 +21,12 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
     public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta); }
     @Override public boolean probe(Object prototype) {
+        if (GregTechMaintenanceBinding.supported(prototype)) return true;
         if (!supported(prototype)) return false;
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
+    }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        return GregTechMaintenanceBinding.supported(prototype) ? GregTechMaintenanceBinding.alignment(prototype) : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());

@@ -82,7 +82,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
-            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechAdvancedMufflerBinding.supported(prototype));
+            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechAdvancedMufflerBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());
@@ -121,7 +121,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
         String problem = profile.sourceProblem(ForgeSemanticNbt.project(owned));
         if (!problem.isEmpty()) throw gap(problem);
-        if (kind == Kind.APPEARANCE) return definition.profiles.hatchContext().capture(source);
+        if (kind == Kind.APPEARANCE) {
+            if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, null);
+            return definition.profiles.hatchContext().capture(source);
+        }
         if (kind == Kind.FLUID) {
             String fluid = source.hasKey("lockedFluidName") ? source.getString("lockedFluidName") : "";
             access.fluid(fluid, definition);
@@ -140,6 +143,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String problem = profile.validate(values);
         if (!problem.isEmpty()) throw gap(problem);
         if(kind==Kind.APPEARANCE){
+            if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, meta);
             if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("背景观察现场类与固定原型不符");
             return; // 观察不借配置setter或实物容量取得资格，也不触发运行行为。
         }

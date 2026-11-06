@@ -80,6 +80,13 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
         if (source.type != SemanticValue.Type.PROPERTIES) return "GT姿态来源不是compound";
         SemanticValue facing = SemanticFields.get(source, "mFacing"), rotation = SemanticFields.get(source, "eRotation"), flip = SemanticFields.get(source, "eFlip");
         if (facing == null || facing.type != SemanticValue.Type.SHORT || facing.bits() < 0 || facing.bits() > 5) return "GT姿态来源缺少合法SHORT正面";
+        SemanticValue maintenanceRotation = SemanticFields.get(source, "mRotation");
+        if (maintenanceRotation != null) {
+            // 维护仓以同一物理姿态表达独立原生编码；mRotation仍由维护profile唯一认领。
+            if (rotation != null || flip != null) return "GT姿态来源混合两种原生旋转编码";
+            return maintenanceRotation.type == SemanticValue.Type.BYTE && maintenanceRotation.bits() >= 0 && maintenanceRotation.bits() <= 3
+                ? "" : "GT维护姿态来源缺少合法BYTE旋转";
+        }
         if (rotation == null || rotation.type != SemanticValue.Type.BYTE || rotation.bits() < 0 || rotation.bits() > 3) return "GT姿态来源缺少合法BYTE旋转";
         return flip != null && flip.type == SemanticValue.Type.BYTE && (flip.bits() == 0 || flip.bits() == 1) ? "" : "首GT姿态仅支持NONE/HORIZONTAL原生表示";
     }

@@ -172,6 +172,8 @@ public final class GregTechMachineAppearance {
             return new Prepared(host, state, GregTechStorageTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechVacuumTextures.matches(definition))
             return new Prepared(host, state, GregTechVacuumTextures.prepare(definition, state));
+        if (!basic && GregTechMaintenanceTextures.matches(definition)) return new Prepared(host, state,
+            GregTechMaintenanceTextures.prepare(definition, state, color, -1, part.blockContent));
         if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
             club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) != null)
             throw gap("控制器forward/up/mirrored尚缺自有材质编码");
@@ -181,6 +183,8 @@ public final class GregTechMachineAppearance {
             GregTechGtppBusTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechTieredTankTextures.matches(definition)) return new Prepared(host, state,
             GregTechTieredTankTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechDataEndpointTextures.matches(definition)) return new Prepared(host, state,
+            GregTechDataEndpointTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechCraftingInputTextures.matches(definition)) return new Prepared(host, state,
             GregTechCraftingInputTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic) return new Prepared(host, state,

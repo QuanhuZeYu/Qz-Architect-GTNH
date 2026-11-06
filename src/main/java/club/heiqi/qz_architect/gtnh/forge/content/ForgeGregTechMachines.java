@@ -624,10 +624,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition machine = definition(state);
-        machine.profiles.preflightActor(machine, state, null, operator);
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
+        Object configurationMeta = null;
+        if (ordinaryLocalConfiguration(machine)) try {
+            configurationMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            if (configurationMeta != null && !machine.matches(tile)) throw new ForgeBlockContent.HostEncodingGap("本地配置的现场原型与固定目标不符");
+        } catch (ReflectiveOperationException failure) { throw new IOException("本地配置的现场身份读取失败", cause(failure)); }
+        machine.profiles.preflightActor(machine, state, configurationMeta, operator);
         GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
         if (resources != null) try {
             if (!machine.matches(tile)) throw new ForgeBlockContent.HostEncodingGap("GT资源原位恢复的固定原型不符");
@@ -735,7 +740,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition desired = definition(state);
-        desired.profiles.preflightActor(desired, state, null, operator);
         if (ordinaryLocalConfiguration(desired)) {
             if(metadata!=desired.baseType)throw new ForgeBlockContent.HostEncodingGap("本地配置族创造配置metadata不符");
             try {
@@ -744,12 +748,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 if (meta == null && resources == null && desired.profiles.supportsLocalConfiguration(desired)) {
                     // 原生load尚未绑定MTE；配置模块只核目标，load后对新的当前MTE走正常setter。
                     desired.profiles.preflight(desired,state,null);
+                    desired.profiles.preflightActor(desired,state,null,operator);
                     return new ConfigurationToken(this,desired,tile,state,metadata);
                 }
                 if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("本地配置族原位配置必须保持原型身份");
                 SemanticValue configuration = resources != null ? resources.configurationState(meta,state)
                     : desired.compressedInput==null ? state : desired.compressedInput.configurationState(meta,state);
                 desired.profiles.preflight(desired,configuration,meta);
+                // 既有载体沿当前配置判定正常操作，不能以新机缺省替代现场的可保持值。
+                desired.profiles.preflightActor(desired,configuration,meta,operator);
                 if (resources != null) {
                     resources.preflightRewrite(meta,configuration);
                     return new ConfigurationToken(this,desired,tile,state,metadata,resources,resources.prepareRestore(meta,state,false));
@@ -773,6 +780,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch(ReflectiveOperationException failure){throw new IOException("本地配置族创造配置只读资格检查失败",cause(failure));}
             return new ConfigurationToken(this,desired,tile,state,metadata);
         }
+        desired.profiles.preflightActor(desired,state,null,operator);
         if (desired.digitalChest != null) {
             if (metadata!=desired.baseType) throw new ForgeBlockContent.HostEncodingGap("数字箱创造配置metadata不符");
             try {
@@ -817,6 +825,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException { afterConfiguration(tile, state, metadata, token, null); }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor) throws IOException {
+        afterConfiguration(tile, state, metadata, token, actor, -1);
+    }
+    private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, int restorePhase) throws IOException {
         if (token == null) return;
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
@@ -839,6 +850,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
+            // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
+            configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, restorePhase);
             configure(tile, configuration, prepared.definition, operator);
             // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
             if (prepared.resources != null && prepared.restoreResources)
@@ -997,8 +1010,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
-        machine.profiles.preflightActor(machine, context.target.state, null, operator);
-        machine.profiles.preflightLocalInventory(machine, context.target.state, context.world, context.actor);
+        SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
+        machine.profiles.preflightActor(machine, configuration, null, operator);
+        machine.profiles.preflightLocalInventory(machine, configuration, context.world, context.actor);
+        if (context.phase == 1) GregTechCraftingInputBinding.preflightPlacement(machine, context.target.state, context.world, context.x, context.y, context.z, operator);
         if (machine.digitalChest != null) {
             if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
             try {
@@ -1024,7 +1039,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if(context.targetMetadata!=machine.baseType||context.replacement==null)throw new ForgeBlockContent.HostEncodingGap("本地配置族完整恢复缺少正确新主体");
             try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("本地配置族恢复候选原型不符");}
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
-            machine.profiles.preflight(machine,context.target.state,null);
+            machine.profiles.preflight(machine,configuration,null);
             if(machine.longDistanceFacts!=null)try{
                 GregTechLongDistanceBinding.verifyRestored(machine,context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement),context.target.state,true);
             }catch(ReflectiveOperationException failure){throw new IOException("长距端点完整恢复候选本地物品读取失败",cause(failure));}
@@ -1052,7 +1067,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
             if(!restoreConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
-            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor);return;
+            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,context.phase);return;
         }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }

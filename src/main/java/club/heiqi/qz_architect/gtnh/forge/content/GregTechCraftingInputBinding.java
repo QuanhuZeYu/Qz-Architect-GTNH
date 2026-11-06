@@ -36,6 +36,33 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     }
     public static boolean supported(Object prototype, boolean slave) { return prototype != null && (slave ? SLAVE_TYPE : MASTER_TYPE).equals(prototype.getClass().getName()); }
     private GregTechCraftingInputProfile profile() { return slave ? GregTechCraftingInputProfile.SLAVE : GregTechCraftingInputProfile.MASTER; }
+    /** phase0仅装主体和反序配置；原完整目标留在Host恢复token，phase1再正常建立持久关系。 */
+    public static SemanticValue restorationState(ForgeGregTechMachines.Definition definition, SemanticValue state, int phase) throws IOException {
+        GregTechCraftingInputBinding binding = slaveBinding(definition);
+        if (binding == null || phase != 0) return state;
+        SemanticValue value = GregTechMetaProfiles.values(state, GregTechCraftingInputProfile.SLAVE_ID);
+        binding.preflight(definition, value, null);
+        if (!SemanticFields.flag(value, "linked")) return state;
+        SemanticValue deferred = GregTechCraftingInputCodec.slave(SemanticFields.flag(value, "reverse_recipes"), false, SemanticValue.list(Collections.emptyList()));
+        return SemanticFields.with(state, "profiles", SemanticFields.with(SemanticFields.get(state, "profiles"),
+            GregTechCraftingInputProfile.SLAVE_ID, deferred));
+    }
+    /** 普通新装在首次放置前核唯一现有Master；创造仅在phase1调用，查询不强载区块。 */
+    public static void preflightPlacement(ForgeGregTechMachines.Definition definition, SemanticValue state, World world,
+        int x, int y, int z, EntityPlayer actor) throws IOException {
+        GregTechCraftingInputBinding binding = slaveBinding(definition);
+        if (binding == null) return;
+        SemanticValue value = GregTechMetaProfiles.values(state, GregTechCraftingInputProfile.SLAVE_ID);
+        binding.preflight(definition, value, null);
+        if (!SemanticFields.flag(value, "linked")) return;
+        GregTechCraftingInputCodec.requireActor(world, actor);
+        binding.operations(definition).target(world, x, y, z, value);
+    }
+    private static GregTechCraftingInputBinding slaveBinding(ForgeGregTechMachines.Definition definition) {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechCraftingInputProfile.SLAVE_ID);
+        return binding instanceof GregTechCraftingInputBinding && ((GregTechCraftingInputBinding) binding).slave
+            ? (GregTechCraftingInputBinding) binding : null;
+    }
     @Override public boolean probe(Object prototype) { return supported(prototype, slave); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechCraftingInputBinding(slave, prototype) : null; }
     private GregTechCraftingInputCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -49,7 +76,6 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
             operations(definition); SemanticValue value = GregTechMetaProfiles.values(state, profile().id()); String invalid = profile().validate(value, state); if (!invalid.isEmpty()) return invalid;
-            if (slave && SemanticFields.flag(value, "linked")) return "Slave相对关系已知；当前安装缺少跨内容依赖阶段";
             SemanticValue inventory = SemanticFields.get(state, "inventory");
             if (inventory != null) {
                 if (SemanticFields.integer(inventory, "slots", -1) != (slave ? 0 : 46)) return "ME合成输入普通库存须保持固定原生槽号";
@@ -78,11 +104,18 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     @Override public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, World world) throws IOException { if (!slave) resources(definition).targetWorld(state, world); }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         String invalid = profile().validate(value); if (!invalid.isEmpty()) throw GregTechCraftingInputCodec.gap(invalid); operations(definition);
-        if (slave && SemanticFields.flag(value, "linked")) throw GregTechCraftingInputCodec.gap("Slave已知关系缺少跨内容安装依赖阶段");
-        if (meta != null) { source(definition).live(definition, meta); if (slave && SemanticFields.flag(source(definition).configuration(definition, meta), "linked")) throw GregTechCraftingInputCodec.gap("Slave已有现场链接，未链接目标不能暗清关系"); }
+        if (meta != null) {
+            GregTechCraftingInputCodec.SourceFacts fixed = source(definition); TileEntity tile = fixed.live(definition, meta);
+            if (slave) {
+                if (!SemanticFields.flag(value, "linked") && SemanticFields.flag(fixed.configuration(definition, meta), "linked"))
+                    throw GregTechCraftingInputCodec.gap("Slave已有现场链接，未链接目标不能暗清关系");
+                operations(definition).target(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, value);
+            }
+        }
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
-        preflight(definition, value, meta); if (slave && (actor == null || actor.isDead || actor.worldObj == null || actor.worldObj.isRemote)) throw GregTechCraftingInputCodec.gap("Slave复制配置需要当前真实服务端玩家");
+        preflight(definition, value, meta);
+        if (slave && meta != null) GregTechCraftingInputCodec.requireActor(source(definition).live(definition, meta).getWorldObj(), actor);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { apply(definition, value, meta, null); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException { preflight(definition, value, meta); operations(definition).apply(definition, meta, value, actor); }
@@ -90,13 +123,20 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { for (String key : slave ? new String[] {"reverseRecipes"} : GregTechCraftingInputCodec.MASTER_CONFIG) tag.removeTag(key); }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
-        if (slave) { if (tag.hasKey("master")) throw GregTechCraftingInputCodec.gap("Slave未链接目标不能清已有来源关系"); tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes")); return; }
+        if (slave) {
+            if (tag.hasKey("master")) throw GregTechCraftingInputCodec.gap("Slave新机编码不能包含来源绝对关系，链接由正常入口建立");
+            tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes")); return;
+        }
         tag.setBoolean("additionalConnection", SemanticFields.flag(value, "all_sides")); tag.setBoolean("disablePatternOptimization", SemanticFields.flag(value, "optimization_disabled")); tag.setBoolean("showPattern", SemanticFields.flag(value, "show_pattern"));
         tag.setBoolean("disableSort", SemanticFields.flag(value, "sort_disabled")); tag.setBoolean("disableFilter", SemanticFields.flag(value, "filter_disabled")); tag.setBoolean("disableLimited", SemanticFields.flag(value, "one_stack_disabled"));
         if (SemanticFields.flag(value, "named")) tag.setString("customName", SemanticFields.text(value, "name"));
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
-        write(definition, value, tag); // 缺席资源时保持fresh原Inventory；只有显式资源owner在writeResources剥目标投影。
+        if (!slave) { write(definition, value, tag); return; }
+        preflight(definition, value, null);
+        if (!SemanticFields.flag(value, "linked") && tag.hasKey("master")) throw GregTechCraftingInputCodec.gap("Slave未链接目标不能清已有现场关系");
+        // fresh关系根保持现场原值；新目标关系只在挂载后经正常入口建立，零槽代理不碰Master资源。
+        tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
     }
     @Override public void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException { if (!slave) resources(definition).writeTag(SemanticFields.get(resources, GregTechCraftingInputProfile.RESOURCE), tag); }
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
