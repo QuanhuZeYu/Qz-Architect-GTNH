@@ -19,6 +19,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 /** 本仓宿主binding在loadComplete按实际类能力组合为不可变快照。 */
 public final class GregTechMetaBindings {
     public interface Binding {
+        /** 由所属模块声明已核的单格原生默认回调；普通物品放置仍负责执行。 */
+        default boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) { return false; }
         boolean probe(Object prototype);
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -55,6 +57,9 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID, "qz:gregtech", null, new GregTechDistributorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID, "qz:gregtech", null, new GregTechRegulatorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID, "qz:gregtech", null, new GregTechCompressedInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLongDistanceProfile.ID,"qz:gregtech",null,new GregTechLongDistanceBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLongDistanceProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile.ID,"qz:gregtech",null,new GregTechHeatSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID,"qz:gregtech",null,new GregTechPHSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID, "qz:gregtech", null, new GregTechMultiInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.WET)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.GTPLUS)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID);
@@ -158,6 +163,10 @@ public final class GregTechMetaBindings {
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
         Binding binding(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return entry.binding; return null; }
+        boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
+            for (Entry entry : entries) if (entry.binding.permitsLocalDefaultModes(definition, declaringOwner)) return true;
+            return false;
+        }
         Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
             SemanticValue profiles = SemanticValue.properties(), resources = SemanticValue.properties();
             String gap = "";

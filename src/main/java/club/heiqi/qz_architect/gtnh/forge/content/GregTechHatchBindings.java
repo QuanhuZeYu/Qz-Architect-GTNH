@@ -78,8 +78,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
     }
     @Override public boolean probe(Object prototype) {
-        // 旧InputBus已由自身binding认领；同一观察能力不借用输出仓的配置ABI或扩写权限。
-        if(kind==Kind.APPEARANCE&&prototype!=null&&ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus"))return true;
+        // 观察只消费固定来源资料；配置ABI、容量与真实库存由所属binding独立准入。
+        if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
+            ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
+            ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());
@@ -136,10 +138,11 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String problem = profile.validate(values);
         if (!problem.isEmpty()) throw gap(problem);
-        Access access=null;
-        if(kind==Kind.APPEARANCE&&ForgeGregTechMachines.inherits(definition.prototype().getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")){
-            if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("输入总线观察现场类与固定原型不符");
-        }else{access=access(definition);access.nativeAvailable(meta == null ? definition.prototype() : meta);}
+        if(kind==Kind.APPEARANCE){
+            if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("背景观察现场类与固定原型不符");
+            return; // 观察不借配置setter或实物容量取得资格，也不触发运行行为。
+        }
+        Access access=access(definition);access.nativeAvailable(meta == null ? definition.prototype() : meta);
         if(humongous(definition.prototype())) {
             if(definition.inputFacts==null)throw gap("Humongous配置缺少固定布局事实");
             definition.inputFacts.shape(meta==null?definition.prototype():meta);

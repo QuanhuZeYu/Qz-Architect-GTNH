@@ -22,6 +22,9 @@ public final class GregTechMetaState {
     public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         // 只正规化旧profile形状；此入口不回调MetaState，避免来源认领与共同提升互相递归。
         state = GregTechMetaProfiles.normalize(state, profiles);
+        // 机器的瞬时红石输出由传感器、盖板和原生运行形成；旧记录也只还原玩家配置。
+        boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(SemanticFields.text(state, "family"));
+        if (machine) state = SemanticFields.without(state, "redstone_outputs");
         java.util.Set<String> claimed = GregTechMetaProfiles.claimedSourceFields(state, profiles);
         String conflict = commonOwnerProblem(state, claimed);
         if (!conflict.isEmpty()) {
@@ -40,7 +43,7 @@ public final class GregTechMetaState {
         SemanticValue color = SemanticFields.get(raw, "mColor");
         if (!claimed.contains("mColor") && SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
             state = SemanticFields.with(state, "color", SemanticValue.intValue((int) color.bits() - 1));
-        SemanticValue redstone = SemanticFields.get(raw, "mRedstoneSided");
+        SemanticValue redstone = machine ? null : SemanticFields.get(raw, "mRedstoneSided");
         if (!claimed.contains("mRedstoneSided") && SemanticFields.get(state, "redstone_outputs") == null && redstone != null && redstone.type == SemanticValue.Type.BYTES && redstone.bytes().length == 6) {
             List<SemanticValue.Property> fields = new ArrayList<>();
             byte[] values = redstone.bytes();

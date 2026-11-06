@@ -129,7 +129,7 @@ public final class GregTechEnergyContent {
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage;
         final Method meta,id,capacity,voltage,energy,steam,increase,canAccess,name,powered,amperes;
-        final Field registryField,tier,inventory,progress,maximumProgress,eut,outputs,fluid,outputFluid,maxAmperes;
+        final Field registryField,tier,inventory,outputs,fluid,outputFluid,maxAmperes;
         FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode)throws ReflectiveOperationException,IOException {
             this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
             if((kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
@@ -166,18 +166,17 @@ public final class GregTechEnergyContent {
                 ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
             if(kind==NativeKind.MILL){
                 if(tierValue!=1||!NAME.equals(canonical)||nominalCapacity!=2048||portVoltage!=32)throw gap("能源目标不是固定LV磨粉机");
-                progress=field(type,"mProgresstime",BASIC,int.class);maximumProgress=field(type,"mMaxProgresstime",BASIC,int.class);
-                eut=field(type,"mEUt",BASIC,int.class);outputs=field(type,"mOutputItems",BASIC,ItemStack[].class);
+                outputs=field(type,"mOutputItems",BASIC,ItemStack[].class);
                 outputFluid=field(type,"mOutputFluid",BASIC,net.minecraftforge.fluids.FluidStack.class);
             }else if(mode!=null){
-                progress=null;maximumProgress=null;eut=null;outputs=null;outputFluid=null;
+                outputs=null;outputFluid=null;
             }else{
                 String hatch=ROOT+"implementations.MTEHatch",tank=ROOT+"implementations.MTEBasicTank",tiered=ROOT+"implementations.MTETieredMachineBlock";
                 String[] ancestry=kind==NativeKind.DYNAMO_MULTI?new String[]{type.getName(),GregTechHatchBindings.DYNAMO,hatch,tank,tiered,META,COMMON}
                     :new String[]{type.getName(),hatch,tank,tiered,META,COMMON};Class<?> parent=type;
                 for(String expected:ancestry){if(parent==null||!expected.equals(parent.getName()))throw gap("EU能源仓原父链ABI不符："+expected);parent=parent.getSuperclass();}
                 owned(type,"saveNBTData",hatch,void.class,NBTTagCompound.class);owned(type,"loadNBTData",hatch,void.class,NBTTagCompound.class);
-                progress=null;maximumProgress=null;eut=null;outputs=null;outputFluid=null;
+                outputs=null;outputFluid=null;
             }
             if(kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI){
                 maxAmperes=field(type,"maxAmperes",type.getName(),int.class);
@@ -207,7 +206,8 @@ public final class GregTechEnergyContent {
             if(mode!=null)mode.shape(machine);
             if(fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
             if(kind==NativeKind.MILL){
-                if(progress.getInt(machine)!=0||maximumProgress.getInt(machine)!=0||eut.getInt(machine)!=0||outputFluid.get(machine)!=null)throw gap("EU磨粉机需无进度及待输出流体的空闲状态");
+                // 进度与配方功率交原机运行；尚未交付的物品/流体仍是实物资源，由所属owner保护。
+                if(outputFluid.get(machine)!=null)throw gap("EU磨粉机保留待输出流体");
                 ItemStack[] pending=(ItemStack[])outputs.get(machine);if(pending==null)throw gap("EU磨粉机待输出结构缺失");
                 for(ItemStack stack:pending)if(stack!=null)throw gap("EU磨粉机保留待输出物品");
             }

@@ -234,6 +234,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (GregTechDigitalChestBinding.supported(value.prototype())
             && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
+        String heatSensor=GregTechHeatSensorBinding.required(value,state);
+        if(!heatSensor.isEmpty())throw new ForgeBlockContent.HostEncodingGap(heatSensor);
+        String phSensor=GregTechPHSensorBinding.required(value,state);
+        if(!phSensor.isEmpty())throw new ForgeBlockContent.HostEncodingGap(phSensor);
+        String longDistance=GregTechLongDistanceBinding.required(value,state);
+        if(!longDistance.isEmpty())throw new ForgeBlockContent.HostEncodingGap(longDistance);
         String compressed=GregTechCompressedInputBinding.required(value,state);
         if(!compressed.isEmpty())throw new ForgeBlockContent.HostEncodingGap(compressed);
         String buffer = GregTechBufferBinding.requiredProfiles(value,state);
@@ -332,6 +338,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         private final GregTechFluidContent.Tank tankFacts;
         final GregTechHatchBindings.InputFacts inputFacts;
         final GregTechHatchBindings.MufflerFacts mufflerFacts;
+        final GregTechLongDistanceBinding.Facts longDistanceFacts;
+        final GregTechPHSensorBinding.Facts phSensorFacts;
         private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
         final GregTechEnergyModeBindings.Facts modeFacts;
@@ -356,6 +364,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 ? ((gregtech.api.interfaces.IConfigurationCircuitSupport) prototype).getCircuitSlot() : -1;
             this.profiles = catalog.compose(prototype); this.covers = covers;
             this.mufflerFacts=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,nativeCanonical,item);
+            this.longDistanceFacts=GregTechLongDistanceBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
+            this.phSensorFacts=GregTechPHSensorBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
             this.compressedInput = GregTechCompressedInputBinding.bind(registry,id,prototype,nativeCanonical,profiles);
             this.fluidFacts = GregTechFluidContent.facts();
             this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
@@ -385,6 +395,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
             this.nativeEncoding=previous.nativeEncoding;
             this.mufflerFacts=previous.mufflerFacts;
+            this.longDistanceFacts=previous.longDistanceFacts;
+            this.phSensorFacts=previous.phSensorFacts;
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
             // 配置/盖板/流体重组复用原EU事实；不重读多安培原型运行量改变旧用途容量。
@@ -453,7 +465,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     && !(defaults.equals(GregTechHatchBindings.INPUT) && GregTechHatchBindings.inputPrototype(prototype)
                         && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID))
                     && !(defaults.equals("gregtech.api.metatileentity.implementations.MTEHatchMaintenance") && GregTechDroneBinding.isDownlink(prototype)
-                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID)))
+                        && profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID))
+                    && !profiles.permitsLocalDefaultModes(this, defaults))
                     return "GT原型的默认模式回调尚未确认单格施工边界";
                 return "";
             } catch (ReflectiveOperationException error) { return "GT原型缺少已声明的放置回调ABI"; }
@@ -520,6 +533,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         // 先校验固定profile和现场空闲边界，再改任何共同字段。
         definition.profiles.preflight(definition, state, meta);
+        GregTechLongDistanceBinding.ConfigurationGuard endpoint=definition.longDistanceFacts==null?null:GregTechLongDistanceBinding.configurationGuard(definition,meta);
         String main = SemanticFields.text(state, "main_facing");
         if (main != null && !Boolean.TRUE.equals(meta.getClass().getMethod("setMainFacing", ForgeDirection.class).invoke(meta, direction(main))))
             throw new IllegalStateException("GT原生主朝向配置未受理");
@@ -530,6 +544,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, field[0]) != null) meta.getClass().getField(field[1]).setBoolean(meta, SemanticFields.flag(state, field[0]));
         GregTechMetaContent.configure(tile, state, definition);
+        if(endpoint!=null)endpoint.verify();
         tile.markDirty();
     }
 
@@ -632,7 +647,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static boolean ordinaryLocalConfiguration(Object prototype) {
-        return GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
+        return GregTechHeatSensorBinding.supported(prototype) || GregTechPHSensorBinding.supported(prototype) || GregTechLongDistanceBinding.supported(prototype) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         Definition desired = definition(state);
@@ -709,6 +724,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 SemanticValue expectedCovers=SemanticFields.get(state,"covers");
                 if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("Muffler原load后完整附件读回不符");
             }
+            if(prepared.definition.longDistanceFacts!=null){
+                GregTechLongDistanceBinding.verifyRestored(prepared.definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile),state,false);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("长距端点原load后附件完整读回不符");
+            }
             if(prepared.definition.compressedInput!=null){
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 prepared.definition.compressedInput.verifyRestored(prepared.definition,current,state);
@@ -776,6 +796,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        if(GregTechLongDistanceBinding.supported(definition.prototype()))try{
+            if(definition.longDistanceFacts==null)throw new ForgeBlockContent.HostEncodingGap("长距端点移除前缺固定本地事实");
+            definition.longDistanceFacts.shape(tile.getClass().getMethod("getMetaTileEntity").invoke(tile),false);
+        }catch(ReflectiveOperationException failure){throw new IOException("长距本地端点移除资格读取失败",cause(failure));}
         if(GregTechHatchBindings.mufflerPrototype(definition.prototype()))try{
             GregTechHatchBindings.mufflerNativeAvailable(definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile));
         }catch(ReflectiveOperationException failure){throw new IOException("Muffler移除前原生零资源核对失败",cause(failure));}
@@ -852,6 +876,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try {if(!machine.matches(context.replacement))throw new ForgeBlockContent.HostEncodingGap("本地配置族恢复候选原型不符");}
             catch(ReflectiveOperationException failure){throw new IOException("本地配置族恢复候选原型检查失败",cause(failure));}
             machine.profiles.preflight(machine,context.target.state,null);
+            if(machine.longDistanceFacts!=null)try{
+                GregTechLongDistanceBinding.verifyRestored(machine,context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement),context.target.state,true);
+            }catch(ReflectiveOperationException failure){throw new IOException("长距端点完整恢复候选本地物品读取失败",cause(failure));}
             if(machine.compressedInput!=null)machine.compressedInput.require(context.target.state);
             if(GregTechHatchBindings.inputPrototype(machine.prototype())) {
                 if(machine.multiInput!=null)machine.multiInput.require(context.target.state);

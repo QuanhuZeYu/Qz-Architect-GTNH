@@ -303,6 +303,10 @@ public final class GregTechMetaContent {
                     public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
                 };
             }
+            if(fixed!=null&&GregTechLongDistanceBinding.supported(fixed.prototype())) {
+                if(fixed.longDistanceFacts==null)throw new IllegalStateException("长距Fluid2700缺固定本地库存事实");
+                try{fixed.longDistanceFacts.shape(meta,false);}catch(IOException unavailable){throw new IllegalStateException("长距本地slot0资格失效",unavailable);}
+            }
             final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed));
             if(fixed!=null&&GregTechHatchBindings.humongous(fixed.prototype())) {
                 if(fixed.inputFacts==null)throw new IllegalStateException("Humongous库存缺固定布局，不能回退为普通库存");

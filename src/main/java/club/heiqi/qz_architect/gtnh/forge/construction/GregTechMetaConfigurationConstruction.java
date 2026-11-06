@@ -34,7 +34,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 已核控制器和标准仓室只配置明确profile差异；成品、附件和真实库存保持共同职责。 */
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
-        GregTechHatchProfiles.FLUID_INPUT_ID,
+        GregTechHatchProfiles.FLUID_INPUT_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile.ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
@@ -149,7 +149,10 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             && (GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID) != null || GregTechMetaProfiles.values(state, GregTechDroneProfiles.CENTRE_ID) != null);
     }
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
+        return club.heiqi.qz_architect.gtnh.forge.content.GregTechHeatSensorBinding.configurationAvailable(definition)
+            || club.heiqi.qz_architect.gtnh.forge.content.GregTechPHSensorBinding.configurationAvailable(definition)
+            || club.heiqi.qz_architect.gtnh.forge.content.GregTechLongDistanceBinding.configurationAvailable(definition)
+            || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
@@ -163,6 +166,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if(club.heiqi.qz_architect.gtnh.forge.content.GregTechHeatSensorBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechHeatSensorBinding.required(definition,state);
+        if(club.heiqi.qz_architect.gtnh.forge.content.GregTechPHSensorBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechPHSensorBinding.required(definition,state);
+        if(club.heiqi.qz_architect.gtnh.forge.content.GregTechLongDistanceBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechLongDistanceBinding.required(definition,state);
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
@@ -184,19 +190,23 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         for (String id : CONFIGURATION_PROFILES)
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
-        if(mufflerConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
+        if(commonConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
             if(!Objects.equals(SemanticFields.get(left,key),SemanticFields.get(right,key)))return true;
         // 仅固定压缩族联动原InputBus配置与logical ghost；普通InputBus不随此入口扩大资格。
         return compressedConfiguration(definition)
             && (!Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.INPUT_BUS), GregTechMetaProfiles.values(right, GregTechMetaProfiles.INPUT_BUS))
                 || !Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.CIRCUIT), GregTechMetaProfiles.values(right, GregTechMetaProfiles.CIRCUIT)));
     }
+    private static boolean commonConfiguration(ForgeGregTechMachines.Definition definition){
+        return mufflerConfiguration(definition)||club.heiqi.qz_architect.gtnh.forge.content.GregTechLongDistanceBinding.configurationAvailable(definition)
+            ||club.heiqi.qz_architect.gtnh.forge.content.GregTechHeatSensorBinding.configurationAvailable(definition)||club.heiqi.qz_architect.gtnh.forge.content.GregTechPHSensorBinding.configurationAvailable(definition);
+    }
     private static boolean mufflerConfiguration(ForgeGregTechMachines.Definition definition){
         return GregTechHatchBindings.mufflerConfigurationAvailable(definition);
     }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
-        // 普通Muffler无其它用户模式；仅这一本机族允许共同朝向/颜色/工作开关零料配置，背景仍归观察。
-        if(mufflerConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
+        // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。
+        if(commonConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;

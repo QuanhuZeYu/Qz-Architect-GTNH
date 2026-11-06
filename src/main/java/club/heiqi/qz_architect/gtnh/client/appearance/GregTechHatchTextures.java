@@ -33,6 +33,8 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHeatSensorProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
@@ -51,11 +53,12 @@ final class GregTechHatchTextures {
         INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
         HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", MUFFLER = HATCH + "Muffler",
+        HEAT_SENSOR = "gregtech.common.tileentities.machines.MTEHeatSensor", PH_SENSOR = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor",
         ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
         ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
-        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10;
+        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -67,7 +70,7 @@ final class GregTechHatchTextures {
         SemanticValue state, int color, int facing, ForgeBlockContent source) {
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
-        int energyKind = energyKind(type.getName());
+        int energyKind = energyKind(type.getName()), sensorKind = sensorKind(type.getName());
         final int kind;
         final GregTechMachineTextures.Pose pose;
         if (inputBus(type.getName())) {
@@ -100,6 +103,11 @@ final class GregTechHatchTextures {
             }
         } else if (MUFFLER.equals(type.getName())) {
             kind = MUFFLER_KIND; pose = null;
+        } else if (sensorKind >= 0) {
+            kind = sensorKind; pose = null;
+            String profile = kind == HEAT_SENSOR_KIND ? GregTechHeatSensorProfile.ID : GregTechPHSensorProfile.ID;
+            if (definition.pipe || definition.id != (kind == HEAT_SENSOR_KIND ? 3009 : 9407) || !definition.profiles.has(profile))
+                throw gap("传感器缺少精确型号与固定所属profile");
         } else if (energyKind >= 0) {
             kind = energyKind; pose = null;
         } else if (DOWNLINK.equals(type.getName())) {
@@ -134,11 +142,13 @@ final class GregTechHatchTextures {
             }
             module = abi.module == null ? null : (IIconContainer) abi.module.get(null);
             if (kind == DOWNLINK_KIND && module == null) throw gap("Downlink原moduleActive图标尚未注册");
+            if (sensorKind >= 0 && module == null) throw gap("传感器原前口图标尚未注册");
         } catch (ReflectiveOperationException | SecurityException error) {
             throw gap("265标准Hatch材质ABI不可用：" + error.getClass().getSimpleName());
         }
         if (tier < 0 || tier >= 15) throw gap("原型等级超出265机壳纹理表");
         if (kind == MUFFLER_KIND && (tier < 1 || tier > 9)) throw gap("普通Muffler原型等级超出1..9");
+        if (sensorKind >= 0 && tier != 7) throw gap("传感器原型等级不是固定tier7");
         if (HUMONGOUS.equals(type.getName()) && tier != 13) throw gap("Humongous输入仓原型不是固定tier13");
         if (COMPRESSED_INPUT.equals(type.getName()) && (tier < 6 || tier > 13)) throw gap("压缩InputBus原型等级超出6..13");
         if (COMPRESSED_OUTPUT.equals(type.getName()) && (tier < 6 || tier > 13)) throw gap("压缩OutputBus原型等级超出6..13");
@@ -151,7 +161,7 @@ final class GregTechHatchTextures {
         if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
             LAYERS.clear(); ENERGY_LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
         }
-        boolean indicators = energyKind < 0 && kind != MULTI_INPUT_KIND && kind != MUFFLER_KIND && GregTechMachineResources.hatchIndicators();
+        boolean indicators = energyKind < 0 && sensorKind < 0 && kind != MULTI_INPUT_KIND && kind != MUFFLER_KIND && GregTechMachineResources.hatchIndicators();
         // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
         ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
         return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes, source);
@@ -181,6 +191,12 @@ final class GregTechHatchTextures {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("普通Muffler机壳背景不可见");
             if (front) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_MUFFLER, side, 0xFFFFFF, false));
+            result = Collections.unmodifiableList(layers);
+        } else if (kind == HEAT_SENSOR_KIND || kind == PH_SENSOR_KIND) {
+            // 原两态共有的静态前口层；active特有glow属于运行外观，本片段不读取active或传感器读数。
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (layers.isEmpty()) throw gap("传感器机壳背景不可见");
+            if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
             result = Collections.unmodifiableList(layers);
         } else if (kind == MULTI_INPUT_KIND) {
             // 原MultiInput两态只有2x2入口及颜色层，四液槽序号不参与空间变换或图层选择。
@@ -250,6 +266,8 @@ final class GregTechHatchTextures {
         return ENERGY.equals(type) ? ENERGY_KIND : DYNAMO.equals(type) ? DYNAMO_KIND
             : ENERGY_MULTI.equals(type) ? ENERGY_MULTI_KIND : DYNAMO_MULTI.equals(type) ? DYNAMO_MULTI_KIND : -1;
     }
+    /** 两个已核型号共用标准前口资料入口，不读取threshold、active、被测对象或其它运行态。 */
+    private static int sensorKind(String type) { return HEAT_SENSOR.equals(type) ? HEAT_SENSOR_KIND : PH_SENSOR.equals(type) ? PH_SENSOR_KIND : -1; }
     private static int energyBand(int amperes) { return amperes > 64 ? 4 : amperes > 16 ? 3 : amperes > 4 ? 2 : amperes > 2 ? 1 : 0; }
     private static Object energyOverlay(int kind, int tier, int amperes) {
         boolean input = kind == ENERGY_KIND || kind == ENERGY_MULTI_KIND;
@@ -321,15 +339,15 @@ final class GregTechHatchTextures {
         Abi(Class<?> type) throws ReflectiveOperationException {
             boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName()), multiInput = MULTI_INPUT.equals(type.getName()),
                 compressedInput = COMPRESSED_INPUT.equals(type.getName()), compressedOutput = COMPRESSED_OUTPUT.equals(type.getName()),
-                muffler = MUFFLER.equals(type.getName());
+                muffler = MUFFLER.equals(type.getName()), sensor = sensorKind(type.getName()) >= 0;
             int energyKind = energyKind(type.getName());
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
-            if (muffler) {
+            if (muffler || sensor) {
                 Class<?> ancestor = type.getSuperclass();
                 for (String expected : new String[] {HATCH, BASIC_TANK, TIERED, ROOT + "MetaTileEntity", COMMON}) {
-                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("普通Muffler精确继承闭包已变化");
+                    if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("Muffler或传感器精确继承闭包已变化");
                     ancestor = ancestor.getSuperclass();
                 }
             }
@@ -354,6 +372,11 @@ final class GregTechHatchTextures {
                 module = type.getDeclaredField("moduleActive");
                 if (module.getType() != IIconContainer.class || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
                     throw gap("Downlink原静态moduleActive图标声明已变化");
+                module.setAccessible(true);
+            } else if (sensor) {
+                module = type.getDeclaredField(HEAT_SENSOR.equals(type.getName()) ? "TEXTURE_FRONT" : "textureFont");
+                if (module.getType() != IIconContainer.class || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
+                    throw gap("传感器原前口图标不属自身static final资料");
                 module.setAccessible(true);
             } else module = null;
             tier = type.getField("mTier");

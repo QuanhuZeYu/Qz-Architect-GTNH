@@ -45,29 +45,10 @@ public final class GregTechDroneProfiles {
             && values != null && values.type == SemanticValue.Type.LIST && values.list().isEmpty()
             ? "" : "GT Drone连接元数据需要目标关系事实，首链只准空表：" + key;
     }
-    /** 原统计时间和零计数只是观察；任何非空生产值仍须独立能力。 */
+    /** 仅提取玩家的记录开关；生产统计和时钟由原中心维护。 */
     public static String historyProblem(SemanticValue value) {
-        if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "GT中心缺少完整生产统计来源";
-        for (String key : value.propertyValues().keySet()) {
-            SemanticValue item = SemanticFields.get(value, key);
-            if (key.equals("Active")) { String p = flag(value, key, SemanticValue.Type.BYTE); if (!p.isEmpty()) return p; }
-            else if (Arrays.asList("Rev", "LastUp", "LastProm").contains(key)) {
-                if (item.type != SemanticValue.Type.LONG || item.bits() < 0) return "GT中心统计观察时钟无效：" + key;
-            } else if (key.equals("Cnt") || key.equals("DictH") || key.equals("DictL")) {
-                if (!zeroArray(item, key.equals("Cnt"))) return "GT中心非空统计历史尚未支持：" + key;
-            } else if (key.equals("Total") || Arrays.asList("D10s", "D1m", "D10m", "D1h", "D24h", "A10s", "A1m", "A10m", "A1h").contains(key)) {
-                if (!only(item, "K", "VH", "VL")) return "GT中心统计包格式无效：" + key;
-                for (SemanticValue array : item.propertyValues().values()) if (!zeroArray(array, false)) return "GT中心非空生产历史尚未支持：" + key;
-            } else return "GT中心未知统计字段：" + key;
-        }
-        return SemanticFields.get(value, "Active") == null ? "GT中心统计缺少Active" : "";
-    }
-    private static boolean zeroArray(SemanticValue array, boolean counters) {
-        SemanticValue values = SemanticFields.get(array, "values");
-        if (!only(array, "qz:nbt_kind", "values") || !"int_array".equals(SemanticFields.text(array, "qz:nbt_kind"))
-            || values == null || values.type != SemanticValue.Type.LIST || (counters ? values.list().size() != 4 : !values.list().isEmpty())) return false;
-        for (SemanticValue value : values.list()) if (value.type != SemanticValue.Type.INT || value.bits() < 0) return false;
-        return true;
+        if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "GT中心缺少记录开关来源";
+        return flag(value, "Active", SemanticValue.Type.BYTE);
     }
     private static final class Centre implements GregTechMetaProfiles.Profile {
         private final Set<String> source;
