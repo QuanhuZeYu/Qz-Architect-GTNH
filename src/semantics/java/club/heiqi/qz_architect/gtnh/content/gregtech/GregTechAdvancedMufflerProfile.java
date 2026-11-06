@@ -17,5 +17,4 @@ public final class GregTechAdvancedMufflerProfile implements GregTechMetaProfile
     @Override public boolean configurationInventory() { return true; }
     @Override public String validate(SemanticValue value) { return VALUE.equals(value) ? "" : "高级消声器宿主标记须为空配置"; }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
 }

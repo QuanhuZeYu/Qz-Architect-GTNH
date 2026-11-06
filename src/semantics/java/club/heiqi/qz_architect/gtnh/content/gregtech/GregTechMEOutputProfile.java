@@ -65,24 +65,6 @@ public final class GregTechMEOutputProfile implements GregTechMetaProfiles.Profi
         // 连接策略为前面或全部面，不含绝对方向；共同facing由机器语义变换。
         return validate(value).isEmpty() ? value : null;
     }
-    @Override public String sourceProblem(SemanticValue raw) {
-        if (raw == null) return "";
-        if (raw.type != SemanticValue.Type.PROPERTIES) return "ME输出来源不是compound";
-        for (String key : Arrays.asList("cacheMode", "checkMode", "additionalConnection")) {
-            SemanticValue flag = SemanticFields.get(raw, key);
-            if (flag == null || flag.type != SemanticValue.Type.BYTE || flag.bits() < 0 || flag.bits() > 1)
-                return "ME输出来源缺明确玩家开关：" + key;
-        }
-        SemanticValue priority = SemanticFields.get(raw, "myPriority");
-        if (priority == null || priority.type != SemanticValue.Type.INT) return "ME输出来源优先级不是INT";
-        String refresh = refreshProblem(SemanticFields.get(raw, "refreshTime"));
-        if (!refresh.isEmpty()) return refresh;
-        // 旧外层缓存是真资源，不是运行镜像；只保raw并明确缺口，已知新cache仍由资源owner独立报价。
-        for (String key : item ? Arrays.asList("cachedStack", "cachedItems") : Collections.singletonList("cachedFluids"))
-            if (SemanticFields.get(raw, key) != null) return "ME输出旧版缓存尚未归入正式资源：" + key;
-        // proxy/baseCapacity及父锁只作来源归属；不以AE活动或网络可用性阻断正常配置。
-        return "";
-    }
     private static boolean only(SemanticValue value, String... names) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES
             && value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(names)));

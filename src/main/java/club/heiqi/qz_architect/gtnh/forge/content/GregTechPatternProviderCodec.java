@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -198,10 +200,6 @@ final class GregTechPatternProviderCodec {
         if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers()))
             throw gap("样板供应仓原生ABI最近声明不符：" + name);
         return method;
-    }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException failure) { throw new IOException("样板供应仓原生ABI调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

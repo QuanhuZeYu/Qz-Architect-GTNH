@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
@@ -79,7 +81,7 @@ public final class GregTechAdvancedMufflerBinding implements GregTechMetaBinding
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state,
         final TileEntity tile, final Object meta) throws IOException {
         final GregTechAdvancedMufflerCodec.Facts fixed = facts(definition); fixed.shape(meta, false); fixed.resources(meta);
-        if (GregTechAdvancedMufflerCodec.call(fixed.base, meta) != tile) throw GregTechAdvancedMufflerCodec.gap("高级消声器本地库存载体不是目标 TE");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechAdvancedMufflerCodec.gap("高级消声器本地库存载体不是目标 TE");
         return new ForgeInventoryConstruction.Access() {
             private IInventory inventory() {
                 try { fixed.definition(definition); fixed.shape(meta, false); fixed.resources(meta); return (IInventory) meta; }

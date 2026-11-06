@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -31,8 +33,6 @@ final class GregTechChiselBusCodec {
     private GregTechChiselBusCodec() {}
 
     static SemanticValue capture(NBTTagCompound source, int slots) throws IOException {
-        String problem = GregTechChiselBusProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(source));
-        if (!problem.isEmpty()) throw gap(problem);
         NBTTagCompound ghosts = source.getCompoundTag("ghostTargets");
         if (ghosts.getInteger("Size") != slots) throw gap("ChiselBus 来源目标数与已核型号不符");
         List<SemanticValue> targets = new ArrayList<>(Collections.nCopies(slots, SemanticValue.properties()));
@@ -201,11 +201,6 @@ final class GregTechChiselBusCodec {
             if (!value.equals(configuration(meta)) || !encode(targets).equals(call(serialize, handler))) throw new IOException("ChiselBus 目标 setter 写后完整读回不符");
         }
     }
-    private static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException {
-        Class<?> type = Class.forName(name, false, loader);
-        if (type != Class.forName(name, false, GregTechChiselBusCodec.class.getClassLoader())) throw gap("ChiselBus classSpace 不符：" + name);
-        return type;
-    }
     private static void field(Field field, String owner, Class<?> type, boolean immutable) throws IOException {
         int flags = field.getModifiers();
         if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
@@ -222,10 +217,6 @@ final class GregTechChiselBusCodec {
         if (method.getDeclaringClass() != type || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || !Modifier.isStatic(method.getModifiers()))
             throw gap("ChiselBus static 方法最近声明变化：" + name);
         return method;
-    }
-    static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException failure) { throw new IOException("ChiselBus 原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

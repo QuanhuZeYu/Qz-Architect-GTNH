@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 
 /** MIT；已审 basic 能源 ABI 分类，只描述原生类与父链，不维护型号或 ID 表。 */

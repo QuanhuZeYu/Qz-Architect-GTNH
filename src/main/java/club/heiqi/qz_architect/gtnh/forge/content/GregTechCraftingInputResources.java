@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,7 +63,7 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
     }
     public void targetWorld(SemanticValue target, World world) throws IOException {
         SemanticValue value = GregTechCraftingInputProfile.resource(target); require(value);
-        for (SemanticValue entry : GregTechCraftingInputProfile.entries(value).values()) { ItemStack stack = restore(entry); GregTechCraftingInputCodec.call(operations.pattern, stack.getItem(), stack.copy(), world); }
+        for (SemanticValue entry : GregTechCraftingInputProfile.entries(value).values()) { ItemStack stack = restore(entry); GregTechAbi.call(operations.pattern, stack.getItem(), stack.copy(), world); }
     }
     public void validateMergedTarget(SemanticValue target, SemanticValue held) throws IOException {
         require(GregTechCraftingInputProfile.resource(target)); try { GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(target), held); }
@@ -131,5 +133,5 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
     @Override public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
         if (this.definition != definition || !GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(target), observe(meta(tile))).isEmpty()) throw GregTechCraftingInputCodec.gap("ME付料样板未完整安装");
     }
-    public Object meta(TileEntity tile) throws IOException { return GregTechCraftingInputCodec.call(source.baseMeta, tile); }
+    public Object meta(TileEntity tile) throws IOException { return GregTechAbi.call(source.baseMeta, tile); }
 }

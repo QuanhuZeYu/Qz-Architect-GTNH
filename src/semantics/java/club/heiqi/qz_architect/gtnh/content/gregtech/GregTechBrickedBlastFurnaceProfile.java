@@ -13,8 +13,7 @@ public final class GregTechBrickedBlastFurnaceProfile implements GregTechMetaPro
     public static final String ID = "gregtech:bricked_blast_furnace", CANONICAL = "multimachine.brickedblastfurnace";
     public static final int NATIVE_ID = 140, INPUT_SLOTS = 3, SLOTS = 6;
     public static final GregTechBrickedBlastFurnaceProfile INSTANCE = new GregTechBrickedBlastFurnaceProfile();
-    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "mProgresstime", "mMaxProgresstime", "mOutputItem0", "mOutputItem1", "mOutputItem2")));
+    private static final Set<String> SOURCE = Collections.emptySet();
     private GregTechBrickedBlastFurnaceProfile() {}
     public static SemanticValue values() { return SemanticValue.properties(); }
     public static String inventoryProblem(SemanticValue inventory) {
@@ -31,7 +30,6 @@ public final class GregTechBrickedBlastFurnaceProfile implements GregTechMetaPro
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
     @Override public String validate(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty() ? "" : "砖高炉没有专属玩家配置";
     }

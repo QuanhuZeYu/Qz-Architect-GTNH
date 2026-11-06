@@ -30,7 +30,6 @@ public final class GregTechGtppCableProfile implements GregTechMetaProfiles.Prof
     public static SemanticValue values() { return VALUE; }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
     @Override public String validate(SemanticValue value) { return VALUE.equals(value) ? "" : "GT++ Cable 宿主标记须为空配置"; }
     @Override public String validate(SemanticValue value, SemanticValue state) {
         String invalid = validate(value);

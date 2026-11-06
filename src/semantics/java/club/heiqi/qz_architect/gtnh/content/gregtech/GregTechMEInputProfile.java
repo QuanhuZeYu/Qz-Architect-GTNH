@@ -73,22 +73,6 @@ public final class GregTechMEInputProfile implements GregTechMetaProfiles.Profil
         return "";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue raw) {
-        if (raw == null) return "";
-        if (raw.type != SemanticValue.Type.PROPERTIES) return "ME输入来源不是compound";
-        for (String key : Arrays.asList(item ? "autoStock" : "autoPull", "additionalConnection")) {
-            SemanticValue flag = SemanticFields.get(raw, key);
-            if (flag == null || flag.type != SemanticValue.Type.BYTE || flag.bits() < 0 || flag.bits() > 1) return "ME来源缺明确玩家开关：" + key;
-        }
-        for (String key : Arrays.asList(item ? "minAutoPullStackSize" : "minAmount", "refreshTime")) {
-            SemanticValue amount = SemanticFields.get(raw, key);
-            if (amount == null || amount.type != SemanticValue.Type.INT || amount.bits() < 1) return "ME来源玩家参数不是正INT：" + key;
-        }
-        // 自动模式完全不解释slots、extracted、amount、proxy或旧镜像格式。
-        if (SemanticFields.get(raw, item ? "autoStock" : "autoPull").bits() != 0) return "";
-        SemanticValue version = SemanticFields.get(raw, "version");
-        return version != null && version.type == SemanticValue.Type.INT && version.bits() == 1 ? "" : "ME手动模板需要原生v1配置来源";
-    }
     public static SemanticValue value(String medium, boolean automatic, int minimum, int refresh, boolean allSides, List<SemanticValue> templates) {
         return SemanticValue.properties(SemanticValue.property("medium", SemanticValue.text(medium)),
             SemanticValue.property("automatic", SemanticValue.bool(automatic)), SemanticValue.property("minimum", SemanticValue.intValue(minimum)),

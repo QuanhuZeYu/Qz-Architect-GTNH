@@ -1,10 +1,13 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -164,6 +167,23 @@ public final class GregTechMetaContent {
             : ((ForgeGregTechMachines) adapter).captureBound(resolved, data, slots, false);
     }
 
+    /** 只投影语义层声明的配置根与真实资源根；进度、待产物、诊断和缓存交原生命周期。 */
+    private static NBTTagCompound boundedSource(ForgeGregTechMachines.Definition definition, NBTTagCompound data) {
+        Set<String> declared = definition.profiles.sourceFields();
+        NBTTagCompound source = new NBTTagCompound();
+        for (Object key : data.func_150296_c()) {
+            String root = (String) key;
+            if (!declared.contains(root) && !COMMON_SOURCE.contains(root)) continue;
+            source.setTag(root, data.getTag(root).copy());
+        }
+        return source;
+    }
+
+    /** 共同配置迁移与真实资源观察消费的固定根；不含运行过程资料。 */
+    private static final Set<String> COMMON_SOURCE = Collections.unmodifiableSet(new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+        "mWorks", "mItemTransfer", "mFluidTransfer", "mAllowInputFromOutputSide", "mDisableFilter", "mDisableMultiStack",
+        "mInputDisabled", "mOutputDisabled", "mMuffler", "mColor", "mRedstoneSided", "mStrongRedstone", "mConnections",
+        "mDisableInput", "mFluid", "mFluidOut", "mStoredEnergy", "mStoredSteam", "Inventory", "gt.covers")));
     static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
         if (definition == null) return null;
         // 固定模块决定来源的物理布局，虚拟或远端代理不进入普通库存。
@@ -181,7 +201,7 @@ public final class GregTechMetaContent {
         SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
                 SemanticValue.property("family", SemanticValue.text(definition.family)));
-        state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(data));
+        state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(boundedSource(definition, data)));
         if (!layoutProblem.isEmpty()) state = gap(state, layoutProblem);
         if (!definition.pipe && !definition.family.equals("basic") && data.hasKey("mFacing", 2)) {
             int side = data.getShort("mFacing");
@@ -274,8 +294,6 @@ public final class GregTechMetaContent {
         catch (IOException unavailable) { state = gap(state, unavailable.getMessage()); }
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
         catch (ForgeBlockContent.HostEncodingGap coverGap) { state = gap(state, coverGap.getMessage()); }
-        String problem = definition.profiles.sourceProblem(state, definition.covers.profiles);
-        if (!problem.isEmpty()) state = gap(state, problem);
         return SemanticFields.without(state, "inventory", "properties");
     }
 

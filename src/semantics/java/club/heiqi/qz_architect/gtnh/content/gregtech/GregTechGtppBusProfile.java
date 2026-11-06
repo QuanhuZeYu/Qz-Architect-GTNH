@@ -29,7 +29,6 @@ public final class GregTechGtppBusProfile implements GregTechMetaProfiles.Profil
     @Override public long maximumInterpretationBytes() { return 0; }
     // Hatch父罐没有正常填/排入口；此继承根仅保raw，不充当流体目标或配置门槛。
     @Override public Set<String> sourceFields() { return Collections.singleton("mFluid"); }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(KEYS)) return "GT++总线需要完整kind/tier固有规格";
         String kind = SemanticFields.text(value, "kind"); SemanticValue tier = SemanticFields.get(value, "tier");

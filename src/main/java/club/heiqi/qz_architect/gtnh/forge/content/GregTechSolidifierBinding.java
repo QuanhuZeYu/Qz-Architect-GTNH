@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -112,7 +114,7 @@ public final class GregTechSolidifierBinding implements GregTechMetaBindings.Bin
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechSolidifierCodec.Facts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechSolidifierCodec.call(fixed.base, meta) != tile) throw GregTechSolidifierCodec.gap("凝固仓 commoninventory 载体不是目标 TE");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechSolidifierCodec.gap("凝固仓 commoninventory 载体不是目标 TE");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try { fixed.definition(definition); return fixed.shape(meta, false); }

@@ -33,37 +33,6 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
         return configurationShape(value)?value:null;
     }
     private static boolean configurationShape(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit!=null&&limit.type==SemanticValue.Type.LONG;}
-    @Override public String sourceProblem(SemanticValue source){
-        if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "本机压缩总线来源不是compound";
-        SemanticValue limit=SemanticFields.get(source,"stackLimitOverride"),inv=SemanticFields.get(source,"inv");
-        if(limit!=null&&limit.type!=SemanticValue.Type.LONG)return "stackLimitOverride来源不是LONG";
-        if(limit!=null&&limit.bits()<0)return NEGATIVE_LIMIT;
-        if(inv==null)return ""; // 初装库存缺席时只校验配置；完整捕获仍由所属宿主核原inv。
-        if(inv.type!=SemanticValue.Type.PROPERTIES||!inv.propertyValues().keySet().equals(Collections.singleton("inv")))return "压缩总线缺完整inv来源或含额外关系根";
-        SemanticValue slots=SemanticFields.get(inv,"inv");
-        if(slots!=null&&slots.type==SemanticValue.Type.PROPERTIES){
-            // 原生NBT列表沿Host统一投影保留元素类型；正式资源slots仍独立使用LIST。
-            SemanticValue values=SemanticFields.get(slots,"values"),element=SemanticFields.get(slots,"element_type");
-            if(!only(slots,"qz:nbt_kind","element_type","values")||!"list".equals(SemanticFields.text(slots,"qz:nbt_kind"))
-                ||values==null||values.type!=SemanticValue.Type.LIST||element==null||element.type!=SemanticValue.Type.INT
-                ||(element.bits()!=10&&(element.bits()!=0||!values.list().isEmpty())))return "压缩库原inv列表类型错误";
-            slots=values;
-        }
-        if(slots==null||slots.type!=SemanticValue.Type.LIST||slots.list().size()>196)return "压缩库原inv不是有界列表";
-        Set<Long> seen=new java.util.HashSet<>();
-        for(SemanticValue entry:slots.list()){
-            if(entry.type!=SemanticValue.Type.PROPERTIES)return "压缩库原槽不是compound";
-            SemanticValue index=SemanticFields.get(entry,"index"),count=SemanticFields.get(entry,"Cnt"),template=SemanticFields.get(entry,"Count");
-            if(index==null||index.type!=SemanticValue.Type.INT||index.bits()<0||index.bits()>=196||!seen.add(index.bits()))return "压缩库原index缺失/重复/越界";
-            SemanticValue id=SemanticFields.get(entry,"id"),damage=SemanticFields.get(entry,"Damage");
-            if(id==null||id.type!=SemanticValue.Type.SHORT||damage==null||damage.type!=SemanticValue.Type.SHORT||damage.bits()<0)return "压缩库原物品身份/损伤须SHORT";
-            if(count==null||count.type!=SemanticValue.Type.LONG||count.bits()<0||template==null||template.type!=SemanticValue.Type.BYTE||template.bits()!=0)return "压缩库Cnt须非负LONG且Count模板BYTE0";
-            for(String key:new String[]{"Req","ReqMade","Craft","UsedPercent"}){SemanticValue value=SemanticFields.get(entry,key);if(value==null)continue;SemanticValue.Type type=key.equals("Craft")?SemanticValue.Type.BYTE:key.equals("UsedPercent")?SemanticValue.Type.FLOAT:SemanticValue.Type.LONG;if(value.type!=type||value.bits()!=0)return "压缩库非实物AE元数据不处于普通默认态："+key;}
-            SemanticValue tag=SemanticFields.get(entry,"tag");if(tag!=null&&(tag.type!=SemanticValue.Type.PROPERTIES||tag.propertyValues().isEmpty()))return "AE空tag会折为null或类型错误，保留原来源";
-            for(String key:entry.propertyValues().keySet())if(!java.util.Arrays.asList("index","id","Damage","Count","Cnt","Req","Craft","ReqMade","UsedPercent","tag").contains(key))return "压缩库未知AE字段保留来源："+key;
-        }
-        return "";
-    }
     @Override public String resourceProblem(SemanticValue resources){try{totals(SemanticFields.get(resources,RESOURCE));return "";}catch(IllegalArgumentException|ArithmeticException invalid){return invalid.getMessage();}}
     @Override public List<Material> resourceMaterials(SemanticValue resources){try{return GregTechDigitalChestProfile.materials(totals(SemanticFields.get(resources,RESOURCE)));}catch(IllegalArgumentException|ArithmeticException invalid){return Collections.emptyList();}}
     public static SemanticValue resource(SemanticValue state){return GregTechMetaResources.resource(state,RESOURCE);}

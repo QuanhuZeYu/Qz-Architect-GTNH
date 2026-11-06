@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -39,8 +41,6 @@ final class GregTechAutoChiselCodec {
         return GregTechAutoChiselProfile.INVENTORY_SLOTS;
     }
     static SemanticValue capture(NBTTagCompound source) throws IOException {
-        String problem = GregTechAutoChiselProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(source));
-        if (!problem.isEmpty()) throw gap(problem);
         SemanticValue template = SemanticValue.properties();
         NBTTagList inventory = source.getTagList("Inventory", 10);
         for (int at = 0; at < inventory.tagCount(); at++) {
@@ -210,11 +210,6 @@ final class GregTechAutoChiselCodec {
                 throw new IOException("AutoChisel 模板 setter 改变其它真实槽");
         }
     }
-    private static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException {
-        Class<?> type = Class.forName(name, false, loader);
-        if (type != Class.forName(name, false, GregTechAutoChiselCodec.class.getClassLoader())) throw gap("AutoChisel classSpace 变化：" + name);
-        return type;
-    }
     private static void field(Field field, String owner, Class<?> type, boolean global, boolean immutable) throws IOException {
         int flags = field.getModifiers();
         if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
@@ -229,10 +224,6 @@ final class GregTechAutoChiselCodec {
         if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
             throw gap("AutoChisel 公开 ABI 最近声明变化：" + name);
         return method;
-    }
-    static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("AutoChisel 原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

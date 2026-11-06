@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -44,7 +46,6 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         Facts facts=facts(definition);if(slots!=facts.slots)throw gap("Buffer原总槽数与固定事实不符");
-        String problem=GregTechBufferProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(source));if(!problem.isEmpty())throw gap(problem);
         facts.sourceInventory(source);
         return CommonFacts.capture(source);
     }

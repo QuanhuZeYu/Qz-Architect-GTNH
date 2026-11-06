@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
@@ -24,7 +26,6 @@ public final class GregTechDigitalChestBinding implements GregTechMetaBindings.B
     @Override public Set<Integer> ownedInventorySlots(ForgeGregTechMachines.Definition definition,SemanticValue resources)throws IOException{String p=PROFILE.resourceProblem(resources);if(!p.isEmpty())throw new ForgeBlockContent.HostEncodingGap(p);return OWNED;}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         if(slots!=3)throw new ForgeBlockContent.HostEncodingGap("数字箱必须保持原三槽布局");
-        String problem=PROFILE.sourceProblem(ForgeSemanticNbt.project(source));if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);
         store(definition).displayProblem(source);return SemanticValue.properties(SemanticValue.property("void_overflow",SemanticValue.bool(source.getBoolean("mVoidOverflow"))),SemanticValue.property("filter_enabled",SemanticValue.bool(!source.getBoolean("mDisableFilter"))));
     }
     @Override public void preflightResources(ForgeGregTechMachines.Definition definition,SemanticValue resources)throws IOException{store(definition).require(SemanticFields.get(resources,GregTechDigitalChestProfile.RESOURCE));}

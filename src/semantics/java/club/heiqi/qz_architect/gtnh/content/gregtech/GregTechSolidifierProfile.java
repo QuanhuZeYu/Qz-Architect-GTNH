@@ -28,9 +28,6 @@ public final class GregTechSolidifierProfile implements GregTechMetaProfiles.Pro
     // 模具全部参数保留 typed 资料；动态注册的完整模板由宿主固定快照核实，不裁剪 NBT。
     @Override public long maximumInterpretationBytes() { return -1; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
-    @Override public String sourceProblem(SemanticValue source) {
-        return source == null || source.type == SemanticValue.Type.PROPERTIES ? "" : "凝固仓来源须为 compound";
-    }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 1
             || !value.propertyValues().containsKey("mold")) return "凝固仓配置须包含唯一 mold 模板";

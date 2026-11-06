@@ -54,26 +54,5 @@ public final class GregTechJukeboxProfile implements GregTechMetaProfiles.Profil
                 return "唱片机范围须为本等级 GUI 闭区间内的有限 DOUBLE：" + key;
         return "";
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "唱片机来源须为 compound";
-        for (String key : Arrays.asList("loopMode", "shuffleMode")) {
-            SemanticValue flag = SemanticFields.get(source, key);
-            if (flag != null && (flag.type != SemanticValue.Type.BYTE || flag.bits() != 0 && flag.bits() != 1))
-                return "唱片机来源开关须为 0/1 BYTE：" + key;
-        }
-        for (String key : Arrays.asList("playbackVolume", "p2pVolume")) {
-            SemanticValue volume = SemanticFields.get(source, key);
-            if (volume != null && !finiteRange(volume, 10)) return "唱片机来源音量须为正常有限 DOUBLE：" + key;
-        }
-        return "";
-    }
-    /** 只从通用来源门禁视图移除原生播放身份与运行量；原 properties 树继续保留。 */
-    public static SemanticValue remainingRuntimeSource(SemanticValue state, SemanticValue source) {
-        int tier = tier(SemanticFields.text(state, "machine"));
-        if (source == null || source.type != SemanticValue.Type.PROPERTIES || tier < 0
-            || !validate(GregTechMetaProfiles.values(state, ID), tier).isEmpty()) return source;
-        return SemanticFields.without(source, "jukeboxUUIDLow", "jukeboxUUIDHigh", "playbackSlot", "discProgressMs");
-    }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

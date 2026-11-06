@@ -12,7 +12,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** Distributor只表达玩家六面配额；输送游标与计数仅留原raw，Buffer与真实库存归原owner。 */
 public final class GregTechDistributorProfile implements GregTechMetaProfiles.Profile {
     public static final String ID="gregtech:item_distributor";
-    private static final Set<String> SOURCE=fields("mItemsPerSide","mCurrentSide","mCurrentSideItemCount");
+    private static final Set<String> SOURCE=fields("mItemsPerSide");
     public static final GregTechDistributorProfile INSTANCE=new GregTechDistributorProfile();
     @Override public Set<String> sourceFields(){return SOURCE;}
     // 配额规范化及六面变换沿Core 8P，无额外固定预留；运行两根只认领、不解析。
@@ -33,15 +33,6 @@ public final class GregTechDistributorProfile implements GregTechMetaProfiles.Pr
         value=normalizeValue(value);if(!validate(value).isEmpty())return null;SemanticValue source=SemanticFields.get(value,"quotas"),quotas=SemanticValue.properties();
         for(String face:GregTechMetaState.SIDES){String target=SpatialState.direction(face,transform);if(target==null)return null;quotas=SemanticFields.with(quotas,target,SemanticFields.get(source,face));}
         return SemanticFields.with(value,"quotas",quotas);
-    }
-    @Override public String sourceProblem(SemanticValue source){
-        if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "Distributor来源不是compound";
-        SemanticValue quotas=SemanticFields.get(source,"mItemsPerSide");
-        if(quotas!=null){if(quotas.type!=SemanticValue.Type.BYTES)return "Distributor原配额不是BYTE_ARRAY";byte[] bytes=quotas.bytes();
-            if(bytes.length!=6)return "Distributor原配额数组必须恰好六项";for(byte amount:bytes)if(amount<0)return "Distributor原配额含负BYTE";
-        }
-        // 配额缺席沿原load的六0默认；mCurrentSide及mCurrentSideItemCount只保raw，不读其值。
-        return "";
     }
     private static boolean number(SemanticValue value,SemanticValue.Type type,int maximum){return value!=null&&value.type==type&&value.bits()>=0&&value.bits()<=maximum;}
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(fields(keys));}

@@ -27,10 +27,6 @@ public final class GregTechCokeProfile implements GregTechMetaProfiles.Profile {
     @Override public boolean initialResource(String key, InitialContents contents) { return contents.fluids; }
     public static SemanticValue values(int mode) { return SemanticValue.properties(SemanticValue.property("input_mode", SemanticValue.text(MODES.get(mode)))); }
     public static int mode(SemanticValue value) { return MODES.indexOf(SemanticFields.text(value, "input_mode")); }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return ""; if (source.type != SemanticValue.Type.PROPERTIES) return "焦炉来源须为compound";
-        SemanticValue mode = SemanticFields.get(source, "inputMode"); return mode == null || mode.type == SemanticValue.Type.BYTE && mode.bits() >= 0 && mode.bits() <= 2 ? "" : "焦炉仓inputMode须为BYTE0..2";
-    }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "焦炉marker须为compound";
         return value.propertyValues().isEmpty() || value.propertyValues().keySet().equals(Collections.singleton("input_mode")) && mode(value) >= 0 ? "" : "焦炉marker只能表达仓的命名input_mode";

@@ -47,20 +47,6 @@ public final class GregTechFluidPipeProfile implements GregTechMetaProfiles.Prof
             && (marker == null || marker.type == SemanticValue.Type.BOOLEAN) ? "" : "流体管布局须为原型默认0或正常单/四/九通道 INT 数量及可选BOOLEAN manual_connections";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "流体管来源须为 compound";
-        SemanticValue input = SemanticFields.get(source, "mDisableInput");
-        if (input != null && input.type != SemanticValue.Type.BYTE) return "流体管来源 mDisableInput 须为原生 BYTE，连接持久布局未定";
-        for (String key : source.propertyValues().keySet()) {
-            if (!key.startsWith("mFluid")) continue;
-            int index = sourceIndex(key);
-            if (index < 0 || index >= MAX_CHANNELS) return "流体管未知流体根保留 raw：" + key;
-            String problem = GregTechMetaResources.legacyFluidProblem(SemanticFields.get(source, key));
-            if (!problem.isEmpty()) return key + ":" + problem;
-        }
-        return "";
-    }
     public static String slot(int index) { return "channel_" + index; }
     public static String root(int index) { return index == 0 ? "mFluid" : "mFluid" + index; }
     public static int index(String slot) {

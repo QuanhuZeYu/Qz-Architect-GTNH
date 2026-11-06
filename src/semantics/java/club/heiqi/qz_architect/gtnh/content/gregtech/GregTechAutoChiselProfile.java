@@ -37,32 +37,6 @@ public final class GregTechAutoChiselProfile implements GregTechMetaProfiles.Pro
         SemanticValue properties = SemanticFields.get(template, "properties");
         return SemanticFields.get(properties, "IntSlot") == null ? "" : "AutoChisel 模板属性重复声明 IntSlot";
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "AutoChisel 来源须为 compound";
-        SemanticValue inventory = SemanticFields.get(source, "Inventory");
-        SemanticValue element = SemanticFields.get(inventory, "element_type"), items = SemanticFields.get(inventory, "values");
-        if (inventory == null || inventory.type != SemanticValue.Type.PROPERTIES
-            || !"list".equals(SemanticFields.text(inventory, "qz:nbt_kind")) || element == null || element.type != SemanticValue.Type.INT
-            || items == null || items.type != SemanticValue.Type.LIST
-            || element.bits() != 10 && (element.bits() != 0 || !items.list().isEmpty())) return "AutoChisel Inventory 须为原 compound-list";
-        Set<Integer> seen = new HashSet<>();
-        for (SemanticValue entry : items.list()) {
-            SemanticValue index = SemanticFields.get(entry, "IntSlot");
-            if (entry.type != SemanticValue.Type.PROPERTIES || index == null || index.type != SemanticValue.Type.INT
-                || index.bits() < 0 || index.bits() >= INVENTORY_SLOTS || !seen.add((int) index.bits())) return "AutoChisel 来源槽号须为唯一范围内 INT";
-            int slot = (int) index.bits();
-            if (!realSlot(slot) && slot != SPECIAL_SLOT) return "AutoChisel 来源含额外真实 backing 槽；保留已知物品与 raw，正常操作缺口";
-            if (slot != SPECIAL_SLOT) continue;
-            SemanticValue count = SemanticFields.get(entry, "Count"), id = SemanticFields.get(entry, "id"), damage = SemanticFields.get(entry, "Damage");
-            if (count == null || count.type != SemanticValue.Type.BYTE && count.type != SemanticValue.Type.INT
-                || count.bits() < 1 || count.bits() > GregTechChiselBusProfile.MAX_TARGET_COUNT
-                || count.type != (count.bits() <= Byte.MAX_VALUE ? SemanticValue.Type.BYTE : SemanticValue.Type.INT)
-                || id == null || id.type != SemanticValue.Type.SHORT || damage == null || damage.type != SemanticValue.Type.SHORT
-                || damage.bits() < 0) return "AutoChisel 模板须保持 SHORT 身份/damage 及原 GT BYTE/INT 数量";
-        }
-        return "";
-    }
     public static String inventoryProblem(SemanticValue inventory) {
         if (inventory == null) return "";
         SemanticValue items = SemanticFields.get(inventory, "items");

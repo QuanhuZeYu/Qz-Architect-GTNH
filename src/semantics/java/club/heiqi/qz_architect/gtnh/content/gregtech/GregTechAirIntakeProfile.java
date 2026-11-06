@@ -12,7 +12,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechAirIntakeProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:air_intake";
     public static final GregTechAirIntakeProfile INSTANCE = new GregTechAirIntakeProfile();
-    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mProgresstime", "mMaxProgresstime")));
+    private static final Set<String> SOURCE = Collections.emptySet();
     private GregTechAirIntakeProfile() {}
     public static int tier(int id) { return id == 861 ? 5 : id == 31070 ? 7 : id == 32765 ? 9 : -1; }
     public static int capacity(int id) { return id == 861 ? 128000 : id == 31070 ? 256000 : id == 32765 ? 2000000000 : -1; }
@@ -21,7 +21,6 @@ public final class GregTechAirIntakeProfile implements GregTechMetaProfiles.Prof
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
     // 两个进度根是运行资料，既不解释为玩家配置，也不成为来源/正常安装门槛。
-    @Override public String sourceProblem(SemanticValue source) { return source == null || source.type == SemanticValue.Type.PROPERTIES ? "" : "进气仓来源须为compound"; }
     @Override public String validate(SemanticValue values) { return values != null && values.type == SemanticValue.Type.PROPERTIES && values.propertyValues().isEmpty() ? "" : "进气仓marker须为空配置"; }
     @Override public String validate(SemanticValue values, SemanticValue state) {
         String invalid = validate(values); if (!invalid.isEmpty()) return invalid;

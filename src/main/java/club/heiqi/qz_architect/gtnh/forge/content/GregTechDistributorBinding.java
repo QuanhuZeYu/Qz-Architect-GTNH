@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -60,7 +62,6 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
     private static SemanticValue values(NBTTagCompound source)throws IOException{
         NBTTagCompound owned=new NBTTagCompound();
         if(source.hasKey("mItemsPerSide"))owned.setTag("mItemsPerSide",source.getTag("mItemsPerSide").copy());
-        String problem=GregTechDistributorProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(owned));if(!problem.isEmpty())throw gap(problem);
         byte[] raw=source.hasKey("mItemsPerSide")?source.getByteArray("mItemsPerSide"):new byte[6];
         SemanticValue quotas=SemanticValue.properties();for(int index=0;index<6;index++)quotas=SemanticFields.with(quotas,GregTechMetaState.SIDES.get(index),SemanticValue.intValue(raw[index]));
         return SemanticValue.properties(SemanticValue.property("quotas",quotas));

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import net.minecraft.nbt.NBTTagCompound;
 
 import club.heiqi.qz_architect.core.content.SemanticFields;

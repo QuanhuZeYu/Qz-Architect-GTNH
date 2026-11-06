@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -89,12 +91,12 @@ public final class GregTechBrickedBlastFurnaceBinding implements GregTechMetaBin
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechBrickedBlastFurnaceCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechBrickedBlastFurnaceCodec.call(fixed.base, meta) != tile) throw GregTechBrickedBlastFurnaceCodec.gap("砖高炉真实库存不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechBrickedBlastFurnaceCodec.gap("砖高炉真实库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try {
                     require(definition).shape(meta, false);
-                    if (GregTechBrickedBlastFurnaceCodec.call(fixed.base, meta) != tile) throw GregTechBrickedBlastFurnaceCodec.gap("砖高炉真实库存载体变化");
+                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechBrickedBlastFurnaceCodec.gap("砖高炉真实库存载体变化");
                     return fixed.source.layout(meta);
                 } catch (IOException unavailable) { throw new IllegalStateException("砖高炉固定库存事实变化", unavailable); }
             }
@@ -119,7 +121,7 @@ public final class GregTechBrickedBlastFurnaceBinding implements GregTechMetaBin
                 if (!taking && !allowed(slot, expected)) throw new IllegalArgumentException(slot >= GregTechBrickedBlastFurnaceProfile.INPUT_SLOTS ? "砖高炉产物槽不支持正差插入：slot=" + slot : "砖高炉输入物品超出正常GUI物品域或槽上限");
                 // 调用原IInventory setter及其原通知；等待产物、进度和结构状态均保持现场生命周期。
                 slots();
-                try { GregTechBrickedBlastFurnaceCodec.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
+                try { GregTechAbi.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
                 catch (IOException unavailable) { throw new IllegalStateException("砖高炉原库存setter失败", unavailable); }
                 if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("砖高炉原库存setter完整物品读回不符");
             }

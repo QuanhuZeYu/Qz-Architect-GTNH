@@ -32,19 +32,6 @@ public final class GregTechToxicSensorProfile implements GregTechMetaProfiles.Pr
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
         return validate(value).isEmpty() ? value : null;
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "毒性残留传感器来源不是compound";
-        SemanticValue threshold = SemanticFields.get(source, "mThreshold"), inverted = SemanticFields.get(source, "mInverted");
-        SemanticValue type = SemanticFields.get(source, "thresholdType");
-        if (threshold != null && (threshold.type != SemanticValue.Type.INT || threshold.bits() < 0 || threshold.bits() > MAX_THRESHOLD)) return "原mThreshold须为非负INT";
-        if (inverted != null && (inverted.type != SemanticValue.Type.BYTE || inverted.bits() < 0 || inverted.bits() > 1)) return "原mInverted须为BYTE0/1";
-        if (type != null && (type.type != SemanticValue.Type.INT || type.bits() < 0 || type.bits() > 1)) return "原thresholdType须为已核INT枚举0/1";
-        // 原GUI在建界面时固定数字上限；FLAT打开后切PERCENTAGE仍可输入至INT_MAX。
-        // setThresholdType仅夹切换瞬间的旧阈值，随后setThreshold无夹值；两模式均保完整非负INT域。
-        // 三配置根缺省沿原load为0/false/FLAT；isOn完全不读值，原生继续维护输出。
-        return "";
-    }
     public static SemanticValue value(int threshold, boolean inverted, String type) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.intValue(threshold)),
             SemanticValue.property("inverted", SemanticValue.bool(inverted)), SemanticValue.property("threshold_type", SemanticValue.text(type)));

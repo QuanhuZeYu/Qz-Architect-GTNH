@@ -30,14 +30,6 @@ public final class GregTechDataEndpointProfile implements GregTechMetaProfiles.P
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) {
-        for (String key : Arrays.asList("comp", "requiredComputation")) {
-            SemanticValue value = SemanticFields.get(source, key);
-            if (value != null && value.type != SemanticValue.Type.LONG) return "数据端点来源请求须为完整LONG：" + key;
-        }
-        // eID是控制器编号，eDATA/data_stacks是网络运行数据；仅认领根，不解释内容或回放。
-        return "";
-    }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() > 1) return "数据端点配置形状不符";
         for (String key : value.propertyValues().keySet()) {

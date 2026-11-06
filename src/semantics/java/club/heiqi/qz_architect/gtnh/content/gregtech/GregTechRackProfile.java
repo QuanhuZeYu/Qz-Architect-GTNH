@@ -30,7 +30,6 @@ public final class GregTechRackProfile implements GregTechMetaProfiles.Profile {
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
     @Override public String validate(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty() ? "" : "机架没有专属玩家配置";
     }

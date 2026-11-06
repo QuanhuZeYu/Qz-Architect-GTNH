@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -25,23 +27,10 @@ final class GregTechUncertaintyCodec {
     private static final String[] RUNTIME = {"mSel", "mMode", "mStatus", "mMat"};
     private GregTechUncertaintyCodec() {}
     static boolean supported(Object prototype) { return prototype != null && (TYPE.equals(prototype.getClass().getName()) || CREATIVE.equals(prototype.getClass().getName())); }
-    private static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechUncertaintyCodec.class.getClassLoader()); }
-    private static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("Uncertainty公开方法最近声明变化：" + name);
-        return method;
-    }
     private static Field field(Class<?> type, String name, String owner, Class<?> result, boolean fixed) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != fixed) throw gap("Uncertainty字段声明变化：" + name);
         return field;
-    }
-    private static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("Uncertainty原生入口失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-    }
-    private static Object read(Field field, Object target) throws IOException {
-        try { return field.get(target); } catch (IllegalAccessException failure) { throw new IOException("Uncertainty固定来源字段不可读：" + field.getName(), failure); }
     }
     static final class SourceFacts {
         final Object prototype; final Class<?> type, carrier; final Object[] table; final Field registry, tier, inventory, fluid;

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -29,22 +31,11 @@ final class GregTechDataEndpointCodec {
     private GregTechDataEndpointCodec() {}
     static String type(int id) { return id >= 15440 && id <= 15445 ? ROOT + TYPES[id - 15440] : null; }
     static boolean supported(Object prototype) { if (prototype == null) return false; for (String name : TYPES) if ((ROOT + name).equals(prototype.getClass().getName())) return true; return false; }
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechDataEndpointCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("数据端点最近方法声明变化：" + name);
-        return method;
-    }
     static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("数据端点字段声明变化：" + name);
         return field;
     }
-    static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException invalid) { throw new IOException("数据端点原正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(invalid)); }
-    }
-    static Object read(Field field, Object target) throws IOException { try { return field.get(target); } catch (IllegalAccessException invalid) { throw gap("数据端点静态事实不可读：" + field.getName()); } }
     static long amount(int id, SemanticValue values) throws IOException {
         String invalid = GregTechDataEndpointProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw gap(invalid);
         String key = GregTechDataEndpointProfile.key(id); SemanticValue value = key == null ? null : SemanticFields.get(values, key);

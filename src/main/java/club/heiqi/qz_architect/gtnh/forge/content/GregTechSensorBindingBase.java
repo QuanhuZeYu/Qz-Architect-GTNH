@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -170,7 +172,6 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         }
         void source(NBTTagCompound source, int slots) throws IOException {
             if (slots != 0) throw gap(sensor.label + "捕获须为原生零槽");
-            String problem = sensor.profile.sourceProblem(ForgeSemanticNbt.project(source)); if (!problem.isEmpty()) throw gap(problem);
         }
         ApplyGuard beforeApply(Object meta) throws IOException {
             if (meta == null) throw gap(sensor.label + "配置缺少当前MTE");
@@ -230,10 +231,6 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(value.getModifiers()) || Modifier.isStatic(value.getModifiers()))
             throw gap("传感器公开ABI最近声明不符：" + method);
         return value;
-    }
-    static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("传感器原ABI调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

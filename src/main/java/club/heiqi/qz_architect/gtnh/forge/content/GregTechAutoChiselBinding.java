@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
@@ -89,7 +91,7 @@ public final class GregTechAutoChiselBinding implements GregTechMetaBindings.Bin
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechAutoChiselCodec.Facts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechAutoChiselCodec.call(fixed.base, meta) != tile) throw GregTechAutoChiselCodec.gap("AutoChisel 本地库存载体不是目标 TE");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechAutoChiselCodec.gap("AutoChisel 本地库存载体不是目标 TE");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try { fixed.definition(definition); return fixed.shape(meta, false); }

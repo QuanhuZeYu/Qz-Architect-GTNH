@@ -91,40 +91,7 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
             if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT框架红石强度无效：" + side;
         }
         if (SemanticFields.get(state, "covers") == null) return "GT框架缺少命名盖板观察";
-        String coverProblem = GregTechCoverState.problem(state, covers);
-        return coverProblem.isEmpty() ? sourceProblem(state) : coverProblem;
-    }
-
-    private String sourceProblem(SemanticValue state) {
-        SemanticValue raw = GregTechCoverState.remainingSource(state, SemanticFields.get(state, "properties"), covers);
-        if (raw == null) return "";
-        if (raw.type != SemanticValue.Type.PROPERTIES) return "GT框架来源不是compound";
-        for (Map.Entry<String, SemanticValue> field : raw.propertyValues().entrySet()) {
-            String key = field.getKey(); SemanticValue value = field.getValue();
-            if (key.equals("id")) {
-                if (value.type != SemanticValue.Type.TEXT || !value.text().equals("BaseMetaPipeEntity")) return "GT框架来源TE身份无效";
-            } else if (Arrays.asList("x", "y", "z", "mID", "nbtVersion").contains(key)) {
-                if (value.type != SemanticValue.Type.INT) return "GT框架来源需要INT：" + key;
-            } else if (key.equals("mColor")) {
-                if (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 16) return "GT框架来源染色无效";
-            } else if (key.equals("mWorks")) {
-                if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1) return "GT框架来源工作许可无效";
-            } else if (key.equals("mConnections")) {
-                if (value.type != SemanticValue.Type.BYTE) return "GT框架来源连接不是BYTE";
-            } else if (key.equals("mStrongRedstone")) {
-                if (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 63) return "GT框架来源强红石无效";
-            } else if (key.equals("mRedstoneSided")) {
-                if (value.type != SemanticValue.Type.BYTES || value.bytes().length != 6) return "GT框架来源红石不是六侧BYTE数组";
-                for (byte strength : value.bytes()) if (strength < 0 || strength > 15) return "GT框架来源红石强度无效";
-            } else if (key.equals("Inventory")) {
-                SemanticValue values = SemanticFields.get(value, "values"), type = SemanticFields.get(value, "element_type");
-                if (!GregTechCoverState.only(value, "qz:nbt_kind", "values", "element_type") || value.propertyValues().size() != 3
-                    || !"list".equals(SemanticFields.text(value, "qz:nbt_kind")) || values == null || values.type != SemanticValue.Type.LIST
-                    || !values.list().isEmpty() || type == null || type.type != SemanticValue.Type.INT || type.bits() != 0 && type.bits() != 10)
-                    return "GT框架原生没有库存，来源库存不可丢弃";
-            } else return "GT框架来源含未声明字段：" + key;
-        }
-        return "";
+        return GregTechCoverState.problem(state, covers);
     }
 
     @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) throws IOException {

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
@@ -110,13 +112,13 @@ public final class GregTechLockerBinding implements GregTechMetaBindings.Binding
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return localInventory(definition, state, tile, meta, null); }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta, final UUID actor) throws IOException {
         final GregTechLockerCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechLockerCodec.call(fixed.base, meta) != tile) throw GregTechLockerCodec.gap("盔甲柜库存不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechLockerCodec.gap("盔甲柜库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try {
                     require(definition).shape(meta, false);
-                    if (GregTechLockerCodec.call(fixed.base, meta) != tile) throw GregTechLockerCodec.gap("盔甲柜库存载体变化");
-                    return (ItemStack[]) GregTechLockerCodec.read(fixed.inventory, meta);
+                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechLockerCodec.gap("盔甲柜库存载体变化");
+                    return (ItemStack[]) GregTechAbi.read(fixed.inventory, meta);
                 } catch (IOException unavailable) { throw new IllegalStateException("盔甲柜固定库存事实不可用", unavailable); }
             }
             private void slot(int slot) { if (slot < 0 || slot >= GregTechLockerProfile.SLOTS) throw new IndexOutOfBoundsException("盔甲柜槽号越界"); }

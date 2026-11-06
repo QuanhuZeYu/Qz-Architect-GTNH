@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -202,11 +204,17 @@ public final class GregTechMetaBindings {
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
         private final GregTechHatchContext hatchContext;
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
+        private final Set<String> sourceFields;
         public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
+        /** 有界来源：语义层声明消费的原生配置根。 */
+        public Set<String> sourceFields() { return sourceFields; }
         public GregTechHatchContext hatchContext() { return hatchContext; }
         Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration) {
             this.machineConfiguration = java.util.Objects.requireNonNull(machineConfiguration);
             this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
+            Set<String> fields = new LinkedHashSet<>();
+            for (Entry entry : entries) fields.addAll(entry.profile.sourceFields());
+            this.sourceFields = Collections.unmodifiableSet(fields);
             this.hostRevision = hostRevision;
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
@@ -249,7 +257,6 @@ public final class GregTechMetaBindings {
         String problem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return SemanticFields.get(state, "family") == null
             ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics, covers)
             : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.problem(state, semantics, covers); }
-        String sourceProblem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.sourceProblem(state, semantics, covers); }
         public String resourceProblem(SemanticValue state) {
             SemanticValue resources = SemanticFields.get(state, "resources");
             if (resources != null && resources.type == SemanticValue.Type.PROPERTIES) for (String key : resources.propertyValues().keySet()) {
@@ -334,7 +341,6 @@ public final class GregTechMetaBindings {
                 try {
                     SemanticValue value = entry.binding.capture(definition, source, physical, slots);
                     String problem = entry.profile.validate(value);
-                    if (problem.isEmpty()) problem = entry.profile.sourceProblem(projected);
                     if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                     profiles = SemanticFields.with(profiles, entry.id, value);
                 } catch (ForgeBlockContent.HostEncodingGap error) {

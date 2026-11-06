@@ -31,7 +31,6 @@ public final class GregTechBufferProfile implements GregTechMetaProfiles.Profile
         return target!=null&&target.type==SemanticValue.Type.INT&&target.bits()>=0&&target.bits()<=64?"":"Buffer目标堆叠量必须为0..64 INT";
     }
     @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
-    @Override public String sourceProblem(SemanticValue source){return commonSourceProblem(source);}
     public static String commonSourceProblem(SemanticValue source){
         if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "Buffer来源不是compound";
         for(String key:SOURCE_FIELDS){SemanticValue value=SemanticFields.get(source,key);if(value==null)continue;

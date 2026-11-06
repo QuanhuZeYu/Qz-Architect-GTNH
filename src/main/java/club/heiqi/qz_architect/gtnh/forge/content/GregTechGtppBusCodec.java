@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -80,17 +82,11 @@ final class GregTechGtppBusCodec {
                 if (!Boolean.FALSE.equals(call(owned(type, method, HATCH, boolean.class), source.prototype))) throw gap("GT++总线出现未声明本地容器或罐能力");
         }
     }
-    static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException {
-        Class<?> type = Class.forName(name, false, loader); if (type != Class.forName(name, false, GregTechGtppBusCodec.class.getClassLoader())) throw gap("GT++固定classSpace变化：" + name); return type;
-    }
     static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
         Method method = type.getMethod(name, args); if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) throw gap("GT++公开方法声明变化：" + name); return method;
     }
     static void field(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
         int flags = field.getModifiers(); if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags) != isStatic || Modifier.isFinal(flags) != isFinal) throw gap("GT++公开字段声明变化：" + field.getName());
-    }
-    static Object call(Method method, Object owner, Object... args) throws IOException {
-        try { return method.invoke(owner, args); } catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT++原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

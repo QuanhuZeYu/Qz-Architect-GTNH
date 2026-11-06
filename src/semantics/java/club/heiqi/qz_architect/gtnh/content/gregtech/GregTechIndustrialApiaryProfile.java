@@ -14,7 +14,7 @@ public final class GregTechIndustrialApiaryProfile implements GregTechMetaProfil
     public static final int META_ID = 9399, TIER = 8, INVENTORY_SLOTS = 21, UPGRADE_FIRST = 7, UPGRADE_LAST = 10;
     public static final GregTechIndustrialApiaryProfile INSTANCE = new GregTechIndustrialApiaryProfile();
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("speed", "locked_speed", "auto_queen")));
-    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mSpeed", "mLockedSpeed", "mAutoQueen", "usedQueen", "retrievingPollenInThisOperation", "pollinationDelay", "usedBeeLife", "mOutputQueue")));
+    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mSpeed", "mLockedSpeed", "mAutoQueen")));
     private GregTechIndustrialApiaryProfile() {}
     public static boolean upgradeSlot(int slot) { return slot >= UPGRADE_FIRST && slot <= UPGRADE_LAST; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
@@ -83,17 +83,6 @@ public final class GregTechIndustrialApiaryProfile implements GregTechMetaProfil
         for (String key : Arrays.asList("locked_speed", "auto_queen")) {
             SemanticValue flag = SemanticFields.get(value, key);
             if (flag == null || flag.type != SemanticValue.Type.BOOLEAN) return "工业蜂房开关须为 BOOLEAN：" + key;
-        }
-        return "";
-    }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "工业蜂房来源须为 compound";
-        SemanticValue speed = SemanticFields.get(source, "mSpeed");
-        if (speed != null && (speed.type != SemanticValue.Type.INT || speed.bits() < 0 || speed.bits() > 8)) return "工业蜂房来源速度须为 0..8 INT";
-        for (String key : Arrays.asList("mLockedSpeed", "mAutoQueen")) {
-            SemanticValue flag = SemanticFields.get(source, key);
-            if (flag != null && (flag.type != SemanticValue.Type.BYTE || flag.bits() != 0 && flag.bits() != 1)) return "工业蜂房来源开关须为 0/1 BYTE：" + key;
         }
         return "";
     }

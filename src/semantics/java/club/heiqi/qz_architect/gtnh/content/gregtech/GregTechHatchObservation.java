@@ -88,8 +88,6 @@ final class GregTechHatchObservation {
         GregTechMetaProfiles.Profile owner = snapshot.find(ID);
         if (owner == null) return "GT仓背景缺少所属观察能力：" + ID;
         String invalid = owner.validate(value);
-        if (!invalid.isEmpty()) return ID + ":" + invalid;
-        invalid = owner.sourceProblem(source);
         return invalid.isEmpty() ? "" : ID + ":" + invalid;
     }
     static String problem(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
@@ -105,14 +103,6 @@ final class GregTechHatchObservation {
     }
     static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
         return hasObserved(state, snapshot) ? snapshot.find(ID).sourceFields() : Collections.emptySet();
-    }
-    /** 不移除其它观察命名，未知资料继续由原source门禁返回缺口。 */
-    static SemanticValue remainingSource(SemanticValue state, SemanticValue source, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        if (!hasObserved(state, snapshot) || source == null || source.type != SemanticValue.Type.PROPERTIES) return source;
-        SemanticValue facts = SemanticFields.get(source, OBSERVATIONS);
-        if (facts == null || facts.type != SemanticValue.Type.PROPERTIES) return source;
-        facts = SemanticFields.without(facts, ID);
-        return facts.propertyValues().isEmpty() ? SemanticFields.without(source, OBSERVATIONS) : SemanticFields.with(source, OBSERVATIONS, facts);
     }
     static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<GregTechMetaProfiles.Profile> snapshot, SemanticValue sourceState) {
         SemanticValue value = current(state);

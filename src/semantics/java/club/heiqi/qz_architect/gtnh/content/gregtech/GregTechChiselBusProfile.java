@@ -61,27 +61,6 @@ public final class GregTechChiselBusProfile implements GregTechMetaProfiles.Prof
         // GUI 索引不是空间槽；任意物品 tag 由物品自身保留，目标次序不随总线朝向变化。
         return validate(value).isEmpty() ? value : null;
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "ChiselBus 来源不是 compound";
-        SemanticValue ghosts = SemanticFields.get(source, "ghostTargets"), size = SemanticFields.get(ghosts, "Size");
-        SemanticValue items = SemanticFields.get(ghosts, "Items"), element = SemanticFields.get(items, "element_type"), entries = SemanticFields.get(items, "values");
-        if (!only(ghosts, "Size", "Items") || size == null || size.type != SemanticValue.Type.INT || !normalSize((int) size.bits())
-            || !only(items, "qz:nbt_kind", "element_type", "values") || !"list".equals(SemanticFields.text(items, "qz:nbt_kind"))
-            || element == null || element.type != SemanticValue.Type.INT || entries == null || entries.type != SemanticValue.Type.LIST
-            || element.bits() != 10 && (element.bits() != 0 || !entries.list().isEmpty())) return "ChiselBus 来源须保持 handler 的 Size INT 与 Items compound-list";
-        Set<Integer> seen = new HashSet<>();
-        for (SemanticValue entry : entries.list()) {
-            SemanticValue slot = SemanticFields.get(entry, "Slot"), count = SemanticFields.get(entry, "Count");
-            SemanticValue item = SemanticFields.get(entry, "id"), damage = SemanticFields.get(entry, "Damage");
-            if (entry.type != SemanticValue.Type.PROPERTIES || slot == null || slot.type != SemanticValue.Type.INT
-                || slot.bits() < 0 || slot.bits() >= size.bits() || !seen.add((int) slot.bits())
-                || count == null || count.type != SemanticValue.Type.INT || count.bits() < 1 || count.bits() > MAX_TARGET_COUNT
-                || item == null || item.type != SemanticValue.Type.SHORT || damage == null || damage.type != SemanticValue.Type.SHORT
-                || damage.bits() < 0) return "ChiselBus 来源目标槽重复、越界或物品数量编码无效";
-        }
-        return "";
-    }
     private static boolean normalSize(int size) { return size == 1 || size == 4 || size == 9; }
     private static boolean only(SemanticValue value, String... keys) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES

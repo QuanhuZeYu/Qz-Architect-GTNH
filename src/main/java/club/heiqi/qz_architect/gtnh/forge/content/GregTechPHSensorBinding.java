@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -114,7 +116,6 @@ public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<Gre
             if (inventory.tagCount() != 0 || (inventory.func_150303_d() != 0 && inventory.func_150303_d() != 10)) throw gap("pH Sensor来源Inventory非空或列表类型不符");
             NBTTagCompound owned = new NBTTagCompound();
             for (String key : GregTechPHSensorProfile.INSTANCE.sourceFields()) if (source.hasKey(key)) owned.setTag(key, source.getTag(key).copy());
-            String problem = GregTechPHSensorProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(owned)); if (!problem.isEmpty()) throw gap(problem);
             if (source.hasKey("mFluid")) throw gap("pH Sensor来源继承流体保留给共同资源，缺少正常恢复入口");
             for (String field : new String[] {"mStoredEnergy", "mStoredSteam"}) if (source.hasKey(field) && (!source.hasKey(field, 4) || source.getLong(field) != 0)) throw gap("pH Sensor来源能源须为LONG0：" + field);
         }

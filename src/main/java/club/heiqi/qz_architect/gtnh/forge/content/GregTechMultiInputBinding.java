@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -120,7 +122,7 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
             if(items.tagCount()>0&&items.func_150303_d()!=10)return "MultiInput Inventory不是compound列表";boolean[] seen=new boolean[4];
             for(int n=0;n<items.tagCount();n++){NBTTagCompound item=items.getCompoundTagAt(n);if(!item.hasKey("IntSlot",3))return "MultiInput来源物品下标不是INT";int slot=item.getInteger("IntSlot");
                 if(slot<0||slot>=4||seen[slot])return "MultiInput来源有越界或重复物品下标";seen[slot]=true;if(!item.hasKey("id",2)||Item.getItemById(item.getShort("id"))!=facts.display)return "MultiInput非物理槽含未知原物品";}
-            return GregTechMultiInputProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(source));
+            return "";
         }
         public void require(SemanticValue state)throws IOException {
             String problem=GregTechMultiInputBinding.requiredLayout(state,profiles);if(!problem.isEmpty())throw gap(problem);

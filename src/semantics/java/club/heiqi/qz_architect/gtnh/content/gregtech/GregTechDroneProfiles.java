@@ -19,14 +19,6 @@ public final class GregTechDroneProfiles {
     public static final GregTechMultiblockProfile STANDARD = new GregTechMultiblockProfile();
     public static final GregTechMetaProfiles.Profile CENTRE = new Centre(), DOWNLINK = new Downlink();
     private GregTechDroneProfiles() {}
-    /** 中心把标准模式包在专属profile内；待产物仍沿同一运行归属，不进入目标或材料。 */
-    public static SemanticValue remainingRuntimeSource(SemanticValue state, SemanticValue source,
-        club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        if (source == null || source.type != SemanticValue.Type.PROPERTIES || snapshot.find(CENTRE_ID) != CENTRE
-            || !CENTRE.validate(GregTechMetaProfiles.values(state, CENTRE_ID), state).isEmpty()
-            || !CENTRE.sourceProblem(GregTechHatchObservation.nativeSource(SemanticFields.get(state, "properties"))).isEmpty()) return source;
-        return GregTechMultiblockProfile.withoutPendingSource(source);
-    }
     public static SemanticValue item(int grade) {
         if (grade == 0) return SemanticValue.properties();
         return SemanticValue.properties(SemanticValue.property("identity", SemanticValue.text(ITEMS.get(grade - 1))),
@@ -86,24 +78,6 @@ public final class GregTechDroneProfiles {
             return active != null && active.type == SemanticValue.Type.INT && active.bits() >= 0 && active.bits() < groups.list().size() ? "" : "GT中心active_group越界";
         }
         @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-        @Override public String sourceProblem(SemanticValue source) {
-            if (source == null) return "";
-            String problem = STANDARD.centreSourceProblem(source); if (!problem.isEmpty()) return problem;
-            for (String key : Arrays.asList("key", "sort")) { SemanticValue value = SemanticFields.get(source, key); if (value == null || value.type != SemanticValue.Type.TEXT) return "GT中心来源缺少TEXT：" + key; }
-            for (String key : Arrays.asList("useRender", "dynamicUpdate")) { problem = flag(source, key, SemanticValue.Type.BYTE); if (!problem.isEmpty()) return problem; }
-            if (!Arrays.asList("NAME", "DISTANCE", "STATUS").contains(SemanticFields.text(source, "sort"))) return "GT中心来源排序模式未知";
-            SemanticValue groups = SemanticFields.get(source, "Group"), size = SemanticFields.get(groups, "size"), active = SemanticFields.get(source, "activeGroup");
-            if (size == null || size.type != SemanticValue.Type.INT || size.bits() < 0 || size.bits() > 64) return "GT中心来源组数无效";
-            int count = size.bits() == 0 ? 8 : (int) size.bits();
-            if (active == null || active.type != SemanticValue.Type.INT || active.bits() < 0 || active.bits() >= count) return "GT中心来源activeGroup无效";
-            for (String key : groups.propertyValues().keySet()) {
-                if (key.equals("size")) continue;
-                boolean known = false; for (int i = 0; i < count; i++) if (key.equals(String.valueOf(i))) known = true;
-                if (!known || SemanticFields.get(groups, key).type != SemanticValue.Type.TEXT) return "GT中心来源组名索引无效：" + key;
-            }
-            for (String key : Arrays.asList("connectionNames", "connectionGroups")) { problem = emptyNativeList(source, key); if (!problem.isEmpty()) return problem; }
-            return historyProblem(SemanticFields.get(source, "productionData"));
-        }
     }
     private static final class Downlink implements GregTechMetaProfiles.Profile {
         @Override public Set<String> sourceFields() { return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("key", "mRotation"))); }
@@ -127,12 +101,6 @@ public final class GregTechDroneProfiles {
             for (int i = 0; i < 4; i++) if (rotated.equals(GregTechAlignmentProfile.rotationPose(SemanticFields.text(rotated, "forward"), i, 0)))
                 return SemanticFields.with(value, "rotation", SemanticValue.text(ROTATIONS.get(i)));
             return null;
-        }
-        @Override public String sourceProblem(SemanticValue source) {
-            if (source == null) return "";
-            SemanticValue key = SemanticFields.get(source, "key"), rotation = SemanticFields.get(source, "mRotation");
-            return key != null && key.type == SemanticValue.Type.TEXT && rotation != null && rotation.type == SemanticValue.Type.BYTE && rotation.bits() >= 0 && rotation.bits() < 4
-                ? "" : "GT Downlink来源需要TEXT key和四向BYTE mRotation";
         }
     }
 }

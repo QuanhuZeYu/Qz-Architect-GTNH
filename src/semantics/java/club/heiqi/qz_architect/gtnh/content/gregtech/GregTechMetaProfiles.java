@@ -21,8 +21,8 @@ public final class GregTechMetaProfiles {
         SemanticValue transform(SemanticValue values, SpatialTransform transform);
         /** 局部旋转依赖共同front时，仍由所属profile消费同一原状态。 */
         default SemanticValue transform(SemanticValue values, SpatialTransform transform, SemanticValue state) { return transform(values, transform); }
+        /** 本profile消费的原生配置根；来源捕获只投影这些有界事实。 */
         Set<String> sourceFields();
-        String sourceProblem(SemanticValue source);
         /** 完整调用额外工作区上界，含保留输出；-1表示旧扩展未报价，沿 Core 全局保守额度。 */
         default long maximumInterpretationBytes() { return -1; }
         /** 同一固定profile声明其成品资源；旧配置默认不拥有资源。 */
@@ -195,8 +195,6 @@ public final class GregTechMetaProfiles {
             if (profile == null) return "GT未知配置profile：" + id;
             String problem = profile.validate(SemanticFields.get(profiles, id), state);
             if (!problem.isEmpty()) return id + ":" + problem;
-            problem = profile.sourceProblem(GregTechHatchObservation.nativeSource(SemanticFields.get(state, "properties")));
-            if (!problem.isEmpty()) return id + ":" + problem;
         }
         return "";
     }
@@ -229,22 +227,11 @@ public final class GregTechMetaProfiles {
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return claimed;
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
-            if (profile == null || !profile.validate(SemanticFields.get(profiles, id)).isEmpty() || !profile.sourceProblem(source).isEmpty()) continue;
+            if (profile == null || !profile.validate(SemanticFields.get(profiles, id)).isEmpty()) continue;
             for (String field : profile.sourceFields())
                 if (!claimed.add(field)) throw new IllegalStateException("GT profile来源字段重复认领：" + field);
         }
         return claimed;
-    }
-    public static SemanticValue remainingSource(SemanticValue state, ContentRegistry<Profile> snapshot) {
-        state = normalize(state, snapshot);
-        SemanticValue source = SemanticFields.get(state, "properties");
-        if (source == null || source.type != SemanticValue.Type.PROPERTIES) return source;
-        for (String field : claimedSourceFields(state, snapshot)) source = SemanticFields.without(source, field);
-        if (GregTechFluidPipeProfile.automaticTopology(state)) source = SemanticFields.without(source, "mConnections");
-        source = GregTechHatchObservation.remainingSource(state, source, snapshot);
-        source = GregTechMultiblockProfile.remainingRuntimeSource(state, source, snapshot);
-        source = GregTechDroneProfiles.remainingRuntimeSource(state, source, snapshot);
-        return GregTechJukeboxProfile.remainingRuntimeSource(state, GregTechRecipeContext.remainingSource(state, source, snapshot));
     }
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
         observed = GregTechFluidPipeProfile.observation(observed, target);

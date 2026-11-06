@@ -84,8 +84,6 @@ public final class GregTechRecipeContext {
         String invalid = profile.validate(cfg);
         if (!invalid.isEmpty()) return id + ":" + invalid;
         SemanticValue properties = SemanticFields.get(state, "properties");
-        invalid = profile.sourceProblem(GregTechHatchObservation.nativeSource(properties));
-        if (!invalid.isEmpty()) return id + ":" + invalid;
         SemanticValue raw = SemanticFields.get(properties, "recipeMap");
         return raw != null && !raw.equals(value) && (raw.type != SemanticValue.Type.TEXT || !nativeRecipeName(raw.text()).equals(value.text()))
             ? "GT配方上下文与原来源recipeMap冲突" : "";
@@ -113,9 +111,6 @@ public final class GregTechRecipeContext {
         facts = SemanticFields.without(facts, ID);
         source = facts.propertyValues().isEmpty() ? SemanticFields.without(source, OBSERVATIONS) : SemanticFields.with(source, OBSERVATIONS, facts);
         return source.propertyValues().isEmpty() ? null : source;
-    }
-    static SemanticValue remainingSource(SemanticValue state, SemanticValue source, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        return hasObserved(state, snapshot) ? nativeSource(source) : source;
     }
     private static SemanticValue gap(SemanticValue state, String problem) {
         String previous = SemanticFields.text(state, "semantic_gap");

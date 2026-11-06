@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
@@ -70,10 +72,6 @@ public final class GregTechCapture {
             liveBoolean(fields, meta, "doesAutoOutput", "auto_output_items");
             liveBoolean(fields, meta, "doesAutoOutputFluids", "auto_output_fluids");
             fields.add(SemanticValue.property("fluids", SemanticValue.properties()));
-            NBTTagCompound facts = new NBTTagCompound();
-            tile.writeToNBT(facts);
-            String unsupported = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.sourceProblem(ForgeSemanticNbt.project(facts));
-            if (!unsupported.isEmpty()) fields.add(SemanticValue.property("semantic_gap", SemanticValue.text(unsupported)));
             fields.add(SemanticValue.property("block_entity", SemanticValue.bool(true)));
             fields.add(SemanticValue.property(ForgeSourceInput.COMPLETE, SemanticValue.bool(true)));
             return SemanticValue.properties(fields.toArray(new SemanticValue.Property[0]));

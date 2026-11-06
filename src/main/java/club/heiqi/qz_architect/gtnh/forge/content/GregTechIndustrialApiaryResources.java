@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,11 +73,11 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
             Map<Integer, SemanticValue> entries = GregTechIndustrialApiaryProfile.entries(value); List<ItemStack> placed = new ArrayList<>();
             for (Map.Entry<Integer, SemanticValue> entry : entries.entrySet()) {
                 ItemStack item = restore(entry.getValue()); Object upgrade = operations.upgrade(item);
-                int limit = (Integer) GregTechIndustrialApiaryCodec.call(operations.limit, source.prototype, entry.getKey(), item);
+                int limit = (Integer) GregTechAbi.call(operations.limit, source.prototype, entry.getKey(), item);
                 if (item.stackSize > Math.min(limit, item.getMaxStackSize())) throw GregTechIndustrialApiaryCodec.gap("工业蜂房升级超出原生槽上限");
                 for (ItemStack other : placed) if (operations.upgrade(other) == upgrade
-                    || !Boolean.TRUE.equals(GregTechIndustrialApiaryCodec.call(operations.compatible, upgrade, other))
-                    || !Boolean.TRUE.equals(GregTechIndustrialApiaryCodec.call(operations.compatible, operations.upgrade(other), item)))
+                    || !Boolean.TRUE.equals(GregTechAbi.call(operations.compatible, upgrade, other))
+                    || !Boolean.TRUE.equals(GregTechAbi.call(operations.compatible, operations.upgrade(other), item)))
                     throw GregTechIndustrialApiaryCodec.gap("工业蜂房升级不满足原GUI互斥/唯一性");
                 placed.add(item);
             }
@@ -91,7 +93,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
         try { mods = operations.modifier.newInstance(); }
         catch (ReflectiveOperationException unavailable) { throw new IOException("工业蜂房目标modifier不可用", unavailable); }
         for (SemanticValue entry : GregTechIndustrialApiaryProfile.entries(value).values()) {
-            ItemStack item = restore(entry); GregTechIndustrialApiaryCodec.call(operations.applyModifiers, operations.upgrade(item), mods, item);
+            ItemStack item = restore(entry); GregTechAbi.call(operations.applyModifiers, operations.upgrade(item), mods, item);
         }
         try {
             int maximum = operations.derivedMax.getInt(mods), requested = SemanticFields.integer(GregTechMetaProfiles.values(target, GregTechIndustrialApiaryProfile.ID), "speed", -1);
@@ -117,7 +119,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
     public void prepare(Object meta, SemanticValue target, SemanticValue before) throws IOException {
         source.live(definition, meta); validateMergedTarget(target, before);
         if (!before.equals(observe(meta))) throw GregTechIndustrialApiaryCodec.gap("工业蜂房写前四升级槽已变化");
-        if (operations.currentAutomated(source, meta) && !Boolean.valueOf(SemanticFields.flag(GregTechMetaProfiles.values(target, GregTechIndustrialApiaryProfile.ID), "auto_queen")).equals(GregTechIndustrialApiaryCodec.call(source.autoQueen, meta)))
+        if (operations.currentAutomated(source, meta) && !Boolean.valueOf(SemanticFields.flag(GregTechMetaProfiles.values(target, GregTechIndustrialApiaryProfile.ID), "auto_queen")).equals(GregTechAbi.call(source.autoQueen, meta)))
             throw GregTechIndustrialApiaryCodec.gap("工业蜂房现有自动化升级锁定自动蜂后偏好；写前保留现场");
         try { GregTechIndustrialApiaryProfile.delta(GregTechIndustrialApiaryProfile.resource(target), before); }
         catch (IllegalArgumentException invalid) { throw GregTechIndustrialApiaryCodec.gap(invalid.getMessage()); }
@@ -130,10 +132,10 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
         SemanticValue value = GregTechIndustrialApiaryProfile.resource(target); if (value == null) return;
         prepare(meta, target, observe(meta));
         // 自动化升级插入后GUI禁用自动蜂后按钮；可变偏好必须在仍可达时先沿原setter提交。
-        GregTechIndustrialApiaryCodec.call(operations.update, meta);
+        GregTechAbi.call(operations.update, meta);
         boolean autoQueen = SemanticFields.flag(GregTechMetaProfiles.values(target, GregTechIndustrialApiaryProfile.ID), "auto_queen");
-        if (!Boolean.TRUE.equals(GregTechIndustrialApiaryCodec.call(operations.automated, meta))) GregTechIndustrialApiaryCodec.call(operations.autoQueen, meta, autoQueen);
-        else if (!Boolean.valueOf(autoQueen).equals(GregTechIndustrialApiaryCodec.call(source.autoQueen, meta))) throw GregTechIndustrialApiaryCodec.gap("工业蜂房现有自动化升级锁定自动蜂后偏好");
+        if (!Boolean.TRUE.equals(GregTechAbi.call(operations.automated, meta))) GregTechAbi.call(operations.autoQueen, meta, autoQueen);
+        else if (!Boolean.valueOf(autoQueen).equals(GregTechAbi.call(source.autoQueen, meta))) throw GregTechIndustrialApiaryCodec.gap("工业蜂房现有自动化升级锁定自动蜂后偏好");
         for (Map.Entry<Integer, SemanticValue> entry : GregTechIndustrialApiaryProfile.entries(value).entrySet()) {
             ItemStack desired = restore(entry.getValue()), current = source.shape(meta)[entry.getKey()];
             if (current != null && current.stackSize >= desired.stackSize) continue;
@@ -141,7 +143,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
             ((IInventory) meta).setInventorySlotContents(entry.getKey(), desired.copy());
             if (!ItemStack.areItemStacksEqual(desired, source.shape(meta)[entry.getKey()])) throw GregTechIndustrialApiaryCodec.gap("工业蜂房升级setter后完整读回不符");
         }
-        GregTechIndustrialApiaryCodec.call(operations.update, meta); source.live(definition, meta).markDirty();
+        GregTechAbi.call(operations.update, meta); source.live(definition, meta).markDirty();
     }
     static ItemStack restore(SemanticValue entry) throws IOException {
         ItemStack item = GregTechDigitalChestStore.restoreTemplate(SemanticFields.get(entry, "item")); item.stackSize = SemanticFields.integer(entry, "count", -1); return item;
@@ -188,7 +190,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
     }
     @Override public void beforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
         if (this.definition != definition) throw GregTechIndustrialApiaryCodec.gap("工业蜂房配置刷新跨Definition"); Object meta = meta(tile); source.live(definition, meta);
-        GregTechIndustrialApiaryCodec.call(operations.update, meta);
+        GregTechAbi.call(operations.update, meta);
     }
     @Override public void applyInstalledBeforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
         if (this.definition != definition) throw GregTechIndustrialApiaryCodec.gap("工业蜂房付料安装跨Definition"); Object meta = meta(tile);

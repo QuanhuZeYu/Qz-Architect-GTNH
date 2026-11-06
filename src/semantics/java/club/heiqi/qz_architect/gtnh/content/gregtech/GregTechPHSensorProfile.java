@@ -25,16 +25,6 @@ public final class GregTechPHSensorProfile implements GregTechMetaProfiles.Profi
         return inverted != null && inverted.type == SemanticValue.Type.BOOLEAN ? "" : "pH Sensor反相需要BOOLEAN";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "pH Sensor来源不是compound";
-        SemanticValue threshold = SemanticFields.get(source, "mThreshold"), inverted = SemanticFields.get(source, "mInverted");
-        if (threshold != null) { String problem = thresholdProblem(threshold); if (!problem.isEmpty()) return problem; }
-        if (inverted != null && (inverted.type != SemanticValue.Type.BYTE || inverted.bits() < 0 || inverted.bits() > 1))
-            return "pH Sensor来源反相需要BYTE0或1";
-        // 缺根沿原load的0/false；超界资料保留并反馈缺口，不夹取成玩家可达配置。
-        return "";
-    }
     public static SemanticValue values(double threshold, boolean inverted) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.doubleBits(Double.doubleToRawLongBits(threshold))),
             SemanticValue.property("inverted", SemanticValue.bool(inverted)));

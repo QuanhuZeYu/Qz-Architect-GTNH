@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -26,23 +28,10 @@ final class GregTechLockerCodec {
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
         GT = "gregtech.api.GregTechAPI", TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private GregTechLockerCodec() {}
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechLockerCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("盔甲柜最近方法声明变化：" + name);
-        return method;
-    }
     static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("盔甲柜字段声明变化：" + name);
         return field;
-    }
-    static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException invalid) { throw new IOException("盔甲柜正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(invalid)); }
-    }
-    static Object read(Field field, Object target) throws IOException {
-        try { return field.get(target); } catch (IllegalAccessException invalid) { throw gap("盔甲柜字段不可读：" + field.getName()); }
     }
     static byte style(SemanticValue values) throws IOException {
         String invalid = GregTechLockerProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw gap(invalid);

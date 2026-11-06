@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -90,12 +92,12 @@ public final class GregTechRackBinding implements GregTechMetaBindings.Binding {
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechRackCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechRackCodec.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try {
                     require(definition).shape(meta, false);
-                    if (GregTechRackCodec.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存载体变化");
+                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存载体变化");
                     return fixed.source.layout(meta);
                 } catch (IOException unavailable) { throw new IllegalStateException("机架固定库存事实变化", unavailable); }
             }
@@ -115,7 +117,7 @@ public final class GregTechRackBinding implements GregTechMetaBindings.Binding {
                 if (!allowed(expected)) throw new IllegalArgumentException("机架仅接受正常GUI物品域的单件实物");
                 // 原getter/setter只访问真实backing；热量与active属于GUI/运行生命周期，不清空未声明槽。
                 slots();
-                try { GregTechRackCodec.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
+                try { GregTechAbi.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
                 catch (IOException unavailable) { throw new IllegalStateException("机架原库存setter失败", unavailable); }
                 if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("机架原库存setter完整物品读回不符");
             }

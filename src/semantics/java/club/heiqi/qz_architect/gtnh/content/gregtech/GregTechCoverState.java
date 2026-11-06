@@ -99,12 +99,6 @@ public final class GregTechCoverState {
         }
         return SemanticFields.with(state, "covers", result);
     }
-    /** 只有已声明的命名盖板能解释来源列表；来源备份在原记录中完整保留。 */
-    public static SemanticValue remainingSource(SemanticValue state, SemanticValue source, GregTechCoverProfiles.Snapshot profiles) {
-        return source != null && source.type == SemanticValue.Type.PROPERTIES
-            && SemanticFields.get(normalize(state), "covers") != null && problem(state, profiles).isEmpty()
-            ? SemanticFields.without(source, "gt.covers") : source;
-    }
     public static boolean only(SemanticValue value, String... keys) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && Arrays.asList(keys).containsAll(value.propertyValues().keySet());
     }

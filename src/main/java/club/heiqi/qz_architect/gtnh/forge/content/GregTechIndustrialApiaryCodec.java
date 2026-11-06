@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -33,8 +35,6 @@ final class GregTechIndustrialApiaryCodec {
     static SemanticValue capture(NBTTagCompound source) throws IOException {
         NBTTagCompound owned = new NBTTagCompound();
         for (String key : new String[] {"mSpeed", "mLockedSpeed", "mAutoQueen"}) if (source.hasKey(key)) owned.setTag(key, source.getTag(key).copy());
-        String invalid = GregTechIndustrialApiaryProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(owned));
-        if (!invalid.isEmpty()) throw gap(invalid);
         // 原 load 的速度/锁缺省是0/false，autoQueen缺省保构造true。
         return GregTechIndustrialApiaryProfile.values(source.getInteger("mSpeed"), source.getBoolean("mLockedSpeed"),
             !source.hasKey("mAutoQueen") || source.getBoolean("mAutoQueen"));
@@ -209,10 +209,6 @@ final class GregTechIndustrialApiaryCodec {
         int modifiers = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(modifiers)
             || Modifier.isStatic(modifiers) != isStatic || Modifier.isFinal(modifiers) != isFinal) throw gap("工业蜂房公开字段ABI不符：" + field.getName());
-    }
-    static Object call(Method method, Object owner, Object... arguments) throws IOException {
-        try { return method.invoke(owner, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("工业蜂房公开入口失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

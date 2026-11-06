@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +27,6 @@ final class GregTechMEInputCodec {
     static String automaticKey(boolean item) { return item ? "autoStock" : "autoPull"; }
     static String minimumKey(boolean item) { return item ? "minAutoPullStackSize" : "minAmount"; }
     static SemanticValue read(GregTechMEInputProfile profile, boolean item, NBTTagCompound source) throws IOException {
-        String problem = profile.sourceProblem(ForgeSemanticNbt.project(source));
-        if (!problem.isEmpty()) throw gap(problem);
         boolean automatic = source.getBoolean(automaticKey(item));
         List<SemanticValue> templates = new ArrayList<>();
         if (!automatic) {

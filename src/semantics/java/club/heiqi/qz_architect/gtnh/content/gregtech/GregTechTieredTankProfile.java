@@ -19,10 +19,6 @@ public final class GregTechTieredTankProfile implements GregTechMetaProfiles.Pro
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.singleton("mFluid"); }
     @Override public Set<String> resourceSourceFields() { return Collections.singleton("mFluid"); }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return ""; if (source.type != SemanticValue.Type.PROPERTIES) return "TieredTank来源须为compound";
-        SemanticValue fluid = SemanticFields.get(source, "mFluid"); return fluid == null ? "" : GregTechMetaResources.legacyFluidProblem(fluid);
-    }
     @Override public String validate(SemanticValue value) {
         SemanticValue tier = SemanticFields.get(value, "tier");
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().keySet().equals(Collections.singleton("tier")) && tier != null && tier.type == SemanticValue.Type.INT && tier.bits() >= 0 && tier.bits() <= 3 ? "" : "TieredTank需要tier=0..3的INT固有等级";

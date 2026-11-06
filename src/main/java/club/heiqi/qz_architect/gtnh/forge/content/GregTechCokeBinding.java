@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Set;
@@ -80,7 +82,7 @@ public final class GregTechCokeBinding implements GregTechMetaBindings.Binding {
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, values, meta); if (source.controller) return; int before = meta == null ? 0 : source.mode(source.saved(meta)); if (before == GregTechCokeProfile.mode(values)) return;
-        if (actor == null || actor.isDead || meta != null && actor.worldObj != ((TileEntity) GregTechCokeCodec.call(normal.base, meta)).getWorldObj()) throw GregTechCokeCodec.gap("焦炉仓模式变更需要本次服务端真实玩家");
+        if (actor == null || actor.isDead || meta != null && actor.worldObj != ((TileEntity) GregTechAbi.call(normal.base, meta)).getWorldObj()) throw GregTechCokeCodec.gap("焦炉仓模式变更需要本次服务端真实玩家");
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { apply(definition, values, meta, null); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, EntityPlayer actor) throws IOException { preflight(definition, values, meta); if (!source.controller) normal.applyMode(meta, GregTechCokeProfile.mode(values), actor); }
@@ -88,9 +90,9 @@ public final class GregTechCokeBinding implements GregTechMetaBindings.Binding {
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); if (!source.controller) tag.setByte("inputMode", (byte) GregTechCokeProfile.mode(values)); }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
-        final GregTechCokeCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false); if (GregTechCokeCodec.call(fixed.base, meta) != tile) throw GregTechCokeCodec.gap("焦炉库存载体变化");
+        final GregTechCokeCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false); if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechCokeCodec.gap("焦炉库存载体变化");
         return new ForgeInventoryConstruction.Access() {
-            private ItemStack[] slots() { try { fixed.definition(definition); fixed.shape(meta, false); if (GregTechCokeCodec.call(fixed.base, meta) != tile) throw GregTechCokeCodec.gap("焦炉库存载体变化"); return source.shape(meta); } catch (IOException unavailable) { throw new IllegalStateException("焦炉本地库存不可用", unavailable); } }
+            private ItemStack[] slots() { try { fixed.definition(definition); fixed.shape(meta, false); if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechCokeCodec.gap("焦炉库存载体变化"); return source.shape(meta); } catch (IOException unavailable) { throw new IllegalStateException("焦炉本地库存不可用", unavailable); } }
             private void index(int slot) { if (slot < 0 || slot >= source.slots) throw new IndexOutOfBoundsException("焦炉本地槽号越界，不能触及代理库存"); }
             public int size() { return slots().length; }
             public ItemStack get(int slot) { index(slot); ItemStack held = slots()[slot]; return held == null ? null : held.copy(); }

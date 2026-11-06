@@ -17,7 +17,7 @@ public final class GregTechMiningProfile implements GregTechMetaProfiles.Profile
     private final Set<String> source, keys;
     private GregTechMiningProfile(boolean pump) {
         this.pump = pump;
-        source = Collections.unmodifiableSet(new LinkedHashSet<>(pump ? Arrays.asList("radiusConfig", "mDisallowRetract", "mPumpedBlock1", "mPumpedBlock2", "wasPumping", "mRetractDone") : Collections.singletonList("radiusConfig")));
+        source = Collections.unmodifiableSet(new LinkedHashSet<>(pump ? Arrays.asList("radiusConfig", "mDisallowRetract") : Collections.singletonList("radiusConfig")));
         keys = Collections.unmodifiableSet(new LinkedHashSet<>(pump ? Arrays.asList("radius", "disallow_retract") : Collections.singletonList("radius")));
     }
     public String id() { return pump ? PUMP_ID : MINER_ID; }
@@ -48,13 +48,6 @@ public final class GregTechMiningProfile implements GregTechMetaProfiles.Profile
         if (radius == null || radius.type != SemanticValue.Type.INT || radius.bits() < 0 || radius.bits() > maximumRadius(pump, tier)) return "采掘半径须为本等级工具闭区间内 INT";
         SemanticValue retract = SemanticFields.get(value, "disallow_retract");
         return pump && (retract == null || retract.type != SemanticValue.Type.BOOLEAN) ? "泵自动回缩配置须为 BOOLEAN" : "";
-    }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "基础采掘机来源须为 compound";
-        SemanticValue radius = SemanticFields.get(source, "radiusConfig"), retract = SemanticFields.get(source, "mDisallowRetract");
-        if (radius != null && (radius.type != SemanticValue.Type.INT || radius.bits() < 0 || radius.bits() > maximumRadius(pump, 3))) return "采掘来源半径不是正常非负 INT";
-        return pump && retract != null && (retract.type != SemanticValue.Type.BYTE || retract.bits() < 0 || retract.bits() > 1) ? "泵来源回缩开关须为 0/1 BYTE" : "";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static boolean realSlot(int slot) { return slot == 1 || slot >= 5 && slot <= 8; }

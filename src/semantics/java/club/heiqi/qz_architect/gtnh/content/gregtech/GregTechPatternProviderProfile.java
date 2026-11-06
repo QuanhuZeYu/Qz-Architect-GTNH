@@ -33,14 +33,6 @@ public final class GregTechPatternProviderProfile implements GregTechMetaProfile
             ? "" : "样板供应仓配置为空，真实编码样板归共同库存";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "样板供应仓来源不是compound";
-        SemanticValue sort = SemanticFields.get(source, "disableSort");
-        // GUI只有PatternSlot；螺丝刀为空实现。recipeMap与迁移标记只认来源归属。
-        return sort != null && sort.type == SemanticValue.Type.BYTE && sort.bits() == 1
-            ? "" : "样板供应仓必须保持原生固定disableSort=true";
-    }
     public static String inventoryProblem(SemanticValue inventory, int slots) {
         if (inventory == null) return "";
         SemanticValue items = SemanticFields.get(inventory, "items");

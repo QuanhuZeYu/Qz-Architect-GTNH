@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -30,19 +32,10 @@ final class GregTechAirIntakeCodec {
     static String type(int id) { return id == 861 ? AIR : id == 31070 ? EXTREME : id == 32765 ? ATMOSPHERE : null; }
     static String[] ancestors(String type) { return AIR.equals(type) ? new String[] {AIR, GENERATOR, INPUT, HATCH, TANK, TIERED, META, COMMON}
         : new String[] {type, AIR, GENERATOR, INPUT, HATCH, TANK, TIERED, META, COMMON}; }
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechAirIntakeCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("进气仓最近方法声明变化：" + name); return method;
-    }
     static Field field(Class<?> type, String name, String owner, Class<?> result, boolean isFinal) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != isFinal) throw gap("进气仓公开字段声明变化：" + name); return field;
     }
-    static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); } catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("进气仓正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-    }
-    static Object read(Field field, Object target) throws IOException { try { return field.get(target); } catch (IllegalAccessException failure) { throw new IOException("进气仓字段读取失败：" + field.getName(), failure); } }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final Field registry, tier, inventory; final Object[] table;
         final Method name, size, real, capacity; final int id; final Item display; final String displayName; final int displayId;

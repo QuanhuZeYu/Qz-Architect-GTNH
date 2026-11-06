@@ -30,19 +30,6 @@ public final class GregTechHeatSensorProfile implements GregTechMetaProfiles.Pro
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
         return validate(value).isEmpty() ? value : null;
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "温度传感器来源不是compound";
-        SemanticValue threshold = SemanticFields.get(source, "mThreshold"), inverted = SemanticFields.get(source, "mInverted");
-        if (threshold != null) {
-            if (threshold.type != SemanticValue.Type.DOUBLE) return "温度传感器原mThreshold须保持DOUBLE";
-            if (!guiThreshold(Double.longBitsToDouble(threshold.bits()))) return "温度传感器原阈值超出GUI有限整数0..100";
-        }
-        if (inverted != null && (inverted.type != SemanticValue.Type.BYTE || inverted.bits() < 0 || inverted.bits() > 1))
-            return "温度传感器原mInverted须为BYTE0/1";
-        // 原load缺省DOUBLE0/BYTE0；heat及红石、被测对象、形成和运行历史均不构成配置。
-        return "";
-    }
     public static boolean guiThreshold(double threshold) {
         return Double.isFinite(threshold) && threshold >= MIN_THRESHOLD && threshold <= MAX_THRESHOLD && threshold == Math.rint(threshold);
     }

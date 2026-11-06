@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
@@ -40,15 +42,10 @@ final class GregTechCokeConfigurationCodec {
     private GregTechCokeConfigurationCodec() {}
     static boolean supported(Object prototype) { return prototype != null && prototype.getClass().getName().equals(TYPE); }
     static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
-    private static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechCokeConfigurationCodec.class.getClassLoader()); }
     private static Method method(Class<?> type, String owner, String name, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
         Method value = type.getMethod(name, parameters);
         if (value.getDeclaringClass() != nativeClass(owner) || value.getReturnType() != result || !Modifier.isPublic(value.getModifiers()) || Modifier.isStatic(value.getModifiers())) throw gap("Coke配置公开ABI声明变化：" + name);
         return value;
-    }
-    static Object call(Method method, Object receiver, Object... arguments) throws IOException {
-        try { return method.invoke(receiver, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("Coke配置原API失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static SemanticValue modes(boolean locked) {
         return SemanticValue.properties(SemanticValue.property("input_separation", SemanticValue.bool(false)), SemanticValue.property("batch", SemanticValue.bool(false)),
@@ -202,7 +199,6 @@ final class GregTechCokeConfigurationCodec {
         SemanticValue capture(NBTTagCompound raw) throws IOException {
             // 只投影八个真实cfg/历史别名根；配方记忆、待产物和诊断payload不进入解析。
             NBTTagCompound config = new NBTTagCompound(); for (String key : CONFIG) if (raw.hasKey(key)) config.setTag(key, raw.getTag(key).copy());
-            String invalid = MODES.sourceProblem(ForgeSemanticNbt.project(config)); if (!invalid.isEmpty()) throw gap(invalid);
             for (String key : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"}) if (!raw.hasKey(key, 1)) throw gap("Coke来源缺少明确配置开关：" + key);
             if (!raw.hasKey("voidingMode", 8) && !raw.hasKey("voidExcess", 1)) throw gap("Coke来源缺少明确voiding模式");
             String voiding = raw.hasKey("voidingMode", 8) ? raw.getString("voidingMode") : raw.getBoolean("voidExcess") ? "all" : "none";

@@ -17,7 +17,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:digital_chest", RESOURCE = "digital_items";
     private static final int MAX_RESOURCE_BYTES = 262144, MAX_ITEM_BYTES = 65536;
-    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter", "mItemCount", "mItemStack")));
+    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter")));
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
     @Override public Set<String> resourceSourceFields() { return new java.util.LinkedHashSet<>(java.util.Arrays.asList("mItemCount", "mItemStack", "Inventory")); }
@@ -33,17 +33,6 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
         return "";
     }
     @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "数字箱来源不是compound";
-        for (String key : Arrays.asList("mVoidOverflow", "mDisableFilter")) {
-            SemanticValue value = SemanticFields.get(source, key);
-            if (value != null && (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 1)) return "数字箱来源开关不是0/1 BYTE：" + key;
-        }
-        SemanticValue count = SemanticFields.get(source, "mItemCount"), template = SemanticFields.get(source, "mItemStack");
-        if (count != null && (count.type != SemanticValue.Type.INT || count.bits() < 0)) return "数字箱原生bulk不是非负INT";
-        return template == null || template.type == SemanticValue.Type.PROPERTIES ? "" : "数字箱原生模板不是compound";
-    }
     @Override public String resourceProblem(SemanticValue resources) {
         SemanticValue value = SemanticFields.get(resources, RESOURCE);
         if (value == null) return "数字箱缺少完整布局资源";

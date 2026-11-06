@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -53,7 +55,6 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         NBTTagCompound owned=new NBTTagCompound();String field=GregTechEnergyModeProfiles.sourceField(kind);
         if(source.hasKey(field))owned.setTag(field,source.getTag(field).copy());
         if(kind==Kind.GTPLUS&&source.hasKey("aStoredEU"))owned.setTag("aStoredEU",source.getTag("aStoredEU").copy());
-        String problem=profile(kind).sourceProblem(ForgeSemanticNbt.project(owned));if(!problem.isEmpty())throw gap(problem);
         return values(kind,source);
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{
@@ -143,7 +144,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         NBTTagCompound saved(Object value)throws IOException{
             shape(value);NBTTagCompound tag=new NBTTagCompound();call(save,value,tag);
             if(!tag.func_150296_c().equals(Collections.singleton(GregTechEnergyModeProfiles.sourceField(kind))))throw gap("能源模式原save不再只包含所属单根配置");
-            String problem=profile(kind).sourceProblem(ForgeSemanticNbt.project(tag));if(!problem.isEmpty())throw gap(problem);return tag;
+            return tag;
         }
         SemanticValue read(Object value)throws IOException{return values(kind,saved(value));}
         void verifyRuntime(Object value,SemanticValue expected,Boolean expectedWork)throws IOException{

@@ -28,19 +28,6 @@ public final class GregTechNeutronSensorProfile implements GregTechMetaProfiles.
         return inverted.type == SemanticValue.Type.BOOLEAN ? "" : "中子传感器反转开关须为BOOLEAN";
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "中子传感器来源不是compound";
-        // 原load优先读取旧mBoxContext并绕过新根；让原机完成迁移后重捕获，不自造解析或把新根当旧值。
-        if (SemanticFields.get(source, "mBoxContext") != null) return "中子传感器旧mBoxContext配置须经原机正常加载后重新捕获";
-        SemanticValue threshold = SemanticFields.get(source, "mThreshold"), inverted = SemanticFields.get(source, "mInverted");
-        if (threshold != null && (threshold.type != SemanticValue.Type.INT || threshold.bits() < MIN_THRESHOLD || threshold.bits() > MAX_THRESHOLD))
-            return "中子传感器原mThreshold须为GUI整数INT0..1200000000";
-        if (inverted != null && (inverted.type != SemanticValue.Type.BYTE || inverted.bits() < 0 || inverted.bits() > 1))
-            return "中子传感器原mInverted须为BYTE0/1";
-        // 缺新根沿原load的0/false；本类不保存读数/isOn，已有共同运行根留其原owner。
-        return "";
-    }
     public static SemanticValue value(int threshold, boolean inverted) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.intValue(threshold)),
             SemanticValue.property("inverted", SemanticValue.bool(inverted)));

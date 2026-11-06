@@ -33,11 +33,5 @@ public final class GregTechRegulatorProfile implements GregTechMetaProfiles.Prof
         return "";
     }
     @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
-    @Override public String sourceProblem(SemanticValue source){
-        if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "Regulator来源不是compound";
-        for(String key:SOURCE){SemanticValue value=SemanticFields.get(source,key);if(value!=null&&value.type!=SemanticValue.Type.INT)return "Regulator原目标不是独立signed INT："+key;}
-        // 原load缺键默认为0；不认领虚构mTargetSlots数组或整Inventory，未知来源仍由共同边界保真反馈。
-        return "";
-    }
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(keys)));}
 }

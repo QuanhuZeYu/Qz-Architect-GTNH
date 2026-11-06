@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -90,12 +92,12 @@ public final class GregTechObjectHolderBinding implements GregTechMetaBindings.B
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechObjectHolderCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechObjectHolderCodec.call(fixed.base, meta) != tile) throw GregTechObjectHolderCodec.gap("物品容器真实库存不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechObjectHolderCodec.gap("物品容器真实库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try {
                     require(definition).shape(meta, false);
-                    if (GregTechObjectHolderCodec.call(fixed.base, meta) != tile) throw GregTechObjectHolderCodec.gap("物品容器真实库存载体变化");
+                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechObjectHolderCodec.gap("物品容器真实库存载体变化");
                     return fixed.source.layout(meta);
                 } catch (IOException unavailable) { throw new IllegalStateException("物品容器固定库存事实变化", unavailable); }
             }
@@ -115,7 +117,7 @@ public final class GregTechObjectHolderBinding implements GregTechMetaBindings.B
                 if (!allowed(expected)) throw new IllegalArgumentException("物品容器仅接受正常GUI物品域的单件实物");
                 // 原getter/setter只访问真实backing；研究锁定属于控制器生命周期，不清空未声明槽。
                 slots();
-                try { GregTechObjectHolderCodec.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
+                try { GregTechAbi.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
                 catch (IOException unavailable) { throw new IllegalStateException("物品容器原库存setter失败", unavailable); }
                 if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("物品容器原库存setter完整物品读回不符");
             }

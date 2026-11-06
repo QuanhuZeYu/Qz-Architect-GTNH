@@ -16,5 +16,4 @@ public final class GregTechDataAccessProfile implements GregTechMetaProfiles.Pro
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public String validate(SemanticValue value) { return VALUE.equals(value) ? "" : "Data Access 宿主标记须为空配置"; }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
 }

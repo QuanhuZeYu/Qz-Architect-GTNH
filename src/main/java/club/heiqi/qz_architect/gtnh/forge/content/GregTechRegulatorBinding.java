@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -40,7 +42,6 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         if(slots!=20)throw gap("Regulator必须保持原20槽布局");Facts facts=facts(definition);
         NBTTagCompound owned=new NBTTagCompound();for(String key:GregTechRegulatorProfile.INSTANCE.sourceFields())if(source.hasKey(key))owned.setTag(key,source.getTag(key).copy());
-        String problem=GregTechRegulatorProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(owned));if(!problem.isEmpty())throw gap(problem);
         ItemStack[] templates=facts.sourceTemplates(source);int[] targets=new int[9];for(int index=0;index<9;index++)targets[index]=source.getInteger("mTargetSlot"+(index+1));
         return facts.configuration(targets,templates);
     }

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -203,11 +205,6 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
             } catch (IllegalAccessException failure) { throw new IOException("GT++ Cable 固定事实读取失败", failure); }
         }
     }
-    private static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException {
-        Class<?> type = Class.forName(name, false, loader);
-        if (type != Class.forName(name, false, GregTechGtppCableBinding.class.getClassLoader())) throw gap("GT++ Cable classSpace 不符：" + name);
-        return type;
-    }
     private static Field immutable(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); publicField(field, CABLE, result, false, true); return field;
     }
@@ -225,10 +222,6 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
         Method method = type.getMethod(name, args); int flags = method.getModifiers();
         if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("GT++ Cable 公开 ABI 最近声明变化：" + name);
         return method;
-    }
-    private static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT++ Cable 原生只读调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

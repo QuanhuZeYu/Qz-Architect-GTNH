@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Field;
@@ -119,8 +121,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (energyType(definition.prototype().getClass().getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         NBTTagCompound owned = new NBTTagCompound();
         for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
-        String problem = profile.sourceProblem(ForgeSemanticNbt.project(owned));
-        if (!problem.isEmpty()) throw gap(problem);
         if (kind == Kind.APPEARANCE) {
             if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, null);
             if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, null);
@@ -631,10 +631,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     private static void requireOwner(Method method, String owner) throws IOException {
         if (!method.getDeclaringClass().getName().equals(owner)) throw gap("GT仓公开方法声明者未准入：" + method.getName());
-    }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT仓公开API失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

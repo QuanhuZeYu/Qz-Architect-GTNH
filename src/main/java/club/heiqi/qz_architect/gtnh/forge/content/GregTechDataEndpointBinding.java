@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
@@ -98,12 +100,12 @@ public final class GregTechDataEndpointBinding implements GregTechMetaBindings.B
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechDataEndpointCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechDataEndpointCodec.call(fixed.base, meta) != tile) throw GregTechDataEndpointCodec.gap("数据端点零槽视图不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechDataEndpointCodec.gap("数据端点零槽视图不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private void current() {
                 try {
                     require(definition).shape(meta, false);
-                    if (GregTechDataEndpointCodec.call(fixed.base, meta) != tile) throw GregTechDataEndpointCodec.gap("数据端点零槽载体变化");
+                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechDataEndpointCodec.gap("数据端点零槽载体变化");
                 } catch (IOException unavailable) { throw new IllegalStateException("数据端点零槽固定事实变化", unavailable); }
             }
             private IndexOutOfBoundsException absent() { current(); return new IndexOutOfBoundsException("数据端点没有本地物品槽"); }

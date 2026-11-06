@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -32,13 +34,6 @@ final class GregTechCokeCodec {
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
         TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private GregTechCokeCodec() {}
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechCokeCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("焦炉最近方法声明变化：" + name); return method;
-    }
-    static Object call(Method method, Object target, Object... args) throws IOException { try { return method.invoke(target, args); } catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("焦炉正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); } }
-    static Object read(Field field, Object target) throws IOException { try { return field.get(target); } catch (IllegalAccessException failure) { throw new IOException("焦炉固定字段读取失败", failure); } }
     static SemanticValue withResource(SemanticValue state, SemanticValue value) { return SemanticFields.with(state, "resources", SemanticFields.with(SemanticFields.get(state, "resources"), GregTechCokeProfile.RESOURCE, value)); }
     static SemanticValue empty() { return SemanticValue.properties(); }
     static SemanticValue merged(SemanticValue wanted, SemanticValue held) { long delta = GregTechCokeProfile.delta(wanted, held); return delta == 0 ? held == null ? empty() : held : wanted; }

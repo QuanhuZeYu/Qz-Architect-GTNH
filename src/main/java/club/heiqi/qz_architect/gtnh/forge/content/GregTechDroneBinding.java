@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -51,8 +53,6 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition);
-        String problem = profile.sourceProblem(ForgeSemanticNbt.project(source));
-        if (!problem.isEmpty()) throw gap(problem);
         if (!centre) return SemanticValue.properties(SemanticValue.property("key", SemanticValue.text(source.getString("key"))),
             SemanticValue.property("rotation", SemanticValue.text(GregTechDroneProfiles.ROTATIONS.get(source.getByte("mRotation")))));
         NBTTagCompound groups = source.getCompoundTag("Group");
@@ -84,7 +84,6 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
         if (centre) standard.preflight(definition, SemanticFields.get(values, "standard"), meta);
         if (meta != null) {
             NBTTagCompound observed = new NBTTagCompound(); call(abi.save, meta, observed);
-            problem = profile.sourceProblem(ForgeSemanticNbt.project(observed)); if (!problem.isEmpty()) throw gap(problem);
         }
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
@@ -192,9 +191,5 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
         }
     }
     private static void requireOwner(Method method, String owner) throws IOException { if (!method.getDeclaringClass().getName().equals(owner)) throw gap("GT Drone公开方法声明变化：" + method.getName()); }
-    private static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT Drone公开API失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-    }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

@@ -28,14 +28,5 @@ public final class GregTechEnergyModeProfiles {
             return value!=null&&value.type==SemanticValue.Type.INT&&value.bits()>=-128&&value.bits()<=127?"":"GT++输出安培必须为signed BYTE全域对应INT";
         }
         @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
-        @Override public String sourceProblem(SemanticValue source){
-            if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "能源模式来源不是compound";
-            SemanticValue value=SemanticFields.get(source,sourceField(kind));
-            if(value!=null&&value.type!=SemanticValue.Type.BYTE)return "能源模式原字段必须保持BYTE类型："+sourceField(kind);
-            if(kind==Kind.GTPLUS&&SemanticFields.get(source,"aStoredEU")!=null)
-                return "GT++旧aStoredEU资源别名尚未正规化，保留原来源，不能作为模式免费回放";
-            // Wet原getBoolean以非零为true；GT++缺席原fresh默认4，signed负/零也是合法持久模式。
-            return "";
-        }
     }
 }

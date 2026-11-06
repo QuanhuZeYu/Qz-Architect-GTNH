@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -32,11 +34,10 @@ final class GregTechMiningCodec {
     }
     static GregTechMiningProfile profile(boolean pump) { return pump ? GregTechMiningProfile.PUMP : GregTechMiningProfile.MINER; }
     static SemanticValue capture(NBTTagCompound source, boolean pump, int tier) throws IOException {
-        String invalid = profile(pump).sourceProblem(ForgeSemanticNbt.project(source)); if (!invalid.isEmpty()) throw gap(invalid);
         // 缺省半径沿构造；旧泵 load 对缺省回缩字段读取 false，不能按新机构造 true 猜旧来源。
         int radius = source.hasKey("radiusConfig") ? source.getInteger("radiusConfig") : GregTechMiningProfile.maximumRadius(pump, tier);
         SemanticValue value = GregTechMiningProfile.values(pump, radius, source.getBoolean("mDisallowRetract"));
-        invalid = profile(pump).validate(value, tier); if (!invalid.isEmpty()) throw gap(invalid);
+        String invalid = profile(pump).validate(value, tier); if (!invalid.isEmpty()) throw gap(invalid);
         return value;
     }
     static final class Facts {
@@ -168,11 +169,6 @@ final class GregTechMiningCodec {
         if (field.getType() != result || !Modifier.isPrivate(field.getModifiers()) || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) throw gap("采掘只读配置字段声明变化：" + name);
         field.setAccessible(true); return field;
     }
-    private static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException {
-        Class<?> type = Class.forName(name, false, loader);
-        if (type != Class.forName(name, false, GregTechMiningCodec.class.getClassLoader())) throw gap("采掘 classSpace 变化：" + name);
-        return type;
-    }
     private static void publicField(Field field, String owner, Class<?> type, boolean global, boolean immutable) throws IOException {
         int flags = field.getModifiers();
         if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
@@ -182,10 +178,6 @@ final class GregTechMiningCodec {
         Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
         if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("采掘公开 ABI 最近声明变化：" + name);
         return method;
-    }
-    static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("采掘原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

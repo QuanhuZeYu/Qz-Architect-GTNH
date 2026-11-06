@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -151,9 +153,5 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         }
     }
     private static void requireOwner(Method method, String owner) throws IOException { if (!method.getDeclaringClass().getName().equals(owner)) throw gap("GT姿态方法声明者未准入：" + method.getName()); }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT姿态公开API失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-    }
     private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -36,8 +38,6 @@ final class GregTechCraftingInputCodec {
         NBTTagCompound config = new NBTTagCompound();
         for (String key : slave ? new String[] {"master", "reverseRecipes"} : MASTER_CONFIG)
             if (source.hasKey(key)) config.setTag(key, source.getTag(key).copy());
-        String invalid = (slave ? GregTechCraftingInputProfile.SLAVE : GregTechCraftingInputProfile.MASTER).sourceProblem(ForgeSemanticNbt.project(config));
-        if (!invalid.isEmpty()) throw gap(invalid);
         if (!slave) return master(source.getBoolean("additionalConnection"), source.getBoolean("disablePatternOptimization"),
             !source.hasKey("showPattern") || source.getBoolean("showPattern"), source.getBoolean("disableSort"), source.getBoolean("disableFilter"),
             !source.hasKey("disableLimited") || source.getBoolean("disableLimited"), source.hasKey("customName") ? source.getString("customName") : null);
@@ -236,9 +236,6 @@ final class GregTechCraftingInputCodec {
     }
     static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
         Method method = type.getMethod(name, parameters); if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) throw gap("ME合成输入公开方法ABI不符：" + name); return method;
-    }
-    static Object call(Method method, Object owner, Object... arguments) throws IOException {
-        try { return method.invoke(owner, arguments); } catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("ME合成输入原生入口失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

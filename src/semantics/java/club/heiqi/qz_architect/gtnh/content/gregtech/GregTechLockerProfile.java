@@ -28,10 +28,6 @@ public final class GregTechLockerProfile implements GregTechMetaProfiles.Profile
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.singleton("mType"); }
-    @Override public String sourceProblem(SemanticValue source) {
-        SemanticValue value = SemanticFields.get(source, "mType");
-        return value == null || value.type == SemanticValue.Type.BYTE ? "" : "盔甲柜mType来源须为BYTE";
-    }
     @Override public String validate(SemanticValue value) {
         SemanticValue style = SemanticFields.get(value, "style");
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().size() == 1 && style != null && style.type == SemanticValue.Type.BYTE ? "" : "盔甲柜style须保留完整signed BYTE";

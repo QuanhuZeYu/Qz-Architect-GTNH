@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
@@ -99,7 +101,7 @@ public final class GregTechMiningBinding implements GregTechMetaBindings.Binding
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechMiningCodec.Facts fixed = require(definition); fixed.shape(meta, false);
-        if (GregTechMiningCodec.call(fixed.base, meta) != tile) throw GregTechMiningCodec.gap("采掘机本地库存不是目标载体");
+        if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechMiningCodec.gap("采掘机本地库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private ItemStack[] slots() {
                 try { fixed.definition(definition); return fixed.shape(meta, false); }

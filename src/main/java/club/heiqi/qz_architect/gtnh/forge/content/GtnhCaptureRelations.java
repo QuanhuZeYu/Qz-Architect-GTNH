@@ -1,4 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
+
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import net.minecraft.block.Block;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;

@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -20,19 +22,6 @@ final class GregTechBrickedBlastFurnaceCodec {
         BASE = "gregtech.api.metatileentity.BaseMetaTileEntity", TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity",
         MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity", GT = "gregtech.api.GregTechAPI";
     private GregTechBrickedBlastFurnaceCodec() {}
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechBrickedBlastFurnaceCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("砖高炉最近方法声明变化：" + name);
-        return method;
-    }
-    static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException invalid) { throw new IOException("砖高炉正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(invalid)); }
-    }
-    static Object read(Field field, Object target) throws IOException {
-        try { return field.get(target); } catch (IllegalAccessException invalid) { throw gap("砖高炉固定事实不可读：" + field.getName()); }
-    }
     private static void constant(Class<?> type, String name, int expected) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!TYPE.equals(field.getDeclaringClass().getName()) || field.getType() != int.class || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags) || ((Integer) read(field, null)).intValue() != expected) throw gap("砖高炉原生槽声明变化：" + name);

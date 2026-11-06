@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -43,8 +45,6 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition.prototype());
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
-        String problem = PROFILE.sourceProblem(sourceConfiguration(source));
-        if (!problem.isEmpty()) throw gap(problem);
         for (String key : centre ? new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"} : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);
         if (!source.hasKey("powerPanelMaxParallel", 3)) throw gap("GT标准来源缺少明确并行上限");
@@ -181,10 +181,6 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器缺少固定能力：" + name);
         for (String name : new String[] {"supportsInputSeparation", "supportsMachineModeSwitch"})
             if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器能力事实超出准入域：" + name);
-    }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("GT标准模式公开API失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

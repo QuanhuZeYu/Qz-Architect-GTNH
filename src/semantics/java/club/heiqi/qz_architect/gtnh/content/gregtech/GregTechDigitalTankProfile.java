@@ -13,7 +13,7 @@ public final class GregTechDigitalTankProfile implements GregTechMetaProfiles.Pr
     public static final String ID = "gregtech:digital_tank";
     private static final String[] FLAGS = {"output", "void_partial", "void_all", "lock", "allow_input_output_side", "filter_enabled"};
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "mOutputFluid", "mVoidOverflow", "mVoidFluidFull", "mLockFluid", "mAllowInputFromOutputSide", "mDisableFilter", "lockedFluidName", "mFluid")));
+        "mVoidOverflow", "mVoidFluidFull", "mLockFluid", "mAllowInputFromOutputSide", "mDisableFilter", "lockedFluidName", "mFluid")));
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
     // mFluid 是真实持液；缺席初装目标时由 Snapshot 在清配置前保 fresh 原根。
@@ -26,20 +26,6 @@ public final class GregTechDigitalTankProfile implements GregTechMetaProfiles.Pr
             if (value == null || value.type != SemanticValue.Type.BOOLEAN) return "数字罐配置必须为BOOLEAN：" + key;
         }
         return SemanticFields.text(values, "locked_fluid") == null ? "数字罐锁定流体必须为TEXT，空文本表示未指定" : "";
-    }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "数字罐来源不是compound";
-        for (String key : SOURCE) {
-            if (key.equals("mFluid") || key.equals("lockedFluidName")) continue;
-            SemanticValue value = SemanticFields.get(source, key);
-            if (value != null && (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 1))
-                return "数字罐来源开关不是0/1 BYTE：" + key;
-        }
-        SemanticValue name = SemanticFields.get(source, "lockedFluidName");
-        if (name != null && (name.type != SemanticValue.Type.TEXT || name.text().isEmpty())) return "数字罐来源锁名不是非空TEXT";
-        SemanticValue fluid = SemanticFields.get(source, "mFluid");
-        return fluid == null ? "" : GregTechMetaResources.legacyFluidProblem(fluid);
     }
     @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

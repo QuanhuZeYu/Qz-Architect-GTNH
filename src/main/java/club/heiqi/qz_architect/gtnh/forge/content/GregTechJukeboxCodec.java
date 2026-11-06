@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -34,14 +36,12 @@ final class GregTechJukeboxCodec {
     static SemanticValue capture(NBTTagCompound source, int tier) throws IOException {
         NBTTagCompound owned = new NBTTagCompound();
         for (String key : GregTechJukeboxProfile.INSTANCE.sourceFields()) if (source.hasKey(key)) owned.setTag(key, source.getTag(key).copy());
-        String invalid = GregTechJukeboxProfile.INSTANCE.sourceProblem(ForgeSemanticNbt.project(owned));
-        if (!invalid.isEmpty()) throw gap(invalid);
         // 原 load 对缺省配置沿用构造默认值；首次 tick 前 save 本来就省略这四根。
         SemanticValue value = GregTechJukeboxProfile.values(!source.hasKey("loopMode") || source.getBoolean("loopMode"),
             source.hasKey("shuffleMode") && source.getBoolean("shuffleMode"),
             source.hasKey("playbackVolume") ? source.getDouble("playbackVolume") * 16 : GregTechJukeboxProfile.maximumRange(tier),
             source.hasKey("p2pVolume") ? source.getDouble("p2pVolume") * 16 : 64);
-        invalid = GregTechJukeboxProfile.validate(value, tier);
+        String invalid = GregTechJukeboxProfile.validate(value, tier);
         if (!invalid.isEmpty()) throw gap(invalid);
         return value;
     }
@@ -178,10 +178,6 @@ final class GregTechJukeboxCodec {
         int modifiers = field.getModifiers();
         if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(modifiers)
             || Modifier.isStatic(modifiers) != isStatic || Modifier.isFinal(modifiers) != isFinal) throw gap("唱片机公开字段 ABI 不符：" + field.getName());
-    }
-    static Object call(Method method, Object owner, Object... arguments) throws IOException {
-        try { return method.invoke(owner, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("唱片机公开 API 调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

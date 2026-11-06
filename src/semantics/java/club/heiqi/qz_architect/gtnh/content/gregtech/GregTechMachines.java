@@ -41,65 +41,7 @@ public final class GregTechMachines {
 
         SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
-        if (!fluidProblem.isEmpty()) return fluidProblem;
-        return sourceProblem(GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers),
-            SemanticFields.text(state, "family") == null || "machine".equals(SemanticFields.text(state, "family")));
-    }
-
-    /** 来源只校验已声明的持久字段；运行量不作为可免费安装资源，未知配置不能借原生默认洗白。 */
-    public static String sourceProblem(SemanticValue properties) { return sourceProblem(properties, true); }
-    /** 机器运行输出只保留raw；管线调用显式false，继续核原红石配置来源。 */
-    public static String sourceProblem(SemanticValue properties, boolean machineRuntime) {
-        if (properties == null) return "";
-        if (properties.type != SemanticValue.Type.PROPERTIES) return "GT来源属性不是compound";
-        for (java.util.Map.Entry<String, SemanticValue> field : properties.propertyValues().entrySet()) {
-            String key = field.getKey();
-            SemanticValue value = field.getValue();
-            if (machineRuntime && (key.equals("mOutputFluid") || key.startsWith("mOutputItem"))) continue;
-            if (machineRuntime && Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime", "mWasShutdown", "mActive",
-                "shutDownReasonID", "shutDownReason", "mRedstone", "mRedstoneSided", "mNeedsSteamVenting").contains(key)) continue;
-            if (Arrays.asList("id", "mOwnerName", "mOwnerUuid", "shutDownReasonID").contains(key)) {
-                if (value.type != SemanticValue.Type.TEXT) return "GT来源文本类型错误：" + key;
-            } else if (Arrays.asList("x", "y", "z", "mID", "nbtVersion", "mMainFacing").contains(key)) {
-                if (value.type != SemanticValue.Type.INT) return "GT来源整数类型错误：" + key;
-            } else if (key.equals("mFacing")) {
-                if (value.type != SemanticValue.Type.SHORT) return "GT来源mFacing不是SHORT";
-            } else if (key.equals("mStoredEnergy") || key.equals("mStoredSteam")) {
-                if (value.type != SemanticValue.Type.LONG || value.bits() < 0) return "GT来源能量类型或数量错误：" + key;
-            } else if (key.equals("mColor") || key.equals("mStrongRedstone")) {
-                if (value.type != SemanticValue.Type.BYTE || (key.equals("mColor") ? value.bits() < 0 || value.bits() > 16 : value.bits() < 0 || value.bits() > 63)) return "GT侧面或染色编码无效：" + key;
-            } else if (Arrays.asList("mOtherUpgrades", "mLockUpgrade", "mBatteries", "mLiBatteries").contains(key)) {
-                if (value.type != SemanticValue.Type.BYTE || value.bits() != 0) return "GT未支持的非默认配置或类型：" + key;
-            } else if (Arrays.asList("mInputDisabled", "mOutputDisabled", "mMuffler").contains(key)) {
-                if (!machineRuntime) return "GT机器共同配置来源超出当前能力族：" + key;
-                if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1) return "GT来源布尔类型错误：" + key;
-            // 过滤与多堆叠已提升为正式配置，并由施工及读回共同消费。
-            } else if (Arrays.asList("mWasShutdown", "mActive", "mWorks", "mRedstone", "mFluidTransfer", "mItemTransfer",
-                "mAllowInputFromOutputSide", "mDisableFilter", "mDisableMultiStack").contains(key)) {
-                if (value.type != SemanticValue.Type.BYTE || value.bits() != 0 && value.bits() != 1) return "GT来源布尔类型错误：" + key;
-            } else if (key.equals("mLightValue")) {
-                if (value.type != SemanticValue.Type.BYTE) return "GT来源亮度不是BYTE";
-            } else if (key.equals("mRedstoneSided")) {
-                if (value.type != SemanticValue.Type.BYTES || value.bytes().length != 6) return "GT来源红石输出形状错误";
-            } else if (key.equals("Inventory") || key.equals("gt.covers")) {
-                SemanticValue values = SemanticFields.get(value, "values");
-                SemanticValue element = SemanticFields.get(value, "element_type");
-                if (!"list".equals(SemanticFields.text(value, "qz:nbt_kind")) || value.propertyValues().size() != 3
-                    || values == null || values.type != SemanticValue.Type.LIST || element == null || element.type != SemanticValue.Type.INT
-                    || element.bits() != 10 && (element.bits() != 0 || !values.list().isEmpty()))
-                    return "GT来源列表类型错误：" + key;
-                if (key.equals("gt.covers") && !values.list().isEmpty()) return "GT盖板安装尚未支持";
-            } else if (Arrays.asList("mFluid", "mOutputFluid", "mFluidOut").contains(key)) {
-                if (value.type != SemanticValue.Type.PROPERTIES) return "GT来源流体不是compound";
-                if (!value.propertyValues().isEmpty()) {
-                    String fluidProblem = GregTechMetaResources.legacyFluidProblem(value);
-                    if (!fluidProblem.isEmpty()) return fluidProblem;
-                }
-            } else if (key.equals("shutDownReason")) {
-                if (value.type != SemanticValue.Type.PROPERTIES) return "GT停机原因属性类型错误";
-            } else return "GT来源含未声明的扩展配置：" + key;
-        }
-        return "";
+        return fluidProblem.isEmpty() ? "" : fluidProblem;
     }
 
     /** 旧记录未声明的配置维度保持原生默认，现场比较只消费同一已声明维度。 */

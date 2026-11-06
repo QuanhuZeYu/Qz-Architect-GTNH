@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -64,13 +66,11 @@ final class GregTechTieredTankCodec {
         }
         void shape(Object meta) throws IOException { source.shape(meta); if (!Integer.valueOf(GregTechTieredTankProfile.capacity(source.id)).equals(call(capacity, meta))) throw gap("TieredTank当前容量与固定四型规格不符"); }
     }
-    private static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException, IOException { Class<?> type = Class.forName(name, false, loader); if (type != Class.forName(name, false, GregTechTieredTankCodec.class.getClassLoader())) throw gap("TieredTank固定classSpace变化：" + name); return type; }
     private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
         Method method = type.getMethod(name, args); if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) throw gap("TieredTank公开方法声明变化：" + name); return method;
     }
     private static void field(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
         int flags = field.getModifiers(); if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags) != isStatic || Modifier.isFinal(flags) != isFinal) throw gap("TieredTank公开字段声明变化：" + field.getName());
     }
-    private static Object call(Method method, Object owner, Object... args) throws IOException { try { return method.invoke(owner, args); } catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("TieredTank原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); } }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

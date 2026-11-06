@@ -25,12 +25,6 @@ public final class GregTechUncertaintyProfile implements GregTechMetaProfiles.Pr
     public static SemanticValue values(boolean show) { return SemanticValue.properties(SemanticValue.property("show_values", SemanticValue.bool(show))); }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) {
-        SemanticValue show = SemanticFields.get(source, "mShowValues");
-        if (show != null && (show.type != SemanticValue.Type.BYTE || show.bits() < 0 || show.bits() > 1)) return "Uncertainty数值提示来源须为0/1 BYTE";
-        // mSel/mMode/mStatus/mMat属于谜题和controller运行过程，不解析其内容或据其数值设门禁。
-        return "";
-    }
     @Override public String validate(SemanticValue value) {
         SemanticValue show = SemanticFields.get(value, "show_values");
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().size() == 1

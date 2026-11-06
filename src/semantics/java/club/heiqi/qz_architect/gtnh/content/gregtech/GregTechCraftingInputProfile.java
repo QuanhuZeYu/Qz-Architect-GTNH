@@ -91,21 +91,6 @@ public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.
         int id = nativeId(SemanticFields.text(state, "machine"));
         return slave ? id == 2716 ? "" : "Slave配置不属2716" : id == 2714 || id == 2715 ? "" : "Master配置不属2714/2715";
     }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "ME合成输入来源须为compound";
-        for (String key : slave ? set("reverseRecipes") : set("additionalConnection", "disablePatternOptimization", "showPattern", "disableSort", "disableFilter", "disableLimited")) {
-            SemanticValue flag = SemanticFields.get(source, key);
-            if (flag != null && (flag.type != SemanticValue.Type.BYTE || flag.bits() < 0 || flag.bits() > 1)) return "ME合成输入来源开关须为0/1 BYTE：" + key;
-        }
-        if (slave && SemanticFields.get(source, "master") != null) {
-            SemanticValue master = SemanticFields.get(source, "master");
-            if (master == null || master.type != SemanticValue.Type.PROPERTIES) return "Slave明确链接缺少master坐标";
-            for (String key : set("x", "y", "z")) { SemanticValue axis = SemanticFields.get(master, key); if (axis == null || axis.type != SemanticValue.Type.INT) return "Slave原生master坐标须为INT"; }
-        }
-        SemanticValue name = SemanticFields.get(source, "customName");
-        return !slave && name != null && name.type != SemanticValue.Type.TEXT ? "Master原生名称须为TEXT" : "";
-    }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
         if (!validate(value).isEmpty()) return null;
         if (!slave || !SemanticFields.flag(value, "linked")) return value;

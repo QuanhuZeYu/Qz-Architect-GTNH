@@ -70,15 +70,5 @@ public final class GregTechAutomationFilterProfiles {
             return "";
         }
         @Override public SemanticValue transform(SemanticValue values,SpatialTransform transform){return validate(values).isEmpty()?values:null;}
-        @Override public String sourceProblem(SemanticValue value){
-            String common=GregTechBufferProfile.commonSourceProblem(value);if(!common.isEmpty()||value==null)return common;
-            for(String key:source){if(GregTechBufferProfile.SOURCE_FIELDS.contains(key))continue;SemanticValue field=SemanticFields.get(value,key);if(field==null)continue;
-                if(key.equals("mPrefix")){if(field.type!=SemanticValue.Type.TEXT||field.text().isEmpty())return "类型筛选器原prefix不是非空TEXT";}
-                else if(key.equals("mRecipeMap")){if(field.type!=SemanticValue.Type.TEXT||field.text().length()>4096)return "配方筛选器原map不是预算内TEXT";}
-                else if(key.equals("filteredMachines")){String problem=cacheProblem(field);if(!problem.isEmpty())return problem;}
-                else if(field.type!=SemanticValue.Type.BYTE||field.bits()<0||field.bits()>1)return "筛选器原开关不是0/1 BYTE："+key;
-            }
-            return "";
-        }
     }
 }

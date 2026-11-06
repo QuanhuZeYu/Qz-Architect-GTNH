@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -50,7 +52,6 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition);
-        String problem = PROFILE.sourceProblem(ForgeSemanticNbt.project(source)); if (!problem.isEmpty()) throw gap(problem);
         if (slots != 3) throw gap("数字罐来源库存不是原生三槽布局");
         // display2不是物理槽；保留原来源与实际下标，不能删除未声明的非空显示物品后宣称完整。
         NBTTagList inventory = physical.getTagList("Inventory", 10);

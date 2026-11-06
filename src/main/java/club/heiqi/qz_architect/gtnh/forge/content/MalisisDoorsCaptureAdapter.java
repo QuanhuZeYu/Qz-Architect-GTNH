@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 

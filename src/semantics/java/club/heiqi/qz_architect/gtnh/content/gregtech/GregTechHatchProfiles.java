@@ -73,7 +73,6 @@ public final class GregTechHatchProfiles {
             if (values == null || values.type != SemanticValue.Type.PROPERTIES) return "仓室背景观测必须为compound";
             return GregTechHatchAppearance.validate(values);
         }
-        @Override public String sourceProblem(SemanticValue source) { return GregTechHatchAppearance.sourceProblem(source); }
     }
     static String fluidInputProblem(SemanticValue values, boolean legacy) {
         boolean recipe = SemanticFields.get(values, "recipe_map") != null;
@@ -89,17 +88,6 @@ public final class GregTechHatchProfiles {
         @Override public String validate(SemanticValue values) {
             return fluidInputProblem(values, false);
         }
-        @Override public String sourceProblem(SemanticValue source) {
-            String problem = compound(source);
-            if (!problem.isEmpty() || source == null) return problem;
-            SemanticValue filter = SemanticFields.get(source, "disableFilter"), recipe = SemanticFields.get(source, "recipeMap");
-            if (filter == null || filter.type != SemanticValue.Type.BYTE || filter.bits() < 0 || filter.bits() > 1)
-                return "GT液体输入仓来源缺少合法BYTE过滤开关";
-            if (recipe != null && recipe.type != SemanticValue.Type.TEXT) return "GT液体输入仓来源配方表不是TEXT";
-            // 标准Input与Output共用mFluid持久单槽；正式数量与完整tag仍由resources唯一承载。
-            SemanticValue tank = SemanticFields.get(source, "mFluid");
-            return tank == null ? "" : GregTechMetaResources.legacyFluidProblem(tank);
-        }
     }
     private static final class FluidOutput extends Fixed {
         FluidOutput() { super("mMode", "lockedFluidName", "mFluid"); }
@@ -108,17 +96,6 @@ public final class GregTechHatchProfiles {
             if (!only(values, 2, "mode", "locked_fluid") || !MODES.contains(SemanticFields.text(values, "mode")))
                 return "GT液体输出仓必须声明命名输出模式和锁定流体";
             return namedFluid(SemanticFields.text(values, "locked_fluid")) ? "" : "GT锁定流体需要完整注册名或明确空文本";
-        }
-        @Override public String sourceProblem(SemanticValue source) {
-            String problem = compound(source);
-            if (!problem.isEmpty() || source == null) return problem;
-            SemanticValue mode = SemanticFields.get(source, "mMode"), fluid = SemanticFields.get(source, "lockedFluidName");
-            if (mode == null || mode.type != SemanticValue.Type.BYTE || mode.bits() < 0 || mode.bits() > 9)
-                return "GT输出仓来源缺少合法BYTE模式";
-            if (fluid != null && (fluid.type != SemanticValue.Type.TEXT || fluid.text().isEmpty() || !namedFluid(fluid.text())))
-                return "GT输出仓来源锁定流体注册名无效";
-            SemanticValue tank = SemanticFields.get(source, "mFluid");
-            return tank == null ? "" : GregTechMetaResources.legacyFluidProblem(tank);
         }
     }
     private static final class ItemOutput extends Fixed {
@@ -140,17 +117,6 @@ public final class GregTechHatchProfiles {
             if (hasNbt == null || hasNbt.type != SemanticValue.Type.BOOLEAN
                 || (hasNbt.bits() != 0) != properties.propertyValues().containsKey("tag")) return "GT锁定物品标签存在性冲突";
             return item.memoryBytes() <= 65536 ? "" : "GT锁定物品配置超过64KiB";
-        }
-        @Override public String sourceProblem(SemanticValue source) {
-            String problem = compound(source);
-            if (!problem.isEmpty() || source == null) return problem;
-            SemanticValue item = SemanticFields.get(source, "lockedItem");
-            if (item == null) return "";
-            SemanticValue id = SemanticFields.get(item, "id"), count = SemanticFields.get(item, "Count"), damage = SemanticFields.get(item, "Damage");
-            return item.type == SemanticValue.Type.PROPERTIES && id != null && id.type == SemanticValue.Type.SHORT
-                && count != null && count.type == SemanticValue.Type.BYTE && count.bits() == 1
-                && damage != null && damage.type == SemanticValue.Type.SHORT && damage.bits() >= 0
-                ? "" : "GT锁定物品来源需要SHORT身份、单件BYTE数量与非负SHORT损伤";
         }
     }
 }

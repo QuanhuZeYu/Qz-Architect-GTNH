@@ -117,8 +117,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         return new Interpretation(record.contract, state, true,
             materials,
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3}, Collections.emptyList(),
-            SemanticValue.properties(), gap == null && GregTechCoverState.problem(state, covers).isEmpty() && GregTechMetaProfiles.problem(state, profiles).isEmpty()
-                && (SemanticFields.get(state, "properties") == null || sourceProblem(state, profiles, covers).isEmpty()));
+            SemanticValue.properties(), gap == null && GregTechCoverState.problem(state, covers).isEmpty() && GregTechMetaProfiles.problem(state, profiles).isEmpty());
     }
 
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
@@ -147,45 +146,6 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (facing != null && (facing.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(facing.text()))) return "GT朝向不可表达";
         SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
-        if (!fluidProblem.isEmpty()) return fluidProblem;
-        return sourceProblem(state, profiles, covers);
-    }
-
-    public static String sourceProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = GregTechMetaState.normalize(state, profiles);
-        String profileProblem = GregTechMetaProfiles.problem(state, profiles);
-        if (!profileProblem.isEmpty()) return profileProblem;
-        String coverProblem = GregTechCoverState.problem(state, covers);
-        if (!coverProblem.isEmpty()) return coverProblem;
-        SemanticValue raw = GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers);
-        if (raw == null) return "";
-        if (raw.type != SemanticValue.Type.PROPERTIES) return "GT来源属性不是compound";
-        String family = SemanticFields.text(state, "family");
-        // 旧 basic 合同省略 family；它的专属字段由原合同完整校验。
-        if (family == null) return GregTechMachines.sourceProblem(raw);
-        boolean pipe = Arrays.asList("cable", "fluid_pipe", "item_pipe", "frame", "pipe").contains(family);
-        java.util.Set<String> allowed = new java.util.HashSet<>(Arrays.asList("id", "x", "y", "z", "mID", "nbtVersion",
-            "Inventory", "mColor", "mWorks", "mRedstoneSided", "mStrongRedstone", "gt.covers"));
-        if (pipe) {
-            allowed.add("mConnections");
-            if (family.equals("fluid_pipe")) allowed.addAll(Arrays.asList("mDisableInput", "mLastReceivedFrom", "mFluid"));
-            if (family.equals("item_pipe")) allowed.add("mLastReceivedFrom");
-        } else if (family.equals("machine")) allowed.addAll(Arrays.asList("mOwnerName", "mOwnerUuid", "mWasShutdown",
-            "mStoredEnergy", "mStoredSteam", "mLightValue", "mOtherUpgrades", "mFacing", "mLockUpgrade", "mMuffler",
-            "mActive", "mRedstone", "mInputDisabled", "mOutputDisabled", "shutDownReasonID", "shutDownReason"));
-        else return "GT来源缺少明确MTE能力族";
-        for (String key : raw.propertyValues().keySet())
-            if (!allowed.contains(key)) return "GT来源含当前能力族未声明的扩展配置：" + family + "/" + key;
-        // 仅已核两种管线认领此运行根，值不作配置解释；陌生root仍先经过上面的所属门禁。
-        SemanticValue reduced = family.equals("item_pipe") || family.equals("fluid_pipe") ? SemanticFields.without(raw, "mLastReceivedFrom") : raw;
-        if (pipe) for (String key : Arrays.asList("mConnections", "mDisableInput")) {
-            SemanticValue value = SemanticFields.get(raw, key);
-            if (value == null) continue;
-            if (value.type != SemanticValue.Type.BYTE) return "GT管线侧面编码不是BYTE：" + key;
-            if (key.equals("mDisableInput") && (value.bits() < 0 || value.bits() > 63))
-                return "GT管线侧面编码超出当前能力族范围：" + key;
-            reduced = SemanticFields.without(reduced, key);
-        }
-        return GregTechMachines.sourceProblem(reduced, "machine".equals(family));
+        return fluidProblem.isEmpty() ? "" : fluidProblem;
     }
 }

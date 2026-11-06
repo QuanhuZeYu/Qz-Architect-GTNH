@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -60,7 +62,6 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         Facts facts=facts(definition);if(slots!=facts.slots)throw gap("筛选器原总槽数不符");
-        String problem=profile().sourceProblem(ForgeSemanticNbt.project(source));if(!problem.isEmpty())throw gap(problem);
         ItemStack[] ghosts=facts.sourceGhosts(source);
         SemanticValue result=GregTechBufferBinding.CommonFacts.capture(source);
         result=SemanticFields.with(result,"invert",SemanticValue.bool(source.getBoolean("bInvertFilter")));

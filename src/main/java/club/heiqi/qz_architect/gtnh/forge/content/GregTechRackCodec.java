@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -21,23 +23,10 @@ final class GregTechRackCodec {
         BASE = "gregtech.api.metatileentity.BaseMetaTileEntity", TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity",
         MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity", GT = "gregtech.api.GregTechAPI";
     private GregTechRackCodec() {}
-    static Class<?> nativeClass(String name) throws ClassNotFoundException { return Class.forName(name, false, GregTechRackCodec.class.getClassLoader()); }
-    static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("机架最近方法声明变化：" + name);
-        return method;
-    }
     static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getField(name); int flags = field.getModifiers();
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("机架字段声明变化：" + name);
         return field;
-    }
-    static Object call(Method method, Object target, Object... args) throws IOException {
-        try { return method.invoke(target, args); }
-        catch (ReflectiveOperationException invalid) { throw new IOException("机架正常调用失败：" + method.getName(), ForgeGregTechMachines.cause(invalid)); }
-    }
-    static Object read(Field field, Object target) throws IOException {
-        try { return field.get(target); } catch (IllegalAccessException invalid) { throw gap("机架固定事实不可读：" + field.getName()); }
     }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final Object[] table;

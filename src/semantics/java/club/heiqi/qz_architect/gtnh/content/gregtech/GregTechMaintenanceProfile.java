@@ -13,8 +13,7 @@ public final class GregTechMaintenanceProfile implements GregTechMetaProfiles.Pr
     public static final String ID = "gregtech:maintenance";
     public static final GregTechMaintenanceProfile INSTANCE = new GregTechMaintenanceProfile();
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "mRotation", "mFluid", "airBuffer", "earthBuffer", "fireBuffer", "waterBuffer", "orderBuffer", "entropyBuffer",
-        "wrench", "screwdriver", "softMallet", "hardHammer", "solderingTool", "crowbar")));
+        "mRotation", "mFluid")));
     private GregTechMaintenanceProfile() {}
     public static String machine(int id) { return id == 90 ? "hatch.maintenance" : id == 111 ? "hatch.maintenance.auto" : id == 15753 ? "hatch.maintenance.magic" : id == 15497 ? "debug.tt.maintenance" : null; }
     public static int nativeId(String machine) { for (int id : new int[] {90, 111, 15753, 15497}) if (machine(id).equals(machine)) return id; return -1; }
@@ -23,13 +22,6 @@ public final class GregTechMaintenanceProfile implements GregTechMetaProfiles.Pr
     public static boolean automatic(int id) { return id == 111; }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) {
-        if (source == null) return "";
-        if (source.type != SemanticValue.Type.PROPERTIES) return "维护来源须为compound";
-        SemanticValue rotation = SemanticFields.get(source, "mRotation");
-        // 本族只验证玩家姿态；继承mFluid和魔法维修过程仅保raw，不要求可供给罐或已修状态。
-        return rotation == null || rotation.type == SemanticValue.Type.BYTE && rotation.bits() >= 0 && rotation.bits() <= 3 ? "" : "维护来源mRotation须为四向BYTE";
-    }
     @Override public String validate(SemanticValue value) { return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty() ? "" : "维护marker须为空配置"; }
     @Override public String validate(SemanticValue value, SemanticValue state) {
         String invalid = validate(value); if (!invalid.isEmpty()) return invalid;

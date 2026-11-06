@@ -28,7 +28,6 @@ public final class GregTechObjectHolderProfile implements GregTechMetaProfiles.P
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
     @Override public String validate(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty() ? "" : "物品容器没有专属玩家配置";
     }

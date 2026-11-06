@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -152,8 +154,6 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         facts(definition); if (slots != 1) throw gap("ME输出捕获缺固定drive布局");
-        String resourceProblem = resourceStore(definition).sourceProblem(source);
-        if (!resourceProblem.isEmpty()) throw gap(resourceProblem);
         // 缺口由配置捕获交付；资源owner已先交付cache及公共本地实物报价。
         if (source.hasKey("mFluid")) throw gap("ME输出继承mFluid缺少正常本地恢复入口");
         for (String key : new String[] {"mStoredEnergy", "mStoredSteam"})
@@ -310,10 +310,6 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
             throw gap("ME输出公开方法最近声明变化：" + name);
         return method;
-    }
-    private static Object call(Method method, Object target, Object... arguments) throws IOException {
-        try { return method.invoke(target, arguments); }
-        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("ME输出原生配置/本地事实访问失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return GregTechMEOutputCodec.gap(message); }
 }

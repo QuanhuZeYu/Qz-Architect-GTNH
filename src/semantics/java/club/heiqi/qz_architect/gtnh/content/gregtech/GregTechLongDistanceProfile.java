@@ -26,5 +26,4 @@ public final class GregTechLongDistanceProfile implements GregTechMetaProfiles.P
         return validate(value).isEmpty() ? value : null;
     }
     // target四根仅归属原生运行资料。缓存格式、解析结果与坐标不参与蓝图准入或施工。
-    @Override public String sourceProblem(SemanticValue source) { return ""; }
 }
