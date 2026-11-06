@@ -663,7 +663,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             tile.markDirty(); tile.getWorldObj().markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
         } catch (ReflectiveOperationException failure) { throw new IOException("数字罐原生读取后资源覆盖失败", cause(failure)); }
     }
-    /** 仅同TE配置的token；原生读取会更换内部MTE，不能保留旧MTE或用于完整替换。 */
+    /** 固定目标的配置回证；完整恢复显式区分初放与最终主体，token只属于本次宿主步骤。 */
     private static final class ConfigurationToken {
         final ForgeGregTechMachines owner;
         final Definition definition;
@@ -672,12 +672,16 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final int metadata;
         final GregTechResourceOperations resources;
         final Object resourceToken;
+        final boolean restoreResources;
         ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) {
             this(owner,definition,tile,state,metadata,null,null);
         }
         ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken) {
+            this(owner,definition,tile,state,metadata,resources,resourceToken,true);
+        }
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken, boolean restoreResources) {
             this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
-            this.resources = resources; this.resourceToken = resourceToken;
+            this.resources = resources; this.resourceToken = resourceToken; this.restoreResources = restoreResources;
         }
     }
 
@@ -763,7 +767,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
             configure(tile, configuration, prepared.definition);
-            if (prepared.resources != null)
+            // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
+            if (prepared.resources != null && prepared.restoreResources)
                 prepared.resources.finishRestore(tile,state,prepared.definition,prepared.resourceToken);
             if(GregTechHatchBindings.mufflerPrototype(prepared.definition.prototype())){
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
@@ -938,7 +943,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             }
             if (resources != null) try {
                 Object meta = context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement);
-                return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata,resources,resources.prepareRestore(meta,context.target.state,true));
+                return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata,resources,resources.prepareRestore(meta,context.target.state,true),context.phase == 1);
             } catch (ReflectiveOperationException failure) { throw new IOException("GT新机资源恢复准备失败", cause(failure)); }
             return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
         }
