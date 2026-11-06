@@ -82,7 +82,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
-            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype));
+            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());

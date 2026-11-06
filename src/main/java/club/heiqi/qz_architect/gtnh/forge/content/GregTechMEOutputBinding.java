@@ -1,0 +1,319 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.FluidStack;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.instance.MaterialContainer;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputResources;
+import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+
+/** ME输出玩家配置与唯一drive库存；真实产出cache由所属资源Store独立负责。 */
+public final class GregTechMEOutputBinding implements GregTechMetaBindings.Binding, GregTechMEOutputStore.Access {
+    public static final String ITEM_TYPE = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME";
+    public static final String FLUID_TYPE = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputME";
+    static final String PROVIDER = "gregtech.common.tileentities.machines.outputme.base.MTEHatchOutputMEBase";
+    private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
+    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock", TANK = ROOT + "implementations.MTEBasicTank", HATCH = ROOT + "implementations.MTEHatch";
+    private static final String BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output";
+    private final boolean item;
+    private final GregTechMEOutputProfile profile;
+    private volatile Map<Object, Facts> published = Collections.emptyMap();
+    private volatile Map<Object, GregTechMEOutputStore> stores = Collections.emptyMap();
+    public GregTechMEOutputBinding(boolean item) { this.item = item; profile = item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID; }
+    public static boolean supported(Object value) { return value != null && (ITEM_TYPE.equals(value.getClass().getName()) || FLUID_TYPE.equals(value.getClass().getName())); }
+    private boolean owns(Object value) { return value != null && (item ? ITEM_TYPE : FLUID_TYPE).equals(value.getClass().getName()); }
+    @Override public boolean probe(Object prototype) {
+        if (!owns(prototype)) return false;
+        synchronized (this) {
+            if (!published.containsKey(prototype)) {
+                Facts facts = null;
+                try { facts = new Facts(prototype, item); }
+                catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定原型能力缺口", unavailable);
+                }
+                GregTechMEOutputStore store = null;
+                try { store = GregTechMEOutputStore.bind(prototype, item, materialKey(prototype, item)); }
+                catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定资源能力缺口", unavailable);
+                }
+                Map<Object, GregTechMEOutputStore> nextStores = new IdentityHashMap<>(stores); nextStores.put(prototype, store); stores = Collections.unmodifiableMap(nextStores);
+                Map<Object, Facts> next = new IdentityHashMap<>(published); next.put(prototype, facts); published = Collections.unmodifiableMap(next);
+            }
+        }
+        return true;
+    }
+    @Override public GregTechMEOutputStore resourceStore(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this
+            || definition.pipe || definition.id != (item ? 2710 : 2713)
+            || !(item ? "hatch.output_bus.me" : "hatch.output.me").equals(definition.nativeCanonical))
+            throw gap("ME输出资源不属于本次固定Binding");
+        GregTechMEOutputStore store = stores.get(definition.prototype());
+        if (store == null) throw gap("ME输出缺少固定资源Store能力");
+        return store;
+    }
+    @Override public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return resourceStore(definition); }
+    @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+        return resourceValue(resourceStore(definition).decode(source).value);
+    }
+    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        return resourceValue(resourceStore(definition).read(meta));
+    }
+    @Override public void preflightResources(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException {
+        resourceStore(definition).requireResource(SemanticFields.get(resources, GregTechMEOutputResources.resourceKey(item)));
+    }
+    @Override public void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException {
+        // 新机产物由有料安装/明确恢复角色供给；原位保有资源，编码不注入任何目标cache。
+        preflightResources(definition, resources);
+    }
+    private SemanticValue resourceValue(SemanticValue cache) {
+        return SemanticValue.properties(SemanticValue.property(GregTechMEOutputResources.resourceKey(item), cache));
+    }
+    Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this)
+            throw gap("ME输出Definition不属于本次固定模块");
+        Facts facts = published.get(definition.prototype());
+        if (facts == null || definition.pipe || definition.id != facts.id || definition.baseType != facts.metadata || !facts.canonical.equals(definition.nativeCanonical))
+            throw gap("ME输出缺少固定注册身份或原型ABI事实");
+        facts.shape(definition.prototype(), true);
+        ItemStack product = definition.stack();
+        if (product.getItem() != facts.product || product.getItemDamage() != facts.id || product.stackSize != 1 || product.getTagCompound() != null)
+            throw gap("ME输出成品与本次固定原型不符");
+        return facts;
+    }
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && owns(definition.prototype()) && published.get(definition.prototype()) != null && definition.profiles.binding(profile.id()) == this;
+    }
+    @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
+        return supportsLocalConfiguration(definition) && COMMON.equals(owner);
+    }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        try {
+            facts(definition); resourceStore(definition).require(state);
+            String problem = profile.validate(GregTechMetaProfiles.values(state, profile.id())); if (!problem.isEmpty()) return problem;
+            SemanticValue inventory = SemanticFields.get(state, "inventory");
+            if (inventory != null && SemanticFields.integer(inventory, "slots", -1) != 1) return "ME输出只声明原生唯一drive槽";
+            SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
+            if (fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty())) return "ME输出继承流体缺少正常本地恢复入口";
+            for (String key : new String[] {"stored_energy", "stored_steam"}) {
+                SemanticValue amount = GregTechMetaResources.resource(state, key);
+                if (amount != null && (amount.type != SemanticValue.Type.LONG || amount.bits() != 0)) return "ME输出raw能源缺少正常恢复入口：" + key;
+            }
+            return "";
+        } catch (IOException failure) { return failure.getMessage(); }
+    }
+    @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        Facts facts = facts(definition); return meta == null ? 1 : facts.shape(meta, true).length;
+    }
+    @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return "mFluid".equals(root); }
+    @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state,
+        TileEntity tile, final Object meta) throws IOException {
+        final Facts facts = facts(definition); facts.shape(meta, false);
+        if (call(facts.base, meta) != tile) throw gap("ME输出drive载体不是目标TE");
+        return new ForgeInventoryConstruction.Access() {
+            private ItemStack[] slots() {
+                try { return facts.shape(meta, false); }
+                catch (IOException failure) { throw new IllegalStateException("ME输出本地drive事实变化", failure); }
+            }
+            public int size() { slots(); return 1; }
+            public ItemStack get(int slot) { if (slot != 0) throw new IndexOutOfBoundsException("ME drive slot"); return slots()[0]; }
+            public boolean accepts(int slot, ItemStack stack) {
+                if (slot != 0 || stack == null) return false; slots();
+                try { return Boolean.TRUE.equals(call(facts.accepts, meta, slot, stack)); }
+                catch (IOException failure) { throw new IllegalStateException("ME输出原生drive受理能力变化", failure); }
+            }
+            public int limit(int slot, ItemStack stack) { return accepts(slot, stack) ? Math.min(((IInventory) meta).getInventoryStackLimit(), stack.getMaxStackSize()) : 0; }
+            public void set(int slot, ItemStack stack) {
+                if (slot != 0 || stack != null && (!accepts(slot, stack) || stack.stackSize < 1 || stack.stackSize > limit(slot, stack)))
+                    throw new IllegalStateException("ME输出drive超出原生槽受理范围");
+                slots(); ItemStack expected = stack == null ? null : stack.copy();
+                ((IInventory) meta).setInventorySlotContents(slot, expected == null ? null : expected.copy());
+                if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("ME输出drive setter未保留完整物品键/数量");
+            }
+            public void dirty() { ((IInventory) meta).markDirty(); }
+        };
+    }
+    @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
+        facts(definition); if (slots != 1) throw gap("ME输出捕获缺固定drive布局");
+        String resourceProblem = resourceStore(definition).sourceProblem(source);
+        if (!resourceProblem.isEmpty()) throw gap(resourceProblem);
+        // 缺口由配置捕获交付；资源owner已先交付cache及公共本地实物报价。
+        if (source.hasKey("mFluid")) throw gap("ME输出继承mFluid缺少正常本地恢复入口");
+        for (String key : new String[] {"mStoredEnergy", "mStoredSteam"})
+            if (source.hasKey(key) && (!source.hasKey(key, 4) || source.getLong(key) != 0)) throw gap("ME输出raw能源缺少正常恢复入口：" + key);
+        return GregTechMEOutputCodec.read(item, source);
+    }
+    @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
+        Facts facts = facts(definition); String problem = profile.validate(value); if (!problem.isEmpty()) throw gap(problem);
+        Object target = meta == null ? definition.prototype() : meta; facts.shape(target, meta == null); facts.inheritedResources(target);
+    }
+    @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
+        preflight(definition, value, meta); Facts facts = facts(definition); facts.shape(meta, false);
+        Object provider = facts.provider(meta); LocalGuard guard = new LocalGuard(facts, meta);
+        GregTechMEOutputStore.Guard resourceGuard = resourceStore(definition).guard(meta);
+        SemanticValue current = facts.configuration(meta);
+        if (SemanticFields.flag(current, "cache_enabled") != SemanticFields.flag(value, "cache_enabled"))
+            call(facts.setCache, provider, SemanticFields.flag(value, "cache_enabled"));
+        if (SemanticFields.flag(current, "check_enabled") != SemanticFields.flag(value, "check_enabled"))
+            call(facts.setCheck, provider, SemanticFields.flag(value, "check_enabled"));
+        if (SemanticFields.integer(current, "priority", 0) != SemanticFields.integer(value, "priority", 0))
+            call(facts.setPriority, provider, SemanticFields.integer(value, "priority", 0));
+        if (SemanticFields.integer(current, "refresh_ticks", -1) != SemanticFields.integer(value, "refresh_ticks", -1))
+            call(facts.setRefresh, provider, SemanticFields.integer(value, "refresh_ticks", -1));
+        if (SemanticFields.flag(current, "all_sides") != SemanticFields.flag(value, "all_sides"))
+            call(facts.setAllSides, provider, SemanticFields.flag(value, "all_sides"));
+        if (!value.equals(facts.configuration(meta))) throw gap("ME输出正常配置setter读回与目标不符");
+        guard.verify(facts, meta); resourceGuard.verify();
+    }
+    @Override public void clearSource(GregTechMetaProfiles.Profile owner, NBTTagCompound tag) {
+        // 新建由共同清源骨架负责；原位保原配置，after.apply才触发正常setter生命周期。
+    }
+    @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
+        preflight(definition, value, null); GregTechMEOutputCodec.write(value, tag);
+    }
+    @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
+        preflight(definition, value, null); resourceStore(definition).removeSourceCache(tag);
+    }
+    static final class Facts {
+        final Object prototype; final Object[] registry; final Field registryField, tier, providerField, environment, fluid;
+        final Class<?> type, baseType, providerType; final int id, metadata; final boolean item; final String canonical;
+        final Item product; final String productName; final int productId;
+        final Method name, real, base, baseMeta, baseId, getProvider, getCell, energy, steam, accepts;
+        final Method getCache, setCache, getCheck, setCheck, getPriority, setPriority, getRefresh, setRefresh, getAllSides, setAllSides;
+        Facts(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; this.item = item; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
+            String owner = item ? ITEM_TYPE : FLUID_TYPE; Class<?> ancestor = type;
+            for (String parent : new String[] {owner, item ? BUS : OUTPUT, HATCH, TANK, TIERED, META, COMMON}) {
+                if (ancestor != Class.forName(parent, false, loader) || ancestor != Class.forName(parent, false, GregTechMEOutputBinding.class.getClassLoader()))
+                    throw gap("ME输出exact父链或classSpace变化：" + parent);
+                ancestor = ancestor.getSuperclass();
+            }
+            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
+            if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())) throw gap("ME输出注册表声明变化");
+            registry = (Object[]) registryField.get(null); id = item ? 2710 : 2713; canonical = item ? "hatch.output_bus.me" : "hatch.output.me";
+            if (registry.length <= id || registry[id] != prototype) throw gap("ME输出原型不属于固定成品注册");
+            tier = type.getField("mTier"); checkField(tier, TIERED, byte.class, true, true);
+            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            fluid = type.getField("mFluid"); checkField(fluid, TANK, FluidStack.class, false, true);
+            Class<?> providerBase = Class.forName(PROVIDER, false, loader);
+            if (providerBase != Class.forName(PROVIDER, false, GregTechMEOutputBinding.class.getClassLoader())) throw gap("ME输出provider classSpace变化");
+            providerType = Class.forName(owner + "$1", false, loader);
+            if (providerType.getSuperclass() != providerBase) throw gap("ME输出provider原型派生变化");
+            providerField = type.getDeclaredField("provider"); checkField(providerField, owner, providerBase, true, false); providerField.setAccessible(true);
+            environment = providerBase.getDeclaredField("env"); checkField(environment, PROVIDER, Class.forName(PROVIDER + "$Environment", false, loader), true, false); environment.setAccessible(true);
+            name = owned(type, "getMetaName", COMMON, String.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
+            GregTechInventoryAbi.set(type, META);
+            accepts = inventoryMethod(type, "isItemValidForSlot", "func_94041_b", owner, boolean.class, int.class, ItemStack.class);
+            owned(type, "onContentsChanged", owner, void.class, int.class); owned(type, "isValidSlot", item ? BUS : owner, boolean.class, int.class);
+            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
+            base = owned(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
+            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            getProvider = owned(type, "getProvider", owner, providerBase); getCell = owned(type, "getCellStack", owner, ItemStack.class);
+            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
+            owned(type, "saveNBTData", owner, void.class, NBTTagCompound.class); owned(type, "loadNBTData", owner, void.class, NBTTagCompound.class);
+            owned(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
+            getCache = owned(providerBase, "getCacheMode", PROVIDER, boolean.class); setCache = owned(providerBase, "setCacheMode", PROVIDER, void.class, boolean.class);
+            getCheck = owned(providerBase, "getCheckMode", PROVIDER, boolean.class); setCheck = owned(providerBase, "setCheckMode", PROVIDER, void.class, boolean.class);
+            getPriority = owned(providerBase, "getPriority", PROVIDER, int.class); setPriority = owned(providerBase, "setPriority", PROVIDER, void.class, int.class);
+            getRefresh = owned(providerBase, "getRefreshTime", PROVIDER, int.class); setRefresh = owned(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
+            getAllSides = owned(providerBase, "getAdditionalConnection", PROVIDER, boolean.class); setAllSides = owned(providerBase, "setAdditionalConnection", PROVIDER, void.class, boolean.class);
+            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
+                || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME输出成品不符");
+            product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
+            if (productName == null) throw gap("ME输出成品无注册名"); shape(prototype, true);
+        }
+        Object provider(Object meta) throws IOException {
+            try {
+                Object value = call(getProvider, meta);
+                if (value == null || value.getClass() != providerType || providerField.get(meta) != value || environment.get(value) != meta)
+                    throw gap("ME输出所属provider引用变化");
+                return value;
+            } catch (IllegalAccessException failure) { throw new IOException("ME输出provider固定事实读取失败", failure); }
+        }
+        ItemStack[] shape(Object meta, boolean detached) throws IOException {
+            try {
+                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
+                    || tier.getByte(meta) != 4 || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product)
+                    throw gap("ME输出固定注册/原型/成品身份变化");
+                ItemStack[] slots = (ItemStack[]) call(real, meta);
+                if (slots == null || slots.length != 1 || call(getCell, meta) != slots[0]) throw gap("ME输出唯一真实drive布局变化");
+                provider(meta); Object carrier = call(base, meta);
+                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("ME输出原MTE与载体引用变化");
+                TileEntity tile = (TileEntity) carrier;
+                if (tile.getWorldObj() == null) { if (!detached) throw gap("ME输出现场缺服务端世界"); }
+                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
+                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("ME输出现场world/metadata引用变化");
+                return slots;
+            } catch (IllegalAccessException failure) { throw new IOException("ME输出固定事实读取失败", failure); }
+        }
+        SemanticValue configuration(Object meta) throws IOException {
+            Object provider = provider(meta);
+            return GregTechMEOutputCodec.value(item, (Boolean) call(getCache, provider), (Boolean) call(getCheck, provider),
+                (Integer) call(getPriority, provider), (Integer) call(getRefresh, provider), (Boolean) call(getAllSides, provider));
+        }
+        void inheritedResources(Object meta) throws IOException {
+            try {
+                if (fluid.get(meta) != null || (Long) call(energy, meta) != 0 || (Long) call(steam, meta) != 0)
+                    throw gap("ME输出继承本地流体/能源缺少正常恢复入口");
+            } catch (IllegalAccessException failure) { throw new IOException("ME输出继承资源读取失败", failure); }
+        }
+    }
+    private static MaterialContainer.Key materialKey(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
+        Class<?> type = prototype.getClass();
+        ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+        int id = item ? 2710 : 2713;
+        if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
+            || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, type.getClassLoader()))
+            throw gap("ME输出资源缺原生完整成品键");
+        String name = (String) Item.itemRegistry.getNameForObject(stack.getItem());
+        if (name == null || Item.itemRegistry.getObject(name) != stack.getItem()) throw gap("ME输出成品注册键失效");
+        return new MaterialContainer.Key(ForgeMaterialItems.key(name, id, null), name, id, null);
+    }
+    private static final class LocalGuard {
+        final ItemStack drive;
+        LocalGuard(Facts facts, Object meta) throws IOException { ItemStack held = facts.shape(meta, false)[0]; drive = held == null ? null : held.copy(); }
+        void verify(Facts facts, Object meta) throws IOException {
+            if (!ItemStack.areItemStacksEqual(drive, facts.shape(meta, false)[0])) throw gap("ME输出配置改变真实drive完整键/数量");
+            facts.inheritedResources(meta);
+        }
+    }
+    private static void checkField(Field field, String owner, Class<?> type, boolean immutable, boolean visible) throws IOException {
+        int flags = field.getModifiers();
+        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || Modifier.isStatic(flags)
+            || Modifier.isFinal(flags) != immutable || (visible ? !Modifier.isPublic(flags) : !Modifier.isPrivate(flags))) throw gap("ME输出原字段声明变化：" + field.getName());
+    }
+    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
+        try { type.getMethod(mcp, arguments); return owned(type, mcp, owner, result, arguments); }
+        catch (NoSuchMethodException absent) { return owned(type, srg, owner, result, arguments); }
+    }
+    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
+        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
+        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
+            throw gap("ME输出公开方法最近声明变化：" + name);
+        return method;
+    }
+    private static Object call(Method method, Object target, Object... arguments) throws IOException {
+        try { return method.invoke(target, arguments); }
+        catch (ReflectiveOperationException | RuntimeException failure) { throw new IOException("ME输出原生配置/本地事实访问失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
+    }
+    private static ForgeBlockContent.HostEncodingGap gap(String message) { return GregTechMEOutputCodec.gap(message); }
+}

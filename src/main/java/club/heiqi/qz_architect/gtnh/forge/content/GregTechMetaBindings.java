@@ -32,6 +32,8 @@ public final class GregTechMetaBindings {
         default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return null; }
         /** 所属模块可限制通用流体枚举；网络镜像和ghost不成为真实本地资源。 */
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
+        /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
+        default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
         boolean probe(Object prototype);
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -77,6 +79,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID,"qz:gregtech",null,new GregTechNeutronSensorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutronSensorProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.ITEM_ID,"qz:gregtech",null,new GregTechMEInputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.ITEM_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID,"qz:gregtech",null,new GregTechMEInputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEInputProfile.FLUID_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.ITEM_ID,"qz:gregtech",null,new GregTechMEOutputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.ITEM_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.FLUID_ID,"qz:gregtech",null,new GregTechMEOutputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile.FLUID_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID, "qz:gregtech", null, new GregTechMultiInputBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.WET)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, new GregTechEnergyModeBindings(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind.GTPLUS)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID);
@@ -208,6 +212,17 @@ public final class GregTechMetaBindings {
         public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.materials(state, semantics); }
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
         public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
+        public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
+            GregTechResourceOperations result = null;
+            for (Entry entry : entries) {
+                GregTechResourceOperations candidate = entry.binding.resourceOperations(definition);
+                if (candidate == null) continue;
+                if (entry.profile.resourceKeys().isEmpty()) throw new IOException("GT资源施工能力缺少所属语义资源声明");
+                if (result != null) throw new IOException("GT原型资源施工被多个固定模块接管");
+                result = candidate;
+            }
+            return result;
+        }
         public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;
             return false;

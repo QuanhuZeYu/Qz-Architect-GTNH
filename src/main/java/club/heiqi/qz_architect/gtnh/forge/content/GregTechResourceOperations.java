@@ -1,0 +1,29 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.WorldServer;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
+import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+
+/** 所属资源在固定Binding中的施工与恢复职责；共同宿主只分派角色，不判断资源型号。 */
+public interface GregTechResourceOperations {
+    Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException;
+    Outcome execute(WorldServer world, int[] position, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException;
+    /** 普通配置只提交现场已有资源，目标资源由所属有料动作或明确的创造恢复完成。 */
+    SemanticValue configurationState(Object meta, SemanticValue target) throws IOException;
+    void preflightRewrite(Object meta, SemanticValue target) throws IOException;
+    void preflightNew(SemanticValue target) throws IOException;
+    /** 在原生读取前持有此目标的局部资源回证；opaque token只交回同一个固定owner。 */
+    Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException;
+    void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException;
+    /** 仅正式新机INSTALL已核完整预扣后调用，不能从配置编码间接注入资源。 */
+    void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException;
+}

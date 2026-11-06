@@ -31,6 +31,7 @@ import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
 import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations;
 
 /** GT普通单体沿现有INSTALL受理，成品由共同预扣结算，官方放置只负责宿主初始化。 */
 public final class ForgeGregTechConstruction implements ConstructionCapability {
@@ -146,7 +147,11 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         try {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
-            if (machine.digitalChest != null) {
+            GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
+            if (resources != null) {
+                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                machines.configureBound(tile,resources.configurationState(meta,action.state));
+            } else if (machine.digitalChest != null) {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 ForgeGregTechMachines.from(content).configureBound(tile,machine.digitalChest.configurationState(meta,action.state));
             } else if(machine.compressedInput!=null){
@@ -158,6 +163,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             GregTechEnergyConstruction.applyInstalled(tile, action.state, machine);
             GregTechDigitalChestConstruction.applyInstalled(tile,action.state,machine);
             GregTechCompressedInputConstruction.applyInstalled(tile,action.state,machine);
+            if (resources != null) resources.applyInstalled(tile,action.state,machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
@@ -173,6 +179,14 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
         if (installing) {
+            try {
+                GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
+                if (resources != null) {
+                    if (!machine.profiles.resourceContents(observed).isEmpty()) return "GT所属资源新机安装保留旧现场物资";
+                    resources.preflightNew(target);
+                    return "";
+                }
+            } catch (IOException unavailable) { return unavailable.getMessage(); }
             if(machine.compressedInput!=null){
                 if(!machine.profiles.resourceContents(observed).isEmpty())return "压缩总线新机安装保留旧现场资源";
                 try{machine.compressedInput.requireSurvival(target,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.empty());return "";}
