@@ -19,13 +19,14 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     private static final GregTechAlignmentProfile PROFILE = new GregTechAlignmentProfile();
     private volatile Map<Class<?>, Access> accesses = Collections.emptyMap();
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
-    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta); }
+    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
     @Override public boolean probe(Object prototype) {
-        if (GregTechMaintenanceBinding.supported(prototype)) return true;
+        if (GregTechMaintenanceBinding.supported(prototype) || GregTechCokeConfigurationBinding.supported(prototype)) return true;
         if (!supported(prototype)) return false;
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        if (GregTechCokeConfigurationBinding.supported(prototype)) return GregTechCokeConfigurationBinding.alignment(prototype);
         return GregTechMaintenanceBinding.supported(prototype) ? GregTechMaintenanceBinding.alignment(prototype) : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {

@@ -19,7 +19,7 @@ public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Pro
             "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents"));
         // 这些根只归属原机运行资料，不读取格式/数值，也不把它们变为免费可写配置。
         source.addAll(Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mPollution", "mRuntime", "lastParallel",
-            "mTotalRunTime", "mLastWorkingTick", "recipesDone", "checkRecipeResultID", "checkRecipeResult", "usesTurbine", "canBeMuffled",
+            "mTotalRunTime", "mLastWorkingTick", "recipesDone", "checkRecipeResultID", "checkRecipeResult", "usesTurbine", "canBeMuffled", "mSingleRecipeCheck",
             "mWrench", "mScrewdriver", "mSoftMallet", "mSoftHammer", "mHardHammer", "mSolderingTool", "mCrowbar"));
         source.addAll(Arrays.asList(OUTPUT_LENGTHS));
         SOURCE = Collections.unmodifiableSet(source);
@@ -39,21 +39,30 @@ public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Pro
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     @Override public Set<String> sourceFields() { return SOURCE; }
+    /** 只从门禁视图移除本角色的动态待产物根；原properties继续保留完整来源，现场资源保护仍由宿主负责。 */
+    public static SemanticValue remainingRuntimeSource(SemanticValue state, SemanticValue source,
+        club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
+        GregTechMetaProfiles.Profile profile = snapshot.find(ID);
+        if (source == null || source.type != SemanticValue.Type.PROPERTIES || !(profile instanceof GregTechMultiblockProfile)
+            || !profile.validate(GregTechMetaProfiles.values(state, ID), state).isEmpty()
+            || !profile.sourceProblem(GregTechHatchObservation.nativeSource(SemanticFields.get(state, "properties"))).isEmpty()) return source;
+        return withoutPendingSource(source);
+    }
+    /** 包装标准模式的所属profile在核同固定身份后复用同一动态根规则。 */
+    static SemanticValue withoutPendingSource(SemanticValue source) {
+        java.util.Map<String, SemanticValue> remaining = null;
+        for (String key : source.propertyValues().keySet()) if (key.startsWith("mOutputItem") || key.startsWith("mOutputFluid")) {
+            if (remaining == null) remaining = new java.util.TreeMap<>(source.propertyValues());
+            remaining.remove(key);
+        }
+        return remaining == null ? source : SemanticFields.value(remaining);
+    }
     /** 中心的周期、维修与诊断同样属于原运行资料，不构造专用诊断树。 */
     public String centreSourceProblem(SemanticValue source) { return sourceProblem(source); }
     @Override public String sourceProblem(SemanticValue source) {
         if (source == null) return "";
         if (source.type != SemanticValue.Type.PROPERTIES) return "GT多方块来源不是compound";
-        if (SemanticFields.get(source, "machineMode") != null) return "GT机器专用模式尚未声明命名合同";
-        if (SemanticFields.get(source, "mSingleRecipeCheck") != null) return "GT已记忆配方缺少独立命名配置能力";
-        // 待产物可能已经消耗输入；不能和周期/历史一同视作可丢弃运行缓存。
-        for (String key : OUTPUT_LENGTHS) {
-            SemanticValue value = SemanticFields.get(source, key);
-            if (value != null && (value.type != SemanticValue.Type.INT || value.bits() != 0)) return "GT控制器待产物尚无完整资源恢复能力：" + key;
-        }
-        for (String key : source.propertyValues().keySet())
-            if (!Arrays.asList(OUTPUT_LENGTHS).contains(key) && (key.startsWith("mOutputItem") || key.startsWith("mOutputFluid")))
-                return "GT控制器待产物来源尚无完整资源恢复能力：" + key;
+        // 记忆配方与待产物属于运行过程；机器专属模式由其所属profile认领。
         for (String key : Arrays.asList("inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents", "voidExcess")) {
             SemanticValue value = SemanticFields.get(source, key);
             if (value != null && (value.type != SemanticValue.Type.BYTE || value.bits() < 0 || value.bits() > 1)) return "GT多方块来源开关编码无效：" + key;

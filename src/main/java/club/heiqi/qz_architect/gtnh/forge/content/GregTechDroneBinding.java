@@ -66,6 +66,9 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
             SemanticValue.property("auto_update", SemanticValue.bool(source.getBoolean("dynamicUpdate"))),
             SemanticValue.property("record_enabled", SemanticValue.bool(source.getCompoundTag("productionData").getBoolean("Active"))));
     }
+    @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) {
+        return !centre || standard.localFluidSource(definition, root);
+    }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
         if (!centre) return SemanticValue.properties();
         if (!source.hasKey("drone", 3)) throw gap("GT中心缺少INT成品Drone来源");
@@ -116,7 +119,7 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
         for (String key : new String[] {"connectionNames", "connectionGroups"})
             if (tag.hasKey(key) && tag.getTagList(key, 10).tagCount() != 0) throw gap("GT中心用户连接元数据需要位置关系，不能在首链写入：" + key);
         writeUser(values, tag);
-        for (String key : new String[] {"mWrench", "mScrewdriver", "mSoftMallet", "mHardHammer", "mSolderingTool", "mCrowbar"}) if (!tag.hasKey(key)) tag.setBoolean(key, true);
+        // 新机维修状态由正常构造与原生命周期生成；sameTE保留fresh运行根。
         if (!tag.hasKey("mEUt")) tag.setLong("mEUt", 0L);
         if (!tag.hasKey("connectionNames")) tag.setTag("connectionNames", new NBTTagList());
         if (!tag.hasKey("connectionGroups")) tag.setTag("connectionGroups", new NBTTagList());

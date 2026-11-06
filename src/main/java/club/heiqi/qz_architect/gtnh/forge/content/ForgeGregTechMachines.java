@@ -816,7 +816,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException failure) { throw new IOException("GT共同配置载体资格读取失败", cause(failure)); }
         }
         try {
-            // 新建载体允许尚未绑定MTE；既有同类控制器必须先通过空闲与真实limits预检。
+            // 新建载体允许尚未绑定MTE；既有同类控制器核真实现场姿态limits。
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             preflightProfiles(desired, state, GregTechAlignmentBinding.supported(meta) ? meta : null);
             return new ConfigurationToken(this, desired, tile, state, metadata);
@@ -940,11 +940,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
-        if (definition.family.equals("basic")) for (Object key : source.func_150296_c()) {
-            String root = (String) key;
-            // 待产物退出蓝图目标，现场非null零量或坏资料仍须保留；不依能源ABI或可报价材料。
-            if (root.equals("mOutputFluid") || root.startsWith("mOutputItem")) return "basic/待产物";
-        }
         if (GregTechEnergyContent.basicPrototype(definition.prototype())) {
             if (definition.energyStore == null) throw new ForgeBlockContent.HostEncodingGap("basic移除前缺少固定能源与待产物保护事实");
             long eu = definition.energyStore.raw(tile);
@@ -1000,6 +995,16 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        // 待产物不进入蓝图或配置门禁；只有实际移除旧载体时按根存在保留原资料，不解释运行payload。
+        if (context.previous != null) {
+            NBTTagCompound source = new NBTTagCompound(); context.previous.writeToNBT(source);
+            for (Object key : source.func_150296_c()) {
+                String root = (String) key;
+                if (!root.equals("mOutputItemsLength") && !root.equals("mOutputFluidsLength")
+                    && (root.startsWith("mOutputItem") || root.startsWith("mOutputFluid")))
+                    throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留现场待产物原资料，尚无迁移/返还能力：" + root);
+            }
+        }
         String retained = nativeResourceContents(context.previous);
         boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
             && definition(context.target.state).digitalChest != null;

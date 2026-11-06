@@ -53,7 +53,7 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
                 if (facing != null && facing.type == SemanticValue.Type.SHORT && facing.bits() >= 0 && facing.bits() < 6) forward = GregTechMetaState.SIDES.get((int) facing.bits());
             }
             if (!GregTechMetaState.SIDES.contains(forward) || rotation == null || rotation.type != SemanticValue.Type.BYTE || rotation.bits() < 0 || rotation.bits() > 3
-                || flip == null || flip.type != SemanticValue.Type.BYTE || flip.bits() < 0 || flip.bits() > 1)
+                || flip == null || flip.type != SemanticValue.Type.BYTE || flip.bits() < 0 || flip.bits() > 3)
                 return SemanticFields.with(state, "semantic_gap", SemanticValue.text("旧GT控制器缺少可唯一解释的完整姿态"));
             value = rotationPose(forward, (int) rotation.bits(), (int) flip.bits());
             state = SemanticFields.with(state, "profiles", SemanticFields.with(SemanticFields.get(state, "profiles"), ID, value));
@@ -64,14 +64,16 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
             state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT姿态forward与旧facing冲突"));
         return SemanticFields.without(state, "facing");
     }
-    /** 精确265/StructureLib默认NONE或HORIZONTAL的旧输入映射，数字只留输入边界。 */
+    /** 精确265/StructureLib四种原生Flip映到同一物理姿态；别名只留输入边界，limits由所属操作裁决。 */
     public static SemanticValue rotationPose(String forward, int rotation, int flip) {
         int side = GregTechMetaState.SIDES.indexOf(forward);
         String left = new String[] {"west", "east", "west", "east", "south", "north"}[side];
         String down = side < 2 ? "south" : "down";
-        if (flip != 0) left = opposite(left);
+        boolean horizontal = (flip & 1) != 0, vertical = (flip & 2) != 0;
+        if (horizontal) left = opposite(left);
+        if (vertical) down = opposite(down);
         String up = rotation == 0 ? opposite(down) : rotation == 1 ? left : rotation == 2 ? down : opposite(left);
-        return pose(forward, up, flip != 0);
+        return pose(forward, up, horizontal ^ vertical);
     }
     private static String opposite(String side) { return GregTechMetaState.SIDES.get(GregTechMetaState.SIDES.indexOf(side) ^ 1); }
     @Override public Set<String> sourceFields() { return SOURCE; }
@@ -88,6 +90,6 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
                 ? "" : "GT维护姿态来源缺少合法BYTE旋转";
         }
         if (rotation == null || rotation.type != SemanticValue.Type.BYTE || rotation.bits() < 0 || rotation.bits() > 3) return "GT姿态来源缺少合法BYTE旋转";
-        return flip != null && flip.type == SemanticValue.Type.BYTE && (flip.bits() == 0 || flip.bits() == 1) ? "" : "首GT姿态仅支持NONE/HORIZONTAL原生表示";
+        return flip != null && flip.type == SemanticValue.Type.BYTE && flip.bits() >= 0 && flip.bits() <= 3 ? "" : "GT姿态来源缺少合法BYTE翻转";
     }
 }

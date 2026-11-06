@@ -193,6 +193,10 @@ public final class GregTechMachineAppearance {
             GregTechObjectHolderTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechUncertaintyTextures.matches(definition)) return new Prepared(host, state,
             GregTechUncertaintyTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechCokeTextures.matches(definition)) return new Prepared(host, state,
+            GregTechCokeTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechBrickedBlastFurnaceTextures.matches(definition)) return new Prepared(host, state,
+            GregTechBrickedBlastFurnaceTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechCraftingInputTextures.matches(definition)) return new Prepared(host, state,
             GregTechCraftingInputTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic) return new Prepared(host, state,

@@ -19,6 +19,14 @@ public final class GregTechDroneProfiles {
     public static final GregTechMultiblockProfile STANDARD = new GregTechMultiblockProfile();
     public static final GregTechMetaProfiles.Profile CENTRE = new Centre(), DOWNLINK = new Downlink();
     private GregTechDroneProfiles() {}
+    /** 中心把标准模式包在专属profile内；待产物仍沿同一运行归属，不进入目标或材料。 */
+    public static SemanticValue remainingRuntimeSource(SemanticValue state, SemanticValue source,
+        club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
+        if (source == null || source.type != SemanticValue.Type.PROPERTIES || snapshot.find(CENTRE_ID) != CENTRE
+            || !CENTRE.validate(GregTechMetaProfiles.values(state, CENTRE_ID), state).isEmpty()
+            || !CENTRE.sourceProblem(GregTechHatchObservation.nativeSource(SemanticFields.get(state, "properties"))).isEmpty()) return source;
+        return GregTechMultiblockProfile.withoutPendingSource(source);
+    }
     public static SemanticValue item(int grade) {
         if (grade == 0) return SemanticValue.properties();
         return SemanticValue.properties(SemanticValue.property("identity", SemanticValue.text(ITEMS.get(grade - 1))),
