@@ -30,6 +30,8 @@ public final class GregTechMetaBindings {
         default int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { return -1; }
         /** 与布局声明配对，避免虚拟库存或代理库存回退到通用IInventory。 */
         default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return null; }
+        /** 仅传本次请求的操作者身份；需要玩家的物品规则在世界线程实时解析，不缓存玩家。 */
+        default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, java.util.UUID actor) throws IOException { return localInventory(definition, state, tile, meta); }
         /** 所属模块可限制通用流体枚举；网络镜像和ghost不成为真实本地资源。 */
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
@@ -41,6 +43,7 @@ public final class GregTechMetaBindings {
         default Binding bindEntry(Object prototype) { return probe(prototype) ? this : null; }
         /** 需要世界资料的真实物品准入，在主体写入之前由所属模块核对。 */
         default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {}
+        default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world, java.util.UUID actor) throws IOException { preflightLocalInventory(definition, state, world); }
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             NBTTagCompound source = new NBTTagCompound();
@@ -80,6 +83,9 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppCableProfile.ID, "qz:gregtech", null, new GregTechGtppCableBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppCableProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.MASTER_ID, "qz:gregtech", null, new GregTechCraftingInputBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.MASTER_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID, "qz:gregtech", null, new GregTechCraftingInputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockerProfile.ID, "qz:gregtech", null, new GregTechLockerBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockerProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppBusProfile.ID, "qz:gregtech", null, new GregTechGtppBusBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppBusProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID, "qz:gregtech", null, new GregTechTieredTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID, "qz:gregtech", null, new GregTechFluidPipeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID);
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
@@ -210,10 +216,13 @@ public final class GregTechMetaBindings {
             return result;
         }
         ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
+            return localInventory(definition, state, tile, meta, null);
+        }
+        ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, java.util.UUID actor) throws IOException {
             ForgeInventoryConstruction.Access result = null;
             for (Entry entry : entries) {
                 int slots = entry.binding.captureInventorySlots(definition, meta);
-                ForgeInventoryConstruction.Access view = entry.binding.localInventory(definition, state, tile, meta);
+                ForgeInventoryConstruction.Access view = entry.binding.localInventory(definition, state, tile, meta, actor);
                 if (slots < -1 || (slots < 0) != (view == null))
                     throw new IOException("GT所属本地库存布局与访问视图声明不一致");
                 if (view == null) continue;
@@ -264,7 +273,10 @@ public final class GregTechMetaBindings {
             return result;
         }
         public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {
-            for (Entry entry : entries) entry.binding.preflightLocalInventory(definition, state, world);
+            preflightLocalInventory(definition, state, world, null);
+        }
+        public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world, java.util.UUID actor) throws IOException {
+            for (Entry entry : entries) entry.binding.preflightLocalInventory(definition, state, world, actor);
         }
         public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;

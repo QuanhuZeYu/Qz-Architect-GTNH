@@ -55,7 +55,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type); }
-    private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type); }
+    private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
     public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
@@ -158,6 +158,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.compressedInput==null)throw gap("压缩输出总线配置缺固定本机库事实");
             definition.compressedInput.shape(meta==null?definition.prototype():meta);
         }
+        if (GregTechGtppBusBinding.supported(definition.prototype())) GregTechGtppBusBinding.nativeAvailable(definition, meta == null ? definition.prototype() : meta);
         if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta==null?definition.prototype():meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
@@ -444,9 +445,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             Class<?> root = type;
-            String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) || GregTechSolidifierBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
+            String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) || GregTechGtppBusBinding.outputType(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) || GregTechSolidifierBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
                 ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
                 : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
                 : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};

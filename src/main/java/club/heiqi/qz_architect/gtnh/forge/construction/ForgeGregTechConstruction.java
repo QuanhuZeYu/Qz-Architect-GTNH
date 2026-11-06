@@ -119,7 +119,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         if (player == null || player.isDead || player.worldObj != world) return unchanged("GT安装玩家已失效");
         ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
         try {
-            machine.profiles.preflightLocalInventory(machine, action.state, world);
+            machine.profiles.preflightLocalInventory(machine, action.state, world, actor);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }

@@ -175,6 +175,12 @@ public final class GregTechMachineAppearance {
         if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
             club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) != null)
             throw gap("控制器forward/up/mirrored尚缺自有材质编码");
+        if (!basic && GregTechLockerTextures.matches(definition)) return new Prepared(host, state,
+            GregTechLockerTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechGtppBusTextures.matches(definition)) return new Prepared(host, state,
+            GregTechGtppBusTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (!basic && GregTechTieredTankTextures.matches(definition)) return new Prepared(host, state,
+            GregTechTieredTankTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic && GregTechCraftingInputTextures.matches(definition)) return new Prepared(host, state,
             GregTechCraftingInputTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic) return new Prepared(host, state,

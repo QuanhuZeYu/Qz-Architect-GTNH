@@ -33,7 +33,7 @@ public final class GregTechCraftingInputTextures {
         try {
             Field tierField = prototype.getClass().getField("mTier"), textures = prototype.getClass().getField("mTextures");
             if (!tierField.getDeclaringClass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock") || tierField.getType() != byte.class || tierField.getByte(prototype) != tier
-                || !textures.getDeclaringClass().getName().equals("gregtech.api.metatileentity.implementations.MTEHatch")) throw gap("ME合成输入原静止Hatch布局不符");
+                || !textures.getDeclaringClass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock")) throw gap("ME合成输入原静止Hatch布局不符");
             Object value = textures.get(prototype); if (!(value instanceof Object[][][]) || ((Object[][][]) value).length != 0) throw gap("ME合成输入原Hatch纹理集不再为空");
         } catch (ReflectiveOperationException unavailable) { throw gap("ME合成输入静止材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext();

@@ -596,7 +596,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
         return unavailable();
     }
-    @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) { return GregTechMetaContent.inventory(tile, owner, machines.get(SemanticFields.text(owner.state, "machine"))); }
+    @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) { return inventory(tile, owner, null); }
+    @Override public club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner, java.util.UUID actor) { return GregTechMetaContent.inventory(tile, owner, machines.get(SemanticFields.text(owner.state, "machine")), actor); }
     @Override public String installationIdentity(String identity) { return HOST; }
     @Override public boolean customInstallation() { return true; }
     @Override public boolean customInstallation(club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode) { return mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.SURVIVAL; }
@@ -997,7 +998,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
         machine.profiles.preflightActor(machine, context.target.state, null, operator);
-        machine.profiles.preflightLocalInventory(machine, context.target.state, context.world);
+        machine.profiles.preflightLocalInventory(machine, context.target.state, context.world, context.actor);
         if (machine.digitalChest != null) {
             if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
             try {

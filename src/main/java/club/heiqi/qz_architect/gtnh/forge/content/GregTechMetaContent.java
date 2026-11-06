@@ -376,7 +376,8 @@ public final class GregTechMetaContent {
         if (tank.equals("input") && definition.fluidTank != null
             && (definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_OUTPUT_ID)
                 || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID)
-                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID))) return "mFluid";
+                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID)
+                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID))) return "mFluid";
         throw new ForgeBlockContent.HostEncodingGap("GT原型未声明流体持久槽：" + tank);
     }
 
@@ -413,13 +414,16 @@ public final class GregTechMetaContent {
         return inventory(tile, owner, definitions.get(SemanticFields.text(owner.state, "machine")));
     }
     static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner, ForgeGregTechMachines.Definition fixed) {
+        return inventory(tile, owner, fixed, null);
+    }
+    static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner, ForgeGregTechMachines.Definition fixed, java.util.UUID actor) {
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if (fixed == null || !fixed.matches(tile))
                 throw new IllegalStateException("GT库存缺少匹配的固定原型，不能回退到代理库存");
             if (!(meta instanceof IInventory) || !(tile instanceof IInventory))
                 throw new IllegalStateException("GT固定库存载体不再提供原库存接口，不能回退到默认库存");
-            ForgeInventoryConstruction.Access local = fixed.profiles.localInventory(fixed, owner.state, tile, meta);
+            ForgeInventoryConstruction.Access local = fixed.profiles.localInventory(fixed, owner.state, tile, meta, actor);
             if (local != null) return local;
             if (fixed != null && fixed.digitalChest != null && fixed.profiles.resourceProblem(owner.state).isEmpty()
                 && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.resource(owner.state) != null)
