@@ -77,14 +77,7 @@ public final class GregTechMetaContent {
         }
         if (definition.pipe && data.hasKey("mConnections", 1))
             state = SemanticFields.with(state, "connection_flags", SemanticValue.intValue(data.getByte("mConnections") & 192));
-        if (data.hasKey("mLastReceivedFrom", 1)) {
-            int value = data.getByte("mLastReceivedFrom");
-            if (definition.family.equals("item_pipe")) {
-                if (value >= 0 && value <= 6) state = SemanticFields.with(state, "last_received_facing", SemanticValue.text(value == 6 ? "none" : GregTechMetaState.SIDES.get(value)));
-                else state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT物品管接收方向编码无效"));
-            }
-            else if (definition.family.equals("fluid_pipe")) state = SemanticFields.with(state, "last_received_sides", GregTechMetaState.mask(value & 63));
-        }
+        // mLastReceivedFrom是收货/本tick接收历史，仅保同份properties，不提升为目标配置。
         NBTTagCompound inventoryData = (NBTTagCompound) data.copy();
         GregTechMetaBindings.Captured captured = definition.profiles.capture(definition, data, inventoryData, slots);
         if (!captured.profiles.propertyValues().isEmpty()) state = SemanticFields.with(state, "profiles", captured.profiles);
@@ -163,7 +156,7 @@ public final class GregTechMetaContent {
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) { return observation(observed, target, null); }
     static SemanticValue observation(SemanticValue observed, SemanticValue target, GregTechMetaBindings.Snapshot profiles) {
         observed = profiles == null ? GregTechMachines.observation(observed, target) : profiles.observation(observed, target);
-        for (String field : new String[] {"family", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"})
+        for (String field : new String[] {"family", "connections", "connection_flags", "input_disabled"})
             if (SemanticFields.get(target, field) == null) observed = SemanticFields.without(observed, field);
         return observed;
     }
@@ -187,10 +180,8 @@ public final class GregTechMetaContent {
                 tile.getClass().getField("mConnections").setByte(tile, bits);
                 meta.getClass().getField("mConnections").setByte(meta, bits);
             }
-            for (String[] field : new String[][] {{"input_disabled", "mDisableInput"}, {"last_received_sides", "mLastReceivedFrom"}})
-                if (SemanticFields.get(state, field[0]) != null) meta.getClass().getField(field[1]).setByte(meta, (byte) GregTechMetaState.bits(SemanticFields.get(state, field[0])));
-            String last = SemanticFields.text(state, "last_received_facing");
-            if (last != null) meta.getClass().getField("mLastReceivedFrom").set(meta, last.equals("none") ? ForgeDirection.UNKNOWN : ForgeDirection.valueOf(last.toUpperCase(java.util.Locale.ROOT)));
+            if (SemanticFields.get(state, "input_disabled") != null)
+                meta.getClass().getField("mDisableInput").setByte(meta, (byte) GregTechMetaState.bits(SemanticFields.get(state, "input_disabled")));
         }
         tile.markDirty();
     }

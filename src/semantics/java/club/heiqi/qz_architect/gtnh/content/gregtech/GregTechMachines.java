@@ -42,22 +42,25 @@ public final class GregTechMachines {
         if (fluids == null) return "GT机器尚未声明流体状态";
         String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
         if (!fluidProblem.isEmpty()) return fluidProblem;
-        return sourceProblem(GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers));
+        return sourceProblem(GregTechCoverState.remainingSource(state, GregTechMetaProfiles.remainingSource(state, profiles), covers),
+            SemanticFields.text(state, "family") == null || "machine".equals(SemanticFields.text(state, "family")));
     }
 
     /** 来源只校验已声明的持久字段；运行量不作为可免费安装资源，未知配置不能借原生默认洗白。 */
-    public static String sourceProblem(SemanticValue properties) {
+    public static String sourceProblem(SemanticValue properties) { return sourceProblem(properties, true); }
+    /** 机器运行输出只保留raw；管线调用显式false，继续核原红石配置来源。 */
+    public static String sourceProblem(SemanticValue properties, boolean machineRuntime) {
         if (properties == null) return "";
         if (properties.type != SemanticValue.Type.PROPERTIES) return "GT来源属性不是compound";
         for (java.util.Map.Entry<String, SemanticValue> field : properties.propertyValues().entrySet()) {
             String key = field.getKey();
             SemanticValue value = field.getValue();
+            if (machineRuntime && Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime", "mWasShutdown", "mActive",
+                "shutDownReasonID", "shutDownReason", "mRedstone", "mRedstoneSided").contains(key)) continue;
             if (Arrays.asList("id", "mOwnerName", "mOwnerUuid", "shutDownReasonID").contains(key)) {
                 if (value.type != SemanticValue.Type.TEXT) return "GT来源文本类型错误：" + key;
-            } else if (Arrays.asList("x", "y", "z", "mID", "nbtVersion", "mMainFacing", "mEUt", "mProgresstime", "mMaxProgresstime").contains(key)) {
+            } else if (Arrays.asList("x", "y", "z", "mID", "nbtVersion", "mMainFacing").contains(key)) {
                 if (value.type != SemanticValue.Type.INT) return "GT来源整数类型错误：" + key;
-                if (Arrays.asList("mEUt", "mProgresstime", "mMaxProgresstime").contains(key) && value.bits() != 0)
-                    return "GT进行中的配方状态尚未支持";
             } else if (key.equals("mFacing")) {
                 if (value.type != SemanticValue.Type.SHORT) return "GT来源mFacing不是SHORT";
             } else if (key.equals("mStoredEnergy") || key.equals("mStoredSteam")) {

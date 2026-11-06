@@ -22,6 +22,11 @@ public final class GregTechMetaState {
     public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         // 只正规化旧profile形状；此入口不回调MetaState，避免来源认领与共同提升互相递归。
         state = GregTechMetaProfiles.normalize(state, profiles);
+        // 仅原所属管族的旧接收历史退出正式语义；其它族/错族仍按未知正式字段拒绝。
+        // properties来源原样保留，不随空间变换或目标回放。
+        String family = SemanticFields.text(state, "family");
+        if ("item_pipe".equals(family)) state = SemanticFields.without(state, "last_received_facing");
+        else if ("fluid_pipe".equals(family)) state = SemanticFields.without(state, "last_received_sides");
         // 机器的瞬时红石输出由传感器、盖板和原生运行形成；旧记录也只还原玩家配置。
         boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(SemanticFields.text(state, "family"));
         if (machine) state = SemanticFields.without(state, "redstone_outputs");
@@ -89,7 +94,7 @@ public final class GregTechMetaState {
         state = normalize(state, profiles);
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null) return null;
-        for (String key : Arrays.asList("main_facing", "last_received_facing")) {
+        for (String key : Arrays.asList("main_facing")) {
             String side = SemanticFields.text(state, key);
             if (side != null && !side.equals("none")) {
                 String target = SpatialState.direction(side, transform);
@@ -97,7 +102,7 @@ public final class GregTechMetaState {
                 next = SemanticFields.with(next, key, SemanticValue.text(target));
             }
         }
-        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled", "last_received_sides")) {
+        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled")) {
             SemanticValue sides = SemanticFields.get(state, key);
             if (sides == null) continue;
             List<SemanticValue> values = new ArrayList<>();
@@ -145,7 +150,7 @@ public final class GregTechMetaState {
                 if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT红石强度无效：" + side;
             }
         }
-        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled", "last_received_sides")) {
+        for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled")) {
             SemanticValue sides = SemanticFields.get(state, key);
             if (sides == null) continue;
             if (sides.type != SemanticValue.Type.LIST) return "GT侧面集合无效：" + key;

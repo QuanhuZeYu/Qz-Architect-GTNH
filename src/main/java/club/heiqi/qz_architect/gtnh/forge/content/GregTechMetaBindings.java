@@ -262,6 +262,7 @@ public final class GregTechMetaBindings {
             }
         }
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+            state = normalize(state);
             preflight(definition, state, meta);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
@@ -269,6 +270,7 @@ public final class GregTechMetaBindings {
             }
         }
         void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {
+            state = normalize(state);
             preflight(definition, state, null);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);

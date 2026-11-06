@@ -28,7 +28,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition.prototype());
-        if (slots != 2 || !source.hasKey("mEUt", 4)) throw gap("GT首控制器需要两个实物槽及LONG配方EU/t");
+        if (slots != 2) throw gap("GT首控制器需要两个实物槽");
         String problem = centre ? PROFILE.centreSourceProblem(ForgeSemanticNbt.project(source)) : PROFILE.sourceProblem(ForgeSemanticNbt.project(source));
         if (!problem.isEmpty()) throw gap(problem);
         for (String key : centre ? new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"} : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"})
@@ -75,6 +75,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         call(abi.methods.get("setPowerfailEventCreationStatus"), meta, SemanticFields.flag(value, "powerfail_events"));
         if (!value.equals(read(abi, meta))) throw gap("GT标准多方块模式公开getter读回不符");
     }
+    /** 只清本profile配置及旧别名；同TE的周期/历史/维修/诊断保持原现场。 */
+    @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {
+        for (String key : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess",
+            "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents"}) tag.removeTag(key);
+    }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         tag.setBoolean("inputSeparation", false); tag.setBoolean("batchMode", SemanticFields.flag(value, "batch"));
@@ -84,15 +89,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         SemanticValue parallel = SemanticFields.get(value, "parallel");
         tag.setBoolean("alwaysMaxParallel", SemanticFields.flag(parallel, "use_maximum")); tag.setInteger("powerPanelMaxParallel", SemanticFields.integer(parallel, "limit", -1));
         tag.setBoolean("makePowerfailEvents", SemanticFields.flag(value, "powerfail_events"));
-        if (centre) return; // 中心运行周期与免维护位由其精确owner保留或在新机初始化。
-        // 本profile的来源准入只支持空闲默认运行态，写出明确的同一默认状态。
-        tag.setLong("mEUt", 0L);
-        for (String key : new String[] {"mProgresstime", "mMaxProgresstime", "mEfficiencyIncrease", "mEfficiency", "mPollution", "mRuntime", "lastParallel", "mOutputItemsLength", "mOutputFluidsLength"}) tag.setInteger(key, 0);
-        for (String key : new String[] {"mWrench", "mScrewdriver", "mSoftMallet", "mHardHammer", "mSolderingTool", "mCrowbar", "usesTurbine"}) tag.setBoolean(key, false);
-        // 来源时钟与空闲诊断仅作只读观察；新机从零调度相位和none诊断开始，由原生tick重建。
-        tag.setBoolean("canBeMuffled", true); tag.setLong("mTotalRunTime", 0L); tag.setLong("mLastWorkingTick", 0L); tag.setLong("recipesDone", 0L);
-        NBTTagCompound result = new NBTTagCompound(); result.setBoolean("success", false); result.setString("key", "none"); result.setBoolean("persistsOnShutdown", false);
-        tag.setString("checkRecipeResultID", "simple_result"); tag.setTag("checkRecipeResult", result);
+        // 运行资料不回放或重置；fullnew由共同宿主清空来源骨架，sameTE沿原现场继续。
     }
     public void preflightState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException { preflight(definition, GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID), meta); }
     private static SemanticValue read(Access abi, Object meta) throws IOException {
@@ -133,7 +130,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
             type = prototype.getClass(); this.centre = centre;
             Map<String, Method> entries = new HashMap<>();
-            for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getSingleRecipeCheck", "getMaxParallelRecipes", "shouldCheckMaintenance", "usesTurbines", "canBeMuffled", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
+            for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getSingleRecipeCheck", "getMaxParallelRecipes", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
             for (String name : new String[] {"setInputSeparation", "setBatchMode", "setRecipeLocking", "setAlwaysMaxParallel", "setPowerfailEventCreationStatus"}) entries.put(name, type.getMethod(name, boolean.class));
             entries.put("setPowerPanelMaxParallel", type.getMethod("setPowerPanelMaxParallel", int.class));
             Class<?> mode = Class.forName("gregtech.api.enums.VoidingMode", false, type.getClassLoader());
@@ -165,17 +162,18 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             requireFeatures(this, prototype);
         }
     }
+    /** 仅核玩家配置的能力开关；维修、涡轮与消声运行字段不参与准入。 */
     private static void requireFeatures(Access abi, Object meta) throws IOException {
         if (abi.centre) {
-            for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsInputSeparation", "supportsMachineModeSwitch", "usesTurbines", "shouldCheckMaintenance"})
+            for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsInputSeparation", "supportsMachineModeSwitch"})
                 if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
-            for (String name : new String[] {"supportsPowerPanel", "canBeMuffled"})
+            for (String name : new String[] {"supportsPowerPanel"})
                 if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
             return;
         }
-        for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel", "shouldCheckMaintenance", "canBeMuffled"})
+        for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel"})
             if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器缺少固定能力：" + name);
-        for (String name : new String[] {"supportsInputSeparation", "supportsMachineModeSwitch", "usesTurbines"})
+        for (String name : new String[] {"supportsInputSeparation", "supportsMachineModeSwitch"})
             if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器能力事实超出准入域：" + name);
     }
     private static Object call(Method method, Object target, Object... arguments) throws IOException {

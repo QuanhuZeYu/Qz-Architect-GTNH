@@ -13,6 +13,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechMetaProfiles {
     public static final String CIRCUIT = "gregtech:configuration_circuit", INPUT_BUS = "gregtech:input_bus";
     public interface Profile {
+        /** 所属历史形状的有界、幂等归一；坏数据保原值，由validate反馈。 */
+        default SemanticValue normalizeValue(SemanticValue value) { return value; }
         String validate(SemanticValue values);
         SemanticValue transform(SemanticValue values, SpatialTransform transform);
         /** 局部旋转依赖共同front时，仍由所属profile消费同一原状态。 */
@@ -108,7 +110,7 @@ public final class GregTechMetaProfiles {
         state = GregTechHatchObservation.normalize(state, snapshot);
         state = GregTechRecipeContext.normalize(state, snapshot);
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
-        if (legacy == null) return GregTechAlignmentProfile.normalize(state);
+        if (legacy == null) return normalizeValues(GregTechAlignmentProfile.normalize(state), snapshot);
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles != null && profiles.type != SemanticValue.Type.PROPERTIES)
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT配置profiles不是compound"));
@@ -116,9 +118,25 @@ public final class GregTechMetaProfiles {
         if (current != null && !current.equals(legacy))
             state = SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT新旧电路配置冲突"));
         if (current == null) profiles = SemanticFields.with(profiles, CIRCUIT, legacy);
-        return GregTechAlignmentProfile.normalize(SemanticFields.with(SemanticFields.without(state, "ghost_circuit"), "profiles", profiles));
+        return normalizeValues(GregTechAlignmentProfile.normalize(SemanticFields.with(SemanticFields.without(state, "ghost_circuit"), "profiles", profiles)), snapshot);
     }
-    public static SemanticValue values(SemanticValue state, String id) { return values(state, id, DEFAULTS); }
+    private static SemanticValue normalizeValues(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        SemanticValue values = SemanticFields.get(state, "profiles");
+        if (values == null || values.type != SemanticValue.Type.PROPERTIES) return state;
+        SemanticValue next = values;
+        for (java.util.Map.Entry<String, SemanticValue> entry : values.propertyValues().entrySet()) {
+            Profile profile = snapshot.find(entry.getKey());
+            if (profile == null) continue;
+            SemanticValue normalized = profile.normalizeValue(entry.getValue());
+            if (normalized == null) return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT配置归一返回空值：" + entry.getKey()));
+            if (normalized != entry.getValue()) next = SemanticFields.with(next, entry.getKey(), normalized);
+        }
+        return next == values ? state : SemanticFields.with(state, "profiles", next);
+    }
+    /** 只投影正式值；历史迁移由normalize或带用途快照的重载显式执行。 */
+    public static SemanticValue values(SemanticValue state, String id) {
+        return SemanticFields.get(SemanticFields.get(state, "profiles"), id);
+    }
     public static SemanticValue values(SemanticValue state, String id, ContentRegistry<Profile> snapshot) {
         return SemanticFields.get(SemanticFields.get(normalize(state, snapshot), "profiles"), id);
     }

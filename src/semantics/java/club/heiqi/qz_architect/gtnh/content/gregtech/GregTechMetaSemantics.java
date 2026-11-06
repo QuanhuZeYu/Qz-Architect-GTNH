@@ -121,24 +121,21 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
-            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
+            if (!Arrays.asList("machine", "family", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
         String common = GregTechMetaState.commonProblem(state, profiles, covers);
         if (!common.isEmpty()) return common;
         String family = SemanticFields.text(state, "family");
         if (!Arrays.asList("machine", "pipe", "fluid_pipe", "item_pipe", "cable", "frame").contains(family)) return "GT缺少明确MTE能力族";
         boolean pipe = !family.equals("machine");
-        for (String key : Arrays.asList("connections", "connection_flags", "input_disabled", "last_received_facing", "last_received_sides"))
+        for (String key : Arrays.asList("connections", "connection_flags", "input_disabled"))
             if (!pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
         if (pipe && SemanticFields.get(state, "facing") != null) return "GT管线不支持主体朝向";
         for (String key : Arrays.asList("stored_energy", "stored_steam"))
             if (pipe && GregTechMetaResources.resource(state, key) != null) return "GT正式资源超出当前能力族：" + family + "/" + key;
-        for (String key : Arrays.asList("input_disabled", "last_received_sides"))
+        for (String key : Arrays.asList("input_disabled"))
             if (!family.equals("fluid_pipe") && SemanticFields.get(state, key) != null) return "GT正式配置需要流体管能力：" + key;
-        if (!family.equals("item_pipe") && SemanticFields.get(state, "last_received_facing") != null) return "GT正式配置需要物品管能力";
         SemanticValue connectionFlags = SemanticFields.get(state, "connection_flags");
         if (connectionFlags != null && (connectionFlags.type != SemanticValue.Type.INT || (connectionFlags.bits() & ~192L) != 0)) return "GT管线非方向标志无效";
-        String last = SemanticFields.text(state, "last_received_facing");
-        if (SemanticFields.get(state, "last_received_facing") != null && !"none".equals(last) && !GregTechMetaState.SIDES.contains(last)) return "GT物品管接收方向无效";
         SemanticValue work = SemanticFields.get(state, "work_allowed");
         if (work != null && work.type != SemanticValue.Type.BOOLEAN) return "GT工作许可不是BOOLEAN";
         SemanticValue facing = SemanticFields.get(state, "facing");
@@ -174,16 +171,16 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         else return "GT来源缺少明确MTE能力族";
         for (String key : raw.propertyValues().keySet())
             if (!allowed.contains(key)) return "GT来源含当前能力族未声明的扩展配置：" + family + "/" + key;
-        SemanticValue reduced = raw;
-        if (pipe) for (String key : Arrays.asList("mConnections", "mDisableInput", "mLastReceivedFrom")) {
+        // 仅已核两种管线认领此运行根，值不作配置解释；陌生root仍先经过上面的所属门禁。
+        SemanticValue reduced = family.equals("item_pipe") || family.equals("fluid_pipe") ? SemanticFields.without(raw, "mLastReceivedFrom") : raw;
+        if (pipe) for (String key : Arrays.asList("mConnections", "mDisableInput")) {
             SemanticValue value = SemanticFields.get(raw, key);
             if (value == null) continue;
             if (value.type != SemanticValue.Type.BYTE) return "GT管线侧面编码不是BYTE：" + key;
-            if (key.equals("mDisableInput") && (value.bits() < 0 || value.bits() > 63)
-                || key.equals("mLastReceivedFrom") && (value.bits() < 0 || value.bits() > (family.equals("item_pipe") ? 6 : 63)))
+            if (key.equals("mDisableInput") && (value.bits() < 0 || value.bits() > 63))
                 return "GT管线侧面编码超出当前能力族范围：" + key;
             reduced = SemanticFields.without(reduced, key);
         }
-        return GregTechMachines.sourceProblem(reduced);
+        return GregTechMachines.sourceProblem(reduced, "machine".equals(family));
     }
 }

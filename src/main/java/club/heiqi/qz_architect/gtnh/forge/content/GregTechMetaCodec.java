@@ -20,11 +20,10 @@ public final class GregTechMetaCodec {
             for (int i = 0; i < 6; i++) values[i] = (byte) SemanticFields.integer(outputs, GregTechMetaState.SIDES.get(i), 0);
             tag.setByteArray("mRedstoneSided", values);
         }
-        for (String[] field : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}, {"last_received_sides", "mLastReceivedFrom"}})
+        for (String[] field : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
             if (SemanticFields.get(state, field[0]) != null) tag.setByte(field[1], (byte) (GregTechMetaState.bits(SemanticFields.get(state, field[0]))
                 | (field[0].equals("connections") ? SemanticFields.integer(state, "connection_flags", 0) : 0)));
-        String last = SemanticFields.text(state, "last_received_facing");
-        if (last != null) tag.setByte("mLastReceivedFrom", (byte) (last.equals("none") ? 6 : GregTechMetaState.SIDES.indexOf(last)));
+        // 收货历史不从目标编码；同TE保fresh当前值，新TE沿原生load默认。
         // profile先清理来源并编码命名配置；存储资源由正式resources独占，须在其后写回。
         definition.profiles.write(definition, state, tag);
         for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}}) {
