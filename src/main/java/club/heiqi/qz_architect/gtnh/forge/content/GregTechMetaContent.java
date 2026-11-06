@@ -294,7 +294,9 @@ public final class GregTechMetaContent {
 
     public static void configure(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { ForgeGregTechMachines.configure(tile, state); }
 
-    static void configure(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
+    static void configure(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException { configure(tile, state, definition, null); }
+
+    static void configure(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition, net.minecraft.entity.player.EntityPlayer actor) throws ReflectiveOperationException, IOException {
         state = definition.profiles.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         definition.profiles.preflight(definition, state, meta);
@@ -306,7 +308,7 @@ public final class GregTechMetaContent {
                 ForgeDirection.valueOf(side.toUpperCase(java.util.Locale.ROOT)), (byte) SemanticFields.integer(outputs, side, 0));
         if (SemanticFields.get(state, "strong_redstone") != null) tile.getClass().getMethod("setStrongRedstone", byte.class).invoke(tile, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
         if (!definition.pipe) definition.profiles.machineConfiguration().apply(state, tile);
-        definition.profiles.apply(definition, state, meta);
+        definition.profiles.apply(definition, state, meta, actor);
         if (ForgeGregTechMachines.inherits(tile.getClass(), "gregtech.api.metatileentity.BaseMetaPipeEntity")) {
             if (SemanticFields.get(state, "connections") != null
                 && !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.automaticTopology(state)) {

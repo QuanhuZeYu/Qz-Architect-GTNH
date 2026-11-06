@@ -149,16 +149,17 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
+            if (resources != null) resources.applyInstalledBeforeConfiguration(tile, action.state, machine);
             if (resources != null) {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                machines.configureBound(tile,resources.configurationState(meta,action.state));
+                machines.configureBound(tile,resources.configurationState(meta,action.state),player);
             } else if (machine.digitalChest != null) {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                ForgeGregTechMachines.from(content).configureBound(tile,machine.digitalChest.configurationState(meta,action.state));
+                ForgeGregTechMachines.from(content).configureBound(tile,machine.digitalChest.configurationState(meta,action.state),player);
             } else if(machine.compressedInput!=null){
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                ForgeGregTechMachines.from(content).configureBound(tile,machine.compressedInput.configurationState(meta,action.state));
-            } else ForgeGregTechMachines.from(content).configureBound(tile, action.state);
+                ForgeGregTechMachines.from(content).configureBound(tile,machine.compressedInput.configurationState(meta,action.state),player);
+            } else ForgeGregTechMachines.from(content).configureBound(tile, action.state, player);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
             GregTechFluidConstruction.applyInstalled(tile, action.state, machine);
             GregTechEnergyConstruction.applyInstalled(tile, action.state, machine);

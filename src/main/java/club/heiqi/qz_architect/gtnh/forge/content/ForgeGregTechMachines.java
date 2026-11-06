@@ -549,14 +549,29 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (definition == null || !name.equals(names.resolve(definition.nativeCanonical, data))) return null;
         return GregTechMetaContent.capture(definition, name, data, slots, fresh);
     }
-    public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state)); }
+    public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configureBound(tile, state, null); }
+    public void configureBound(TileEntity tile, SemanticValue state, EntityPlayer actor) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state), actor); }
     public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines, names); }
 
-    private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException {
+    private static EntityPlayer configurationActor(World world, java.util.UUID actor) throws IOException {
+        if (actor == null) return null;
+        if (world != null) for (Object candidate : world.playerEntities) if (candidate instanceof net.minecraft.entity.player.EntityPlayerMP) {
+            EntityPlayer player = (EntityPlayer) candidate;
+            if (actor.equals(player.getUniqueID()) && player.worldObj == world && !player.isDead) return player;
+        }
+        throw new ForgeBlockContent.HostEncodingGap("GT配置的真实操作者已失效");
+    }
+
+    private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException { configure(tile, state, definition, null); }
+
+    private static void configure(TileEntity tile, SemanticValue state, Definition definition, EntityPlayer actor) throws ReflectiveOperationException, IOException {
         state = definition.profiles.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         // 先校验固定profile和现场空闲边界，再改任何共同字段。
         definition.profiles.preflight(definition, state, meta);
+        definition.profiles.preflightActor(definition, state, meta, actor);
+        GregTechResourceOperations resources = definition.profiles.resourceOperations(definition);
+        if (resources != null) resources.beforeConfiguration(tile, state, definition);
         GregTechLongDistanceBinding.ConfigurationGuard endpoint=definition.longDistanceFacts==null?null:GregTechLongDistanceBinding.configurationGuard(definition,meta);
         String main = SemanticFields.text(state, "main_facing");
         if (main != null && !Boolean.TRUE.equals(meta.getClass().getMethod("setMainFacing", ForgeDirection.class).invoke(meta, direction(main))))
@@ -567,7 +582,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         for (String[] field : new String[][] { { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, field[0]) != null) meta.getClass().getField(field[1]).setBoolean(meta, SemanticFields.flag(state, field[0]));
-        GregTechMetaContent.configure(tile, state, definition);
+        GregTechMetaContent.configure(tile, state, definition, actor);
         if(endpoint!=null)endpoint.verify();
         tile.markDirty();
     }
@@ -606,8 +621,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction.local(before, mode, false, covers);
         return local != null && local.action != null;
     }
-    @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata) throws IOException {
+    @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata) throws IOException { return configure(tile, fresh, state, metadata, null); }
+    @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
+        EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition machine = definition(state);
+        machine.profiles.preflightActor(machine, state, null, operator);
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
@@ -714,8 +732,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private static boolean restoreConfiguration(Definition definition) {
         return ordinaryLocalConfiguration(definition) || !definition.pipe && definition.profiles.machineConfiguration().available();
     }
-    @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
+    @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException { return prepareConfiguration(tile, state, metadata, null); }
+    @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
+        EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition desired = definition(state);
+        desired.profiles.preflightActor(desired, state, null, operator);
         if (ordinaryLocalConfiguration(desired)) {
             if(metadata!=desired.baseType)throw new ForgeBlockContent.HostEncodingGap("本地配置族创造配置metadata不符");
             try {
@@ -795,8 +816,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         } catch (ReflectiveOperationException error) { throw new IOException("GT创造配置前置身份读取失败", cause(error)); }
     }
 
-    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException { afterConfiguration(tile, state, metadata, token, null); }
+    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor) throws IOException {
         if (token == null) return;
+        EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(tile, state, metadata, (DigitalToken) token); return; }
         if (token instanceof GregTechCoverContent.RestoreToken) {
@@ -817,7 +840,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
-            configure(tile, configuration, prepared.definition);
+            configure(tile, configuration, prepared.definition, operator);
             // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
             if (prepared.resources != null && prepared.restoreResources)
                 prepared.resources.finishRestore(tile,state,prepared.definition,prepared.resourceToken);
@@ -973,7 +996,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         GregTechCoverContent.checkReplacementRemoval(context, covers);
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
+        EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
+        machine.profiles.preflightActor(machine, context.target.state, null, operator);
         machine.profiles.preflightLocalInventory(machine, context.target.state, context.world);
         if (machine.digitalChest != null) {
             if (context.targetMetadata!=machine.baseType || context.replacement==null) throw new ForgeBlockContent.HostEncodingGap("数字箱完整恢复缺少正确新主体");
@@ -1028,7 +1053,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
             if(!restoreConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
-            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token);return;
+            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor);return;
         }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }

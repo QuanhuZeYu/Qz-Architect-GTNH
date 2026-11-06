@@ -128,7 +128,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("GT配置对象公开身份ABI失败", ForgeGregTechMachines.cause(invalid)); }
         try {
-            machines.configureBound(tile, action.state);
+            machines.configureBound(tile, action.state, player);
             if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler原位配置后MTE实例变化",null);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !ownerMatches(tile, actor)

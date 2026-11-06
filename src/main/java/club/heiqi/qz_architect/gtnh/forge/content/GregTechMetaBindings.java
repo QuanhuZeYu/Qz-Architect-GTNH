@@ -58,6 +58,10 @@ public final class GregTechMetaBindings {
         default SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return values; }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
+        /** 工具配置消费本次施工的真实操作者；旧模块继续沿既有非玩家配置入口。 */
+        default void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException { apply(definition, values, meta); }
+        /** 世界写入前核工具操作者；meta 缺席表达即将正常初始化的新 MTE。 */
+        default void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {}
         void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException;
         /** 同TE的预编码角色由施工入口传入；拥有原生失效动作的模块可保原配置，交apply执行正常setter。 */
         default void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { write(definition, values, tag); }
@@ -68,6 +72,9 @@ public final class GregTechMetaBindings {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID, "qz:gregtech", null, new GregTechAutoChiselBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID, "qz:gregtech", null, new GregTechJukeboxBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID, "qz:gregtech", null, new GregTechMiningBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.PUMP_ID, "qz:gregtech", null, new GregTechMiningBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.PUMP_ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile.ID, "qz:gregtech", null, new GregTechIndustrialApiaryBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID, "qz:gregtech", null, new GregTechFluidPipeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.ID);
         REGISTRY.register(GregTechMetaProfiles.CIRCUIT, "qz:gregtech", null, new GregTechMetaCircuitBinding()); IDS.add(GregTechMetaProfiles.CIRCUIT);
         REGISTRY.register(GregTechMetaProfiles.INPUT_BUS, "qz:gregtech", null, new GregTechMetaInputBusBinding()); IDS.add(GregTechMetaProfiles.INPUT_BUS);
@@ -374,19 +381,26 @@ public final class GregTechMetaBindings {
                 for (Entry entry : entries) if (entry.id.equals(id)) found = entry;
                 if (found == null) throw new ForgeBlockContent.HostEncodingGap("GT原型未声明配置profile：" + id);
                 SemanticValue value = SemanticFields.get(profiles, id);
-                String problem = found.profile.validate(value);
+                String problem = found.profile.validate(value, state);
                 if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                 SemanticValue owned = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.owned(SemanticFields.get(state, "resources"), found.profile);
                 if (!owned.propertyValues().isEmpty()) found.binding.preflightResources(definition, owned);
                 found.binding.preflight(definition, value, meta);
             }
         }
-        void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+        void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
+            for (Entry entry : entries) {
+                SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
+                if (value != null) entry.binding.preflightActor(definition, value, meta, actor);
+            }
+        }
+        void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException { apply(definition, state, meta, null); }
+        void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
             state = normalize(state);
             preflight(definition, state, meta);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
-                if (value != null) entry.binding.apply(definition, value, meta);
+                if (value != null) entry.binding.apply(definition, value, meta, actor);
             }
         }
         void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag, boolean existing) throws IOException {

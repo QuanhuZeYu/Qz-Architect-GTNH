@@ -58,5 +58,7 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
             if (!((Retained) token).resources.equals(owned(owner.configurationState(meta, target)))) throw new IOException("GT未声明资源目标的现场存量在正常配置后变化");
         } catch (ReflectiveOperationException failure) { throw new IOException("GT保留资源写后回证失败", ForgeGregTechMachines.cause(failure)); }
     }
+    @Override public void applyInstalledBeforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException { if (declared(target)) owner.applyInstalledBeforeConfiguration(tile, target, definition); }
+    @Override public void beforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException { owner.beforeConfiguration(tile, target, definition); }
     @Override public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException { if (declared(target)) owner.applyInstalled(tile, target, definition); }
 }

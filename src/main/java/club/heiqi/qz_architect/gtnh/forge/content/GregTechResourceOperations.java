@@ -24,6 +24,10 @@ public interface GregTechResourceOperations {
     /** 在原生读取前持有此目标的局部资源回证；opaque token只交回同一个固定owner。 */
     Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException;
     void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException;
+    /** 只在新机INSTALL完整预扣后安装配置所需实物，先于依赖这些实物的配置；默认无前置资源。 */
+    default void applyInstalledBeforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {}
+    /** 由已经存在的配置实物刷新原生派生参数，不插入资源；用于正常配置前的依赖准备。 */
+    default void beforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {}
     /** 仅正式新机INSTALL已核完整预扣后调用，不能从配置编码间接注入资源。 */
     void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException;
 }
