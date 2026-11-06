@@ -51,7 +51,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static GregTechHatchBindings fluidOutput() { return new GregTechHatchBindings(Kind.FLUID, GregTechHatchProfiles.FLUID_OUTPUT); }
     public static GregTechHatchBindings itemOutput() { return new GregTechHatchBindings(Kind.ITEM, GregTechHatchProfiles.ITEM_OUTPUT); }
     public static GregTechHatchBindings fluidInput() { return new GregTechHatchBindings(Kind.INPUT, GregTechHatchProfiles.FLUID_INPUT); }
-    private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type); }
+    private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type) || GregTechSolidifierBinding.TYPE.equals(type); }
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type); }
@@ -82,7 +82,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
-            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype));
+            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechAdvancedMufflerBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());
@@ -128,7 +128,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             return GregTechHatchProfiles.fluidOutput(NATIVE_MODES[source.getByte("mMode")], fluid);
         }
         if (kind == Kind.INPUT) {
-            if(source.hasKey("recipeMap"))access.canonicalRecipe(source.getString("recipeMap"));
+            // 历史 recipeMap 不作为配置或资源门槛；实际供液仍核现场原对象与目标过滤。
             // recipeMap保留在共同properties，由固定纯观察owner迁移；正式配置仅过滤开关。
             return SemanticValue.properties(SemanticValue.property("filter_enabled",SemanticValue.bool(!source.getBoolean("disableFilter"))));
         }
@@ -148,6 +148,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.inputFacts==null)throw gap("Humongous配置缺少固定布局事实");
             definition.inputFacts.shape(meta==null?definition.prototype():meta);
         }
+        if(GregTechSolidifierBinding.supported(definition.prototype()))
+            GregTechSolidifierBinding.nativeAvailable(definition,meta==null?definition.prototype():meta);
         if(GregTechMultiInputBinding.supported(definition.prototype())) {
             if(definition.multiInput==null)throw gap("MultiInput配置缺少固定布局事实");
             definition.multiInput.shape(meta==null?definition.prototype():meta);
@@ -442,9 +444,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             Class<?> root = type;
-            String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
+            String[] ancestors = GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) || GregTechSolidifierBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
                 ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
                 : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
                 : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};

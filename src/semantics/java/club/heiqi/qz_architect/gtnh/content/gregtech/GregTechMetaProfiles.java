@@ -31,7 +31,7 @@ public final class GregTechMetaProfiles {
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
     private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS,
-        GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
+        GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechChiselBusProfile.ID, GregTechSolidifierProfile.ID, GregTechAdvancedMufflerProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechMultiInputProfile.ID, GregTechCompressedInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
@@ -67,6 +67,9 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankProfile());
         REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, GregTechDroneProfiles.CENTRE);
         REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, GregTechDroneProfiles.DOWNLINK);
+        REGISTRY.register(GregTechChiselBusProfile.ID, "qz:gregtech", null, GregTechChiselBusProfile.INSTANCE);
+        REGISTRY.register(GregTechSolidifierProfile.ID, "qz:gregtech", null, GregTechSolidifierProfile.INSTANCE);
+        REGISTRY.register(GregTechAdvancedMufflerProfile.ID, "qz:gregtech", null, GregTechAdvancedMufflerProfile.INSTANCE);
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}

@@ -165,7 +165,7 @@ public final class GregTechFluidContent {
             boolean input=GregTechHatchBindings.inputPrototype(prototype);
             if(GregTechHatchBindings.humongous(prototype)&&inputFacts==null)throw gap("Humongous流体绑定缺少固定原型4/现场3事实");
             digital = GregTechDigitalTankBinding.supported(prototype);
-            String owner = digital ? GregTechDigitalTankBinding.BASE : type.getName();
+            String owner = digital ? GregTechDigitalTankBinding.BASE : GregTechSolidifierBinding.supported(prototype) ? GregTechHatchBindings.INPUT : type.getName();
             profileId = digital ? GregTechDigitalTankProfile.ID : input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             fluid = type.getField("mFluid");
             if (fluid.getType() != FluidStack.class || !fluid.getDeclaringClass().getName().equals(TANK)) throw gap("标准仓持久单槽声明不符");
@@ -186,6 +186,7 @@ public final class GregTechFluidContent {
             limit = ((Number) capacity.invoke(prototype)).intValue();
             if (limit <= 0 || inputFacts!=null && limit!=2000000000) throw gap("标准仓发布容量不是所属固定正INT");
             if(inputFacts!=null)inputFacts.shape(prototype);
+            if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,prototype);
         }
         private Tank(Tank previous,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
             this.prototype=previous.prototype;this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
@@ -197,6 +198,7 @@ public final class GregTechFluidContent {
         private void nativeAvailable(Object meta)throws IOException {
             if(meta==null||meta.getClass()!=type)throw gap("标准仓现场类与固定绑定不符");
             if(inputFacts!=null)inputFacts.shape(meta);
+            if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,meta);
         }
         public String configurationId() { return profileId; }
         public int capacity() { return limit; }

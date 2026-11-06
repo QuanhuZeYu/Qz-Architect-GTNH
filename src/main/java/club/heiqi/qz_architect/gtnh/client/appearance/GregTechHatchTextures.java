@@ -58,13 +58,17 @@ final class GregTechHatchTextures {
         ME_INPUT_BUS = "gregtech.common.tileentities.machines.MTEHatchInputBusME", ME_INPUT = "gregtech.common.tileentities.machines.MTEHatchInputME",
         ME_OUTPUT_BUS = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME", ME_OUTPUT = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputME",
         DATA_ACCESS = HATCH + "DataAccess", PATTERN_PROVIDER = "gregtech.common.tileentities.machines.MTEHatchPatternProvider",
+        GTPP_HATCH = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatch", CHISEL_BUS = GTPP_HATCH + "ChiselBus",
+        SOLIDIFIER = GTPP_HATCH + "Solidifier", ADVANCED_MUFFLER = GTPP_HATCH + "MufflerAdvanced",
+        GTPP_TEXTURES = "gtPlusPlus.xmod.gregtech.common.blocks.textures.TexturesGtBlock",
         HEAT_SENSOR = "gregtech.common.tileentities.machines.MTEHeatSensor", PH_SENSOR = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor",
         TOXIC_SENSOR = "gregtech.common.tileentities.machines.multi.MTEToxicResidueSensor", NEUTRON_SENSOR = "goodgenerator.blocks.tileEntity.GTMetaTileEntity.MTENeutronSensor",
         ENERGY = HATCH + "Energy", DYNAMO = HATCH + "Dynamo", MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatch",
         ENERGY_MULTI = MULTI + "EnergyMulti", DYNAMO_MULTI = MULTI + "DynamoMulti", BASIC_TANK = ROOT + "implementations.MTEBasicTank",
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
-        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20;
+        ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20,
+        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -77,7 +81,7 @@ final class GregTechHatchTextures {
         Object prototype = definition.prototype();
         Class<?> type = prototype.getClass();
         int energyKind = energyKind(type.getName()), sensorKind = sensorKind(type.getName()), meKind = meInputKind(type.getName()),
-            meOutputKind = meOutputKind(type.getName()), dataPortKind = dataPortKind(type.getName());
+            meOutputKind = meOutputKind(type.getName()), dataPortKind = dataPortKind(type.getName()), gtppKind = gtppKind(type.getName());
         final int kind;
         final GregTechMachineTextures.Pose pose;
         if (inputBus(type.getName())) {
@@ -112,6 +116,8 @@ final class GregTechHatchTextures {
             kind = meKind >= 0 ? meKind : meOutputKind; pose = null;
         } else if (dataPortKind >= 0) {
             kind = dataPortKind; pose = null;
+        } else if (gtppKind >= 0) {
+            kind = gtppKind; pose = null;
         } else if (MUFFLER.equals(type.getName())) {
             kind = MUFFLER_KIND; pose = null;
         } else if (sensorKind >= 0) {
@@ -151,20 +157,24 @@ final class GregTechHatchTextures {
                 throw gap("ME输出仓等级与精确原注册型号不符");
             if (dataPortKind >= 0 && tier != dataPortTier(definition, dataPortKind, (String) abi.metaName.invoke(prototype)))
                 throw gap("数据仓等级与精确原注册型号不符");
+            if (gtppKind >= 0 && tier != gtppTier(definition, gtppKind, (String) abi.metaName.invoke(prototype)))
+                throw gap("GT++仓等级与精确原注册型号不符");
             amperes = abi.maxAmperes == null ? 2 : abi.maxAmperes.getInt(prototype);
             if (energyKind >= 0) {
                 int minimumTier = kind == ENERGY_MULTI_KIND ? 4 : kind == DYNAMO_MULTI_KIND ? 3 : 0;
                 if (tier < minimumTier || tier > 13 || amperes <= 0) throw gap("能源仓原型等级或final安培规格超出已核域");
             }
-            if (energyKind >= 0 || meKind >= 0 || meOutputKind >= 0 || dataPortKind >= 0) {
+            if (energyKind >= 0 || meKind >= 0 || meOutputKind >= 0 || dataPortKind >= 0 || gtppKind >= 0) {
                 Object rawTextures = abi.textures.get(prototype);
                 if (!(rawTextures instanceof Object[][][]) || ((Object[][][]) rawTextures).length != 0)
-                    throw gap("能源仓、ME仓或数据仓原Hatch材质集不再为空，存在尚未解释的附加层");
+                    throw gap("能源仓、ME仓、数据仓或GT++仓原Hatch材质集不再为空，存在尚未解释的附加层");
             }
             module = abi.module == null ? null : (IIconContainer) abi.module.get(null);
             if (kind == DOWNLINK_KIND && module == null) throw gap("Downlink原moduleActive图标尚未注册");
             if (sensorKind >= 0 && module == null) throw gap("传感器原前口图标尚未注册");
             if (dataPortKind >= 0 && module == null) throw gap("数据仓原静态前口图标尚未注册");
+            if (kind == ADVANCED_MUFFLER_KIND && (module == null || module.getClass() != abi.module.getType()))
+                throw gap("高级Muffler原静态图标未注册或不属已核CustomIcon");
         } catch (ReflectiveOperationException | SecurityException error) {
             throw gap("265标准Hatch材质ABI不可用：" + error.getClass().getSimpleName());
         }
@@ -183,7 +193,7 @@ final class GregTechHatchTextures {
         if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
             LAYERS.clear(); ENERGY_LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
         }
-        boolean indicators = energyKind < 0 && sensorKind < 0 && meKind < 0 && meOutputKind < 0 && dataPortKind < 0 && kind != MULTI_INPUT_KIND && kind != MUFFLER_KIND && GregTechMachineResources.hatchIndicators();
+        boolean indicators = energyKind < 0 && sensorKind < 0 && meKind < 0 && meOutputKind < 0 && dataPortKind < 0 && kind != MULTI_INPUT_KIND && kind != MUFFLER_KIND && kind != ADVANCED_MUFFLER_KIND && GregTechMachineResources.hatchIndicators();
         // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
         ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
         return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes, source);
@@ -208,6 +218,12 @@ final class GregTechHatchTextures {
             result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
                 : new Object[] {background}, side);
             if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
+        } else if (kind == ADVANCED_MUFFLER_KIND) {
+            // 原两态均为高级排气静态图标；过滤器、污染与粒子归原机运行，APP背景保持共同闭包。
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (layers.isEmpty()) throw gap("高级Muffler机壳背景不可见");
+            if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
+            result = Collections.unmodifiableList(layers);
         } else if (kind == MUFFLER_KIND) {
             // 原两态口层相同，只按正式front叠图标；污染、粒子和活动观察不进入外观选择。
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
@@ -264,12 +280,12 @@ final class GregTechHatchTextures {
             if (layers.isEmpty()) throw gap("Downlink机壳背景不可见");
             if (front) layers.addAll(GregTechMachineTextures.extendedIcon(module, side, pose));
             result = Collections.unmodifiableList(layers);
-        } else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND) {
+        } else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND || kind == CHISEL_BUS_KIND || kind == SOLIDIFIER_KIND) {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (front) {
                 if (Textures.BlockIcons.OVERLAY_PIPE_COLORS == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS.length != 17)
                     throw gap("原生输入管口颜色表缺失");
-                boolean fluid = kind == FLUID_INPUT_KIND;
+                boolean fluid = kind == FLUID_INPUT_KIND || kind == SOLIDIFIER_KIND;
                 if (Textures.BlockIcons.OVERLAY_PIPE_IN == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1] == null
                     || indicators && (fluid ? Textures.BlockIcons.FLUID_IN_SIGN == null : Textures.BlockIcons.ITEM_IN_SIGN == null))
                     throw gap("原生输入管口或指示图标容器缺失");
@@ -358,6 +374,25 @@ final class GregTechHatchTextures {
         if (definition.pipe || !canonical.equals(actualCanonical)) throw gap("数据仓canonical与原注册身份不符");
         return tier;
     }
+
+    /** 三个GT++ exact只按固定成品身份选静态层；phantom、模具和过滤器由所属非客户端能力解释。 */
+    private static int gtppKind(String type) {
+        return CHISEL_BUS.equals(type) ? CHISEL_BUS_KIND : SOLIDIFIER.equals(type) ? SOLIDIFIER_KIND
+            : ADVANCED_MUFFLER.equals(type) ? ADVANCED_MUFFLER_KIND : -1;
+    }
+    private static int gtppTier(ForgeGregTechMachines.Definition definition, int kind, String actualCanonical) {
+        String canonical; int tier;
+        if (kind == CHISEL_BUS_KIND && definition.id >= 31778 && definition.id <= 31780) {
+            tier = definition.id - 31777; canonical = "hatch.chisel.tier.0" + tier;
+        } else if (kind == SOLIDIFIER_KIND && definition.id >= 31781 && definition.id <= 31784) {
+            tier = definition.id - 31776; canonical = "hatch.solidifier.tier.0" + tier;
+        } else if (kind == ADVANCED_MUFFLER_KIND && definition.id >= 30001 && definition.id <= 30009) {
+            tier = definition.id - 30000; canonical = "hatch.muffler.adv.tier.0" + tier;
+        } else throw gap("GT++仓不是已核三个exact的精确注册型号");
+        if (definition.pipe || !canonical.equals(actualCanonical)) throw gap("GT++仓canonical与原注册身份不符");
+        return tier;
+    }
+
     private static int energyBand(int amperes) { return amperes > 64 ? 4 : amperes > 16 ? 3 : amperes > 4 ? 2 : amperes > 2 ? 1 : 0; }
     private static Object energyOverlay(int kind, int tier, int amperes) {
         boolean input = kind == ENERGY_KIND || kind == ENERGY_MULTI_KIND;
@@ -432,15 +467,17 @@ final class GregTechHatchTextures {
                 compressedInput = COMPRESSED_INPUT.equals(type.getName()), compressedOutput = COMPRESSED_OUTPUT.equals(type.getName()),
                 muffler = MUFFLER.equals(type.getName()), sensor = sensorKind(type.getName()) >= 0, meInput = meInputKind(type.getName()) >= 0,
                 meOutput = meOutputKind(type.getName()) >= 0, dataPort = dataPortKind(type.getName()) >= 0,
-                patternProvider = PATTERN_PROVIDER.equals(type.getName());
+                patternProvider = PATTERN_PROVIDER.equals(type.getName()), chisel = CHISEL_BUS.equals(type.getName()),
+                solidifier = SOLIDIFIER.equals(type.getName()), advancedMuffler = ADVANCED_MUFFLER.equals(type.getName()),
+                gtpp = chisel || solidifier || advancedMuffler;
             int energyKind = energyKind(type.getName());
-            metaName = meInput || meOutput || dataPort ? type.getMethod("getMetaName") : null;
+            metaName = meInput || meOutput || dataPort || gtpp ? type.getMethod("getMetaName") : null;
             autoPullAvailable = meInput ? type.getField("autoPullAvailable") : null;
             if (autoPullAvailable != null && (autoPullAvailable.getDeclaringClass() != type || autoPullAvailable.getType() != boolean.class
                 || !Modifier.isPublic(autoPullAvailable.getModifiers()) || !Modifier.isFinal(autoPullAvailable.getModifiers()) || Modifier.isStatic(autoPullAvailable.getModifiers())))
                 throw gap("ME输入仓自动拉取可用性不是本类final成品规格");
             if (metaName != null && (!COMMON.equals(metaName.getDeclaringClass().getName()) || metaName.getReturnType() != String.class
-                || !Modifier.isPublic(metaName.getModifiers()) || Modifier.isStatic(metaName.getModifiers()))) throw gap("ME仓或数据仓原canonical公开ABI不符");
+                || !Modifier.isPublic(metaName.getModifiers()) || Modifier.isStatic(metaName.getModifiers()))) throw gap("仓室原canonical公开ABI不符");
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
@@ -477,6 +514,20 @@ final class GregTechHatchTextures {
                     ancestor = ancestor.getSuperclass();
                 }
             }
+            if (gtpp) {
+                if (type != Class.forName(type.getName(), false, Textures.BlockIcons.class.getClassLoader()))
+                    throw gap("GT++仓精确classSpace不符");
+                Class<?> ancestor = type.getSuperclass();
+                for (String expected : new String[] {chisel ? INPUT : solidifier ? FLUID_INPUT : MUFFLER, HATCH, BASIC_TANK, TIERED, ROOT + "MetaTileEntity", COMMON}) {
+                    if (ancestor != Class.forName(expected, false, type.getClassLoader())) throw gap("GT++仓精确继承/classSpace闭包已变化");
+                    ancestor = ancestor.getSuperclass();
+                }
+                if (chisel || solidifier) {
+                    icon(Textures.BlockIcons.class, "OVERLAY_PIPE_IN", IIconContainer.class);
+                    icon(Textures.BlockIcons.class, "OVERLAY_PIPE_COLORS", IIconContainer[].class);
+                    icon(Textures.BlockIcons.class, chisel ? "ITEM_IN_SIGN" : "FLUID_IN_SIGN", IIconContainer.class);
+                }
+            }
             if (downlink) {
                 if (type.getSuperclass() == null || !MAINTENANCE.equals(type.getSuperclass().getName())
                     || type.getSuperclass().getSuperclass() == null || !HATCH.equals(type.getSuperclass().getSuperclass().getName())
@@ -502,6 +553,12 @@ final class GregTechHatchTextures {
                 if (module.getDeclaringClass() != Textures.BlockIcons.class || module.getType() != IIconContainer.class
                     || !Modifier.isPublic(module.getModifiers()) || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
                     throw gap("数据仓原图标不属BlockIcons公开static final资料");
+            } else if (advancedMuffler) {
+                // 265部署ABI的高级排气图标资源名为OVERLAY_MUFFLER_ADV，字段实际声明在TexturesGtBlock。
+                Class<?> owner = Class.forName(GTPP_TEXTURES, false, type.getClassLoader()),
+                    iconType = Class.forName(GTPP_TEXTURES + "$CustomIcon", false, type.getClassLoader());
+                if (!IIconContainer.class.isAssignableFrom(iconType)) throw gap("高级Muffler原CustomIcon接口不符");
+                module = icon(owner, "Overlay_Hatch_Muffler_Adv", iconType);
             } else module = null;
             tier = type.getField("mTier");
             if (!tier.getDeclaringClass().getName().equals(TIERED) || tier.getType() != byte.class
@@ -524,25 +581,32 @@ final class GregTechHatchTextures {
                     if (!type.equals(maxAmperes.getDeclaringClass()) || maxAmperes.getType() != int.class
                         || !Modifier.isFinal(maxAmperes.getModifiers()) || Modifier.isStatic(maxAmperes.getModifiers())) throw gap("TT能源仓maxAmperes不是自身final规格");
                 } else maxAmperes = null;
-            } else if (meInput || meOutput || dataPort) {
+            } else if (meInput || meOutput || dataPort || gtpp) {
                 textures = type.getField("mTextures");
                 if (!TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()
                     || !Modifier.isPublic(textures.getModifiers()) || !Modifier.isFinal(textures.getModifiers()) || Modifier.isStatic(textures.getModifiers()))
-                    throw gap("ME仓或数据仓原final材质集ABI不符");
+                    throw gap("ME仓、数据仓或GT++仓原final材质集ABI不符");
                 maxAmperes = null;
             } else { textures = null; maxAmperes = null; }
             require(type, "getTexture", HATCH, textureArray, IGregTechTileEntity.class, ForgeDirection.class,
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput ? INPUT : humongous ? FLUID_INPUT : type.getName();
+            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier ? FLUID_INPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
             require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : multiInput ? FLUID_INPUT
                 : meInput ? (ME_INPUT_BUS.equals(type.getName()) ? INPUT : FLUID_INPUT)
-                : meOutput ? (ME_OUTPUT_BUS.equals(type.getName()) ? OUTPUT_BUS : OUTPUT) : patternProvider ? INPUT : portOwner, boolean.class, ForgeDirection.class);
+                : meOutput ? (ME_OUTPUT_BUS.equals(type.getName()) ? OUTPUT_BUS : OUTPUT) : patternProvider ? INPUT : advancedMuffler ? MUFFLER : portOwner, boolean.class, ForgeDirection.class);
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+        }
+        private static Field icon(Class<?> owner, String name, Class<?> type) throws ReflectiveOperationException {
+            Field field = owner.getDeclaredField(name);
+            if (field.getDeclaringClass() != owner || field.getType() != type || !Modifier.isPublic(field.getModifiers())
+                || !Modifier.isStatic(field.getModifiers()) || !Modifier.isFinal(field.getModifiers()))
+                throw gap("仓室原图标不属已核owner的public static final资料：" + name);
+            return field;
         }
         private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters)
             throws ReflectiveOperationException {

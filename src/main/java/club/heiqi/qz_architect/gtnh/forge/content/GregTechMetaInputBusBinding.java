@@ -26,10 +26,13 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
         return prototype != null && !GregTechPatternProviderBinding.supported(prototype)
             && ForgeGregTechMachines.inherits(prototype.getClass(), TYPE);
     }
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+        return GregTechChiselBusBinding.parentConfigurationAvailable(definition);
+    }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"})
             if (!source.hasKey(key, 1) || source.getByte(key) < 0 || source.getByte(key) > 1) throw new ForgeBlockContent.HostEncodingGap("GT输入总线缺少明确模式：" + key);
-        if(source.hasKey("recipeMap",8))GregTechHatchBindings.canonicalRecipe(source.getString("recipeMap"),recipes);
+        // 历史 recipeMap 只保来源观察；玩家开关不以旧控制器上下文作捕获门槛。
         return SemanticValue.properties(
             SemanticValue.property("sorting_enabled", SemanticValue.bool(!source.getBoolean("disableSort"))),
             SemanticValue.property("filter_enabled", SemanticValue.bool(!source.getBoolean("disableFilter"))),
