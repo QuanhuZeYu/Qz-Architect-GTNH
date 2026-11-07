@@ -245,6 +245,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
         String nameRemover = GregTechNameRemoverBinding.requiredProfiles(value, state);
         if (!nameRemover.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(nameRemover);
+        String accelerator = GregTechWorldAcceleratorBinding.requiredProfiles(value, state);
+        if (!accelerator.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(accelerator);
+        String repellent = GregTechMonsterRepellentBinding.requiredProfiles(value, state);
+        if (!repellent.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(repellent);
         String localConfiguration=value.profiles.localConfigurationProblem(value,state);
         if(!localConfiguration.isEmpty())throw new ForgeBlockContent.HostEncodingGap(localConfiguration);
         String compressed=GregTechCompressedInputBinding.required(value,state);

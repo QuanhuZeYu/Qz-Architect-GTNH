@@ -143,6 +143,8 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLensProfile.ID, "qz:gregtech", null, new GregTechLensBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLensProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechExtrusionProfile.ID, "qz:gregtech", null, new GregTechExtrusionBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechExtrusionProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNameRemoverProfile.ID, "qz:gregtech", null, new GregTechNameRemoverBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNameRemoverProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWorldAcceleratorProfile.ID, "qz:gregtech", null, new GregTechWorldAcceleratorBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWorldAcceleratorProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMonsterRepellentProfile.ID, "qz:gregtech", null, new GregTechMonsterRepellentBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMonsterRepellentProfile.ID);
     }
     private GregTechMetaBindings() {}
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */

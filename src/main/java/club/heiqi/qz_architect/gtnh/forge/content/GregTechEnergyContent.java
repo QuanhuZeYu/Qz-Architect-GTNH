@@ -107,13 +107,14 @@ public final class GregTechEnergyContent {
         }
     }
 
-    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER }
+    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER, ZERO_SLOT_EU }
     private static NativeKind kind(Object prototype) {
         return prototype==null?null:kind(prototype.getClass().getName());
     }
     private static NativeKind kind(String name) {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
+        if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
         if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
         if(GregTechHatchBindings.ENERGY.equals(name))return NativeKind.ENERGY_HATCH;
@@ -173,7 +174,8 @@ public final class GregTechEnergyContent {
             if(basic)GregTechInventoryAbi.size(type,COMMON);
             canAccess=method(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
             inventory=field(type,"mInventory",COMMON,ItemStack[].class);
-            fluid=mode==null?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
+            // 直接Tiered的零槽设备没有Tank父层；能源仍由同一Store计价与回证。
+            fluid=mode==null&&kind!=NativeKind.ZERO_SLOT_EU?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
             slots=basic?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=mode==null?slots:mode.backingSlots;
             ItemStack[] nativeInventory=(ItemStack[])inventory.get(prototype);
             if(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
@@ -236,7 +238,7 @@ public final class GregTechEnergyContent {
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
         public boolean steamPowered(){return kind==NativeKind.BASIC_STEAM;}
         public boolean hatch(){return GregTechEnergyContent.hatch(kind);}
-        public boolean localConfiguration(){return hatch()||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER;}
+        public boolean localConfiguration(){return hatch()||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.ZERO_SLOT_EU;}
         public boolean preservesRawEnergy(){return true;}
         public boolean preservesRawSteam(){return steamPowered();}
         public boolean supports(String contract){return basic()

@@ -160,6 +160,8 @@ public final class GregTechMachineAppearance {
         if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
+        if (!basic && GregTechZeroSlotMachineTextures.matches(definition))
+            return new Prepared(host, state, GregTechZeroSlotMachineTextures.prepare(definition, state, color));
         if (GregTechJukeboxTextures.matches(definition))
             return new Prepared(host, state, GregTechJukeboxTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechLongDistanceAppearance.matches(definition))
