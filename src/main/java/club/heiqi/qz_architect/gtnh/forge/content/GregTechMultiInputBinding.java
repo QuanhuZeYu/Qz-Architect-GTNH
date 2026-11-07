@@ -30,11 +30,12 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 四个持久槽是一份布局和一个INSTALL；只经原GUI逐槽wrapper填入已预扣正差量。 */
 public final class GregTechMultiInputBinding implements GregTechMetaBindings.Binding {
-    public static final String TYPE="gregtech.api.metatileentity.implementations.MTEHatchMultiInput";
+    public static final String TYPE="gregtech.api.metatileentity.implementations.MTEHatchMultiInput", HUMONGOUS="gregtech.api.metatileentity.implementations.MTEHatchQuadrupleHumongous";
     private static final String COMMON="gregtech.api.metatileentity.CommonMetaTileEntity",META="gregtech.api.metatileentity.MetaTileEntity";
     private static final String INPUT=GregTechHatchBindings.INPUT,HATCH="gregtech.api.metatileentity.implementations.MTEHatch",BASIC="gregtech.api.metatileentity.implementations.MTEBasicTank",TIERED="gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     private static final Set<Integer> HIDDEN=Collections.unmodifiableSet(new java.util.LinkedHashSet<>(Arrays.asList(0,1,2,3)));
-    public static boolean supported(Object prototype){return prototype!=null&&TYPE.equals(prototype.getClass().getName());}
+    public static boolean supportedType(String type){return TYPE.equals(type)||HUMONGOUS.equals(type);}
+    public static boolean supported(Object prototype){return prototype!=null&&supportedType(prototype.getClass().getName());}
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return HIDDEN;}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException {
@@ -64,17 +65,20 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
     private static final class Facts {
         final Object[] registry;final Object prototype;final int id,tierValue,capacity;final String canonical;final Class<?> type,wrapperType;
         final Field registryField,tier,capacityField;final Item display;final int displayId;final String displayName;
-        final Method stored,at,tanks,size,realInventory,save,name,cap,maxType,wrapperFluid,wrapperCapacity,wrapperFill,base,baseMeta,baseId,canFill,steam,energy;
+        final Method stored,at,tanks,size,realInventory,save,name,cap,capacityPerTank,maxType,wrapperFluid,wrapperCapacity,wrapperFill,base,baseMeta,baseId,canFill,steam,energy;
         Facts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
             this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();
-            int ordinal=id==200?1:id>=710&&id<=718?id-708:-1;
-            if(ordinal<1||!String.format(java.util.Locale.ROOT,"hatch.multi.input.tier.%02d",ordinal).equals(canonical))throw gap("MultiInput不是已发布的十个四槽原型");
+            boolean humongous=HUMONGOUS.equals(type.getName());
+            int ordinal=id==200?1:id>=710&&id<=718?id-708:id==719?11:-1;
+            if(ordinal<1||humongous!=(id==719)||!String.format(java.util.Locale.ROOT,"hatch.multi.input.tier.%02d",ordinal).equals(canonical))throw gap("MultiInput不是已发布的精确四槽原型");
             Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
             if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("MultiInput注册表ABI不符");
             tier=field(type,"mTier",TIERED,byte.class);tierValue=tier.getByte(prototype);
-            if(tierValue!=ordinal+3)throw gap("MultiInput实际tier不符，不能由命名尾数代替");
+            // 巨量仓canonical尾数11对应原生tier13，不能套用普通仓的尾数+3或容量公式。
+            if(tierValue!=(humongous?13:ordinal+3))throw gap("MultiInput实际tier不符，不能由命名尾数代替");
+            capacityPerTank=method(type,"getCapacityPerTank",humongous?HUMONGOUS:INPUT,int.class,int.class,int.class);
             capacityField=field(type,"mCapacityPer",TYPE,int.class);capacity=capacityField.getInt(prototype);
-            if(capacity!=Math.toIntExact(Math.multiplyExact(8000L,1L<<tierValue)/4L))throw gap("MultiInput每槽容量与原tier公式不符");
+            if(capacity<=0||capacity!=(Integer)call(capacityPerTank,prototype,tierValue,4))throw gap("MultiInput每槽容量与所属原生方法不符");
             stored=method(type, "getStoredFluid", TYPE, FluidStack[].class);at=method(type, "getFluid", TYPE, FluidStack.class, int.class);
             cap=method(type, "getCapacity", TYPE, int.class);maxType=method(type, "getMaxType", TYPE, int.class);name=method(type, "getMetaName", COMMON, String.class);
             save=method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
@@ -95,7 +99,7 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
             shape(prototype);
         }
         void shape(Object value)throws IOException {
-            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||value==null||value.getClass()!=type||tier.getByte(value)!=tierValue||!canonical.equals(call(name,value))||capacityField.getInt(value)!=capacity||(Integer)call(cap,value)!=capacity||(Integer)call(maxType,value)!=4||(Integer)call(size,value)!=4||Item.getItemById(displayId)!=display||Item.itemRegistry.getObject(displayName)!=display)throw gap("MultiInput固定身份/tier/四槽/容量事实变化");}
+            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||value==null||value.getClass()!=type||tier.getByte(value)!=tierValue||!canonical.equals(call(name,value))||capacityField.getInt(value)!=capacity||(Integer)call(capacityPerTank,value,tierValue,4)!=capacity||(Integer)call(cap,value)!=capacity||(Integer)call(maxType,value)!=4||(Integer)call(size,value)!=4||Item.getItemById(displayId)!=display||Item.itemRegistry.getObject(displayName)!=display)throw gap("MultiInput固定身份/tier/四槽/容量事实变化");}
             catch(IllegalAccessException failure){throw new IOException("MultiInput公开字段读取失败",failure);}
             ItemStack[] items=(ItemStack[])call(realInventory,value);if(items==null||items.length!=4)throw gap("MultiInput原底层库存不是四槽");
             for(ItemStack item:items)if(item!=null&&item.getItem()!=display)throw gap("MultiInput非物理槽含未知物品，保留原资料");

@@ -99,8 +99,8 @@ final class GregTechHatchTextures {
                 String configProblem = GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechCompressedInputProfile.ID));
                 if (!configProblem.isEmpty()) throw gap(configProblem);
             }
-        } else if (fluidInput(type.getName()) || MULTI_INPUT.equals(type.getName()) || outputBus(type.getName()) || OUTPUT.equals(type.getName()) || GIANT_OUTPUT.equals(type.getName())) {
-            kind = MULTI_INPUT.equals(type.getName()) ? MULTI_INPUT_KIND : fluidInput(type.getName()) ? FLUID_INPUT_KIND
+        } else if (fluidInput(type.getName()) || club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.supportedType(type.getName()) || outputBus(type.getName()) || OUTPUT.equals(type.getName()) || GIANT_OUTPUT.equals(type.getName())) {
+            kind = club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.supportedType(type.getName()) ? MULTI_INPUT_KIND : fluidInput(type.getName()) ? FLUID_INPUT_KIND
                 : outputBus(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
             pose = null;
             String specific = kind == FLUID_INPUT_KIND || kind == MULTI_INPUT_KIND ? GregTechHatchProfiles.FLUID_INPUT_ID
@@ -508,7 +508,7 @@ final class GregTechHatchTextures {
         final Field tier, module, lensGlow, maxAmperes, textures, autoPullAvailable;
         final Method metaName;
         Abi(Class<?> type) throws ReflectiveOperationException {
-            boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName()), multiInput = MULTI_INPUT.equals(type.getName()),
+            boolean downlink = DOWNLINK.equals(type.getName()), humongous = HUMONGOUS.equals(type.getName()), multiInput = club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.supportedType(type.getName()),
                 compressedInput = COMPRESSED_INPUT.equals(type.getName()), compressedOutput = COMPRESSED_OUTPUT.equals(type.getName()),
                 muffler = MUFFLER.equals(type.getName()), sensor = sensorKind(type.getName()) >= 0, meInput = meInputKind(type.getName()) >= 0,
                 meOutput = meOutputKind(type.getName()) >= 0, dataPort = dataPortKind(type.getName()) >= 0,
@@ -539,6 +539,10 @@ final class GregTechHatchTextures {
                 throw gap("透镜仓精确原父类已变化");
             if (humongous || multiInput || compressedInput || compressedOutput) {
                 Class<?> ancestor = type.getSuperclass();
+                if (club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.HUMONGOUS.equals(type.getName())) {
+                    if (ancestor != Class.forName(MULTI_INPUT, false, type.getClassLoader())) throw gap("巨量四仓精确原父类已变化");
+                    ancestor = ancestor.getSuperclass();
+                }
                 for (String expected : new String[] {compressedOutput ? OUTPUT_BUS : compressedInput ? INPUT : FLUID_INPUT, HATCH, BASIC_TANK, TIERED}) {
                     if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("派生仓精确继承闭包已变化");
                     ancestor = ancestor.getSuperclass();
@@ -642,7 +646,7 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel || lensHousing ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
+            String portOwner = multiInput ? MULTI_INPUT : compressedOutput ? OUTPUT_BUS : compressedInput || chisel || lensHousing ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
             // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。

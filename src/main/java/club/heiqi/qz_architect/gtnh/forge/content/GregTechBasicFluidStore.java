@@ -19,7 +19,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** exact WithRecipe 原生输入 fill；成品输出只在完整创造读取时恢复，待产物始终归原机。 */
+/** 已核双罐Basic共用原生输入fill；成品输出只在完整创造读取时恢复，待产物始终归原机。 */
 public final class GregTechBasicFluidStore implements GregTechFluidStore {
     public static final String TYPE = "gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe";
     private static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
@@ -31,16 +31,26 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
     private final GregTechMetaFacts.Registry registry;
     private final int limit;
 
-    public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
+    public static boolean supported(Object prototype) {
+        if (prototype == null) return false;
+        // 三种专用配方机没有额外持久根，输入资格仍交原生fill，容量固定在本次Definition。
+        switch (prototype.getClass().getName()) {
+            case TYPE:
+            case "gregtech.common.tileentities.machines.basic.MTEPotionBrewer":
+            case "gregtech.common.tileentities.machines.basic.MTEReplicator":
+            case "gregtech.common.tileentities.machines.basic.MTEMassfabricator": return true;
+            default: return false;
+        }
+    }
     public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
-        if (!supported(definition.prototype())) throw gap("Basic流体只接受exact WithRecipe");
+        if (!supported(definition.prototype())) throw gap("Basic流体只接受已核双罐精确类型");
         this.definition = definition; facts = definition.fluidFacts(); type = definition.prototype().getClass();
-        capacity = method(type,"getCapacity",TYPE,int.class);
+        capacity = method(type,"getCapacity",type.getName(),int.class);
         input = method(type,"getFillableStack",TANK,FluidStack.class);
         output = method(type,"getDrainableStack",BASIC,FluidStack.class);
         fill = method(type,"fill",TANK,int.class,FluidStack.class,boolean.class);
         carrier = GregTechMetaFacts.carrier(type);
-        registry = GregTechMetaFacts.registry(definition.prototype(),TYPE,definition.id,definition.nativeCanonical,"Basic流体");
+        registry = GregTechMetaFacts.registry(definition.prototype(),type.getName(),definition.id,definition.nativeCanonical,"Basic流体");
         limit = (Integer)call(capacity,definition.prototype());
         if (limit < 0) throw gap("Basic原型流体容量无效");
     }
