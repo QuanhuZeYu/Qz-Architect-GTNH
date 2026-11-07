@@ -53,10 +53,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static GregTechHatchBindings fluidOutput() { return new GregTechHatchBindings(Kind.FLUID, GregTechHatchProfiles.FLUID_OUTPUT); }
     public static GregTechHatchBindings itemOutput() { return new GregTechHatchBindings(Kind.ITEM, GregTechHatchProfiles.ITEM_OUTPUT); }
     public static GregTechHatchBindings fluidInput() { return new GregTechHatchBindings(Kind.INPUT, GregTechHatchProfiles.FLUID_INPUT); }
-    private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type) || GregTechSolidifierBinding.TYPE.equals(type) || GregTechAirIntakeBinding.supportedType(type); }
+    private static boolean inputType(String type) { return INPUT.equals(type) || GregTechBwFluidHatchBinding.INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type) || GregTechSolidifierBinding.TYPE.equals(type) || GregTechAirIntakeBinding.supportedType(type); }
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
-    private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type) || GregTechGiantOutputBinding.TYPE.equals(type); }
+    private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type) || GregTechBwFluidHatchBinding.OUTPUT.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
@@ -78,7 +78,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!probe(prototype)) return null;
-        return kind == Kind.FLUID && GregTechGiantOutputBinding.supported(prototype) ? new GregTechGiantOutputBinding(prototype, this) : this;
+        return (kind == Kind.FLUID || kind == Kind.INPUT) && GregTechBwFluidHatchBinding.supported(prototype) ? new GregTechBwFluidHatchBinding(prototype, this) : this;
     }
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
@@ -148,7 +148,11 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         return GregTechHatchProfiles.itemOutput(source.hasKey("lockedItem")
             ? access.item(source.getCompoundTag("lockedItem")) : SemanticValue.properties());
     }
-    /** 所属输出派生读回既有固定setter配对的getter；不依赖首次tick前的save省略行为。 */
+    /** 所属流体仓派生直接读回固定配置事实，不依赖首次tick前的save省略行为。 */
+    SemanticValue readFluidInput(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        Access access = access(definition); access.nativeAvailable(meta);
+        return SemanticValue.properties(SemanticValue.property("filter_enabled", SemanticValue.bool(access.filterEnabled(meta))));
+    }
     SemanticValue readFluidOutput(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         Access access = access(definition); access.nativeAvailable(meta);
         return access.fluidState(meta, definition);
@@ -287,6 +291,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     /** 只读核固定Input binding内的目标recipe/filter；不临时修改现场再模拟fill。 */
     static boolean targetFluidAllowed(GregTechMetaBindings.Snapshot profiles, Class<?> type, SemanticValue state,Object meta, net.minecraftforge.fluids.FluidStack fluid) throws IOException {
         GregTechMetaBindings.Binding host = profiles.binding(GregTechHatchProfiles.FLUID_INPUT_ID);
+        GregTechBwFluidHatchBinding bw = host instanceof GregTechBwFluidHatchBinding ? (GregTechBwFluidHatchBinding) host : null;
+        if (bw != null) host = bw.delegate();
         if (!(host instanceof GregTechHatchBindings) || ((GregTechHatchBindings) host).kind != Kind.INPUT)
             throw gap("输入仓缺少固定目标流体资格binding");
         Access access = ((GregTechHatchBindings) host).accesses.get(type);
@@ -294,6 +300,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (access == null || values == null) throw gap("输入仓目标资格不在所属固定快照内");
         String problem = GregTechHatchProfiles.FLUID_INPUT.validate(values); if (!problem.isEmpty()) throw gap(problem);
         if(meta==null||meta.getClass()!=type)throw gap("输入仓过滤缺少当前原生context");
+        if (bw != null) return bw.targetAllowed(meta, fluid);
         if (GregTechAirIntakeBinding.supportedType(type.getName())) return GregTechAirIntakeBinding.targetFluidAllowed(profiles, type, meta, fluid);
         Object recipe = access.currentRecipe(meta);
         return !SemanticFields.flag(values, "filter_enabled") || recipe == null || Boolean.TRUE.equals(call(access.containsFluid, recipe, fluid));
@@ -470,7 +477,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name) && !GregTechVoidBinding.FLUID.equals(name) && !GregTechGiantOutputBinding.TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name) && !GregTechVoidBinding.FLUID.equals(name) && !GregTechBwFluidHatchBinding.OUTPUT.equals(name) && !GregTechBwFluidHatchBinding.INPUT.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             if (kind == Kind.INPUT) {
                 Class<?> recipeType = Class.forName("gregtech.api.recipe.RecipeMap", false, type.getClassLoader());
                 containsFluid = method(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);

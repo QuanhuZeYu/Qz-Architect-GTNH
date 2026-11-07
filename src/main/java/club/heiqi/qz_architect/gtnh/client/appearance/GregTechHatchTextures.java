@@ -54,7 +54,7 @@ final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
         INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output", GIANT_OUTPUT = "bartworks.common.tileentities.tiered.MTEGiantOutputHatch", VOID_FLUID = HATCH + "Void", VOID_ITEM = HATCH + "VoidBus",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
-        HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", MUFFLER = HATCH + "Muffler",
+        HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", BW_COMPRESSED_INPUT = "bartworks.common.tileentities.tiered.MTECompressedFluidHatch", MUFFLER = HATCH + "Muffler",
         ME_INPUT_BUS = "gregtech.common.tileentities.machines.MTEHatchInputBusME", ME_INPUT = "gregtech.common.tileentities.machines.MTEHatchInputME",
         ME_OUTPUT_BUS = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME", ME_OUTPUT = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputME",
         DATA_ACCESS = HATCH + "DataAccess", PATTERN_PROVIDER = "gregtech.common.tileentities.machines.MTEHatchPatternProvider",
@@ -334,7 +334,7 @@ final class GregTechHatchTextures {
     private static boolean outputBus(String type) { return OUTPUT_BUS.equals(type) || COMPRESSED_OUTPUT.equals(type); }
 
     /** Humongous只复用Input口层；容量与原型/现场槽数分别归非客户端能力。 */
-    private static boolean fluidInput(String type) { return FLUID_INPUT.equals(type) || HUMONGOUS.equals(type); }
+    private static boolean fluidInput(String type) { return FLUID_INPUT.equals(type) || HUMONGOUS.equals(type) || BW_COMPRESSED_INPUT.equals(type); }
 
     /** 有限四exact，不继承准入Tunnel/Wireless；TT输入大于64A与普通TT输出图标规则不同。 */
     private static int energyKind(String type) {
@@ -598,7 +598,7 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
+            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
             // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。
