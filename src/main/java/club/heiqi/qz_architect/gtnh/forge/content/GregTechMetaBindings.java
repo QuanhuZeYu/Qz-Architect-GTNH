@@ -41,7 +41,7 @@ public final class GregTechMetaBindings {
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
-        /** 固定单罐所属声明；共同Tank复用原生操作，固有配置与准入归模块。 */
+        /** bindEntry返回后的单罐所属声明在快照生命周期固定；共同Tank复用原生操作，固有配置与准入归模块。 */
         default GregTechFluidContent.SingleTank singleTank() { return null; }
         /** 固定所属模块声明原生构造会生成的精确运行类；共同身份仍由注册ID和原生名验证。 */
         default boolean acceptsRuntimeClass(ForgeGregTechMachines.Definition definition, Class<?> actual) { return false; }
@@ -214,16 +214,12 @@ public final class GregTechMetaBindings {
         private final GregTechHatchContext hatchContext;
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
         private final Set<String> sourceFields;
+        private final GregTechFluidContent.SingleTank singleTank;
+        private final boolean singleTankConflict;
         public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
         GregTechFluidContent.SingleTank singleTank() {
-            GregTechFluidContent.SingleTank result = null;
-            for (Entry entry : entries) {
-                GregTechFluidContent.SingleTank own = entry.binding.singleTank();
-                if (own == null) continue;
-                if (result != null) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
-                result = own;
-            }
-            return result;
+            if (singleTankConflict) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
+            return singleTank;
         }
         /** 有界来源：语义层声明消费的原生配置根。 */
         public Set<String> sourceFields() { return sourceFields; }
@@ -241,6 +237,17 @@ public final class GregTechMetaBindings {
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
             this.hatchContext = hatchContext;
+            GregTechFluidContent.SingleTank selected = null;
+            boolean conflict = false;
+            for (Entry entry : this.entries) {
+                GregTechFluidContent.SingleTank own = entry.binding.singleTank();
+                if (own == null) continue;
+                if (selected != null) { conflict = true; break; }
+                selected = own;
+            }
+            this.singleTank = selected;
+            // 固定声明只归并一次；仍在需要单罐时报告冲突，保持其它资源路径的原有准入边界。
+            this.singleTankConflict = conflict;
         }
         public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             int result = -1;
