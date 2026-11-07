@@ -201,6 +201,10 @@ public final class GregTechMachineAppearance {
             GregTechCraftingInputTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
         if (!basic) return new Prepared(host, state,
             GregTechHatchTextures.prepare(definition, state, color, direction(state, "facing"), part.blockContent));
+        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechNameRemoverBinding.supported(definition.prototype())) {
+            String problem = club.heiqi.qz_architect.gtnh.forge.content.GregTechNameRemoverBinding.requiredAppearance(definition);
+            if (!problem.isEmpty()) throw gap(problem);
+        }
         int main = direction(state, "main_facing"), output = direction(state, "facing");
         if (main < 2) throw gap("首批BasicMachine需要正式水平main_facing");
         if (main == output) throw gap("主面与输出面不能相同");

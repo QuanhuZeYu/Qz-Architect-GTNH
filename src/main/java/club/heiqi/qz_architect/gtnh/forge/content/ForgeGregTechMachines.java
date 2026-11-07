@@ -243,6 +243,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (GregTechDigitalChestBinding.supported(value.prototype())
             && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
             throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
+        String nameRemover = GregTechNameRemoverBinding.requiredProfiles(value, state);
+        if (!nameRemover.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(nameRemover);
         String localConfiguration=value.profiles.localConfigurationProblem(value,state);
         if(!localConfiguration.isEmpty())throw new ForgeBlockContent.HostEncodingGap(localConfiguration);
         String compressed=GregTechCompressedInputBinding.required(value,state);

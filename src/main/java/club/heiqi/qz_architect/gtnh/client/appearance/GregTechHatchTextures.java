@@ -94,6 +94,10 @@ final class GregTechHatchTextures {
             if (!definition.profiles.has(GregTechMetaProfiles.INPUT_BUS) || GregTechMetaProfiles.values(state, GregTechMetaProfiles.INPUT_BUS) == null)
                 throw gap("输入总线缺少固定正式配置");
             if (LENS_HOUSING.equals(type.getName())) lens(definition, state, false);
+            if (club.heiqi.qz_architect.gtnh.forge.content.GregTechExtrusionBinding.supported(prototype)) {
+                try { club.heiqi.qz_architect.gtnh.forge.content.GregTechExtrusionBinding.requireAppearance(definition); }
+                catch (java.io.IOException unavailable) { throw gap(unavailable.getMessage()); }
+            }
             if (COMPRESSED_INPUT.equals(type.getName())) {
                 if (!definition.profiles.has(GregTechCompressedInputProfile.ID)) throw gap("压缩InputBus缺少固定配置与资源owner");
                 String configProblem = GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechCompressedInputProfile.ID));
@@ -374,7 +378,7 @@ final class GregTechHatchTextures {
     }
 
     /** 已核exact InputBus共用相同口层，不按AE接口或机器名前缀扩大准入。 */
-    private static boolean inputBus(String type) { return INPUT.equals(type) || COMPRESSED_INPUT.equals(type) || LENS_HOUSING.equals(type); }
+    private static boolean inputBus(String type) { return INPUT.equals(type) || COMPRESSED_INPUT.equals(type) || LENS_HOUSING.equals(type) || club.heiqi.qz_architect.gtnh.forge.content.GregTechExtrusionBinding.TYPE.equals(type); }
 
     /** 两个exact OutputBus共享原输出口层；AE库存与GUI权限不参与外观选择。 */
     private static boolean outputBus(String type) { return OUTPUT_BUS.equals(type) || COMPRESSED_OUTPUT.equals(type); }
@@ -666,7 +670,7 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            String portOwner = multiInput ? MULTI_INPUT : compressedOutput ? OUTPUT_BUS : compressedInput || chisel || lensHousing ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
+            String portOwner = multiInput ? MULTI_INPUT : compressedOutput ? OUTPUT_BUS : compressedInput || chisel || lensHousing || club.heiqi.qz_architect.gtnh.forge.content.GregTechExtrusionBinding.TYPE.equals(type.getName()) ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
             // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。

@@ -21,6 +21,8 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
         int slot = ((IConfigurationCircuitSupport) prototype).getCircuitSlot();
         if (slot < 0) return -1;
         if (GregTechCompressedInputBinding.inputPrototype(prototype)) return slot;
+        // 挤压仓注册原型少最后一个backing位，配置电路按所属fresh布局映射。
+        if (GregTechExtrusionBinding.supported(prototype)) return GregTechExtrusionBinding.circuitSlot(prototype);
         return prototype instanceof IInventory && slot < ((IInventory) prototype).getSizeInventory() ? slot : -1;
     }
     public boolean probe(Object prototype) { return slot(prototype) >= 0; }
