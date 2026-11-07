@@ -30,7 +30,7 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
             && ForgeGregTechMachines.inherits(prototype.getClass(), TYPE);
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
-        return GregTechChiselBusBinding.parentConfigurationAvailable(definition) || GregTechGtppBusBinding.parentConfigurationAvailable(definition);
+        return GregTechChiselBusBinding.parentConfigurationAvailable(definition) || GregTechGtppBusBinding.parentConfigurationAvailable(definition) || GregTechLensBinding.parentConfigurationAvailable(definition);
     }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"})
@@ -44,6 +44,7 @@ final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding 
     public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         if (meta != null && !probe(meta)) throw new ForgeBlockContent.HostEncodingGap("GT现场没有输入总线能力");
         if (GregTechGtppBusBinding.supported(definition.prototype())) GregTechGtppBusBinding.nativeAvailable(definition, meta == null ? definition.prototype() : meta);
+        if (GregTechLensBinding.supported(definition.prototype())) GregTechLensBinding.nativeAvailable(definition, meta);
     }
     public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);

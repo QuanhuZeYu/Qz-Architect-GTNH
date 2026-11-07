@@ -137,6 +137,7 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechUncertaintyProfile.ID, "qz:gregtech", null, new GregTechUncertaintyBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechUncertaintyProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCokeProfile.ID, "qz:gregtech", null, new GregTechCokeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCokeProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBrickedBlastFurnaceProfile.ID, "qz:gregtech", null, new GregTechBrickedBlastFurnaceBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBrickedBlastFurnaceProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLensProfile.ID, "qz:gregtech", null, new GregTechLensBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLensProfile.ID);
     }
     private GregTechMetaBindings() {}
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */
