@@ -43,6 +43,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
     private GregTechFrameContent frames;
     private java.util.Map<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> activeCasings = java.util.Collections.emptyMap();
     @Override public void initialize(Object mod) {
+        club.heiqi.qz_architect.gtnh.forge.content.EtFuturumBlockContent.install();
         ContentSemantics.registerInput("gtnh:legacy-beacon", "qz:gtnh", null, new ContentSemantics.InputMapper() {
             public boolean accepts(ContentRecord record) { return ForgeBeaconReplacement.legacy(record); }
             public String sourceContract(ContentRecord record) { return "forge:creative_block_source"; }

@@ -25,6 +25,7 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
 
     public void install() {
         club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumBoats.install();
+        club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumDecorativeBlocks.install();
         ContentSemantics.Capability capability = new ContentSemantics.Capability() {
 
             @Override

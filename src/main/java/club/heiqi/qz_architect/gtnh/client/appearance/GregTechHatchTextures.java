@@ -607,9 +607,7 @@ final class GregTechHatchTextures {
             String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier ? FLUID_INPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
-            require(type, "isFacingValid", downlink ? MAINTENANCE : energyKind == DYNAMO_MULTI_KIND ? DYNAMO : multiInput ? FLUID_INPUT
-                : meInput ? (ME_INPUT_BUS.equals(type.getName()) ? INPUT : FLUID_INPUT)
-                : meOutput ? (ME_OUTPUT_BUS.equals(type.getName()) ? OUTPUT_BUS : OUTPUT) : patternProvider ? INPUT : advancedMuffler ? MUFFLER : portOwner, boolean.class, ForgeDirection.class);
+            // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。
             require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         }
