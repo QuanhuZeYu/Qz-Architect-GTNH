@@ -20,17 +20,16 @@ final class GregTechTieredTankCodec {
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechTieredTankCodec() {}
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final Field tier, registryField; final Object[] registry; final Method name, size, real;
+        final Object prototype; final Class<?> type; final Field tier; final GregTechMetaFacts.Registry registry; final Method name, size, real;
         final int id, metadata, itemId; final Item product; final String itemName;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
             for (String owner : new String[] {GregTechTieredTankBinding.TYPE, TANK, TIERED, META, COMMON}) { if (ancestor != nativeClass(owner, loader)) throw gap("TieredTank exact父链变化：" + owner); ancestor = ancestor.getSuperclass(); }
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader); registryField = api.getField("METATILEENTITIES");
-            field(registryField, api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader), true, true); registry = (Object[]) registryField.get(null);
-            int found = -1; for (int candidate = 817; candidate <= 820; candidate++) if (registry.length > candidate && registry[candidate] == prototype) { if (found >= 0) throw gap("TieredTank原型重复注册"); found = candidate; }
-            if (found < 0) throw gap("TieredTank不属于817..820"); id = found;
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
+            id = 817 + tier.getByte(prototype);
+            if (GregTechTieredTankProfile.tier(id) < 0) throw gap("TieredTank不属于817..820");
+            registry = GregTechMetaFacts.registry(prototype, GregTechTieredTankBinding.TYPE, id, GregTechTieredTankProfile.machine(id), "TieredTank");
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
             ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
@@ -38,8 +37,8 @@ final class GregTechTieredTankCodec {
             product = stack.getItem(); itemName = (String) Item.itemRegistry.getNameForObject(product); itemId = Item.getIdFromItem(product); if (itemName == null) throw gap("TieredTank成品缺少命名身份"); shape(prototype);
         }
         void published() throws IOException {
-            try { if (registryField.get(null) != registry || registry[id] != prototype || Item.itemRegistry.getObject(itemName) != product || Item.getItemById(itemId) != product) throw gap("TieredTank固定注册代际变化"); }
-            catch (IllegalAccessException failure) { throw new IOException("TieredTank注册读取失败", failure); }
+            registry.published("TieredTank");
+            if (Item.itemRegistry.getObject(itemName) != product || Item.getItemById(itemId) != product) throw gap("TieredTank固定注册代际变化");
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.baseType != metadata || definition.pipe || !GregTechTieredTankProfile.machine(id).equals(definition.nativeCanonical)) throw gap("TieredTank固定Definition不符");

@@ -14,7 +14,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolidifierProfile;
@@ -27,7 +26,6 @@ final class GregTechSolidifierCodec {
     static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
     private static final String HATCH = ROOT + "implementations.MTEHatch", TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
-    private static final String INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private static final String HANDLER = "com.cleanroommc.modularui.utils.item.ItemStackHandler";
     private GregTechSolidifierCodec() {}
 
@@ -94,11 +92,11 @@ final class GregTechSolidifierCodec {
         }
     }
     static final class Facts {
-        final Object prototype; final Class<?> type, baseType; final Object[] registry;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final int id, tierValue, placedSlots, metadata, productId; final String canonical, productName;
         final Item product;
-        final Field registryField, tier, molds, handler;
-        final Method name, size, real, get, base, baseMeta, baseId, setMold, matching, handlerGet;
+        final Field tier, molds, handler;
+        final Method name, size, real, get, base, setMold, matching, handlerGet;
         final List<Mold> choices;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
@@ -108,19 +106,15 @@ final class GregTechSolidifierCodec {
                 ancestor = ancestor.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("凝固仓缺少本地 IInventory");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            field(registryField, api.getName(), Class.forName("[L" + INTERFACE + ";", false, loader), true, true);
-            registry = (Object[]) registryField.get(null); int found = -1;
-            for (int candidate = 31781; candidate <= 31784; candidate++) if (registry.length > candidate && registry[candidate] == prototype) {
-                if (found >= 0) throw gap("凝固仓原型重复注册"); found = candidate;
-            }
-            if (found < 0) throw gap("凝固仓原型不属已核四款注册");
-            id = found; tierValue = id - 31781 + 5; canonical = GregTechSolidifierProfile.machine(tierValue); placedSlots = GregTechSolidifierProfile.slots(tierValue);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tierValue = tier.getByte(prototype); id = GregTechSolidifierProfile.nativeId(tierValue);
+            if (id < 0) throw gap("凝固仓原型不属已核四款注册");
+            canonical = GregTechSolidifierProfile.machine(tierValue); placedSlots = GregTechSolidifierProfile.slots(tierValue);
+            registry = GregTechMetaFacts.registry(prototype, GregTechSolidifierBinding.TYPE, id, canonical, "凝固仓");
             Field moldSlot = type.getField("moldSlot"), circuitSlot = type.getField("circuitSlot");
             field(moldSlot, GregTechSolidifierBinding.TYPE, int.class, true, true); field(circuitSlot, GregTechSolidifierBinding.TYPE, int.class, true, true);
             if (moldSlot.getInt(null) != 2 || circuitSlot.getInt(null) != 3) throw gap("凝固仓 phantom/配置槽号变化");
-            name = owned(type, "getMetaName", COMMON, String.class, false); size = GregTechInventoryAbi.size(type, COMMON);
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false); get = GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
             inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechSolidifierBinding.TYPE, boolean.class, int.class, ItemStack.class);
             inventoryMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
@@ -132,9 +126,7 @@ final class GregTechSolidifierCodec {
             owned(type, "initDefaultModes", INPUT, void.class, false, NBTTagCompound.class);
             Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
             owned(type, "newMetaEntity", GregTechSolidifierBinding.TYPE, Class.forName(META, false, loader), false, tile);
-            base = owned(type, "getBaseMetaTileEntity", META, tile, false); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName(INTERFACE, false, loader), false);
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class, false);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
             ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
             if (body == null || body.stackSize != 1 || body.getItemDamage() != id || body.getTagCompound() != null || body.getItem() == null
@@ -189,8 +181,9 @@ final class GregTechSolidifierCodec {
             throw gap("凝固仓模板不在本次固定原生正常选模具域内");
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
+            registry.published("凝固仓");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
+                if (meta == null || meta.getClass() != type
                     || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta))
                     || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("凝固仓原型、注册、成品或现场身份变化");
                 int expected = meta == prototype ? 4 : placedSlots; ItemStack[] slots = (ItemStack[]) call(real, meta);
@@ -199,12 +192,7 @@ final class GregTechSolidifierCodec {
                 if (view == null || !view.getClass().getName().equals("gregtech.common.gui.modularui.util.MTEItemStackHandler")) throw gap("凝固仓本地 GUI handler 类型变化");
                 for (int slot = 0; slot < expected; slot++)
                     if (call(get, meta, slot) != slots[slot] || call(handlerGet, view, slot) != slots[slot]) throw gap("凝固仓公开槽、GUI handler 与 backing 引用不一致");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("凝固仓本地 MTE 与载体引用变化");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("凝固仓现场缺少服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("凝固仓现场世界或 metadata 变化");
+                carrier.live(meta, id, metadata, detached, "凝固仓");
                 return slots;
             } catch (IllegalAccessException failure) { throw new IOException("读取凝固仓固定事实失败", failure); }
         }

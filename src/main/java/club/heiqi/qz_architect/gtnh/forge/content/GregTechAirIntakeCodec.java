@@ -26,7 +26,7 @@ final class GregTechAirIntakeCodec {
         INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput", HATCH = "gregtech.api.metatileentity.implementations.MTEHatch",
         TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
-        BASE = "gregtech.api.metatileentity.BaseMetaTileEntity", TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity",
+        TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity",
         MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private GregTechAirIntakeCodec() {}
     static String type(int id) { return id == 861 ? AIR : id == 31070 ? EXTREME : id == 32765 ? ATMOSPHERE : null; }
@@ -37,20 +37,18 @@ final class GregTechAirIntakeCodec {
         if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != isFinal) throw gap("进气仓公开字段声明变化：" + name); return field;
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final Field registry, tier, inventory; final Object[] table;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final Field tier, inventory;
         final Method name, size, real, capacity; final int id; final Item display; final String displayName; final int displayId;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
-            if (!GregTechAirIntakeBinding.supported(prototype) || type != nativeClass(type.getName())) throw gap("进气仓exact classSpace变化");
+            if (!GregTechAirIntakeBinding.supported(prototype)) throw gap("进气仓exact classSpace变化");
             Class<?> ancestor = type; for (String owner : ancestors(type.getName())) { if (ancestor != nativeClass(owner)) throw gap("进气仓exact父链变化：" + owner); ancestor = ancestor.getSuperclass(); }
-            registry = nativeClass("gregtech.api.GregTechAPI").getField("METATILEENTITIES"); int flags = registry.getModifiers();
-            if (!registry.getDeclaringClass().getName().equals("gregtech.api.GregTechAPI") || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)
-                || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")) throw gap("进气仓注册表声明变化");
-            table = (Object[]) read(registry, null); int found = -1;
-            for (int candidate : new int[] {861, 31070, 32765}) if (candidate < table.length && table[candidate] == prototype) { if (found >= 0) throw gap("进气仓原型重复注册"); found = candidate; }
-            id = found; if (id < 0 || !type.getName().equals(type(id))) throw gap("进气仓原型不属于三个已核注册");
+            name = method(type, "getMetaName", COMMON, String.class);
+            id = GregTechAirIntakeProfile.nativeId((String) call(name, prototype));
+            if (id < 0 || !type.getName().equals(type(id))) throw gap("进气仓原型不属于三个已核注册");
+            registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechAirIntakeProfile.machine(id), "进气仓");
             tier = field(type, "mTier", TIERED, byte.class, true); inventory = field(type, "mInventory", COMMON, ItemStack[].class, true);
-            name = method(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             capacity = method(type, "getCapacity", type.getName(), int.class);
             String[] indices = {"getInputSlot", "getOutputSlot", "getStackDisplaySlot"};
             for (int slot = 0; slot < indices.length; slot++) if (!Integer.valueOf(slot).equals(call(method(type, indices[slot], TANK, int.class), prototype))) throw gap("进气仓来源输入/输出/显示槽号变化");
@@ -59,7 +57,7 @@ final class GregTechAirIntakeCodec {
             displayName = display == null ? null : (String) Item.itemRegistry.getNameForObject(display); displayId = Item.getIdFromItem(display);
             if (displayName == null) throw gap("进气仓原生显示项未注册"); shape(prototype);
         }
-        void published() throws IOException { if (read(registry, null) != table || table[id] != prototype || Item.itemRegistry.getObject(displayName) != display || Item.getItemById(displayId) != display) throw gap("进气仓固定注册代际变化"); }
+        void published() throws IOException { registry.published("进气仓"); if (Item.itemRegistry.getObject(displayName) != display || Item.getItemById(displayId) != display) throw gap("进气仓固定注册代际变化"); }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.pipe || definition.circuitSlot != -1 || !GregTechAirIntakeProfile.machine(id).equals(definition.nativeCanonical)) throw gap("进气仓Definition不属于本次固定原型");
         }
@@ -90,7 +88,7 @@ final class GregTechAirIntakeCodec {
         }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Class<?> carrier; final Method base, baseMeta, baseId, baseType, getter, stackLimit, inputAllowed;
+        final SourceFacts source; final GregTechMetaFacts.Carrier carrier; final Method baseType, getter, stackLimit, inputAllowed;
         final Field fluid, gasField, fluidField, dimension, airField, netherField, toxicField; final Object airMaterial, netherMaterial, toxicMaterial; final Method gas;
         final Fluid air, nether, toxic; final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
@@ -109,8 +107,8 @@ final class GregTechAirIntakeCodec {
             inputAllowed = method(type, "isFluidInputAllowed", GENERATOR, boolean.class, FluidStack.class);
             method(type, "drain", TANK, FluidStack.class, int.class, boolean.class); method(type, "setFillableStack", TANK, FluidStack.class, FluidStack.class);
             if (!Boolean.FALSE.equals(call(method(type, "isDrainableStackSeparate", TANK, boolean.class), source.prototype))) throw gap("进气仓不再是同一持液槽");
-            base = method(type, "getBaseMetaTileEntity", META, nativeClass(TILE)); carrier = nativeClass(BASE);
-            baseMeta = method(carrier, "getMetaTileEntity", BASE, nativeClass(MTE)); baseId = method(carrier, "getMetaTileID", BASE, int.class); baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
+            carrier = GregTechMetaFacts.carrier(type);
+            baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
             Class<?> materials = nativeClass("gregtech.api.enums.Materials"); airField = materialField(materials, "Air"); netherField = materialField(materials, "NetherAir"); toxicField = materialField(materials, "ToxicAir");
             airMaterial = read(airField, null); netherMaterial = read(netherField, null); toxicMaterial = read(toxicField, null);
             gasField = field(materials, "mGas", materials.getName(), Fluid.class, false); fluidField = field(materials, "mFluid", materials.getName(), Fluid.class, false); gas = method(materials, "getGas", materials.getName(), FluidStack.class, long.class);
@@ -129,10 +127,10 @@ final class GregTechAirIntakeCodec {
             ItemStack[] items = source.shape(meta);
             if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product || ((Byte) call(baseType, meta)).intValue() != metadata) throw gap("进气仓固定物品注册或metadata变化");
             for (int slot = 0; slot < items.length; slot++) if (call(getter, meta, slot) != items[slot]) throw gap("进气仓普通getter与真实backing不一致");
-            Object linked = call(base, meta); if (linked == null || linked.getClass() != carrier || !(linked instanceof TileEntity) || call(baseMeta, linked) != meta || !Integer.valueOf(source.id).equals(call(baseId, linked))) throw gap("进气仓载体身份变化");
-            TileEntity tile = (TileEntity) linked; World world = tile.getWorldObj();
-            if (prototypeRole) { if (meta != source.prototype) throw gap("进气仓原型角色不能用于现场"); }
-            else if (world == null || world.isRemote || tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || world.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("进气仓操作现场或metadata变化");
+            if (prototypeRole) {
+                if (!carrier.identity(meta, carrier.tile(meta), source.id)) throw gap("进气仓载体身份变化");
+                if (meta != source.prototype) throw gap("进气仓原型角色不能用于现场");
+            } else carrier.live(meta, source.id, metadata, false, "进气仓");
         }
         private static Field materialField(Class<?> materials, String name) throws ReflectiveOperationException, IOException {
             Field field = materials.getField(name); int flags = field.getModifiers(); if (field.getDeclaringClass() != materials || field.getType() != materials || !Modifier.isPublic(flags) || !Modifier.isStatic(flags)) throw gap("进气仓原Material入口声明变化：" + name); return field;
@@ -150,10 +148,10 @@ final class GregTechAirIntakeCodec {
             shape(meta, meta == source.prototype); if (meta == source.prototype) return true;
             FluidStack held = (FluidStack) read(fluid, meta);
             if (held != null && held.isFluidEqual(target) && held.amount >= target.amount) return true;
-            TileEntity tile = (TileEntity) call(base, meta);
+            TileEntity tile = (TileEntity) carrier.tile(meta);
             return target.getFluid() == expected(tile.getWorldObj()) && Boolean.TRUE.equals(call(inputAllowed, meta, target.copy()));
         }
-        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException { shape(meta, false); if (call(base, meta) != tile) throw gap("进气仓库存载体变化"); return source.shape(meta); }
+        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException { shape(meta, false); if (carrier.tile(meta) != tile) throw gap("进气仓库存载体变化"); return source.shape(meta); }
         int limit(Object meta, int slot, ItemStack item) throws IOException {
             int limit = ((Integer) call(stackLimit, meta, slot, item)).intValue(); if (limit <= 0 || limit > Math.min(64, item == null ? 64 : item.getMaxStackSize())) throw gap("进气仓正常容器限堆变化"); return limit;
         }

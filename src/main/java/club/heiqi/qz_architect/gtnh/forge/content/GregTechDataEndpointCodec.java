@@ -25,8 +25,8 @@ final class GregTechDataEndpointCodec {
     static final String ROOT = "tectech.thing.metaTileEntity.hatch.", CONNECTOR = ROOT + "MTEHatchDataConnector",
         HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", DATA_ACCESS = HATCH + "DataAccess", BASIC_TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity",
-        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
-        TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
+        TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity";
     private static final String[] TYPES = {"MTEHatchDataInput", "MTEHatchDataOutput", "MTEHatchDataItemsInput", "MTEHatchDataItemsOutput", "MTEHatchWirelessComputationOutput", "MTEHatchWirelessComputationInput"};
     private GregTechDataEndpointCodec() {}
     static String type(int id) { return id >= 15440 && id <= 15445 ? ROOT + TYPES[id - 15440] : null; }
@@ -43,25 +43,23 @@ final class GregTechDataEndpointCodec {
         return value == null ? 0 : value.bits();
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final Object[] table; final Field registry, tierField, inventory; final Method name, size, real;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final Field tierField, inventory; final Method name, size, real;
         final int id, tier, backingSlots; final String canonical;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
-            if (!supported(prototype) || type != nativeClass(type.getName())) throw gap("数据端点来源classSpace不符");
+            if (!supported(prototype)) throw gap("数据端点来源类型不符");
             name = method(type, "getMetaName", COMMON, String.class);
-            registry = nativeClass("gregtech.api.GregTechAPI").getField("METATILEENTITIES"); int flags = registry.getModifiers(); Object registered = registry.get(null);
-            if (!registry.getDeclaringClass().getName().equals("gregtech.api.GregTechAPI") || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags) || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;") || !(registered instanceof Object[])) throw gap("数据端点注册表声明变化");
-            table = (Object[]) registered; int found = -1;
-            for (int index = 0; index < table.length; index++) if (table[index] == prototype) { if (found >= 0) throw gap("数据端点注册原型不唯一"); found = index; }
-            id = found; canonical = GregTechDataEndpointProfile.canonical(id); tier = GregTechDataEndpointProfile.tier(id);
-            if (canonical == null || !type.getName().equals(type(id)) || !canonical.equals(call(name, prototype))) throw gap("数据端点不属于已核六个注册成品");
+            canonical = (String) call(name, prototype); id = GregTechDataEndpointProfile.id(canonical); tier = GregTechDataEndpointProfile.tier(id);
+            if (id < 0 || !type.getName().equals(type(id))) throw gap("数据端点不属于已核六个注册成品");
+            registry = GregTechMetaFacts.registry(prototype, type.getName(), id, canonical, "数据端点");
             tierField = field(type, "mTier", TIERED, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class);
             if (!Modifier.isFinal(tierField.getModifiers()) || !Modifier.isFinal(inventory.getModifiers())) throw gap("数据端点tier或backing不再固定");
             backingSlots = id == 15442 ? 16 : 0; size = GregTechInventoryAbi.size(type, id == 15442 ? type.getName() : COMMON);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class); layout(prototype);
         }
         void published() throws IOException {
-            if (read(registry, null) != table || table[id] != prototype || !canonical.equals(call(name, prototype)) || ((Byte) read(tierField, prototype)).intValue() != tier) throw gap("数据端点固定来源事实失效");
+            registry.published("数据端点");
+            if (((Byte) read(tierField, prototype)).intValue() != tier) throw gap("数据端点固定来源事实失效");
         }
         void definition(ForgeGregTechMachines.Definition definition, Object binding) throws IOException {
             published();
@@ -76,13 +74,12 @@ final class GregTechDataEndpointCodec {
         }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Class<?> carrier; final Method base, baseMeta, baseId, stack, baseType, setter, getter;
+        final SourceFacts source; final GregTechMetaFacts.Carrier carrier; final Method base, stack, baseType, setter, getter;
         final Field request; final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type; String parent = source.id == 15442 ? DATA_ACCESS : source.id == 15444 ? type(15441) : source.id == 15445 ? type(15440) : CONNECTOR;
             if (type.getSuperclass() != nativeClass(parent) || nativeClass(CONNECTOR).getSuperclass() != nativeClass(HATCH) || nativeClass(DATA_ACCESS).getSuperclass() != nativeClass(HATCH) || nativeClass(HATCH).getSuperclass() != nativeClass(BASIC_TANK) || nativeClass(BASIC_TANK).getSuperclass() != nativeClass(TIERED)) throw gap("数据端点固定父链变化");
-            base = method(type, "getBaseMetaTileEntity", META, nativeClass(TILE)); carrier = nativeClass(BASE);
-            baseMeta = method(carrier, "getMetaTileEntity", BASE, nativeClass(MTE)); baseId = method(carrier, "getMetaTileID", BASE, int.class);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class); stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
             method(type, "newMetaEntity", type.getName(), nativeClass(META), nativeClass(TILE));
@@ -108,11 +105,7 @@ final class GregTechDataEndpointCodec {
         void shape(Object value, boolean detached) throws IOException {
             source.published(); source.layout(value);
             if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product || ((Byte) call(baseType, value)).intValue() != metadata) throw gap("数据端点成品注册或metadata变化");
-            Object linked = call(base, value);
-            if (linked == null || linked.getClass() != carrier || !(linked instanceof TileEntity) || call(baseMeta, linked) != value || ((Number) call(baseId, linked)).intValue() != source.id) throw gap("数据端点原载体身份变化");
-            TileEntity tile = (TileEntity) linked; World world = tile.getWorldObj();
-            if (world == null) { if (!detached) throw gap("数据端点现场缺少世界"); }
-            else if (world.isRemote || tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || world.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("数据端点现场或metadata不符");
+            carrier.live(value, source.id, metadata, detached, "数据端点");
             ItemStack item = (ItemStack) call(stack, value, 1L);
             if (item == null || item.getItem() != product || item.stackSize != 1 || item.getItemDamage() != source.id || item.hasTagCompound()) throw gap("数据端点原成品材料变化");
         }

@@ -126,14 +126,14 @@ public final class GregTechEnergyContent {
         final NativeKind kind;
         final Object[] registry;
         final Object prototype;
-        final int nativeId,metadata,tierValue,slots,backingSlots,amperage,pendingSlots;
+        final int nativeId,metadata,tierValue,slots,backingSlots,amperage;
         final boolean basic,steamPowered;
         final GregTechEnergyModeBindings.Facts mode;
         final String canonical;
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage,steamCapacity;
         final Method meta,id,capacity,voltage,energy,steam,increase,increaseSteam,steamLimit,canAccess,name,powered,amperes,base,realInventory;
-        final Field registryField,tier,inventory,outputs,fluid,outputFluid,maxAmperes;
+        final Field registryField,tier,inventory,fluid,maxAmperes;
         FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode)throws ReflectiveOperationException,IOException {
             this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
             if((kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
@@ -182,18 +182,12 @@ public final class GregTechEnergyContent {
                 ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
             if(basic){
                 if(slots<0||realInventory.invoke(prototype)!=nativeInventory)throw gap("basic原型真实库存身份不符");
-                outputs=field(type,"mOutputItems",BASIC,ItemStack[].class);
-                if(!Modifier.isFinal(outputs.getModifiers())||Modifier.isStatic(outputs.getModifiers()))throw gap("basic待输出数组不是实例final ABI");
-                outputFluid=field(type,"mOutputFluid",BASIC,net.minecraftforge.fluids.FluidStack.class);
-            }else if(mode!=null){
-                outputs=null;outputFluid=null;
-            }else{
+            }else if(mode==null){
                 String hatch=ROOT+"implementations.MTEHatch",tank=ROOT+"implementations.MTEBasicTank",tiered=ROOT+"implementations.MTETieredMachineBlock";
                 String[] ancestry=kind==NativeKind.DYNAMO_MULTI?new String[]{type.getName(),GregTechHatchBindings.DYNAMO,hatch,tank,tiered,META,COMMON}
                     :new String[]{type.getName(),hatch,tank,tiered,META,COMMON};Class<?> parent=type;
                 for(String expected:ancestry){if(parent==null||!expected.equals(parent.getName()))throw gap("EU能源仓原父链ABI不符："+expected);parent=parent.getSuperclass();}
                 owned(type,"saveNBTData",hatch,void.class,NBTTagCompound.class);owned(type,"loadNBTData",hatch,void.class,NBTTagCompound.class);
-                outputs=null;outputFluid=null;
             }
             if(kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI){
                 maxAmperes=field(type,"maxAmperes",type.getName(),int.class);
@@ -201,9 +195,6 @@ public final class GregTechEnergyContent {
                 amperes=owned(type,"getAmperes",type.getName(),int.class);amperage=maxAmperes.getInt(prototype);
                 if(amperage<=0||((Integer)amperes.invoke(prototype))!=amperage)throw gap("多安培仓原型额定/运行Amperes不一致");
             }else{maxAmperes=null;amperes=null;amperage=0;}
-            ItemStack[] pending=outputs==null?null:(ItemStack[])outputs.get(prototype);
-            if(basic&&pending==null)throw gap("basic原型待输出结构缺失");
-            pendingSlots=pending==null?0:pending.length;
             published();nativeShape(prototype);
         }
         void published()throws IOException,ReflectiveOperationException {
@@ -228,12 +219,7 @@ public final class GregTechEnergyContent {
             else for(ItemStack stack:stacks)if(stack!=null)throw gap("EU写入保留现场真实物品");
             if(mode!=null)mode.shape(machine);
             if(!basic&&fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
-            if(basic){
-                // 进度与配方功率交原机运行；尚未交付的物品/流体仍是实物资源，由所属owner保护。
-                if(outputFluid.get(machine)!=null)throw gap("basic保留待输出流体，交所属资源owner处理");
-                ItemStack[] pending=(ItemStack[])outputs.get(machine);if(pending==null||pending.length!=pendingSlots)throw gap("basic待输出结构变化");
-                for(ItemStack stack:pending)if(stack!=null)throw gap("basic保留待输出物品，交所属资源owner处理");
-            }
+            // 本地充能只增加储能；待产出缓存沿原机运行，不参与能源能力判定。
         }
         Object live(TileEntity tile)throws IOException,ReflectiveOperationException {
             published();

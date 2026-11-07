@@ -30,10 +30,11 @@ final class GregTechPatternProviderCodec {
 
     static final class Facts {
         final Object prototype;
-        final Object[] registry;
-        final Class<?> type, carrierType, patternType;
-        final Field registryField, tierField, sort;
-        final Method name, real, size, get, set, limit, valid, circuit, select, base, baseMeta, baseId, baseMetadata, pattern, craftable;
+        final GregTechMetaFacts.Registry registry;
+        final GregTechMetaFacts.Carrier carrier;
+        final Class<?> type, patternType;
+        final Field tierField, sort;
+        final Method name, real, size, get, set, limit, valid, circuit, select, baseMetadata, pattern, craftable;
         final int tier, slots, id, metadata, itemId;
         final String canonical, itemName;
         final Item machineItem;
@@ -54,12 +55,8 @@ final class GregTechPatternProviderCodec {
             tier = tierField.getByte(prototype); slots = GregTechPatternProviderProfile.slots(tier); id = GregTechPatternProviderProfile.nativeId(tier);
             canonical = GregTechPatternProviderProfile.machine(tier);
             if (slots < 0 || canonical == null) throw gap("样板供应仓只支持IV..UHV五型");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())
-                || !registryField.getType().isArray() || !registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))
-                throw gap("样板供应仓注册表声明不符");
-            registry = (Object[]) registryField.get(null);
-            name = owned(type, "getMetaName", COMMON, String.class);
+            registry = GregTechMetaFacts.registry(prototype, GregTechPatternProviderBinding.TYPE, id, canonical, "样板供应仓");
+            name = registry.name;
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON); set = GregTechInventoryAbi.set(type, META);
             limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", GregTechPatternProviderBinding.TYPE, int.class);
@@ -79,11 +76,7 @@ final class GregTechPatternProviderCodec {
             sort = type.getField("disableSort");
             if (sort.getType() != boolean.class || !sort.getDeclaringClass().getName().equals(INPUT) || Modifier.isStatic(sort.getModifiers())
                 || Modifier.isFinal(sort.getModifiers())) throw gap("样板供应仓固定排序字段ABI不符");
-            Class<?> tileInterface = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tileInterface);
-            carrierType = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
-            baseMeta = owned(carrierType, "getMetaTileEntity", carrierType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(carrierType, "getMetaTileID", carrierType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type);
             baseMetadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); metadata = (Byte) call(baseMetadata, prototype);
             patternType = Class.forName("appeng.items.misc.ItemEncodedPattern", false, loader);
             if (!Item.class.isAssignableFrom(patternType) || patternType != Class.forName(patternType.getName(), false, GregTechPatternProviderCodec.class.getClassLoader()))
@@ -99,9 +92,9 @@ final class GregTechPatternProviderCodec {
             shape(prototype, true);
         }
         void published() throws IOException {
+            registry.published("样板供应仓");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || prototype.getClass() != type
-                    || !canonical.equals(call(name, prototype)) || tierField.getByte(prototype) != tier
+                if (tierField.getByte(prototype) != tier
                     || Item.itemRegistry.getObject(itemName) != machineItem || Item.getItemById(itemId) != machineItem
                     || !itemName.equals(Item.itemRegistry.getNameForObject(machineItem))) throw gap("样板供应仓固定原型、注册表或成品引用变化");
             } catch (IllegalAccessException failure) { throw new IOException("样板供应仓固定事实读取失败", failure); }
@@ -115,13 +108,7 @@ final class GregTechPatternProviderCodec {
                     || (Byte) call(baseMetadata, meta) != metadata) throw gap("样板供应仓现场exact类型、规格或固定模式变化");
                 ItemStack[] contents = (ItemStack[]) call(real, meta);
                 if (contents == null || contents.length != slots) throw gap("样板供应仓真实数组与公开槽数不符");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != carrierType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id)
-                    throw gap("样板供应仓载体与MTE引用不符");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("样板供应仓现场缺少世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("样板供应仓现场世界或metadata引用变化");
+                carrier.live(meta, id, metadata, detached, "样板供应仓");
                 return contents;
             } catch (IllegalAccessException failure) { throw new IOException("样板供应仓现场形状读取失败", failure); }
         }

@@ -17,7 +17,7 @@ final class GregTechMetaFacts {
         MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity", GT = "gregtech.api.GregTechAPI";
     private GregTechMetaFacts() {}
 
-    /** 固定注册代次：原型在GregTechAPI表中的唯一位置与命名目录。 */
+    /** 固定注册代次：原型在GregTechAPI表中的已知位置与命名目录。 */
     static final class Registry {
         final Field field; final Object[] table; final Object prototype; final Method name; final int id; final String canonical;
         private Registry(Field field, Object[] table, Object prototype, Method name, int id, String canonical) {
@@ -40,19 +40,17 @@ final class GregTechMetaFacts {
             || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags)
             || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")
             || !(registered instanceof Object[])) throw gap(label + "注册表声明变化");
-        Object[] table = (Object[]) registered; int found = -1;
-        for (int index = 0; index < table.length; index++) if (table[index] == prototype) {
-            if (found >= 0) throw gap(label + "注册原型不唯一"); found = index;
-        }
-        if (found != nativeId || !canonical.equals(call(name, prototype))) throw gap(label + "不属于已核注册成品");
+        Object[] table = (Object[]) registered;
+        if (nativeId < 0 || nativeId >= table.length || table[nativeId] != prototype || !canonical.equals(call(name, prototype)))
+            throw gap(label + "不属于已核注册成品");
         return new Registry(registry, table, prototype, name, nativeId, canonical);
     }
 
     /** MTE↔BaseMetaTileEntity 双向引用与mID；现场存活只在所属边界执行。 */
     static final class Carrier {
-        final Class<?> tileType, carrierType; final Method base, meta, id;
-        private Carrier(Class<?> tileType, Class<?> carrierType, Method base, Method meta, Method id) {
-            this.tileType = tileType; this.carrierType = carrierType; this.base = base; this.meta = meta; this.id = id;
+        final Class<?> carrierType; final Method base, meta, id;
+        private Carrier(Class<?> carrierType, Method base, Method meta, Method id) {
+            this.carrierType = carrierType; this.base = base; this.meta = meta; this.id = id;
         }
         Object tile(Object value) throws IOException { return call(base, value); }
         boolean identity(Object value, Object linked, int nativeId) throws IOException {
@@ -74,7 +72,7 @@ final class GregTechMetaFacts {
         Method base = method(type, "getBaseMetaTileEntity", META, tile);
         Method meta = method(carrier, "getMetaTileEntity", BASE, mte);
         Method id = method(carrier, "getMetaTileID", BASE, int.class);
-        return new Carrier(tile, carrier, base, meta, id);
+        return new Carrier(carrier, base, meta, id);
     }
     static ForgeBlockContent.HostEncodingGap gap(String detail) { return new ForgeBlockContent.HostEncodingGap(detail); }
 }

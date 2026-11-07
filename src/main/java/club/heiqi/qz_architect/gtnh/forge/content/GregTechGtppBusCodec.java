@@ -20,7 +20,7 @@ final class GregTechGtppBusCodec {
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechGtppBusCodec() {}
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final int id, tierValue, slots, metadata; final Object[] registry; final Field registryField, tier;
+        final Object prototype; final Class<?> type; final int id, tierValue, slots, metadata; final GregTechMetaFacts.Registry registry; final Field tier;
         final Method name, size, real; final Item product; final String productName; final int productId;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
@@ -29,16 +29,13 @@ final class GregTechGtppBusCodec {
             for (String owner : new String[] {type.getName(), input ? INPUT : OUTPUT, HATCH, TANK, TIERED, META, COMMON}) {
                 if (parent != nativeClass(owner, loader)) throw gap("GT++总线exact父链变化：" + owner); parent = parent.getSuperclass();
             }
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader); registryField = api.getField("METATILEENTITIES");
-            field(registryField, api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader), true, true); registry = (Object[]) registryField.get(null);
-            int found = -1; for (int candidate = 30022; candidate <= 31047; candidate++) {
-                if (GregTechGtppBusProfile.tier(candidate) < 0 || registry.length <= candidate || registry[candidate] != prototype) continue;
-                if (found >= 0) throw gap("GT++总线原型重复注册"); found = candidate;
-            }
-            if (found < 0 || !type.getName().equals(GregTechGtppBusBinding.type(found))) throw gap("GT++总线注册ID与exact类不符");
-            id = found; tierValue = GregTechGtppBusProfile.tier(id); slots = GregTechGtppBusProfile.inventorySlots(id);
+            name = owned(type, "getMetaName", COMMON, String.class);
+            id = GregTechGtppBusProfile.nativeId((String) call(name, prototype));
+            if (id < 0 || !type.getName().equals(GregTechGtppBusBinding.type(id))) throw gap("GT++总线注册ID与exact类不符");
+            registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechGtppBusProfile.machine(id), "GT++总线");
+            tierValue = GregTechGtppBusProfile.tier(id); slots = GregTechGtppBusProfile.inventorySlots(id);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
+            size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
             ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
@@ -48,8 +45,8 @@ final class GregTechGtppBusCodec {
             if (productName == null) throw gap("GT++总线成品没有命名身份"); shape(prototype);
         }
         void published() throws IOException {
-            try { if (registryField.get(null) != registry || registry[id] != prototype || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("GT++总线固定注册代际变化"); }
-            catch (IllegalAccessException failure) { throw new IOException("GT++总线注册读取失败", failure); }
+            registry.published("GT++总线");
+            if (Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("GT++总线固定注册代际变化");
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.baseType != metadata || definition.pipe

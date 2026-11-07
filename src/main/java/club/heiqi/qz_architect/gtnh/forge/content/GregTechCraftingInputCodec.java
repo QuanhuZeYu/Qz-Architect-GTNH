@@ -65,8 +65,8 @@ final class GregTechCraftingInputCodec {
             throw gap("Slave复制配置需要当前同World真实服务端玩家");
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type, baseType; final boolean slave; final int id, slots, tier, metadata;
-        final Object[] registry; final Field registryField, tierField; final Method name, size, real, base, baseMeta, baseId, allSides, customName, copied;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Carrier carrier; final boolean slave; final int id, slots, tier, metadata;
+        final GregTechMetaFacts.Registry registry; final Field tierField; final Method name, size, real, allSides, customName, copied;
         final Field show, optimization, sort, filter, limited; final Item product; final String productName; final int productId;
         SourceFacts(Object prototype, boolean slave) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; this.slave = slave; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
@@ -74,17 +74,16 @@ final class GregTechCraftingInputCodec {
                 if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechCraftingInputCodec.class.getClassLoader())) throw gap("ME合成输入exact父链/classSpace不符：" + owner);
                 ancestor = ancestor.getSuperclass();
             }
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            check(registryField, api.getName(), Class.forName("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", false, loader), true, true);
-            registry = (Object[]) registryField.get(null); int found = -1;
-            for (int candidate : slave ? new int[] {2716} : new int[] {2714, 2715}) if (registry.length > candidate && registry[candidate] == prototype) { if (found >= 0) throw gap("ME合成输入原型重复注册"); found = candidate; }
-            if (found < 0) throw gap("ME合成输入不属于固定三型"); id = found; slots = slave ? 0 : 46; tier = GregTechCraftingInputProfile.tier(id);
+            name = owned(type, "getMetaName", COMMON, String.class);
+            id = GregTechCraftingInputProfile.nativeId((String) call(name, prototype));
+            if (slave ? id != 2716 : id != 2714 && id != 2715) throw gap("ME合成输入不属于固定三型");
+            registry = GregTechMetaFacts.registry(prototype, slave ? GregTechCraftingInputBinding.SLAVE_TYPE : GregTechCraftingInputBinding.MASTER_TYPE,
+                id, GregTechCraftingInputProfile.machine(id), "ME合成输入");
+            slots = slave ? 0 : 46; tier = GregTechCraftingInputProfile.tier(id);
             tierField = type.getField("mTier"); check(tierField, TIERED, byte.class, false, true);
-            name = owned(type, "getMetaName", COMMON, String.class); size = mapped(type, "getSizeInventory", "func_70302_i_", COMMON, int.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
+            size = mapped(type, "getSizeInventory", "func_70302_i_", COMMON, int.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
             check(type.getField("mInventory"), COMMON, ItemStack[].class, false, true); mapped(type, "getStackInSlot", "func_70301_a", COMMON, ItemStack.class, int.class);
-            Class<?> carrier = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader), metaInterface = Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, carrier); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), metaInterface); baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type);
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
             ItemStack item = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (item == null || item.getItem() == null || item.stackSize != 1 || item.getItemDamage() != id || item.getTagCompound() != null
@@ -101,8 +100,8 @@ final class GregTechCraftingInputCodec {
             shape(prototype); published();
         }
         void published() throws IOException {
-            try { if (registryField.get(null) != registry || registry[id] != prototype || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("ME合成输入固定注册代际变化"); }
-            catch (IllegalAccessException unavailable) { throw new IOException("ME合成输入注册读取失败", unavailable); }
+            registry.published("ME合成输入");
+            if (Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("ME合成输入固定注册代际变化");
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.baseType != metadata || !GregTechCraftingInputProfile.machine(id).equals(definition.nativeCanonical)) throw gap("ME合成输入Definition与固定事实不符");
@@ -119,8 +118,8 @@ final class GregTechCraftingInputCodec {
             definition(definition); return live(meta);
         }
         TileEntity live(Object meta) throws IOException {
-            published(); shape(meta); Object host = call(base, meta);
-            if (!baseType.isInstance(host) || !(host instanceof TileEntity) || call(baseMeta, host) != meta || !Integer.valueOf(id).equals(call(baseId, host))) throw gap("ME合成输入当前载体身份变化");
+            published(); shape(meta); Object host = carrier.tile(meta);
+            if (!carrier.carrierType.isInstance(host) || !(host instanceof TileEntity) || call(carrier.meta, host) != meta || !Integer.valueOf(id).equals(call(carrier.id, host))) throw gap("ME合成输入当前载体身份变化");
             TileEntity tile = (TileEntity) host;
             if (tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) throw gap("ME合成输入需要当前服务端真实现场"); return tile;
         }
@@ -148,7 +147,7 @@ final class GregTechCraftingInputCodec {
                 link = owned(type, "trySetMasterFromCoord", type.getName(), masterType, int.class, int.class, int.class);
                 masters = new SourceFacts[2];
                 for (int index = 0; index < masters.length; index++) {
-                    int id = 2714 + index; Object prototype = source.registry.length > id ? source.registry[id] : null;
+                    int id = 2714 + index; Object prototype = source.registry.table.length > id ? source.registry.table[id] : null;
                     if (!GregTechCraftingInputBinding.supported(prototype, false)) throw gap("Slave缺少固定原生Master原型：" + id);
                     masters[index] = new SourceFacts(prototype, false);
                 }
@@ -172,10 +171,10 @@ final class GregTechCraftingInputCodec {
             if (position[1] < 0 || position[1] >= world.getHeight()
                 || !world.getChunkProvider().chunkExists(position[0] >> 4, position[2] >> 4)) throw gap("Slave目标Master不在当前已加载合法格位");
             TileEntity tile = world.getTileEntity(position[0], position[1], position[2]);
-            if (tile == null || !source.baseType.isInstance(tile)) throw gap("Slave唯一目标格位缺少真实Master载体");
-            Object master = call(source.baseMeta, tile);
+            if (tile == null || !source.carrier.carrierType.isInstance(tile)) throw gap("Slave唯一目标格位缺少真实Master载体");
+            Object master = call(source.carrier.meta, tile);
             for (SourceFacts fixed : masters) if (master != null && master.getClass() == fixed.type
-                && Integer.valueOf(fixed.id).equals(call(source.baseId, tile)) && fixed.live(master) == tile) {
+                && Integer.valueOf(fixed.id).equals(call(source.carrier.id, tile)) && fixed.live(master) == tile) {
                 LinkTarget target = new LinkTarget(position, tile, master, fixed); target.verify(world); return target;
             }
             throw gap("Slave唯一目标格位不是固定2714/2715 Master");

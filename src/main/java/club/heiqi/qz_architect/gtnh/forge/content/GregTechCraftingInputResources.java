@@ -133,5 +133,5 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
     @Override public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
         if (this.definition != definition || !GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(target), observe(meta(tile))).isEmpty()) throw GregTechCraftingInputCodec.gap("ME付料样板未完整安装");
     }
-    public Object meta(TileEntity tile) throws IOException { return GregTechAbi.call(source.baseMeta, tile); }
+    public Object meta(TileEntity tile) throws IOException { return GregTechAbi.call(source.carrier.meta, tile); }
 }
