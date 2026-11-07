@@ -51,7 +51,8 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         try {
             List<Material> exact = content.materials(actual.target.interpretation);
             Result result = plan.result.material == null ? plan.result : new Result(plan.result.status, exact.get(0), plan.result.reason);
-            if (mode == Mode.SURVIVAL && (plan.action != null || result.status == Status.SATISFIED || result.status == Status.CONFLICT)) {
+            // 安装器已拒绝的现场保持原冲突；资源比较只判定可执行动作或已满足主体。
+            if (mode == Mode.SURVIVAL && (plan.action != null || result.status == Status.SATISFIED)) {
                 SemanticValue observed = actual.state;
                 String problem = survivalResources(actual.target.interpretation.state, observed,
                     plan.action != null && plan.action.operation == Operation.INSTALL, ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state));
