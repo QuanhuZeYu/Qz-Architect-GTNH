@@ -39,9 +39,12 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
     }
     public static boolean supported(Object prototype) { return capacityOwner(prototype) != null; }
     public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
-        if (!supported(definition.prototype())) throw gap("Basic流体只接受已核双罐精确类型");
+        this(definition, capacityOwner(definition.prototype()));
+    }
+    private GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition, String capacityOwner) throws ReflectiveOperationException, IOException {
+        if (capacityOwner == null) throw gap("Basic流体只接受已核双罐精确类型");
         this.definition = definition; facts = definition.fluidFacts(); type = definition.prototype().getClass();
-        capacity = method(type,"getCapacity",capacityOwner(definition.prototype()),int.class);
+        capacity = method(type,"getCapacity",capacityOwner,int.class);
         input = method(type,"getFillableStack",TANK,FluidStack.class);
         output = method(type,"getDrainableStack",BASIC,FluidStack.class);
         fill = method(type,"fill",TANK,int.class,FluidStack.class,boolean.class);
@@ -51,8 +54,9 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
         if (limit < 0) throw gap("Basic原型流体容量无效");
     }
     public static GregTechBasicFluidStore bind(ForgeGregTechMachines.Definition definition) {
-        if (!supported(definition.prototype())) return null;
-        try { return new GregTechBasicFluidStore(definition); }
+        String capacityOwner = capacityOwner(definition.prototype());
+        if (capacityOwner == null) return null;
+        try { return new GregTechBasicFluidStore(definition, capacityOwner); }
         catch (ReflectiveOperationException | IOException unavailable) {
             org.apache.logging.log4j.LogManager.getLogger(GregTechBasicFluidStore.class).warn("Basic输入流体固定ABI缺口",unavailable); return null;
         }
