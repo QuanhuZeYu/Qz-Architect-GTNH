@@ -15,6 +15,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChargingProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialSupplies;
@@ -115,7 +116,7 @@ public final class GregTechEnergyContent {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
         if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
-        if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name))return NativeKind.CHARGING_EU;
+        if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name)||GregTechChargingBinding.BUFFER.equals(name))return NativeKind.CHARGING_EU;
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
         if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
         if(GregTechHatchBindings.ENERGY.equals(name))return NativeKind.ENERGY_HATCH;
@@ -151,10 +152,14 @@ public final class GregTechEnergyContent {
             registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",type.getClassLoader()));
             tier=field(type,"mTier",ROOT+"implementations.MTETieredMachineBlock",byte.class);
             tierValue=tier.getByte(prototype);name=method(type,"getMetaName",COMMON,String.class);
-            if(tierValue<0||!basic&&tierValue>13||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
+            // tier14只属于精确注册的Buffer成品，其他非basic家族保持原13级边界。
+            boolean buffer=kind==NativeKind.CHARGING_EU&&GregTechChargingBinding.BUFFER.equals(type.getName())
+                &&GregTechChargingProfile.buffer(nativeId)&&GregTechChargingProfile.tier(nativeId)==tierValue
+                &&canonical.equals(GregTechChargingProfile.machine(nativeId));
+            if(tierValue<0||!basic&&tierValue>(buffer?14:13)||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
-            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?ROOT+"implementations.MTEBasicBatteryBuffer":dynamo?GregTechHatchBindings.DYNAMO:type.getName();
+            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=method(type,"maxEUStore",capacityOwner,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
             voltage=mode==null?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;

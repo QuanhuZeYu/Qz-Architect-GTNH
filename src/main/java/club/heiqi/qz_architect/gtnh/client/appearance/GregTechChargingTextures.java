@@ -21,12 +21,12 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechChargingBinding;
 
-/** 265充电器的两行原型材质由自有cube消费；正面输出口不依赖充放电tick派生状态。 */
+/** 265电池箱与充电器的两行原型材质由自有cube消费；槽数对应的输出口保留原型差异。 */
 @SideOnly(Side.CLIENT)
 final class GregTechChargingTextures {
     private static final String CHARGER = "gregtech.common.tileentities.machines.basic.MTECharger",
         TURBO = "gregtech.common.tileentities.machines.basic.MTETurboCharger",
-        BUFFER = "gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer",
+        BUFFER = GregTechChargingBinding.BUFFER,
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private static final Map<ForgeGregTechMachines.Definition, Model> MODELS = new WeakHashMap<>();
@@ -37,13 +37,13 @@ final class GregTechChargingTextures {
     static boolean matches(ForgeGregTechMachines.Definition definition) {
         if (definition == null || definition.pipe || !GregTechChargingBinding.supported(definition.prototype())) return false;
         String name = definition.prototype().getClass().getName();
-        return CHARGER.equals(name) || TURBO.equals(name);
+        return BUFFER.equals(name) || CHARGER.equals(name) || TURBO.equals(name);
     }
 
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         int color, int facing) {
         if (!matches(definition) || color < -1 || color > 15 || facing < 0 || facing > 5)
-            throw gap("缺少精确充电器身份、正式染色或六侧front");
+            throw gap("缺少精确电池设备身份、正式染色或六侧front");
         final int tier;
         try { tier = GregTechChargingBinding.requireAppearance(definition); }
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
@@ -87,7 +87,7 @@ final class GregTechChargingTextures {
 
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row > 1 || color < 0 || color > 16 || side < 0 || side > 5) throw gap("材质行、染色或面越界");
-            if (revision != GregTechMachineResources.revision()) throw gap("资源代次变化，等待充电器重编译");
+            if (revision != GregTechMachineResources.revision()) throw gap("资源代次变化，等待电池设备重编译");
             int key = (row * 17 + color) * 6 + side;
             List<GregTechMachineTextures.Layer> result = layers.get(key);
             if (result == null) {
@@ -100,8 +100,9 @@ final class GregTechChargingTextures {
 
     private static Field verify(Class<?> type) throws ReflectiveOperationException {
         String name = type.getName();
-        if (!CHARGER.equals(name) && !TURBO.equals(name)) throw gap("原型不在两个精确充电器类内");
-        String[] chain = TURBO.equals(name) ? new String[] {CHARGER, BUFFER, TIERED} : new String[] {BUFFER, TIERED};
+        if (!BUFFER.equals(name) && !CHARGER.equals(name) && !TURBO.equals(name)) throw gap("原型不在精确电池设备类内");
+        String[] chain = TURBO.equals(name) ? new String[] {CHARGER, BUFFER, TIERED}
+            : CHARGER.equals(name) ? new String[] {BUFFER, TIERED} : new String[] {TIERED};
         Class<?> parent = type.getSuperclass();
         for (String expected : chain) {
             if (parent != Class.forName(expected, false, type.getClassLoader())) throw gap("原型继承闭包变化");
@@ -140,6 +141,6 @@ final class GregTechChargingTextures {
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
-        return new VanillaBlockAppearance.Unavailable("GT充电器外观：" + reason);
+        return new VanillaBlockAppearance.Unavailable("GT电池设备外观：" + reason);
     }
 }

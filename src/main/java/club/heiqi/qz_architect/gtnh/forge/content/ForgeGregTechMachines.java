@@ -1024,6 +1024,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         GregTechCoverContent.checkReplacementRemoval(context, covers);
     }
     private boolean sameRestoreEnergy(ForgeBlockContent.RestoreContext context) throws IOException {
+        // 空气或其它所属内容没有GT成品身份，不进入同原型能源回放例外。
+        if (SemanticFields.text(context.target.state, "machine") == null) return false;
         Definition target = definition(context.target.state);
         if (target.energyStore == null || !target.energyStore.preservesRawEnergy() || context.previous == null) return false;
         try { if (!target.matches(context.previous)) return false; }
