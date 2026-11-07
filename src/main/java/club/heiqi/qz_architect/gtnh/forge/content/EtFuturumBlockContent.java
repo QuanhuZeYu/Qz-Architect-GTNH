@@ -88,7 +88,7 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
     public int encode(SemanticValue state) {
         if (!problem(state).isEmpty()) return -1;
         int index = variants.indexOf(SemanticFields.text(state, "variant"));
-        return index < 0 ? -1 : index + metadataStart;
+        return index + metadataStart;
     }
     public List<Material> materials(Interpretation value) throws IOException {
         int metadata = encode(value.state);
@@ -100,6 +100,6 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
         return ForgeBlockContent.Adapter.super.installationProblem(target, metadata, provider);
     }
     public ConstructionData.Capability construction(ConstructionData.Capability delegate, ForgeBlockContent content) {
-        return GregTechPlacementMaterials.wrap(delegate, content);
+        return NamedBlockPlacementMaterials.wrap(delegate, content);
     }
 }

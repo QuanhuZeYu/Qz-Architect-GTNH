@@ -99,7 +99,7 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(
         club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
-        return GregTechPlacementMaterials.wrap(delegate, content);
+        return NamedBlockPlacementMaterials.wrap(delegate, content);
     }
     public boolean requiresSource() { return false; }
     public SemanticValue decode(String identity, int metadata) {

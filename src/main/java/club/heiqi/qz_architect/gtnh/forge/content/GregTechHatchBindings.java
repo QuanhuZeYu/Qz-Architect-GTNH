@@ -10,8 +10,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -305,13 +303,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Object recipe = access.currentRecipe(meta);
         return !SemanticFields.flag(values, "filter_enabled") || recipe == null || Boolean.TRUE.equals(call(access.containsFluid, recipe, fluid));
     }
-    private static final Pattern LEGACY_RECIPE=Pattern.compile("(.+)_[0-9]+_[0-9]+_[0-9]+_[0-9]+_[0-9]+");
-    static String canonicalRecipe(String source,Map<String,?> recipes)throws IOException{
-        if(source.isEmpty())return "";
-        Matcher legacy=LEGACY_RECIPE.matcher(source);String name=legacy.find()?legacy.group(1):source;
-        if(!recipes.containsKey(name))throw gap("GT输入端来源配方表不在固定命名快照内："+source);
-        return name;
-    }
     private static byte nativeMode(String mode) throws IOException {
         for (byte index = 0; index < NATIVE_MODES.length; index++) if (NATIVE_MODES[index].equals(mode)) return index;
         throw gap("GT输出仓没有目标命名模式的原生编码");
@@ -471,9 +462,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         final Map<String, Object> fluids;
         final Map<String, Item> items;
         final Map<Item, Integer> itemIds;
-        final Field disableFilter, recipeMap, recipeName;
+        final Field disableFilter, recipeMap;
         final Method containsFluid;
-        final Map<String, Object> recipes;
+        final GregTechRecipeMapSnapshot recipes;
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
@@ -483,21 +474,11 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 containsFluid = method(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);
                 disableFilter = mutable(type, "disableFilter", INPUT, boolean.class);
                 recipeMap = mutable(type, "mRecipeMap", INPUT, recipeType);
-                recipeName = field(recipeType, "unlocalizedName", recipeType.getName(), String.class);
                 Field registry = recipeType.getField("ALL_RECIPE_MAPS");
                 if (registry.getDeclaringClass() != recipeType || !Modifier.isStatic(registry.getModifiers())
                     || !Map.class.isAssignableFrom(registry.getType())) throw gap("GT命名配方表注册ABI已变化");
-                Map<?, ?> registered = (Map<?, ?>) registry.get(null);
-                Map<String, Object> frozen = new HashMap<>();
-                // 与InputBus同用原RecipeMap注册名及旧标识解析，正式值只保留canonical名。
-                for (Map.Entry<?, ?> entry : registered.entrySet()) {
-                    if (!(entry.getKey() instanceof String) || !recipeType.isInstance(entry.getValue())
-                        || !entry.getKey().equals(recipeName.get(entry.getValue())) || ((String) entry.getKey()).isEmpty())
-                        throw gap("GT输入仓命名配方表注册事实不完整");
-                    frozen.put((String) entry.getKey(), entry.getValue());
-                }
-                recipes = Collections.unmodifiableMap(frozen);
-            } else { containsFluid = null; disableFilter = null; recipeMap = null; recipeName = null; recipes = Collections.emptyMap(); }
+                recipes = new GregTechRecipeMapSnapshot(recipeType, registry);
+            } else { containsFluid = null; disableFilter = null; recipeMap = null; recipes = null; }
             if (kind == Kind.FLUID) {
                 Class<?> fluidType = Class.forName("net.minecraftforge.fluids.Fluid", false, type.getClassLoader());
                 getMode = method(type, "getMode", OUTPUT, byte.class); setMode = method(type, "setMode", OUTPUT, void.class, byte.class);
@@ -535,13 +516,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (energyType(type.getName()) && (!(meta instanceof net.minecraft.inventory.IInventory) || ((net.minecraft.inventory.IInventory)meta).getSizeInventory() != 0))
                 throw gap("能源仓原生库存不再是零槽布局");
         }
-        Object recipe(String name) throws IOException {
-            if (name.isEmpty()) return null;
-            Object value = recipes.get(name);
-            if (value == null) throw gap("GT输入仓固定能力快照缺少命名配方表：" + name);
-            return value;
-        }
-        String canonicalRecipe(String source)throws IOException{return GregTechHatchBindings.canonicalRecipe(source,recipes);}
         void applyInput(Object meta, SemanticValue values) throws IOException {
             try {
                 disableFilter.setBoolean(meta, !SemanticFields.flag(values, "filter_enabled"));
@@ -549,7 +523,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         }
         boolean filterEnabled(Object meta)throws IOException{try{return !disableFilter.getBoolean(meta);}catch(IllegalAccessException failure){throw new IOException("读回GT过滤开关失败",failure);}}
         Object currentRecipe(Object meta)throws IOException{
-            try{Object recipe=recipeMap.get(meta);if(recipe!=null&&recipes.get((String)recipeName.get(recipe))!=recipe)throw gap("GT输入仓当前配方表不在固定命名快照内");return recipe;}
+            try{Object recipe=recipeMap.get(meta);if(recipe!=null&&recipes.fixedMap.get((String)recipes.nameField.get(recipe))!=recipe)throw gap("GT输入仓当前配方表不在固定命名快照内");return recipe;}
             catch(IllegalAccessException failure){throw new IOException("读取GT现场派生配方上下文失败",failure);}
         }
         Object fluid(String name, ForgeGregTechMachines.Definition definition) throws IOException {

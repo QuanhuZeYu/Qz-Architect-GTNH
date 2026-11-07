@@ -96,9 +96,9 @@ final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding 
     public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { requireWritable(definition, null); configuration.write(definition, values, tag); }
     public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
     public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
-        definition(definition); shape(meta); carrier.live(meta, registry.id, baseMetadata, false, "BW流体仓"); if (carrier.tile(meta) != tile) throw gap("BW流体仓库存载体变化");
+        definition(definition); shape(meta); if (carrier.live(meta, registry.id, baseMetadata, false, "BW流体仓") != tile) throw gap("BW流体仓库存载体变化");
         return new ForgeInventoryConstruction.Access() {
-            private IInventory current(int slot) { try { definition(definition); shape(meta); carrier.live(meta, registry.id, baseMetadata, false, "BW流体仓"); if (carrier.tile(meta) != tile) throw gap("BW流体仓库存载体变化"); if (slot < 0 || slot >= slots) throw new IndexOutOfBoundsException("BW流体仓槽号越界"); return (IInventory) meta; } catch (IOException unavailable) { throw new IllegalStateException(unavailable); } }
+            private IInventory current(int slot) { try { definition(definition); shape(meta); if (carrier.live(meta, registry.id, baseMetadata, false, "BW流体仓") != tile) throw gap("BW流体仓库存载体变化"); if (slot < 0 || slot >= slots) throw new IndexOutOfBoundsException("BW流体仓槽号越界"); return (IInventory) meta; } catch (IOException unavailable) { throw new IllegalStateException(unavailable); } }
             public int size() { return slots; }
             public ItemStack get(int slot) { IInventory inventory = current(slot); if (hidden.contains(slot)) return null; ItemStack held = inventory.getStackInSlot(slot); return held == null ? null : held.copy(); }
             public boolean accepts(int slot, ItemStack item) { IInventory inventory = current(slot); return !hidden.contains(slot) && (item == null || inventory.isItemValidForSlot(slot, item.copy())); }

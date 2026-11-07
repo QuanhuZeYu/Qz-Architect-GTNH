@@ -82,8 +82,7 @@ final class GregTechCokeConfigurationCodec {
                 || definition.pipe || definition.circuitSlot != -1 || definition.profiles.binding(profile) != binding) throw gap("Coke配置不属于本用途固定236角色");
         }
         TileEntity live(Object value) throws IOException {
-            published(); layout(value); carrier.live(value, 236, metadata, false, "Coke配置");
-            return (TileEntity) carrier.tile(value);
+            published(); layout(value); return carrier.live(value, 236, metadata, false, "Coke配置");
         }
         SemanticValue capture(NBTTagCompound raw) throws IOException { published(); return alignment != null ? alignment.capture(raw) : modes.capture(raw); }
         SemanticValue current(Object value) throws IOException { live(value); return alignment != null ? alignment.current(value) : modes.current(value); }

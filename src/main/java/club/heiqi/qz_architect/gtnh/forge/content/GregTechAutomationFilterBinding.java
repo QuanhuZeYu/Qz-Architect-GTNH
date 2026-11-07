@@ -111,9 +111,8 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     /** 固定的是命名选择与对象身份，backend接受集合仍归原Map实时维护；不扫描配方或NEI。 */
     private static final class RecipeFacts {
         final Method getName,setMap,getCache,setCache,getRotation,rotation,legacy;
-        final Field selectedMap,mapName;
-        final Map<String,Object> maps;
-        final Map<?,?> liveMaps;
+        final Field selectedMap;
+        final GregTechRecipeMapSnapshot maps;
         RecipeFacts(Class<?> nativeType)throws ReflectiveOperationException,IOException{
             Class<?> mapType=Class.forName("gregtech.api.recipe.RecipeMap",false,nativeType.getClassLoader());
             getName=method(nativeType, "getRecipeMapName", RECIPE, String.class);
@@ -123,27 +122,19 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
             getRotation=method(nativeType, "getRotationIndex", RECIPE, int.class);
             rotation=method(nativeType, "setRotationIndex", RECIPE, void.class, int.class);
             selectedMap=field(nativeType,"mRecipeMap",RECIPE,mapType);
-            mapName=field(mapType,"unlocalizedName",mapType.getName(),String.class);
             Field directory=staticField(mapType,"ALL_RECIPE_MAPS",mapType.getName(),Map.class);
-            Object raw=directory.get(null);if(!(raw instanceof Map))throw gap("配方表命名目录不可用");liveMaps=(Map<?,?>)raw;
+            maps=new GregTechRecipeMapSnapshot(mapType,directory);
             legacy=staticMethod(mapType, "getFromOldIdentifier", mapType.getName(), mapType, String.class);
-                        Map<String,Object> fixed=new HashMap<>();
-            for(Map.Entry<?,?> entry:liveMaps.entrySet()){
-                if(!(entry.getKey() instanceof String)||!mapType.isInstance(entry.getValue()))throw gap("配方表命名目录成员类型无效");
-                String name=(String)entry.getKey();
-                if(name.isEmpty()||!name.equals(read(mapName,entry.getValue()))||fixed.put(name,entry.getValue())!=null)throw gap("配方表名称与原对象不唯一");
-            }
-            maps=Collections.unmodifiableMap(fixed);
         }
         Object map(String name)throws IOException{
-            if(name.isEmpty())return null;Object fixed=maps.get(name);
-            if(fixed==null||liveMaps.get(name)!=fixed||!name.equals(read(mapName,fixed)))throw gap("配方筛选器map缺席、同名重绑或名称变化："+name);
+            if(name.isEmpty())return null;Object fixed=maps.fixedMap.get(name);
+            if(fixed==null||maps.liveMaps.get(name)!=fixed||!name.equals(read(maps.nameField,fixed)))throw gap("配方筛选器map缺席、同名重绑或名称变化："+name);
             return fixed;
         }
         String sourceName(String raw)throws IOException{
             if(raw.isEmpty())return "";Object found=call(legacy,null,raw);
             if(found==null)throw gap("配方筛选器来源含未知非空map："+raw);
-            String name=(String)read(mapName,found);
+            String name=(String)read(maps.nameField,found);
             if(map(name)!=found)throw gap("配方筛选器旧名未解析到固定map对象："+raw);
             return name;
         }

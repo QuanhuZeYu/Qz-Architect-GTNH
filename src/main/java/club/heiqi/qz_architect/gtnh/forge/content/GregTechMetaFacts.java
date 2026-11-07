@@ -63,9 +63,10 @@ final class GregTechMetaFacts {
             return tile;
         }
         /** 写操作在同一真实现场核对后，再要求服务端权限；来源只读可消费present。 */
-        void live(Object value, int nativeId, int metadata, boolean detached, String label) throws IOException {
+        TileEntity live(Object value, int nativeId, int metadata, boolean detached, String label) throws IOException {
             TileEntity tile = present(value, nativeId, metadata, detached, label);
             if (tile.getWorldObj() != null && tile.getWorldObj().isRemote) throw gap(label + "现场或metadata变化");
+            return tile;
         }
     }
     static Carrier carrier(Class<?> type) throws ReflectiveOperationException, IOException {

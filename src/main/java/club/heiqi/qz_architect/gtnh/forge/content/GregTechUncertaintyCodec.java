@@ -69,8 +69,7 @@ final class GregTechUncertaintyCodec {
         }
         TileEntity live(Object value) throws IOException {
             published(); layout(value);
-            carrier.live(value, id, metadata, false, "Uncertainty");
-            return (TileEntity) carrier.tile(value);
+            return carrier.live(value, id, metadata, false, "Uncertainty");
         }
         SemanticValue current(Object value) throws IOException { live(value); return GregTechUncertaintyProfile.values((Boolean) call(getter, value)); }
         void source(NBTTagCompound tag, NBTTagCompound physical) throws IOException {

@@ -139,7 +139,7 @@ public final class GregTechActiveCasingContent implements ForgeBlockContent.Adap
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionData.Capability construction(
         club.heiqi.qz_architect.core.construction.ConstructionData.Capability delegate, ForgeBlockContent content) {
-        return GregTechPlacementMaterials.wrap(delegate, content);
+        return NamedBlockPlacementMaterials.wrap(delegate, content);
     }
     @Override public boolean requiresSource() { return false; }
     @Override public SemanticValue decode(String contract, int metadata) {
