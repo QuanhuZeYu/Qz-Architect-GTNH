@@ -275,7 +275,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         List<Material> materials = new ArrayList<>();
         materials.add(new Material(value.item.identity, value.item.damage, 1, value.item.tag()));
         materials.addAll(GregTechCoverContent.materials(content.state, covers));
-        if (value.basicFluid != null) value.basicFluid.materials(content.state, SemanticValue.properties());
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials.materials(content.state));
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials.materials(content.state));
         materials.addAll(value.profiles.resourceMaterials(content.state));

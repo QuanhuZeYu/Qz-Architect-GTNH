@@ -34,9 +34,15 @@ public final class GregTechBasicFluidOperations implements GregTechResourceOpera
     private final GregTechBasicFluidStore store;
     public GregTechBasicFluidOperations(GregTechBasicFluidStore store) { this.store = Objects.requireNonNull(store); }
     @Override public Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException {
-        if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null || !actual.tileEntity || actual.state == null) return null;
+        if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null) return null;
         Interpretation target = actual.target.interpretation;
-        if (!actual.identity.equals(target.identity) || !Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"))) return null;
+        if (!actual.tileEntity || actual.state == null || !actual.identity.equals(target.identity)
+            || !Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"))) {
+            // 通用材料也用于读取已有输出罐；新机的生存写入许可由所属规划判断。
+            try { store.materials(target.state, SemanticValue.properties()); }
+            catch (ForgeBlockContent.HostEncodingGap boundary) { return unsupported(boundary.getMessage()); }
+            return null;
+        }
         if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty()) return unsupported("Basic输入流体资源需要完整目标与现场");
         if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("Basic输入流体资源动作只受理本格");
         store.require(target.state); store.require(actual.state);
@@ -56,7 +62,12 @@ public final class GregTechBasicFluidOperations implements GregTechResourceOpera
             new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, target.state, true, actual)), force, materials, Collections.emptyList()));
     }
     @Override public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity) return null;
+        if (action.operation != Operation.INSTALL) return null;
+        if (action.expected == null || !action.expected.tileEntity) {
+            try { store.materials(action.state, SemanticValue.properties()); }
+            catch (ForgeBlockContent.HostEncodingGap boundary) { return unchanged(boundary.getMessage(), boundary); }
+            return null;
+        }
         for (Material material : action.materials) if (!GregTechFluidMaterials.ID.equals(material.identity)) return null;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty() || action.target.interpretation == null
             || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty() || !action.state.equals(action.target.interpretation.state)
