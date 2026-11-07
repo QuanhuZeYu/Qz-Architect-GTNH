@@ -372,6 +372,10 @@ public final class GregTechMetaContent {
             if (definition.basicFluid == null) throw new ForgeBlockContent.HostEncodingGap("Basic缺固定输入流体能力");
             definition.basicFluid.require(state); return;
         }
+        // 固定单罐已拥有槽名、容量、命名引用与完整tag校验；通用映射只处理尚未绑定Tank的族。
+        if (definition.fluidTank != null && !fluids.propertyValues().isEmpty()) {
+            definition.fluidTank.require(state); return;
+        }
         for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
             tankField(definition, tank.getKey());
             String name = SemanticFields.text(tank.getValue(), "fluid");
@@ -381,7 +385,6 @@ public final class GregTechMetaContent {
             if (capacity <= 0 || SemanticFields.integer(tank.getValue(), "amount", -1) > capacity)
                 throw new ForgeBlockContent.HostEncodingGap("GT目标流体超过原型槽容量或缺少承载能力：" + tank.getKey());
             GregTechMetaCodec.fluidTag(tank.getValue());
-            if (definition.fluidTank != null) definition.fluidTank.require(state);
         }
     }
 
