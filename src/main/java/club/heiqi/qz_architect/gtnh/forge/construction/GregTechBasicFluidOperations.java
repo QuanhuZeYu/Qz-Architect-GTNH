@@ -112,7 +112,8 @@ public final class GregTechBasicFluidOperations implements GregTechResourceOpera
     @Override public void preflightNew(SemanticValue target) throws IOException { store.preflightNew(target); }
     @Override public Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException {
         store.require(target); SemanticValue held = store.read(meta);
-        if (newMachine && !held.propertyValues().isEmpty()) throw new IOException("Basic输入流体新主体须空，已有流体不能抵扣或覆盖");
+        // Host先createAndLoadEntity，再交付脱离世界的创造候选；此时应已完整加载目标双罐。
+        if (newMachine && !GregTechBasicFluidStore.fluids(target).equals(held)) throw new IOException("Basic创造候选原生load双罐读回不符");
         return new RestoreToken(this, store.tile(meta), target);
     }
     @Override public void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException {
