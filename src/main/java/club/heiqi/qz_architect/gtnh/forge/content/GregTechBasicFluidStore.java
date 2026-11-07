@@ -43,7 +43,9 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
             case "gregtech.common.tileentities.machines.basic.MTEScanner": return type;
             case "gregtech.common.tileentities.machines.basic.MTEBoxinator":
             case "gregtech.common.tileentities.machines.basic.MTERockBreaker":
-            case "gregtech.common.tileentities.machines.basic.MTEDrawerFramer": return "gregtech.api.metatileentity.CommonMetaTileEntity";
+            case "gregtech.common.tileentities.machines.basic.MTEDrawerFramer":
+            // 勘探缓存与ready由原机运行维护，不持久化；该叶类沿用Basic零容量双罐。
+            case "gregtech.common.tileentities.machines.basic.MTEAdvSeismicProspector": return "gregtech.api.metatileentity.CommonMetaTileEntity";
             default: return null;
         }
     }

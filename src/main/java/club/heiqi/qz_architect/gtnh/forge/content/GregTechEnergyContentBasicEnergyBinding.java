@@ -20,6 +20,7 @@ final class GregTechEnergyContentBasicEnergyBinding {
             case MACHINES + "MTEReplicator":
             case MACHINES + "MTEPotionBrewer":
             case MACHINES + "MTEDrawerFramer":
+            case MACHINES + "MTEAdvSeismicProspector":
             case "bartworks.common.tileentities.tiered.MTEBioLab":
             case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAutoChisel":
                 return BASIC;
