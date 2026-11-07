@@ -2,6 +2,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidStore.Uncertain;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,7 +20,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** exact WithRecipe 原生输入 fill；成品输出只在完整创造读取时恢复，待产物始终归原机。 */
-public final class GregTechBasicFluidStore {
+public final class GregTechBasicFluidStore implements GregTechFluidStore {
     public static final String TYPE = "gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe";
     private static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
     private final ForgeGregTechMachines.Definition definition;
@@ -97,9 +98,6 @@ public final class GregTechBasicFluidStore {
         if (resources == null) resources = SemanticValue.properties();
         return SemanticFields.with(target,"resources",SemanticFields.with(resources,"fluids",read(meta)));
     }
-    public void preflightConfiguration(Object meta,SemanticValue target) throws IOException { require(target); read(meta); }
-    public void preflightTopology(Object meta,SemanticValue target) throws IOException { preflightConfiguration(meta,target); }
-    public void preflightNew(SemanticValue target) throws IOException { require(target); }
     public List<Material> materials(SemanticValue target,SemanticValue held) throws IOException {
         require(target); SemanticValue wanted = fluids(target);
         if (!Objects.equals(SemanticFields.get(wanted,"output"),SemanticFields.get(held,"output"))) throw gap("Basic生存施工保留成品输出罐");
@@ -108,9 +106,8 @@ public final class GregTechBasicFluidStore {
         if (next < old || before != null && (after == null || !Arrays.equals(GregTechFluidMaterials.data(before),GregTechFluidMaterials.data(after)))) throw gap("Basic输入不换液或倒退");
         return next == old ? Collections.emptyList() : Collections.singletonList(GregTechFluidMaterials.material(after,next-old));
     }
-    public Session prepare(Object meta,SemanticValue target,boolean restoring) throws IOException {
-        if (restoring) throw gap("Basic创造恢复使用原生load而不是fill");
-        require(target); SemanticValue before = read(meta); return new Session(meta,target,before,materials(target,before));
+    @Override public Session prepareFill(Object meta, SemanticValue target) throws IOException {
+        SemanticValue before = read(meta); return new Session(meta, target, before, materials(target, before));
     }
     /** 载体负责库存与储能，完整快照才能核实输入补液之外的状态保持。 */
     private NBTTagCompound saved(Object meta) throws IOException {
@@ -124,7 +121,8 @@ public final class GregTechBasicFluidStore {
             if (value != null) tag.setTag(key.equals("input") ? "mFluid" : "mFluidOut",facts.stack(value,(int)SemanticFields.integer(value,"amount",0)).writeToNBT(new NBTTagCompound()));
         }
     }
-    public final class Session {
+    @Override public void preflightInstall(SemanticValue target) throws IOException { materials(target, SemanticValue.properties()); }
+    public final class Session implements GregTechFluidStore.FillSession {
         private final Object meta; private final SemanticValue target,before; private final List<Material> materials;
         private final NBTTagCompound untouched; private boolean started;
         Session(Object meta,SemanticValue target,SemanticValue before,List<Material> materials) throws IOException { this.meta=meta;this.target=target;this.before=before;this.materials=materials;untouched=saved(meta);untouched.removeTag("mFluid"); }
@@ -138,11 +136,16 @@ public final class GregTechBasicFluidStore {
             unchanged(before); if (materials.isEmpty()) return;
             Material row=materials.get(0); SemanticValue value=SemanticFields.get(fluids(target),"input");
             int accepted;
-            try { accepted=(Integer)call(fill,meta,facts.stack(value,(int)row.count),false); } finally { unchanged(before); }
+            try { accepted=(Integer)call(fill,meta,facts.stack(value,(int)row.count),false); }
+            finally {
+                try { unchanged(before); }
+                catch (Uncertain mutation) { throw mutation; }
+                catch (IOException | RuntimeException failure) { throw new Uncertain("Basic原 fill(false) 后无法证明载体未变", failure); }
+            }
             if (accepted != row.count) throw gap("Basic原fill不接受完整输入差量");
         }
         public List<Material> write(BooleanSupplier live) throws IOException {
-            preflight(); carrier.live(meta,definition.id,definition.baseType,false,"Basic补液");
+            unchanged(before); carrier.live(meta,definition.id,definition.baseType,false,"Basic补液");
             if (!live.getAsBoolean()) throw gap("Basic补液首写前授权变化");
             if (!materials.isEmpty()) {
                 Material row=materials.get(0); SemanticValue value=SemanticFields.get(fluids(target),"input"); started=true;
@@ -151,6 +154,5 @@ public final class GregTechBasicFluidStore {
             unchanged(fluids(target)); if (!live.getAsBoolean()) throw new Uncertain("Basic补液后授权变化"); return materials;
         }
     }
-    public static final class Uncertain extends IOException { public Uncertain(String message) { super(message); } }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

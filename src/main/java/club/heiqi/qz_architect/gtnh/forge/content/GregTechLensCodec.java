@@ -40,7 +40,7 @@ final class GregTechLensCodec {
             Method create = method(type, "newMetaEntity", type.getName(), nativeClass(housing ? GregTechMetaFacts.META : GregTechMetaFacts.MTE), nativeClass(GregTechMetaFacts.TILE));
             // 已核两型工厂只new本类，不接世界；Housing的tier构造与原型单槽构造分开冻结。
             Object fresh = call(create, prototype, (Object) null);
-            if (fresh == null || fresh.getClass() != type || !(fresh instanceof IInventory)) throw gap("透镜仓原生构造未返回精确本体");
+            if (fresh == null || fresh.getClass() != type) throw gap("透镜仓原生构造未返回精确本体");
             ItemStack[] original = (ItemStack[]) call(real, prototype), installed = (ItemStack[]) call(real, fresh);
             if (original == null || installed == null) throw gap("透镜仓真实库存缺席");
             prototypeSlots = original.length; slots = installed.length;
@@ -57,7 +57,7 @@ final class GregTechLensCodec {
             if (definition == null || definition.prototype() != prototype || definition.id != registry.id || definition.baseType != baseMetadata || definition.pipe || !registry.canonical.equals(definition.nativeCanonical)) throw gap("透镜仓固定用途变化");
         }
         IInventory shape(Object value) throws IOException {
-            if (value == null || value.getClass() != type || !(value instanceof IInventory)
+            if (value == null || value.getClass() != type
                 || ((Number) read(tier, value)).intValue() != 8 || ((Number) call(metadata, value)).intValue() != baseMetadata) throw gap("透镜仓本体形状变化");
             ItemStack[] items = (ItemStack[]) call(real, value);
             if (items == null || items.length != (value == prototype ? prototypeSlots : slots) || ((Number) call(size, value)).intValue() != (housing ? 1 : 0)) throw gap("透镜仓公开或backing布局变化");

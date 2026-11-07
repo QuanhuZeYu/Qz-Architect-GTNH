@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidStore.Uncertain;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -146,7 +147,7 @@ public final class GregTechFluidPipeCodec {
             }
         }
     }
-    public static final class Store {
+    public static final class Store implements GregTechFluidStore {
         private final Facts facts; private final GregTechFluidFacts fluids; private final ForgeGregTechMachines.Definition definition;
         Store(Facts facts, GregTechFluidFacts fluids, ForgeGregTechMachines.Definition definition) { this.facts = facts; this.fluids = fluids; this.definition = definition; }
         public ForgeGregTechMachines.Definition definition() { return definition; }
@@ -224,6 +225,9 @@ public final class GregTechFluidPipeCodec {
                 throw gap("流体管资源动作保留当前玩家连接/标志，拓扑变更须原生独立能力");
         }
         public void preflightConfiguration(Object meta, SemanticValue target) throws IOException { preflightTopology(meta, target); definition.profiles.preflight(definition, configurationState(meta, target), meta); }
+        @Override public Session prepareFill(Object meta, SemanticValue target) throws IOException {
+            preflightConfiguration(meta, target); return new Session(this, meta, fluids(target), read(meta), false);
+        }
         public Session prepare(Object meta, SemanticValue target, boolean restore) throws IOException { preflightTopology(meta, target); return new Session(this, meta, fluids(target), read(meta), restore); }
         public List<Material> materials(SemanticValue target, SemanticValue before) throws IOException { require(target); return new Session(this, null, fluids(target), before, false).materials(); }
         public void preflightNew(SemanticValue target) throws IOException {
@@ -241,8 +245,7 @@ public final class GregTechFluidPipeCodec {
         final int amount; final SemanticValue fluid, after; final boolean drain;
         Step(int amount, SemanticValue fluid, SemanticValue after, boolean drain) { this.amount = amount; this.fluid = fluid; this.after = after; this.drain = drain; }
     }
-    public static final class Uncertain extends IOException { public Uncertain(String reason) { super(reason); } }
-    public static final class Session {
+    public static final class Session implements GregTechFluidStore.FillSession {
         private final Store owner; private final Object meta; private final FluidStack[] reference;
         private final SemanticValue before, desired; private final List<Step> steps = new ArrayList<>();
         private final List<Material> materials; private boolean consumed, started;
@@ -280,12 +283,21 @@ public final class GregTechFluidPipeCodec {
         private void unchanged(SemanticValue expected) throws IOException {
             if (meta == null || reference != owner.facts.array(meta) || !expected.equals(owner.read(meta))) throw gap("流体管行动中的数组引用或 expected 变化");
         }
+        /** 模拟即使抛异常也要核未变；无法证明未变的结果不能按首写前失败退还。 */
+        private int simulate(Step step, SemanticValue expected) throws IOException {
+            try { return (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, owner.stack(step.fluid, step.amount), false); }
+            finally {
+                try {
+                    if (!expected.equals(owner.read(meta)) || reference != owner.facts.array(meta)) throw new Uncertain("流体管原 fill(false) 改变真实通道");
+                } catch (Uncertain mutation) { throw mutation; }
+                catch (IOException | RuntimeException failure) { throw new Uncertain("流体管原 fill(false) 后无法证明通道未变", failure); }
+            }
+        }
         /** 每次只核原 fill(false) 数量及不变性；后续通道由 exact 选择规则与真实写后读回共同证明。 */
         public void preflight() throws IOException {
             unchanged(before);
             for (Step step : steps) if (!step.drain) {
-                int accepted = (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, owner.stack(step.fluid, step.amount), false);
-                if (!before.equals(owner.read(meta)) || reference != owner.facts.array(meta)) throw new Uncertain("流体管原 fill(false) 改变真实通道");
+                int accepted = simulate(step, before);
                 if (accepted != step.amount) throw gap("流体管原 fill(false) 未接受完整正差量");
             }
         }
@@ -300,8 +312,7 @@ public final class GregTechFluidPipeCodec {
                         throw new Uncertain("流体管原 keyed drain 未交付完整预期流体");
                 } else {
                     FluidStack incoming = owner.stack(step.fluid, step.amount);
-                    int accepted = (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, incoming, false);
-                    if (!expected.equals(owner.read(meta))) throw new Uncertain("流体管写前 fill(false) 改变存量");
+                    int accepted = simulate(step, expected);
                     if (accepted != step.amount) throw gap("流体管写前原 fill 拒绝完整正差量");
                     if (!live.getAsBoolean()) throw gap("流体管原 fill 前授权变化");
                     started = true; int written = (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, incoming, true);
