@@ -52,7 +52,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
-        INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output",
+        INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output", VOID_FLUID = HATCH + "Void", VOID_ITEM = HATCH + "VoidBus",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
         HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", MUFFLER = HATCH + "Muffler",
         ME_INPUT_BUS = "gregtech.common.tileentities.machines.MTEHatchInputBusME", ME_INPUT = "gregtech.common.tileentities.machines.MTEHatchInputME",
@@ -68,7 +68,7 @@ final class GregTechHatchTextures {
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
         ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20,
-        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23;
+        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -112,6 +112,11 @@ final class GregTechHatchTextures {
                 String layoutProblem = GregTechMultiInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechMultiInputProfile.ID));
                 if (!layoutProblem.isEmpty()) throw gap(layoutProblem);
             }
+        } else if (VOID_FLUID.equals(type.getName()) || VOID_ITEM.equals(type.getName())) {
+            kind = VOID_FLUID.equals(type.getName()) ? VOID_FLUID_KIND : VOID_ITEM_KIND; pose = null;
+            String profile = kind == VOID_FLUID_KIND ? GregTechHatchProfiles.FLUID_OUTPUT_ID : "gregtech:void_hatch";
+            if (!definition.profiles.has(profile) || GregTechMetaProfiles.values(state, profile) == null)
+                throw gap("虚空仓缺少所属过滤配置");
         } else if (meKind >= 0 || meOutputKind >= 0) {
             kind = meKind >= 0 ? meKind : meOutputKind; pose = null;
         } else if (dataPortKind >= 0) {
@@ -249,6 +254,12 @@ final class GregTechHatchTextures {
                 if (icon == null) throw gap("ME输出仓原静态前口图标未注册");
                 layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
             }
+            result = Collections.unmodifiableList(layers);
+        } else if (kind == VOID_FLUID_KIND || kind == VOID_ITEM_KIND) {
+            // 两类原生active/inactive均为背景加同一虚空标记，过滤模板与销毁过程不参与图层。
+            IIconContainer icon = kind == VOID_FLUID_KIND ? Textures.BlockIcons.FLUID_VOID_SIGN : Textures.BlockIcons.ITEM_VOID_SIGN;
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (front) layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
             result = Collections.unmodifiableList(layers);
         } else if (kind == DATA_ACCESS_KIND || kind == PATTERN_PROVIDER_KIND) {
             // 原两态仅同一静态图标；APP背景及正式front共用自有Layer，资料内容与运行活动不参与。

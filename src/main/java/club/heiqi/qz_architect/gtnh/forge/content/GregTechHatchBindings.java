@@ -56,7 +56,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type) || GregTechSolidifierBinding.TYPE.equals(type) || GregTechAirIntakeBinding.supportedType(type); }
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
-    private static boolean fluidType(String type) { return OUTPUT.equals(type); }
+    private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
@@ -81,7 +81,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     @Override public boolean probe(Object prototype) {
         // 观察只消费固定来源资料；配置ABI、容量与真实库存由所属binding独立准入。
-        if(kind==Kind.APPEARANCE)return prototype!=null&&(accepts(prototype.getClass())
+        if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
             ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechRackBinding.supported(prototype)||GregTechObjectHolderBinding.supported(prototype)||GregTechUncertaintyBinding.supported(prototype)||GregTechCokeBinding.hatch(prototype)||GregTechAdvancedMufflerBinding.supported(prototype));
@@ -461,7 +461,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name) && !GregTechVoidBinding.FLUID.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             if (kind == Kind.INPUT) {
                 Class<?> recipeType = Class.forName("gregtech.api.recipe.RecipeMap", false, type.getClassLoader());
                 containsFluid = method(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);
