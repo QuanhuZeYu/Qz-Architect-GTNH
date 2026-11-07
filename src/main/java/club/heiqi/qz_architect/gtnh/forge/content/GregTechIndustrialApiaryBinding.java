@@ -68,7 +68,9 @@ public final class GregTechIndustrialApiaryBinding implements GregTechMetaBindin
     }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         int count = GregTechIndustrialApiaryCodec.sourceSlots(definition, prototype, this);
-        if (meta != null && source != null) source.shape(meta); return count;
+        // 离线捕获声明原21槽；现场普通IInventory经来源事实核形后交Host通用视图，升级7..10仍由资源owner隐藏。
+        if (meta == null) return count;
+        source(definition).shape(meta); return -1;
     }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return UPGRADES; }
     @Override public Set<Integer> ownedInventorySlots(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException {
