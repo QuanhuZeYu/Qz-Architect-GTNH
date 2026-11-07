@@ -192,18 +192,20 @@ final class GregTechCokeConfigurationCodec {
         SemanticValue current(Object value) throws IOException {
             features(value); String voiding;
             try { voiding = (String) modeName.get(read("getVoidingMode", value)); } catch (IllegalAccessException | RuntimeException failure) { throw new IOException("Coke voiding模式不可读", failure); }
+            int parallel = ((Number) read("getPowerPanelMaxParallel", value)).intValue();
+            // 原load缺根保留raw 0；本族最大并行1，0/1均表达同一有效配置。
             if (!Boolean.FALSE.equals(read("isInputSeparationEnabled", value)) || !Boolean.FALSE.equals(read("isBatchModeEnabled", value)) || !"all".equals(voiding)
-                || !Boolean.TRUE.equals(read("isAlwaysMaxParallel", value)) || ((Number) read("getPowerPanelMaxParallel", value)).intValue() != 1 || !Boolean.TRUE.equals(read("makesPowerfailEvents", value))) throw gap("Coke现场共享模式超出正常构造与玩家可达域");
+                || !Boolean.TRUE.equals(read("isAlwaysMaxParallel", value)) || (parallel < 0 || parallel > 1) || !Boolean.TRUE.equals(read("makesPowerfailEvents", value))) throw gap("Coke现场共享模式超出正常构造与玩家可达域");
             return modes(Boolean.TRUE.equals(read("isRecipeLockingEnabled", value)));
         }
         SemanticValue capture(NBTTagCompound raw) throws IOException {
-            // 只投影八个真实cfg/历史别名根；配方记忆、待产物和诊断payload不进入解析。
-            NBTTagCompound config = new NBTTagCompound(); for (String key : CONFIG) if (raw.hasKey(key)) config.setTag(key, raw.getTag(key).copy());
+            // 只读取配置根；配方记忆、待产物和诊断payload交原机生命周期。
             for (String key : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"}) if (!raw.hasKey(key, 1)) throw gap("Coke来源缺少明确配置开关：" + key);
             if (!raw.hasKey("voidingMode", 8) && !raw.hasKey("voidExcess", 1)) throw gap("Coke来源缺少明确voiding模式");
             String voiding = raw.hasKey("voidingMode", 8) ? raw.getString("voidingMode") : raw.getBoolean("voidExcess") ? "all" : "none";
+            int parallel = raw.getInteger("powerPanelMaxParallel");
             if (raw.getBoolean("inputSeparation") || raw.getBoolean("batchMode") || !"all".equals(voiding) || !raw.getBoolean("alwaysMaxParallel")
-                || !raw.hasKey("powerPanelMaxParallel", 3) || raw.getInteger("powerPanelMaxParallel") != 1 || !raw.getBoolean("makePowerfailEvents")) throw gap("Coke来源共享配置超出正常默认域");
+                || !raw.hasKey("powerPanelMaxParallel", 3) || (parallel < 0 || parallel > 1) || !raw.getBoolean("makePowerfailEvents")) throw gap("Coke来源共享配置超出正常默认域");
             return modes(raw.getBoolean("mLockedToSingleRecipe"));
         }
     }
