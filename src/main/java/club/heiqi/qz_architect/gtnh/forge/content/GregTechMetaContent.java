@@ -368,6 +368,10 @@ public final class GregTechMetaContent {
         if (GregTechFluidPipeBinding.supported(definition.prototype())) { if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) GregTechFluidPipeBinding.requireResources(definition, state); return; }
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids == null) return;
+        if (GregTechBasicFluidStore.supported(definition.prototype())) {
+            if (definition.basicFluid == null) throw new ForgeBlockContent.HostEncodingGap("Basic缺固定输入流体能力");
+            definition.basicFluid.require(state); return;
+        }
         for (Map.Entry<String, SemanticValue> tank : fluids.propertyValues().entrySet()) {
             tankField(definition, tank.getKey());
             String name = SemanticFields.text(tank.getValue(), "fluid");

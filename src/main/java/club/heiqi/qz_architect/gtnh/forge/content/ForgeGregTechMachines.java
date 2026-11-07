@@ -275,6 +275,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         List<Material> materials = new ArrayList<>();
         materials.add(new Material(value.item.identity, value.item.damage, 1, value.item.tag()));
         materials.addAll(GregTechCoverContent.materials(content.state, covers));
+        if (value.basicFluid != null) value.basicFluid.materials(content.state, SemanticValue.properties());
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials.materials(content.state));
         materials.addAll(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials.materials(content.state));
         materials.addAll(value.profiles.resourceMaterials(content.state));
@@ -337,6 +338,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechCoverContent.Snapshot covers;
         private final NativeEncoding nativeEncoding;
         public final GregTechFluidContent.Tank fluidTank;
+        public final GregTechBasicFluidStore basicFluid;
         public final GregTechMultiInputBinding.Store multiInput;
         public final GregTechCompressedInputBinding.Store compressedInput;
         private final GregTechFluidContent.Tank tankFacts;
@@ -370,6 +372,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.phSensorFacts=GregTechPHSensorBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
             this.compressedInput = GregTechCompressedInputBinding.bind(registry,id,prototype,nativeCanonical,profiles);
             this.fluidFacts = GregTechFluidContent.facts();
+            this.basicFluid = GregTechBasicFluidStore.bind(this);
             this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
             this.inputFacts = GregTechHatchBindings.bindInput(registry,id,prototype,nativeCanonical);
             this.tankFacts = GregTechFluidContent.bind(prototype,profiles,fluidFacts,inputFacts);
@@ -392,6 +395,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
             this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
             this.fluidFacts = fluidFacts;
+            this.basicFluid = previous.basicFluid == null ? null : previous.basicFluid.withDefinition(this);
             this.compressedInput=previous.compressedInput==null?null:previous.compressedInput.withProfiles(profiles);
             this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
             this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
@@ -729,7 +733,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     private static boolean ordinaryLocalConfiguration(Definition definition) {
         Object prototype=definition.prototype();
-        return definition.profiles.supportsLocalConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
+        return definition.basicFluid != null || definition.profiles.supportsLocalConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || GregTechHatchBindings.energyPrototype(prototype) || GregTechEnergyModeBindings.supported(prototype) || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     private static boolean restoreConfiguration(Definition definition) {
         return ordinaryLocalConfiguration(definition) || !definition.pipe && definition.profiles.machineConfiguration().available();
@@ -1103,8 +1107,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
             { "input_from_output_side", "mAllowInputFromOutputSide" }, { "filter_disabled", "mDisableFilter" }, { "multi_stack_disabled", "mDisableMultiStack" } })
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
-        if (!GregTechFluidPipeBinding.supported(machine.prototype()) && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
+        if (!GregTechFluidPipeBinding.supported(machine.prototype()) && machine.basicFluid == null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
         GregTechMetaCodec.write(state, tag, machine, existing);
+        if (machine.basicFluid != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids") != null) machine.basicFluid.writeTag(state,tag,existing);
         if(machine.multiInput!=null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids")!=null)machine.multiInput.writeTag(state,tag);
     }
 

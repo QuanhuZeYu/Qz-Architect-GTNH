@@ -286,6 +286,7 @@ public final class GregTechMetaBindings {
         }
         public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
             GregTechResourceOperations result = GregTechFluidPipeBinding.operations(definition);
+            if (result == null && definition.basicFluid != null) result = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechBasicFluidOperations(definition.basicFluid);
             if (result != null) result = new GregTechOptionalResources(result, Collections.singleton("fluids"));
             for (Entry entry : entries) {
                 GregTechResourceOperations candidate = entry.binding.resourceOperations(definition);

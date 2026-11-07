@@ -136,7 +136,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
-        if (GregTechMetaResources.resource(state,"fluids")==null) return;
+        if (GregTechMetaResources.resource(state,"fluids")==null || definition.basicFluid != null) return;
         if(definition.multiInput!=null){GregTechMultiFluidConstruction.applyInstalled(tile,state,definition);return;}
         if (definition.fluidTank != null && definition.fluidTank.digital()) {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
