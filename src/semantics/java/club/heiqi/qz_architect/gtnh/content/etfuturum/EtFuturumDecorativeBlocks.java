@@ -31,6 +31,12 @@ public final class EtFuturumDecorativeBlocks {
         names.put("etfuturum:blackstone", Collections.unmodifiableList(Arrays.asList(
             "etfuturum:polished_blackstone", "etfuturum:polished_blackstone_bricks",
             "etfuturum:cracked_polished_blackstone_bricks", "etfuturum:chiseled_polished_blackstone")));
+        // 三种下界砖共用 red_netherbrick 注册身份；列表中的命名只表示成品种类。
+        names.put("etfuturum:red_netherbrick", Collections.unmodifiableList(Arrays.asList(
+            "etfuturum:red_nether_bricks", "etfuturum:cracked_nether_bricks", "etfuturum:chiseled_nether_bricks")));
+        names.put("etfuturum:end_bricks", Collections.singletonList("etfuturum:end_bricks"));
+        names.put("etfuturum:purpur_block", Collections.singletonList("etfuturum:purpur_block"));
+        names.put("etfuturum:quartz_bricks", Collections.singletonList("etfuturum:quartz_bricks"));
         VARIANTS = Collections.unmodifiableMap(names);
     }
     private EtFuturumDecorativeBlocks() {}

@@ -46,10 +46,14 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
                 case "etfuturum:cobbled_deepslate":
                 case "etfuturum:polished_deepslate":
                 case "etfuturum:calcite":
+                case "etfuturum:quartz_bricks":
                 case "etfuturum:smooth_basalt": expected = "BaseBlock"; break;
                 case "etfuturum:deepslate_bricks": expected = "BaseSubtypesBlock"; break;
                 case "etfuturum:tuff": expected = "BlockTuff"; break;
                 case "etfuturum:blackstone": expected = "BlockBlackstone"; break;
+                case "etfuturum:red_netherbrick": expected = "BlockNewNetherBrick"; break;
+                case "etfuturum:end_bricks": expected = "BlockEndBricks"; break;
+                case "etfuturum:purpur_block": expected = "BlockPurpur"; break;
                 default: continue;
             }
             if (!("ganymedes01.etfuturum.blocks." + expected).equals(block.getClass().getName())
