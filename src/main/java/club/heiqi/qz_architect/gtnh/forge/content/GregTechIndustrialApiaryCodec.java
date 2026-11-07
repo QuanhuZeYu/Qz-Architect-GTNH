@@ -41,7 +41,7 @@ final class GregTechIndustrialApiaryCodec {
     }
     static final class SourceFacts {
         final Object prototype; final Class<?> type, baseType; final Object[] registry;
-        final Field registryField, tier, inputCount, outputs; final Method name, size, real, base, baseMeta, baseId, speed, locked, autoQueen;
+        final Field registryField, tier, inputCount; final Method name, size, real, base, baseMeta, baseId, speed, locked, autoQueen;
         final Item item; final int itemId, metadata; final String itemName;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> current = type;
@@ -56,7 +56,6 @@ final class GregTechIndustrialApiaryCodec {
             registry = (Object[]) registryField.get(null);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
             inputCount = type.getField("mInputSlotCount"); field(inputCount, BASIC, int.class, false, true);
-            outputs = type.getField("mOutputItems"); field(outputs, BASIC, ItemStack[].class, false, true);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
             name = owned(type, "getMetaName", COMMON, String.class, false); size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false); GregTechInventoryAbi.get(type, COMMON);
@@ -96,10 +95,8 @@ final class GregTechIndustrialApiaryCodec {
                 || !Integer.valueOf(GregTechIndustrialApiaryProfile.INVENTORY_SLOTS).equals(call(size, meta))) throw gap("工业蜂房类型、命名或21槽布局变化");
             Object inventory = call(real, meta);
             try {
-                Object pending = outputs.get(meta);
                 if (!(inventory instanceof ItemStack[]) || ((ItemStack[]) inventory).length != GregTechIndustrialApiaryProfile.INVENTORY_SLOTS
-                    || tier.getByte(meta) != GregTechIndustrialApiaryProfile.TIER || inputCount.getInt(meta) != 6
-                    || !(pending instanceof ItemStack[]) || ((ItemStack[]) pending).length != 9) throw gap("工业蜂房固定6输入/9输出布局变化");
+                    || tier.getByte(meta) != GregTechIndustrialApiaryProfile.TIER || inputCount.getInt(meta) != 6) throw gap("工业蜂房固定库存布局变化");
             } catch (IllegalAccessException unavailable) { throw new IOException("工业蜂房布局读取失败", unavailable); }
             return (ItemStack[]) inventory;
         }

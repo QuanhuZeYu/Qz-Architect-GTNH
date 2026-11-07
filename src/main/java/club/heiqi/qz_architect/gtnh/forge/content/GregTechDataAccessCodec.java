@@ -10,7 +10,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -41,13 +40,14 @@ final class GregTechDataAccessCodec {
     }
     static final class Facts {
         final Object prototype;
-        final Object[] registry;
+        final GregTechMetaFacts.Registry registry;
+        final GregTechMetaFacts.Carrier carrier;
         final int id, tierValue, metadata, placedSlots, productId;
         final String canonical, productName;
         final Item product;
-        final Class<?> type, baseType;
-        final Field registryField, tier, fluid;
-        final Method name, size, real, get, base, baseMeta, baseId, energy, steam;
+        final Class<?> type;
+        final Field tier, fluid;
+        final Method base, name, size, real, get, energy, steam;
 
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
@@ -58,21 +58,15 @@ final class GregTechDataAccessCodec {
                 ancestor = ancestor.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("Data Access 缺少本地库存接口");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            int flags = registryField.getModifiers();
-            if (registryField.getDeclaringClass() != api || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)
-                || registryField.getType() != Class.forName("[L" + INTERFACE + ";", false, loader)) throw gap("Data Access 原注册表声明变化");
-            registry = (Object[]) registryField.get(null); int found = -1;
-            for (int candidate : new int[] {145, 146, 147}) if (registry.length > candidate && registry[candidate] == prototype) {
-                if (found >= 0) throw gap("Data Access 原型重复注册"); found = candidate;
-            }
-            if (found < 0) throw gap("Data Access 原型不属已核三款注册"); id = found;
-            tierValue = id == 145 ? 4 : id == 146 ? 6 : 8;
+            tier = type.getField("mTier"); field(tier, TIERED, byte.class, true);
+            tierValue = tier.getByte(prototype);
+            id = tierValue == 4 ? 145 : tierValue == 6 ? 146 : tierValue == 8 ? 147 : -1;
+            if (id < 0) throw gap("Data Access 原型不属已核三款注册");
             canonical = id == 145 ? "hatch.dataaccess" : id == 146 ? "hatch.dataaccess.adv" : "hatch.dataaccess.auto";
             placedSlots = tierValue == 4 ? 4 : 16;
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, true);
+            registry = GregTechMetaFacts.registry(prototype, GregTechDataAccessBinding.TYPE, id, canonical, "Data Access");
             fluid = type.getField("mFluid"); field(fluid, TANK, FluidStack.class, false);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
             GregTechInventoryAbi.set(type, META);
             inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechDataAccessBinding.TYPE, boolean.class, int.class, ItemStack.class);
@@ -89,9 +83,7 @@ final class GregTechDataAccessCodec {
             // allowPut/Pull 属于自动化；合法 GUI acceptance 使用 isItemValidForSlot，不受 active 门禁。
             owned(type, "allowPutStack", GregTechDataAccessBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
             owned(type, "allowPullStack", GregTechDataAccessBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName(INTERFACE, false, loader));
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
             energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
             ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
@@ -109,8 +101,9 @@ final class GregTechDataAccessCodec {
             if (stack.getItem() != product || stack.getItemDamage() != id || stack.stackSize != 1 || stack.getTagCompound() != null) throw gap("Data Access 固定成品引用变化");
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
+            registry.published("Data Access");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
+                if (meta == null || meta.getClass() != type
                     || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product
                     || Item.getItemById(productId) != product || !productName.equals(Item.itemRegistry.getNameForObject(product))) throw gap("Data Access 固定原型、成品或现场身份变化");
                 // 注册构造器统一 16 槽；newMetaEntity 的 tier4 构造器才生成正常四槽。
@@ -119,12 +112,7 @@ final class GregTechDataAccessCodec {
                 if (slots == null || slots.length != expected || (Integer) call(size, meta) != expected || ((IInventory) meta).getInventoryStackLimit() != 1)
                     throw gap("Data Access 本地库存布局或单槽上限变化");
                 for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot]) throw gap("Data Access 公开槽与本地 backing 引用变化");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("Data Access 原 MTE 与载体引用变化");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("Data Access 现场缺少服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("Data Access 世界或 metadata 引用变化");
+                carrier.live(meta, id, metadata, detached, "Data Access");
                 return slots;
             } catch (IllegalAccessException failure) { throw new IOException("Data Access 固定事实读取失败", failure); }
         }

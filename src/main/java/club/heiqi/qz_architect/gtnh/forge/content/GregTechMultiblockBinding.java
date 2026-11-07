@@ -109,10 +109,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             (Boolean) call(abi.methods.get("isRecipeLockingEnabled"), meta), name, (Boolean) call(abi.methods.get("isAlwaysMaxParallel"), meta),
             ((Number) call(abi.methods.get("getPowerPanelMaxParallel"), meta)).intValue(), (Boolean) call(abi.methods.get("makesPowerfailEvents"), meta));
     }
+    // 原生缺字段load会保存raw 0；GUI有效并行至少为1，捕获和现场读回统一使用这个配置值。
     private static SemanticValue values(boolean separated, boolean batch, boolean lock, String voiding, boolean maximum, int limit, boolean events) {
         return SemanticValue.properties(SemanticValue.property("input_separation", SemanticValue.bool(separated)), SemanticValue.property("batch", SemanticValue.bool(batch)),
             SemanticValue.property("recipe_lock", SemanticValue.text(lock ? "next_recipe" : "disabled")), SemanticValue.property("voiding", SemanticValue.text(voiding)),
-            SemanticValue.property("parallel", SemanticValue.properties(SemanticValue.property("use_maximum", SemanticValue.bool(maximum)), SemanticValue.property("limit", SemanticValue.intValue(limit)))),
+            SemanticValue.property("parallel", SemanticValue.properties(SemanticValue.property("use_maximum", SemanticValue.bool(maximum)), SemanticValue.property("limit", SemanticValue.intValue(limit == 0 ? 1 : limit)))),
             SemanticValue.property("powerfail_events", SemanticValue.bool(events)));
     }
     private Access access(Object prototype) throws IOException {

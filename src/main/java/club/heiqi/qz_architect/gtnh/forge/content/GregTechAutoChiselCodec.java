@@ -14,7 +14,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile;
@@ -30,7 +29,6 @@ final class GregTechAutoChiselCodec {
     private static final String TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
     private static final String HANDLER = "com.cleanroommc.modularui.utils.item.ItemStackHandler";
     private static final String GUI_HANDLER = "gregtech.common.gui.modularui.util.MTEItemStackHandler";
-    private static final String INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private GregTechAutoChiselCodec() {}
 
     static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
@@ -79,9 +77,10 @@ final class GregTechAutoChiselCodec {
     }
 
     static final class Facts {
-        final Object prototype; final Class<?> type, handlerType, carrierType; final Object[] registry;
-        final Field registryField, tier, inputCount, outputItems, handler;
-        final Method name, size, real, get, set, base, baseMeta, baseId, metadata, special, input, output, select, phantom, valid;
+        final Object prototype; final Class<?> type, handlerType;
+        final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
+        final Field tier, inputCount, handler;
+        final Method base, name, size, real, get, set, metadata, special, input, output, select, phantom, valid;
         final Method handlerSize, handlerGet, handlerSet, handlerLimit, handlerValid;
         final int id, tierValue, baseMetadata, productId; final String canonical, productName; final Item product;
         final Map<String, Item> items;
@@ -92,18 +91,12 @@ final class GregTechAutoChiselCodec {
                 ancestor = ancestor.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("AutoChisel 缺少普通本地 IInventory");
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader); registryField = api.getField("METATILEENTITIES");
-            field(registryField, api.getName(), nativeClass("[L" + INTERFACE + ";", loader), true, true);
-            registry = (Object[]) registryField.get(null); int found = -1;
-            for (int candidate = 31066; candidate <= 31068; candidate++) if (registry.length > candidate && registry[candidate] == prototype) {
-                if (found >= 0) throw gap("AutoChisel 原型重复注册"); found = candidate;
-            }
-            if (found < 0) throw gap("AutoChisel 原型不属已核 LV/MV/HV 三款注册");
-            id = found; tierValue = id - 31065; canonical = GregTechAutoChiselProfile.machine(tierValue);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tierValue = tier.getByte(prototype); id = GregTechAutoChiselProfile.nativeId(tierValue); canonical = GregTechAutoChiselProfile.machine(tierValue);
+            if (id < 0) throw gap("AutoChisel 原型不属已核 LV/MV/HV 三款注册");
+            registry = GregTechMetaFacts.registry(prototype, GregTechAutoChiselBinding.TYPE, id, canonical, "AutoChisel");
             inputCount = type.getField("mInputSlotCount"); field(inputCount, BASIC, int.class, false, true);
-            outputItems = type.getField("mOutputItems"); field(outputItems, BASIC, ItemStack[].class, false, true);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
             set = GregTechInventoryAbi.set(type, META);
             special = owned(type, "getSpecialSlotIndex", BASIC, int.class); input = owned(type, "getInputSlot", BASIC, int.class);
@@ -119,9 +112,7 @@ final class GregTechAutoChiselCodec {
             owned(type, "initDefaultModes", BASIC, void.class, NBTTagCompound.class);
             Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader);
             owned(type, "newMetaEntity", GregTechAutoChiselBinding.TYPE, nativeClass(META, loader), tile);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); carrierType = nativeClass(ROOT + "BaseMetaTileEntity", loader);
-            baseMeta = owned(carrierType, "getMetaTileEntity", carrierType.getName(), nativeClass(INTERFACE, loader));
-            baseId = owned(carrierType, "getMetaTileID", carrierType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
             Class<?> declared = nativeClass(HANDLER, loader); handlerType = nativeClass(GUI_HANDLER, loader);
             if (handlerType.getSuperclass() != declared) throw gap("AutoChisel GUI handler 父链变化");
@@ -142,9 +133,9 @@ final class GregTechAutoChiselCodec {
             items = Collections.unmodifiableMap(frozen); shape(prototype, true);
         }
         void published() throws IOException {
+            registry.published("AutoChisel");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || tier.getByte(prototype) != tierValue
-                    || !canonical.equals(call(name, prototype)) || productName == null || Item.itemRegistry.getObject(productName) != product
+                if (tier.getByte(prototype) != tierValue || productName == null || Item.itemRegistry.getObject(productName) != product
                     || Item.getItemById(productId) != product) throw gap("AutoChisel 固定注册原型或成品引用变化");
             } catch (IllegalAccessException failure) { throw new IOException("AutoChisel 固定事实读取失败", failure); }
         }
@@ -158,10 +149,10 @@ final class GregTechAutoChiselCodec {
             published();
             try {
                 if (meta == null || meta.getClass() != type) throw gap("AutoChisel 现场 exact 类型与固定原型不符");
-                ItemStack[] slots = (ItemStack[]) call(real, meta), pendingShape = (ItemStack[]) outputItems.get(meta);
+                ItemStack[] slots = (ItemStack[]) call(real, meta);
                 if (tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta))
                     || slots == null || slots.length != GregTechAutoChiselProfile.INVENTORY_SLOTS || (Integer) call(size, meta) != slots.length
-                    || inputCount.getInt(meta) != 1 || pendingShape == null || pendingShape.length != 1
+                    || inputCount.getInt(meta) != 1
                     || (Integer) call(special, meta) != 3 || (Integer) call(input, meta) != 5 || (Integer) call(output, meta) != 6
                     || !Boolean.FALSE.equals(call(select, meta)) || (Byte) call(metadata, meta) != baseMetadata) throw gap("AutoChisel 现场 exact 类型、八槽或单输入输出规格变化");
                 Object view = handler.get(meta);
@@ -169,13 +160,7 @@ final class GregTechAutoChiselCodec {
                     || (Integer) call(handlerLimit, view, 3) != 1 || !Boolean.FALSE.equals(call(valid, meta, 3))) throw gap("AutoChisel 原 GUI special 槽形状变化");
                 for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot] || call(handlerGet, view, slot) != slots[slot])
                     throw gap("AutoChisel 公开库存、GUI handler 与 backing 引用不一致");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != carrierType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id)
-                    throw gap("AutoChisel 本地载体与 MTE 引用不符");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("AutoChisel 现场缺少服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != baseMetadata) throw gap("AutoChisel 现场世界或 metadata 引用变化");
+                carrier.live(meta, id, baseMetadata, detached, "AutoChisel");
                 return slots;
             } catch (IllegalAccessException failure) { throw new IOException("AutoChisel 现场形状读取失败", failure); }
         }

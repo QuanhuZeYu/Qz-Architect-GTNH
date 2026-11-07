@@ -47,7 +47,7 @@ final class GregTechJukeboxCodec {
     }
     static final class SourceFacts {
         final Object prototype; final Class<?> type, baseType; final Object[] registry;
-        final Field registryField, tier, inputs, outputs, maximumTier, vanillaVolume;
+        final Field registryField, tier, inputs, maximumTier, vanillaVolume;
         final Method name, size, real, base, baseMeta, baseId, loop, shuffle, playback, p2p, listening, distance;
         final int id, tierValue, metadata, itemId; final String canonical, itemName; final Item item;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
@@ -68,7 +68,6 @@ final class GregTechJukeboxCodec {
             id = found; tierValue = id - 14300; canonical = GregTechJukeboxProfile.machine(tierValue);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
             inputs = type.getField("mInputSlotCount"); field(inputs, BASIC, int.class, false, true);
-            outputs = type.getField("mOutputItems"); field(outputs, BASIC, ItemStack[].class, false, true);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
             field(type.getField("INPUT_SLOTS"), GregTechJukeboxBinding.TYPE, int.class, true, true);
             if (type.getField("INPUT_SLOTS").getInt(null) != 21) throw gap("唱片机输入槽常量变化");
@@ -119,8 +118,7 @@ final class GregTechJukeboxCodec {
             Object inventory = call(real, meta);
             if (!(inventory instanceof ItemStack[]) || ((ItemStack[]) inventory).length != 28) throw gap("唱片机真实 backing 槽形状变化");
             try {
-                Object pending = outputs.get(meta);
-                if (tier.getByte(meta) != tierValue || inputs.getInt(meta) != 21 || !(pending instanceof ItemStack[]) || ((ItemStack[]) pending).length != 1)
+                if (tier.getByte(meta) != tierValue || inputs.getInt(meta) != 21)
                     throw gap("唱片机等级或输入输出布局变化");
             } catch (IllegalAccessException failure) { throw new IOException("唱片机固定布局读取失败", failure); }
         }

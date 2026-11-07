@@ -15,7 +15,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChiselBusProfile;
@@ -68,10 +67,11 @@ final class GregTechChiselBusCodec {
 
     static final class Facts {
         final Object prototype;
-        final Object[] registry;
-        final Class<?> type, handlerType, carrierType;
-        final Field registryField, tier, ghosts;
-        final Method name, size, real, select, base, baseMeta, baseId, metadata;
+        final GregTechMetaFacts.Registry registry;
+        final GregTechMetaFacts.Carrier carrier;
+        final Class<?> type, handlerType;
+        final Field tier, ghosts;
+        final Method name, size, real, select, metadata;
         final Method ghostSize, ghostGet, ghostSet, ghostLimit, ghostValid, serialize;
         final int id, tierValue, placedSlots, prototypeSlots, targetSlots, baseMetadata, productId;
         final String canonical, productName;
@@ -91,12 +91,8 @@ final class GregTechChiselBusCodec {
             if (id < 0) throw gap("ChiselBus 只接受已核 LV/MV/HV 三型");
             // ID 构造调用父 getSlots+1；newMetaEntity 则显式传入 ChiselBus 的真实槽数。
             prototypeSlots = (tierValue + 1) * (tierValue + 1) + 1;
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader); registryField = api.getField("METATILEENTITIES");
-            if (registryField.getDeclaringClass() != api || !Modifier.isPublic(registryField.getModifiers())
-                || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())
-                || registryField.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader)) throw gap("ChiselBus 注册表声明变化");
-            registry = (Object[]) registryField.get(null);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            registry = GregTechMetaFacts.registry(prototype, GregTechChiselBusBinding.TYPE, id, canonical, "ChiselBus");
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
             select = owned(type, "allowSelectCircuit", GregTechChiselBusBinding.TYPE, boolean.class);
             owned(type, "isValidSlot", GregTechChiselBusBinding.TYPE, boolean.class, int.class);
@@ -110,9 +106,7 @@ final class GregTechChiselBusCodec {
                 throw gap("ChiselBus 原生槽规格变化");
             Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader);
             owned(type, "newMetaEntity", GregTechChiselBusBinding.TYPE, nativeClass(META, loader), tile);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); carrierType = nativeClass(ROOT + "BaseMetaTileEntity", loader);
-            baseMeta = owned(carrierType, "getMetaTileEntity", carrierType.getName(), nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity", loader));
-            baseId = owned(carrierType, "getMetaTileID", carrierType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type);
             metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
             Class<?> declaredHandler = nativeClass(HANDLER, loader); handlerType = nativeClass(LIMITED, loader);
             if (handlerType.getSuperclass() != declaredHandler) throw gap("ChiselBus handler 父链变化");
@@ -136,9 +130,9 @@ final class GregTechChiselBusCodec {
             items = Collections.unmodifiableMap(frozen); shape(prototype, true);
         }
         void published() throws IOException {
+            registry.published("ChiselBus");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || tier.getByte(prototype) != tierValue
-                    || !canonical.equals(call(name, prototype)) || productName == null || Item.itemRegistry.getObject(productName) != product
+                if (tier.getByte(prototype) != tierValue || productName == null || Item.itemRegistry.getObject(productName) != product
                     || Item.getItemById(productId) != product || !productName.equals(Item.itemRegistry.getNameForObject(product))) throw gap("ChiselBus 固定注册原型或成品引用变化");
             } catch (IllegalAccessException failure) { throw new IOException("ChiselBus 固定事实读取失败", failure); }
         }
@@ -159,12 +153,7 @@ final class GregTechChiselBusCodec {
                 Object handler = ghosts.get(meta);
                 if (handler == null || handler.getClass() != handlerType || (Integer) call(ghostSize, handler) != targetSlots) throw gap("ChiselBus 独立目标 handler 形状变化");
                 for (int slot = 0; slot < targetSlots; slot++) if ((Integer) call(ghostLimit, handler, slot) != 1) throw gap("ChiselBus 原 handler 槽限变化");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != carrierType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("ChiselBus 本地载体与原型引用不符");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("ChiselBus 现场缺少世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != baseMetadata) throw gap("ChiselBus 现场世界或 metadata 引用变化");
+                carrier.live(meta, id, baseMetadata, detached, "ChiselBus");
                 return handler;
             } catch (IllegalAccessException failure) { throw new IOException("ChiselBus 现场形状读取失败", failure); }
         }

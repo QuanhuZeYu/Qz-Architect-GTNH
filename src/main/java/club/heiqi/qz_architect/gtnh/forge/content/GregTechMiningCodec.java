@@ -42,7 +42,7 @@ final class GregTechMiningCodec {
     }
     static final class Facts {
         final Object prototype; final boolean pump; final Class<?> type, carrierType; final Object[] registry;
-        final Field registryField, tier, inputCount, outputItems, radius, retract, main;
+        final Field registryField, tier, inputCount, radius, retract, main;
         final Method name, size, real, get, set, input, output, special, select, metadata, base, baseMeta, baseId, front, screw, solder;
         final int id, tierValue, baseMetadata, productId; final String canonical, productName; final Item product;
         Facts(Object prototype, boolean pump) throws ReflectiveOperationException, IOException {
@@ -60,7 +60,6 @@ final class GregTechMiningCodec {
             id = GregTechMiningProfile.nativeId(pump, tierValue);
             if (id < 0 || !GregTechMiningProfile.machine(pump, tierValue).equals(canonical) || registry.length <= id || registry[id] != prototype) throw gap("采掘机原型不属已核注册身份");
             inputCount = type.getField("mInputSlotCount"); publicField(inputCount, BASIC, int.class, false, true);
-            outputItems = type.getField("mOutputItems"); publicField(outputItems, BASIC, ItemStack[].class, false, true);
             main = type.getField("mMainFacing"); publicField(main, BASIC, ForgeDirection.class, false, false);
             radius = readable(type, "radiusConfig", int.class); retract = pump ? readable(type, "mDisallowRetract", boolean.class) : null;
             size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON); set = GregTechInventoryAbi.set(type, META);
@@ -100,9 +99,9 @@ final class GregTechMiningCodec {
             published();
             try {
                 if (meta == null || meta.getClass() != type || !(meta instanceof IInventory)) throw gap("采掘机现场 exact 类型不符");
-                ItemStack[] slots = (ItemStack[]) call(real, meta), outputShape = (ItemStack[]) outputItems.get(meta);
+                ItemStack[] slots = (ItemStack[]) call(real, meta);
                 if (tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta)) || slots == null || slots.length != GregTechMiningProfile.INVENTORY_SLOTS
-                    || (Integer) call(size, meta) != slots.length || inputCount.getInt(meta) != 2 || outputShape == null || outputShape.length != 2
+                    || (Integer) call(size, meta) != slots.length || inputCount.getInt(meta) != 2
                     || (Integer) call(input, meta) != 5 || (Integer) call(output, meta) != 7 || (Integer) call(special, meta) != 3
                     || !Boolean.FALSE.equals(call(select, meta)) || (Byte) call(metadata, meta) != baseMetadata) throw gap("采掘机固定十槽、等级或输入输出形状变化");
                 for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot]) throw gap("采掘机原库存引用不一致");

@@ -11,7 +11,6 @@ import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -42,13 +41,14 @@ final class GregTechAdvancedMufflerCodec {
     }
     static final class Facts {
         final Object prototype;
-        final Object[] registry;
+        final GregTechMetaFacts.Registry registry;
+        final GregTechMetaFacts.Carrier carrier;
         final int id, tierValue, metadata, productId, filterId;
         final String canonical, productName, filterName;
         final Item product, filter;
-        final Class<?> type, baseType;
-        final Field registryField, tier, fluid, backing;
-        final Method name, size, real, get, base, baseMeta, baseId, energy, steam, capacity, euCapacity, steamCapacity, stackLimit, slotLimit;
+        final Class<?> type;
+        final Field tier, fluid, backing;
+        final Method base, name, size, real, get, energy, steam, capacity, euCapacity, steamCapacity, stackLimit, slotLimit;
         final Method[] containerModes;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
@@ -58,21 +58,14 @@ final class GregTechAdvancedMufflerCodec {
                 ancestor = ancestor.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("高级消声器缺少本地库存接口");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            int flags = registryField.getModifiers();
-            if (registryField.getDeclaringClass() != api || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)
-                || registryField.getType() != Class.forName("[L" + INTERFACE + ";", false, loader)) throw gap("高级消声器原注册表声明变化");
-            registry = (Object[]) registryField.get(null);
-            if (registry == null) throw gap("高级消声器原注册表尚未就绪");
-            int found = -1;
-            for (int candidate = 30001; candidate <= 30009; candidate++) if (registry.length > candidate && registry[candidate] == prototype) {
-                if (found >= 0) throw gap("高级消声器原型重复注册"); found = candidate;
-            }
-            if (found < 0) throw gap("高级消声器原型不属已核 30001..30009 注册"); id = found; tierValue = id - 30000; canonical = canonical(id);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, true);
+            tierValue = tier.getByte(prototype);
+            if (tierValue < 1 || tierValue > 9) throw gap("高级消声器原型不属已核 30001..30009 注册");
+            id = 30000 + tierValue; canonical = canonical(id);
+            registry = GregTechMetaFacts.registry(prototype, GregTechAdvancedMufflerBinding.TYPE, id, canonical, "高级消声器");
             fluid = type.getField("mFluid"); field(fluid, TANK, FluidStack.class, false);
             backing = type.getField("mInventory"); field(backing, COMMON, ItemStack[].class, true);
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
             GregTechInventoryAbi.set(type, META);
             inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechAdvancedMufflerBinding.TYPE, boolean.class, int.class, ItemStack.class);
@@ -90,8 +83,7 @@ final class GregTechAdvancedMufflerCodec {
             owned(type, "isFacingValid", MUFFLER, boolean.class, ForgeDirection.class);
             owned(type, "allowPutStack", GregTechAdvancedMufflerBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
             owned(type, "allowPullStack", MUFFLER, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName(INTERFACE, false, loader)); baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
             capacity = owned(type, "getCapacity", COMMON, int.class); euCapacity = owned(type, "maxEUStore", META, long.class); steamCapacity = owned(type, "maxSteamStore", META, long.class);
             energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
@@ -121,8 +113,9 @@ final class GregTechAdvancedMufflerCodec {
             if (stack.getItem() != product || stack.getItemDamage() != id || stack.stackSize != 1 || stack.getTagCompound() != null) throw gap("高级消声器固定成品引用变化");
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
+            registry.published("高级消声器");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
+                if (meta == null || meta.getClass() != type
                     || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product
                     || Item.getItemById(productId) != product || !productName.equals(Item.itemRegistry.getNameForObject(product))
                     || Item.itemRegistry.getObject(filterName) != filter || Item.getItemById(filterId) != filter || !filterName.equals(Item.itemRegistry.getNameForObject(filter)))
@@ -136,12 +129,7 @@ final class GregTechAdvancedMufflerCodec {
                     throw gap("高级消声器现场滤芯不属于正常 GUI 可达物品或数量");
                 if ((Integer) call(capacity, meta) != 0 || (Long) call(euCapacity, meta) != 0 || (Long) call(steamCapacity, meta) != 0) throw gap("高级消声器原生零资源容量变化");
                 for (Method mode : containerModes) if (!Boolean.FALSE.equals(call(mode, meta))) throw gap("高级消声器原生容器或流体能力变化");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("高级消声器原 MTE 与载体引用变化");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("高级消声器现场缺少服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("高级消声器世界或 metadata 引用变化");
+                carrier.live(meta, id, metadata, detached, "高级消声器");
                 return slots;
             } catch (IllegalAccessException failure) { throw new IOException("高级消声器固定事实读取失败", failure); }
         }
