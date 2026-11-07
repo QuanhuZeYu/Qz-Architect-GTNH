@@ -876,9 +876,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if(GregTechHatchBindings.inputPrototype(prepared.definition.prototype())) {
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 if(prepared.definition.multiInput!=null)prepared.definition.multiInput.verifyRestored(current,state);
-                else prepared.definition.fluidTank.verifyInputRestored(prepared.definition,current,state);
+                else prepared.definition.fluidTank.verifyRestored(prepared.definition,current,state);
                 SemanticValue expectedCovers=SemanticFields.get(state,"covers");
                 if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("输入仓原load后盖板读回不符");
+            }
+            if (prepared.definition.profiles.singleTank() != null) {
+                Object current = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                prepared.definition.fluidTank.verifyRestored(prepared.definition,current,state);
             }
             if (prepared.definition.energyStore != null) {
                 prepared.definition.energyStore.verifyRestored(tile,state);

@@ -338,11 +338,11 @@ public final class GregTechFluidContent {
             SemanticValue values = GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID);
             GregTechDigitalTankBinding.sync(definition, values, meta);
         }
-        /** Input原load已从正式mFluid恢复；创造只读回证，不按当前recipe拒既存持液。 */
-        void verifyInputRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue state)throws IOException {
-            if(!profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID)||definition.fluidTank!=this)throw gap("输入仓恢复未持有所属固定Tank");
+        /** 原load已从正式mFluid恢复；共同只读回证，不以生存过滤规则拒绝合法既存持液。 */
+        void verifyRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue state)throws IOException {
+            if(definition.fluidTank!=this)throw gap("单罐恢复未持有所属固定Tank");
             require(state);nativeAvailable(meta);
-            if(GregTechMetaResources.resource(state,"fluids")!=null&&!java.util.Objects.equals(input(state),stored(meta)))throw new IOException("输入仓原load后完整mFluid读回不符");
+            if(GregTechMetaResources.resource(state,"fluids")!=null&&!java.util.Objects.equals(input(state),stored(meta)))throw new IOException("单罐原load后完整mFluid读回不符");
         }
         private int checkedDelta(Object meta, SemanticValue state, long expected) throws IOException {
             if (expected < 0 || expected > Integer.MAX_VALUE) throw gap("标准仓差量超出单槽INT边界");
