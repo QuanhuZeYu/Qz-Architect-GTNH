@@ -395,11 +395,8 @@ public final class GregTechMetaContent {
             if (tank.equals("recipe_output")) return "mOutputFluid";
         }
         if (definition.family.equals("fluid_pipe") && tank.equals("channel_0")) return "mFluid";
-        if (tank.equals("input") && definition.fluidTank != null
-            && (definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_OUTPUT_ID)
-                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.FLUID_INPUT_ID)
-                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID)
-                || definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID))) return "mFluid";
+        // 固定Tank已核唯一mFluid ABI；持久槽由能力归属决定，避免每添单罐重复维护profile白名单。
+        if (tank.equals("input") && definition.fluidTank != null) return "mFluid";
         throw new ForgeBlockContent.HostEncodingGap("GT原型未声明流体持久槽：" + tank);
     }
 
