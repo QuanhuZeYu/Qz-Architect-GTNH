@@ -27,23 +27,23 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 public final class GregTechDigitalChestStore {
     static final String BASE="gregtech.common.tileentities.storage.MTEDigitalChestBase", QUANTUM="gregtech.common.tileentities.storage.MTEQuantumChest";
     private final Class<?> type;
-    private final Method count,getTemplate,setCount,setTemplate,capacity,getOutput,setOutput,slotLimit,put,pull,equal;
+    private final Method count,getTemplate,setCount,setTemplate,capacity,getOutput,setOutput,slotLimit,put,pull,equal,base,front;
     private final Field voidFlag,disableFilter;
     private final Map<String,Item> items;
     private final int limit;
     private GregTechDigitalChestStore(Object prototype,GregTechMetaBindings.Snapshot profiles) throws ReflectiveOperationException,IOException {
         type=prototype.getClass();
-        count=owned(type,"getItemCount",QUANTUM,int.class); setCount=owned(type,"setItemCount",QUANTUM,void.class,int.class);
-        getTemplate=owned(type,"getItemStack",QUANTUM,ItemStack.class); setTemplate=owned(type,"setItemStack",QUANTUM,void.class,ItemStack.class);
-        capacity=owned(type,"getItemCapacity",BASE,int.class); getOutput=owned(type,"getExtraItemStack",BASE,ItemStack.class); setOutput=owned(type,"setExtraItemStack",BASE,void.class,ItemStack.class);
+        count=method(type, "getItemCount", QUANTUM, int.class); setCount=method(type, "setItemCount", QUANTUM, void.class, int.class);
+        getTemplate=method(type, "getItemStack", QUANTUM, ItemStack.class); setTemplate=method(type, "setItemStack", QUANTUM, void.class, ItemStack.class);
+        capacity=method(type, "getItemCapacity", BASE, int.class); getOutput=method(type, "getExtraItemStack", BASE, ItemStack.class); setOutput=method(type, "setExtraItemStack", BASE, void.class, ItemStack.class);
         Class<?> tile=Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader());
-        put=owned(type,"allowPutStack",BASE,boolean.class,tile,int.class,ForgeDirection.class,ItemStack.class);
-        pull=owned(type,"allowPullStack",BASE,boolean.class,tile,int.class,ForgeDirection.class,ItemStack.class);
+        base=method(type,"getBaseMetaTileEntity",GregTechMetaFacts.META,tile);
+        front=method(nativeClass(GregTechMetaFacts.BASE),"getFrontFacing",GregTechMetaFacts.BASE,ForgeDirection.class);
+        put=method(type, "allowPutStack", BASE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
+        pull=method(type, "allowPullStack", BASE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
         Class<?> utility=Class.forName("gregtech.api.util.GTUtility",false,type.getClassLoader());
-        equal=owned(utility,"areStacksEqual",utility.getName(),boolean.class,ItemStack.class,ItemStack.class);
-        if(!Modifier.isStatic(equal.getModifiers()))throw gap("数字箱物品相等方法不再是原静态ABI");
-        slotLimit=type.getMethod("getStackSizeLimit",int.class,ItemStack.class);
-        if(slotLimit.getReturnType()!=int.class || !slotLimit.getDeclaringClass().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")) throw gap("数字箱槽限ABI不符");
+        equal=staticMethod(utility, "areStacksEqual", utility.getName(), boolean.class, ItemStack.class, ItemStack.class);
+                slotLimit=method(type,"getStackSizeLimit",GregTechMetaFacts.MTE,int.class,int.class,ItemStack.class);
         Class<?> base=Class.forName(BASE,false,type.getClassLoader()); voidFlag=flag(base,"mVoidOverflow"); disableFilter=flag(base,"mDisableFilter");
         limit=((Number)capacity.invoke(prototype)).intValue(); if(limit<=0) throw gap("数字箱原生INT容量不是正数");
         Map<String,Item> frozen=new HashMap<>();
@@ -123,7 +123,7 @@ public final class GregTechDigitalChestStore {
         if (newInput(wanted,before)) inputAllowed(state);
         SemanticValue oldTemplate=SemanticFields.get(SemanticFields.get(before,"template"),"item"),newTemplate=SemanticFields.get(SemanticFields.get(wanted,"template"),"item");
         if(!java.util.Objects.equals(oldTemplate,newTemplate)&&!GregTechDigitalChestProfile.totals(before).isEmpty()) throw gap("数字箱有存量时切换模板尚无已确认AE通知合同，保留现场");
-        Object tile=base(meta); ForgeDirection side=(ForgeDirection)call(method(tile,"getFrontFacing"),tile);
+        Object tile=call(base,meta); ForgeDirection side=(ForgeDirection)call(front,tile);
         if(!Boolean.TRUE.equals(call(pull,meta,tile,1,side,(Object)null))) throw gap("数字箱原生外部访问或AE关系资格拒绝");
     }
     public void validateLayout(Object meta,SemanticValue state,boolean survival) throws IOException {
@@ -193,7 +193,7 @@ public final class GregTechDigitalChestStore {
         IInventory inventory=(IInventory)meta; ItemStack output=restoreStack(slot(value,1)),input=restoreStack(slot(value,0));
         call(setOutput,meta,output); inventory.setInventorySlotContents(0,null);
         if(inserting&&input!=null) {
-            Object tile=base(meta);ForgeDirection side=(ForgeDirection)call(method(tile,"getFrontFacing"),tile);
+            Object tile=call(base,meta);ForgeDirection side=(ForgeDirection)call(front,tile);
             if(!Boolean.TRUE.equals(call(put,meta,tile,0,side,input))) throw new IOException("数字箱目标配置后原生输入资格拒绝，结果未知");
         }
         inventory.setInventorySlotContents(0,input);
@@ -262,9 +262,5 @@ public final class GregTechDigitalChestStore {
     }
     private static SemanticValue slot(SemanticValue value,int index){for(SemanticValue slot:SemanticFields.get(value,"slots").list())if(SemanticFields.integer(slot,"slot",-1)==index)return slot;return null;}
     private static Field flag(Class<?> owner,String name)throws ReflectiveOperationException,IOException{Field f=owner.getDeclaredField(name);if(f.getType()!=boolean.class||!Modifier.isProtected(f.getModifiers())||Modifier.isFinal(f.getModifiers()))throw gap("数字箱配置字段ABI不符："+name);f.setAccessible(true);return f;}
-    private static Method owned(Class<?> type,String name,String owner,Class<?> returns,Class<?>...args)throws ReflectiveOperationException,IOException{Method m=type.getMethod(name,args);if(!m.getDeclaringClass().getName().equals(owner)||m.getReturnType()!=returns)throw gap("数字箱公开方法ABI不符："+name);return m;}
-    private static Method method(Object owner,String name)throws IOException{try{return owner.getClass().getMethod(name);}catch(ReflectiveOperationException failure){throw new IOException("数字箱原生公开方法不可用："+name,failure);}}
-    private static Object base(Object meta)throws IOException{return call(method(meta,"getBaseMetaTileEntity"),meta);}
-    private static Object call(Method m,Object owner,Object...args)throws IOException{try{return m.invoke(owner,args);}catch(ReflectiveOperationException failure){throw new IOException("数字箱原生调用失败："+m.getName(),ForgeGregTechMachines.cause(failure));}}
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

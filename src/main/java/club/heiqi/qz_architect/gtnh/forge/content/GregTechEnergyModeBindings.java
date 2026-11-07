@@ -17,7 +17,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.Kind;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 两个exact模式各自只load所属单根；GT++兼容aStoredEU绝不随模式或旧source免费重放。 */
 public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Binding {
@@ -104,21 +103,20 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
                 ||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("能源模式原生注册表ABI不符");
             tier=type.getField("mTier");if(tier.getDeclaringClass()!=Class.forName(TIERED,false,type.getClassLoader())||tier.getType()!=byte.class||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("能源模式tier字段ABI不符");
             tierValue=tier.getByte(prototype);if(tierValue<0||tierValue>13)throw gap("能源模式tier超原范围");
-            name=owned(type,"getMetaName",COMMON,String.class);save=owned(type,"saveNBTData",type.getName(),void.class,NBTTagCompound.class);load=owned(type,"loadNBTData",type.getName(),void.class,NBTTagCompound.class);
-            realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);
-            GregTechInventoryAbi.size(type,kind==Kind.GTPLUS?GTPLUS:COMMON);
-            if(kind==Kind.GTPLUS){GregTechInventoryAbi.get(type,GTPLUS);GregTechInventoryAbi.set(type,GTPLUS);}
-            base=owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
-            meta=owned(baseType,"getMetaTileEntity",BASE,Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));
-            work=owned(baseType,"isAllowedToWork",BASE,boolean.class);energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
+            name=method(type, "getMetaName", COMMON, String.class);save=method(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);load=method(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class);
+            realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);
+
+            base=method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
+            meta=method(baseType, "getMetaTileEntity", BASE, Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));
+            work=method(baseType, "isAllowedToWork", BASE, boolean.class);energy=method(type, "getEUVar", META, long.class);steam=method(type, "getSteamVar", META, long.class);
             String voltageOwner=kind==Kind.WET?TRANSFORMER:GTPLUS;
-            input=owned(type,"maxEUInput",voltageOwner,long.class);output=owned(type,"maxEUOutput",voltageOwner,long.class);
-            inputAmps=owned(type,"maxAmperesIn",type.getName(),long.class);outputAmps=owned(type,"maxAmperesOut",type.getName(),long.class);
+            input=method(type, "maxEUInput", voltageOwner, long.class);output=method(type, "maxEUOutput", voltageOwner, long.class);
+            inputAmps=method(type, "maxAmperesIn", type.getName(), long.class);outputAmps=method(type, "maxAmperesOut", type.getName(), long.class);
             Class<?> values=Class.forName("gregtech.api.enums.GTValues",false,type.getClassLoader());voltageField=values.getField("V");
             if(voltageField.getDeclaringClass()!=values||voltageField.getType()!=long[].class||!Modifier.isStatic(voltageField.getModifiers())||!Modifier.isFinal(voltageField.getModifiers()))throw gap("能源模式公开电压表ABI不符");
             voltages=(long[])voltageField.get(null);if(tierValue+1>=voltages.length)throw gap("能源模式电压表缺少tier索引");
             lowerVoltage=voltages[tierValue];upperVoltage=voltages[tierValue+1];if(lowerVoltage<=0||upperVoltage<=0)throw gap("能源模式电压表存在非正LONG");
-            ownedCapacity=owned(type,"maxEUStore",type.getName(),long.class);capacityValue=(Long)call(ownedCapacity,prototype);
+            ownedCapacity=method(type, "maxEUStore", type.getName(), long.class);capacityValue=(Long)call(ownedCapacity,prototype);
             long expected=kind==Kind.WET?Math.addExact(512L,Math.multiplyExact(upperVoltage,128L)):Math.multiplyExact(lowerVoltage,250000L);
             if(capacityValue<=0||capacityValue!=expected)throw gap("能源模式额定容量与原公开tier公式不符");
             shape(prototype);read(prototype);
@@ -163,12 +161,6 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             SemanticValue workValue=SemanticFields.get(state,"work_allowed");if(workValue!=null&&workValue.type!=SemanticValue.Type.BOOLEAN)throw gap("能源模式work_allowed必须为BOOLEAN");
             verifyRuntime(value,expected,workValue==null?null:workValue.bits()!=0);
         }
-    }
-    private static Method owned(Class<?> type,String name,String owner,Class<?> result,Class<?>...arguments)throws ReflectiveOperationException,IOException{
-        Method method=type.getMethod(name,arguments);if(!method.getDeclaringClass().getName().equals(owner)||method.getReturnType()!=result||Modifier.isStatic(method.getModifiers()))throw gap("能源模式公开ABI不符："+name);return method;
-    }
-    private static Object call(Method method,Object owner,Object...arguments)throws IOException{
-        try{return method.invoke(owner,arguments);}catch(ReflectiveOperationException failure){throw new IOException("能源模式原生调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

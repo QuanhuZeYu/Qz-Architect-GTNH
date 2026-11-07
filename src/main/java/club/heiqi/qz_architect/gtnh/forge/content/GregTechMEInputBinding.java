@@ -197,12 +197,8 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         final Method getMinimum, setMinimum, getRefresh, setRefresh, getAutomatic, setAutomatic, getAllSides, setAllSides, getConfig, setConfig;
         Facts(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; this.item = item; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
-            String owner = item ? ITEM_TYPE : FLUID_TYPE; Class<?> ancestor = type;
-            for (String parent : new String[] {owner, item ? BUS : INPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(parent, false, loader) || ancestor != Class.forName(parent, false, GregTechMEInputBinding.class.getClassLoader()))
-                    throw gap("ME输入exact父链或classSpace变化：" + parent);
-                ancestor = ancestor.getSuperclass();
-            }
+            String owner = item ? ITEM_TYPE : FLUID_TYPE;
+
             Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
             if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers()))
                 throw gap("ME原生注册表声明变化");
@@ -212,43 +208,39 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
             automaticAvailable = id == 2711 || id == 2712; tierValue = item ? automaticAvailable ? 6 : 4 : automaticAvailable ? 9 : 8; localSlots = item ? 2 : 1;
             canonical = item ? automaticAvailable ? "hatch.input_bus.me" : "hatch.input_bus.me.basic"
                 : automaticAvailable ? "hatch.input.me" : "hatch.input.me.basic";
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            tier = type.getField("mTier"); checkField(tier, TIERED, byte.class, true);
-            autoAvailable = type.getField("autoPullAvailable"); checkField(autoAvailable, owner, boolean.class, true);
-            fluid = type.getField("mFluid"); checkField(fluid, TANK, FluidStack.class, false);
-            name = owned(type, "getMetaName", COMMON, String.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            GregTechInventoryAbi.set(type, META); // 仅核setter，绝不调用虚拟size/getStackInSlot。
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            tier = field(type, "mTier", TIERED, byte.class);
+            autoAvailable = field(type, "autoPullAvailable", owner, boolean.class);
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
+            name = method(type, "getMetaName", COMMON, String.class); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+             // 仅核setter，绝不调用虚拟size/getStackInSlot。
             Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            owned(type, "saveNBTData", owner, void.class, NBTTagCompound.class); owned(type, "loadNBTData", owner, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", item ? BUS : INPUT, void.class, NBTTagCompound.class);
-            owned(type, "isValidSlot", owner, boolean.class, int.class);
+            base = method(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
+            baseMeta = method(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = method(baseType, "getMetaTileID", baseType.getName(), int.class);
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+
             if (item) {
-                if ((Integer) call(owned(type, "getCircuitSlot", owner, int.class), prototype) != 0
-                    || (Integer) call(owned(type, "getManualSlot", owner, int.class), prototype) != 1) throw gap("ME总线电路/手动本地槽映射变化");
+                if ((Integer) call(method(type, "getCircuitSlot", owner, int.class), prototype) != 0
+                    || (Integer) call(method(type, "getManualSlot", owner, int.class), prototype) != 1) throw gap("ME总线电路/手动本地槽映射变化");
             }
-            put = item ? owned(type, "allowPutStack", owner, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class) : null;
+            put = item ? method(type, "allowPutStack", owner, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class) : null;
             if (!item) {
-                owned(type, "canTankBeFilled", owner, boolean.class); owned(type, "canTankBeEmptied", owner, boolean.class);
+
                 // 父disableFilter仅属继承冗余的前提：ME关闭本地输入，工具操作归补货策略。
-                owned(type, "doesEmptyContainers", owner, boolean.class);
-                owned(type, "onScrewdriverRightClick", owner, void.class, ForgeDirection.class,
-                    net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
-                owned(type, "fill", TANK, int.class, FluidStack.class, boolean.class);
-                checkField(type.getField("disableFilter"), INPUT, boolean.class, false);
+                method(type, "doesEmptyContainers", owner, boolean.class);
+
+                field(type, "disableFilter", INPUT, boolean.class);
             }
-            getMinimum = owned(type, item ? "getMinAutoPullStackSize" : "getMinAutoPullAmount", owner, int.class);
-            setMinimum = owned(type, item ? "setMinAutoPullStackSize" : "setMinAutoPullAmount", owner, void.class, int.class);
-            getRefresh = owned(type, "getAutoPullRefreshTime", owner, int.class); setRefresh = owned(type, "setAutoPullRefreshTime", owner, void.class, int.class);
-            getAutomatic = owned(type, item ? "isAutoPullItemList" : "isAutoPullFluidList", owner, boolean.class);
-            setAutomatic = owned(type, item ? "setAutoPullItemList" : "setAutoPullFluidList", owner, void.class, boolean.class);
-            getAllSides = owned(type, "connectsToAllSides", owner, boolean.class); setAllSides = owned(type, "setConnectsToAllSides", owner, void.class, boolean.class);
+            getMinimum = method(type, item ? "getMinAutoPullStackSize" : "getMinAutoPullAmount", owner, int.class);
+            setMinimum = method(type, item ? "setMinAutoPullStackSize" : "setMinAutoPullAmount", owner, void.class, int.class);
+            getRefresh = method(type, "getAutoPullRefreshTime", owner, int.class); setRefresh = method(type, "setAutoPullRefreshTime", owner, void.class, int.class);
+            getAutomatic = method(type, item ? "isAutoPullItemList" : "isAutoPullFluidList", owner, boolean.class);
+            setAutomatic = method(type, item ? "setAutoPullItemList" : "setAutoPullFluidList", owner, void.class, boolean.class);
+            getAllSides = method(type, "connectsToAllSides", owner, boolean.class); setAllSides = method(type, "setConnectsToAllSides", owner, void.class, boolean.class);
             Class<?> template = item ? ItemStack.class : FluidStack.class;
-            getConfig = owned(type, "getSlotConfig", owner, template, int.class); setConfig = owned(type, "setSlotConfig", owner, void.class, int.class, template);
-            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            getConfig = method(type, "getSlotConfig", owner, template, int.class); setConfig = method(type, "setSlotConfig", owner, void.class, int.class, template);
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
                 || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME输入原成品不符");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
@@ -306,17 +298,6 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
             if (energy != after.energy || steam != after.steam || (fluid == null ? after.fluid != null : after.fluid == null || !fluid.isFluidStackIdentical(after.fluid)))
                 throw gap("ME配置改变真实流体/能源");
         }
-    }
-    private static void checkField(Field field, String owner, Class<?> type, boolean immutable) throws IOException {
-        int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags)
-            || Modifier.isFinal(flags) != immutable) throw gap("ME原字段声明变化：" + field.getName());
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("ME公开方法最近声明变化：" + name);
-        return method;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return GregTechMEInputCodec.gap(message); }
 }

@@ -123,12 +123,11 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = nativeClass(TYPE, prototype.getClass().getClassLoader());
             if (prototype.getClass() != type) throw gap("GT++ Cable 来源 exact classSpace 不符");
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", type.getClassLoader()); registryField = api.getField("METATILEENTITIES");
-            publicField(registryField, api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", type.getClassLoader()), true, true);
+            Class<?> api = nativeClass("gregtech.api.GregTechAPI", type.getClassLoader()); registryField = staticField(api, "METATILEENTITIES", api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", type.getClassLoader()));
             registry = (Object[]) registryField.get(null); int found = -1;
             for (int i = 0; i < registry.length; i++) if (registry[i] == prototype) { if (found >= 0) throw gap("GT++ Cable 原型注册重复"); found = i; }
             id = found; canonical = GregTechGtppCableProfile.canonical(id); hypogen = GregTechGtppCableProfile.hypogen(id);
-            name = owned(type, "getMetaName", COMMON, String.class);
+            name = method(type, "getMetaName", COMMON, String.class);
             if (canonical == null || !canonical.equals(call(name, prototype))) throw gap("GT++ Cable 不属于已核18项注册身份");
         }
         void published() throws IOException {
@@ -148,18 +147,15 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
         final Object materialValue, customValue; final short[] color; final int thicknessBits, baseMetadata; final long lossValue, amperageValue, voltageValue;
         final boolean insulatedValue, shockValue; final Method real, size, base, baseMeta, baseId, metadata; final Item product; final int productId; final String productName;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
-            this.source = source; Class<?> type = source.type; ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {TYPE, CABLE, PIPE, COMMON}) {
-                if (ancestor != nativeClass(owner, loader)) throw gap("GT++ Cable exact 父链变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            this.source = source; Class<?> type = source.type; ClassLoader loader = type.getClassLoader();
+
             runtimeType = source.hypogen ? type : nativeClass(CABLE, loader); carrierType = nativeClass(BASE, loader);
-            material = immutable(type, "mMaterial", nativeClass("gregtech.api.enums.Materials", loader));
-            thickness = immutable(type, "mThickNess", float.class); loss = immutable(type, "mCableLossPerMeter", long.class);
-            amperage = immutable(type, "mAmperage", long.class); voltage = immutable(type, "mVoltage", long.class);
-            insulated = immutable(type, "mInsulated", boolean.class); shock = immutable(type, "mCanShock", boolean.class);
-            customMaterial = privateField(type, "material", nativeClass("gtPlusPlus.core.material.Material", loader), false);
-            rgb = privateField(type, "rgb", short[].class, true); materialValue = material.get(source.prototype); customValue = customMaterial.get(source.prototype);
+            material = field(type, "mMaterial", CABLE, nativeClass("gregtech.api.enums.Materials", loader));
+            thickness = field(type, "mThickNess", CABLE, float.class); loss = field(type, "mCableLossPerMeter", CABLE, long.class);
+            amperage = field(type, "mAmperage", CABLE, long.class); voltage = field(type, "mVoltage", CABLE, long.class);
+            insulated = field(type, "mInsulated", CABLE, boolean.class); shock = field(type, "mCanShock", CABLE, boolean.class);
+            customMaterial = privateField(type, "material", nativeClass("gtPlusPlus.core.material.Material", loader));
+            rgb = privateField(type, "rgb", short[].class); materialValue = material.get(source.prototype); customValue = customMaterial.get(source.prototype);
             short[] sourceColor = (short[]) rgb.get(source.prototype);
             if (sourceColor == null || sourceColor.length != 4) throw gap("GT++ Cable 原型缺少四通道颜色");
             color = sourceColor.clone();
@@ -174,12 +170,11 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
             if (!Float.isFinite(diameter) || diameter <= 0 || diameter > 1 || lossValue < 0 || amperageValue <= 0 || voltageValue <= 0 || color.length != 4) throw gap("GT++ Cable 正常固定规格或颜色形状不符");
             for (short component : color) if (component < 0 || component > 255) throw gap("GT++ Cable 原型颜色越界");
             Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader), meta = nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity", loader);
-            owned(type, "newMetaEntity", TYPE, meta, tile); owned(runtimeType, "saveNBTData", CABLE, void.class, NBTTagCompound.class); owned(runtimeType, "loadNBTData", CABLE, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", PIPE, void.class, NBTTagCompound.class);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class); size = GregTechInventoryAbi.size(type, COMMON);
-            base = owned(type, "getBaseMetaTileEntity", PIPE, tile); baseMeta = owned(carrierType, "getMetaTileEntity", BASE, meta); baseId = owned(carrierType, "getMetaTileID", BASE, int.class);
-            metadata = owned(type, "getTileEntityBaseType", CABLE, byte.class); baseMetadata = (Byte) call(metadata, source.prototype);
-            ItemStack form = (ItemStack) call(owned(type, "getStackForm", PIPE, ItemStack.class, long.class), source.prototype, 1L);
+
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); size = GregTechInventoryAbi.size(type, COMMON);
+            base = method(type, "getBaseMetaTileEntity", PIPE, tile); baseMeta = method(carrierType, "getMetaTileEntity", BASE, meta); baseId = method(carrierType, "getMetaTileID", BASE, int.class);
+            metadata = method(type, "getTileEntityBaseType", CABLE, byte.class); baseMetadata = (Byte) call(metadata, source.prototype);
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", PIPE, ItemStack.class, long.class), source.prototype, 1L);
             if (form == null || form.stackSize != 1 || form.getItemDamage() != source.id || form.getTagCompound() != null || form.getItem() == null
                 || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines", loader)) throw gap("GT++ Cable 成品身份变化");
             product = form.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
@@ -205,23 +200,10 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
             } catch (IllegalAccessException failure) { throw new IOException("GT++ Cable 固定事实读取失败", failure); }
         }
     }
-    private static Field immutable(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); publicField(field, CABLE, result, false, true); return field;
-    }
-    private static Field privateField(Class<?> type, String name, Class<?> result, boolean immutable) throws ReflectiveOperationException, IOException {
+    private static Field privateField(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getDeclaredField(name); int flags = field.getModifiers();
-        if (field.getType() != result || !Modifier.isPrivate(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != immutable) throw gap("GT++ Cable 私有只读事实声明变化：" + name);
+        if (field.getType() != result || !Modifier.isPrivate(flags) || Modifier.isStatic(flags)) throw gap("GT++ Cable 私有只读事实声明变化：" + name);
         field.setAccessible(true); return field;
-    }
-    private static void publicField(Field field, String owner, Class<?> result, boolean global, boolean immutable) throws IOException {
-        int flags = field.getModifiers();
-        if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != result || !Modifier.isPublic(flags)
-            || Modifier.isStatic(flags) != global || Modifier.isFinal(flags) != immutable) throw gap("GT++ Cable 公开字段声明变化：" + field.getName());
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); int flags = method.getModifiers();
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("GT++ Cable 公开 ABI 最近声明变化：" + name);
-        return method;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

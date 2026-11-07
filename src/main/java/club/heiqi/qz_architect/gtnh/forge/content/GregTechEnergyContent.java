@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Objects;
 import net.minecraft.item.Item;
@@ -46,13 +45,12 @@ public final class GregTechEnergyContent {
             try {
                 if (found == null || !"gregtech.common.items.MetaGeneratedItem01".equals(found.getClass().getName())) throw gap("固定LV锂电池物品缺席");
                 Class<?> type = found.getClass();
-                s = owned(type, "getElectricStats", "gregtech.api.items.MetaGeneratedItem", Long[].class, ItemStack.class);
+                s = method(type, "getElectricStats", "gregtech.api.items.MetaGeneratedItem", Long[].class, ItemStack.class);
                 Class<?> managerType = Class.forName("ic2.api.item.IElectricItemManager", false, type.getClassLoader());
-                m = owned(type, "getManager", "gregtech.api.items.MetaBaseItem", managerType, ItemStack.class);
-                c = owned(type, "getRealCharge", "gregtech.api.items.MetaBaseItem", long.class, ItemStack.class);
-                d = owned(type, "discharge", "gregtech.api.items.MetaBaseItem", double.class, ItemStack.class, double.class, int.class,
+                m = method(type, "getManager", "gregtech.api.items.MetaBaseItem", managerType, ItemStack.class);
+                c = method(type, "getRealCharge", "gregtech.api.items.MetaBaseItem", long.class, ItemStack.class);
+                d = method(type, "discharge", "gregtech.api.items.MetaBaseItem", double.class, ItemStack.class, double.class, int.class,
                     boolean.class, boolean.class, boolean.class);
-                for (Method method : new Method[] {s, m, c, d}) if (!Modifier.isFinal(method.getModifiers())) throw gap("电池方法不再是固定final合同");
                 ItemStack probe = new ItemStack(found, 1, 32518);
                 if (!Arrays.equals(BATTERY_STATS, (Long[]) s.invoke(found, probe)) || m.invoke(found, probe) != found)
                     throw gap("LV锂电池参数或自身manager不符");
@@ -139,41 +137,34 @@ public final class GregTechEnergyContent {
             if((kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
             basic=kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;steamPowered=kind==NativeKind.BASIC_STEAM;
-            if(basic)GregTechEnergyContentBasicEnergyBinding.ancestry(type,steamPowered);
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
-            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())
-                ||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("EU原生注册表ABI不符");
+            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());
+            registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",type.getClassLoader()));
             tier=field(type,"mTier",ROOT+"implementations.MTETieredMachineBlock",byte.class);
-            if(!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("EU原生tier不是实例final BYTE");
-            tierValue=tier.getByte(prototype);name=owned(type,"getMetaName",COMMON,String.class);
+            tierValue=tier.getByte(prototype);name=method(type,"getMetaName",COMMON,String.class);
             if(tierValue<0||!basic&&tierValue>13||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
             String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.DYNAMO_MULTI?GregTechHatchBindings.DYNAMO:type.getName();
-            capacity=owned(type,"maxEUStore",capacityOwner,long.class);
+            capacity=method(type,"maxEUStore",capacityOwner,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
-            voltage=mode==null?owned(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
-            energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
-            owned(type,"setEUVar",META,void.class,long.class);owned(type,"setSteamVar",META,void.class,long.class);
-            powered=owned(type,"isSteampowered",steamPowered?BRONZE:META,boolean.class);
+            voltage=mode==null?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
+            energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
+            powered=method(type,"isSteampowered",steamPowered?BRONZE:META,boolean.class);
             if((Boolean)powered.invoke(prototype)!=steamPowered)throw gap("能源原型介质与固定合同不符");
-            steamLimit=basic?owned(type,"maxSteamStore",steamPowered?BRONZE:META,long.class):null;
+            steamLimit=basic?method(type,"maxSteamStore",steamPowered?BRONZE:META,long.class):null;
             steamCapacity=steamLimit==null?0:((Number)steamLimit.invoke(prototype)).longValue();
             nominalCapacity=((Number)capacity.invoke(prototype)).longValue();portVoltage=voltage==null?0:((Number)voltage.invoke(prototype)).longValue();
             if((steamPowered?(nominalCapacity!=0||portVoltage!=0||steamCapacity<=0)
                 :(nominalCapacity<=0||voltage!=null&&portVoltage<=0||steamCapacity!=0))
                 ||mode!=null&&nominalCapacity!=mode.capacityValue)throw gap("能源原生容量或端口与固定介质不符");
-            meta=baseType.getMethod("getMetaTileEntity");
-            if(!BASE.equals(meta.getDeclaringClass().getName())||!"gregtech.api.interfaces.metatileentity.IMetaTileEntity".equals(meta.getReturnType().getName()))throw gap("载体MTE读取方法声明不符");
-            id=owned(baseType,"getMetaTileID",BASE,int.class);
-            increase=owned(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
-            increaseSteam=steamPowered?owned(baseType,"increaseStoredSteam",BASE,boolean.class,long.class,boolean.class):null;
-            owned(baseType,"setStoredEU",BASE,boolean.class,long.class);owned(baseType,"setStoredSteam",BASE,boolean.class,long.class);
-            base=basic?owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader())):null;
-            realInventory=basic?owned(type,"getRealInventory",COMMON,ItemStack[].class):null;
-            if(basic){GregTechInventoryAbi.size(type,COMMON);if(!Modifier.isFinal(base.getModifiers()))throw gap("basic载体getter不是原final ABI");}
-            canAccess=owned(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
-            if(!Modifier.isFinal(canAccess.getModifiers()))throw gap("EU载体有效性方法不再是原final ABI");
+            meta=method(baseType,"getMetaTileEntity",BASE,nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity",type.getClassLoader()));
+            id=method(baseType,"getMetaTileID",BASE,int.class);
+            increase=method(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
+            increaseSteam=steamPowered?method(baseType,"increaseStoredSteam",BASE,boolean.class,long.class,boolean.class):null;
+            base=basic?method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader())):null;
+            realInventory=basic?method(type,"getRealInventory",COMMON,ItemStack[].class):null;
+            if(basic)GregTechInventoryAbi.size(type,COMMON);
+            canAccess=method(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
             inventory=field(type,"mInventory",COMMON,ItemStack[].class);
             fluid=mode==null?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
             slots=basic?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=mode==null?slots:mode.backingSlots;
@@ -182,17 +173,10 @@ public final class GregTechEnergyContent {
                 ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
             if(basic){
                 if(slots<0||realInventory.invoke(prototype)!=nativeInventory)throw gap("basic原型真实库存身份不符");
-            }else if(mode==null){
-                String hatch=ROOT+"implementations.MTEHatch",tank=ROOT+"implementations.MTEBasicTank",tiered=ROOT+"implementations.MTETieredMachineBlock";
-                String[] ancestry=kind==NativeKind.DYNAMO_MULTI?new String[]{type.getName(),GregTechHatchBindings.DYNAMO,hatch,tank,tiered,META,COMMON}
-                    :new String[]{type.getName(),hatch,tank,tiered,META,COMMON};Class<?> parent=type;
-                for(String expected:ancestry){if(parent==null||!expected.equals(parent.getName()))throw gap("EU能源仓原父链ABI不符："+expected);parent=parent.getSuperclass();}
-                owned(type,"saveNBTData",hatch,void.class,NBTTagCompound.class);owned(type,"loadNBTData",hatch,void.class,NBTTagCompound.class);
             }
             if(kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI){
                 maxAmperes=field(type,"maxAmperes",type.getName(),int.class);
-                if(!Modifier.isFinal(maxAmperes.getModifiers())||Modifier.isStatic(maxAmperes.getModifiers()))throw gap("多安培仓额定maxAmperes字段ABI不符");
-                amperes=owned(type,"getAmperes",type.getName(),int.class);amperage=maxAmperes.getInt(prototype);
+                amperes=method(type,"getAmperes",type.getName(),int.class);amperage=maxAmperes.getInt(prototype);
                 if(amperage<=0||((Integer)amperes.invoke(prototype))!=amperage)throw gap("多安培仓原型额定/运行Amperes不一致");
             }else{maxAmperes=null;amperes=null;amperage=0;}
             published();nativeShape(prototype);
@@ -339,16 +323,6 @@ public final class GregTechEnergyContent {
             return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM
                 ?new Store(kind,"basic 固定能源 ABI 不可用："+ForgeGregTechMachines.cause(unavailable)):null;
         }
-    }
-    private static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name);
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result) throw gap("能源字段声明不符：" + name);
-        return field;
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || Modifier.isStatic(method.getModifiers())) throw gap("能源方法声明不符：" + name);
-        return method;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

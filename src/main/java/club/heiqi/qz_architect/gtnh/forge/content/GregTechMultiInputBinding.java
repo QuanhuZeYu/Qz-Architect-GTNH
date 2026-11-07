@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -28,7 +27,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 四个持久槽是一份布局和一个INSTALL；只经原GUI逐槽wrapper填入已预扣正差量。 */
 public final class GregTechMultiInputBinding implements GregTechMetaBindings.Binding {
@@ -71,29 +69,28 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
             this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();
             int ordinal=id==200?1:id>=710&&id<=718?id-708:-1;
             if(ordinal<1||!String.format(java.util.Locale.ROOT,"hatch.multi.input.tier.%02d",ordinal).equals(canonical))throw gap("MultiInput不是已发布的十个四槽原型");
-            Class<?> root=type;for(String expected:new String[]{TYPE,INPUT,HATCH,BASIC,TIERED,META,COMMON}){if(root!=Class.forName(expected,false,type.getClassLoader()))throw gap("MultiInput父链或classSpace变化");root=root.getSuperclass();}
             Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
             if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("MultiInput注册表ABI不符");
-            tier=type.getField("mTier");if(!tier.getDeclaringClass().getName().equals(TIERED)||tier.getType()!=byte.class||Modifier.isStatic(tier.getModifiers())||!Modifier.isFinal(tier.getModifiers()))throw gap("MultiInput tier ABI不符");tierValue=tier.getByte(prototype);
+            tier=field(type,"mTier",TIERED,byte.class);tierValue=tier.getByte(prototype);
             if(tierValue!=ordinal+3)throw gap("MultiInput实际tier不符，不能由命名尾数代替");
-            capacityField=type.getField("mCapacityPer");if(capacityField.getDeclaringClass()!=type||capacityField.getType()!=int.class||Modifier.isStatic(capacityField.getModifiers())||!Modifier.isFinal(capacityField.getModifiers()))throw gap("MultiInput每槽容量ABI不符");capacity=capacityField.getInt(prototype);
+            capacityField=field(type,"mCapacityPer",TYPE,int.class);capacity=capacityField.getInt(prototype);
             if(capacity!=Math.toIntExact(Math.multiplyExact(8000L,1L<<tierValue)/4L))throw gap("MultiInput每槽容量与原tier公式不符");
-            stored=owned(type,"getStoredFluid",TYPE,FluidStack[].class);at=owned(type,"getFluid",TYPE,FluidStack.class,int.class);
-            cap=owned(type,"getCapacity",TYPE,int.class);maxType=owned(type,"getMaxType",TYPE,int.class);name=owned(type,"getMetaName",COMMON,String.class);
-            owned(type,"setFluid",TYPE,void.class,FluidStack.class,int.class);owned(type,"loadNBTData",TYPE,void.class,NBTTagCompound.class);save=owned(type,"saveNBTData",TYPE,void.class,NBTTagCompound.class);
-            realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);size=GregTechInventoryAbi.size(type,COMMON);owned(type,"isValidSlot",TYPE,boolean.class,int.class);
-            steam=owned(type,"getSteamVar",META,long.class);energy=owned(type,"getEUVar",META,long.class);canFill=owned(type,"canTankBeFilled",INPUT,boolean.class);
+            stored=method(type, "getStoredFluid", TYPE, FluidStack[].class);at=method(type, "getFluid", TYPE, FluidStack.class, int.class);
+            cap=method(type, "getCapacity", TYPE, int.class);maxType=method(type, "getMaxType", TYPE, int.class);name=method(type, "getMetaName", COMMON, String.class);
+            save=method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
+            realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);size=GregTechInventoryAbi.size(type,COMMON);
+            steam=method(type, "getSteamVar", META, long.class);energy=method(type, "getEUVar", META, long.class);canFill=method(type, "canTankBeFilled", INPUT, boolean.class);
             Class<?> tile=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,type.getClassLoader());
-            base=owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
-            baseMeta=owned(tile,"getMetaTileEntity",tile.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=owned(tile,"getMetaTileID",tile.getName(),int.class);
+            base=method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
+            baseMeta=method(tile, "getMetaTileEntity", tile.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=method(tile, "getMetaTileID", tile.getName(), int.class);
             Class<?> tankType=Class.forName("com.cleanroommc.modularui.utils.fluid.FluidStackTank",false,type.getClassLoader());wrapperType=Class.forName(TYPE+"$1",false,type.getClassLoader());
             if(wrapperType.getSuperclass()!=tankType)throw gap("MultiInput逐槽wrapper父类变化");
-            tanks=owned(type,"getFluidTanks",TYPE,Array.newInstance(tankType,0).getClass());
-            owned(wrapperType,"fill",wrapperType.getName(),int.class,FluidStack.class,boolean.class);
+            tanks=method(type, "getFluidTanks", TYPE, Array.newInstance(tankType,0).getClass());
+
             // 原匿名类本身非public；经public父类Method作正常虚调用，仍dispatch到原override及markDirty，不私反射。
-            wrapperFill=owned(tankType,"fill",tankType.getName(),int.class,FluidStack.class,boolean.class);
-            wrapperFluid=owned(wrapperType,"getFluid",tankType.getName(),FluidStack.class);wrapperCapacity=owned(wrapperType,"getCapacity",tankType.getName(),int.class);
-            Class<?> list=Class.forName("gregtech.api.enums.ItemList",false,type.getClassLoader());display=(Item)call(owned(list,"getItem",list.getName(),Item.class),list.getField("Display_Fluid").get(null));
+            wrapperFill=method(tankType, "fill", tankType.getName(), int.class, FluidStack.class, boolean.class);
+            wrapperFluid=method(wrapperType, "getFluid", tankType.getName(), FluidStack.class);wrapperCapacity=method(wrapperType, "getCapacity", tankType.getName(), int.class);
+            Class<?> list=Class.forName("gregtech.api.enums.ItemList",false,type.getClassLoader());display=(Item)call(method(list, "getItem", list.getName(), Item.class),list.getField("Display_Fluid").get(null));
             if(display==null)throw gap("MultiInput原派生显示物品不可用");displayId=Item.getIdFromItem(display);displayName=(String)Item.itemRegistry.getNameForObject(display);if(displayName==null)throw gap("MultiInput派生显示物品缺注册名");
             shape(prototype);
         }
@@ -207,7 +204,5 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         return Collections.unmodifiableList(result);
     }
     public static boolean sameKey(Material a,Material b){return a.identity.equals(b.identity)&&a.damage==b.damage&&Arrays.equals(a.data(),b.data());}
-    private static Method owned(Class<?> type,String name,String owner,Class<?> result,Class<?>...args)throws ReflectiveOperationException,IOException {Method method=type.getMethod(name,args);if(!method.getDeclaringClass().getName().equals(owner)||method.getReturnType()!=result||Modifier.isStatic(method.getModifiers()))throw gap("MultiInput公开ABI不符："+name);return method;}
-    private static Object call(Method method,Object target,Object...args)throws IOException {try{return method.invoke(target,args);}catch(ReflectiveOperationException failure){throw new IOException("MultiInput原公开调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}}
     private static ForgeBlockContent.HostEncodingGap gap(String message){return new ForgeBlockContent.HostEncodingGap(message);}
 }

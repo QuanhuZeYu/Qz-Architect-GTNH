@@ -12,7 +12,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -83,31 +82,20 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
             itemMedium=item(prototype);medium=itemMedium?"item":"fluid";this.id=itemMedium?2701:2700;pipeMetadata=itemMedium?1:0;
             value=SemanticValue.properties(SemanticValue.property("medium",SemanticValue.text(medium)));
             if(id!=this.id||!("long.distance.pipeline."+medium).equals(canonical))throw gap("长距端点固定成品ID/canonical不符");
-            ClassLoader loader=type.getClassLoader();Class<?> ancestor=type;
-            for(String owner:new String[]{type.getName(),BASE,NON_ELECTRIC,HULL,TANK,TIERED,META,COMMON}){
-                if(ancestor!=Class.forName(owner,false,loader)||ancestor!=Class.forName(owner,false,GregTechLongDistanceBinding.class.getClassLoader()))throw gap("长距端点父链/classSpace不符："+owner);ancestor=ancestor.getSuperclass();
-            }
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,loader);registryField=api.getField("METATILEENTITIES");
-            int flags=registryField.getModifiers();if(registryField.getDeclaringClass()!=api||!Modifier.isPublic(flags)||!Modifier.isStatic(flags)||!Modifier.isFinal(flags)
-                ||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("长距端点原注册表声明变化");
-            tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isPublic(tier.getModifiers())||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("长距端点tier声明不符");
-            fluid=type.getField("mFluid");if(fluid.getType()!=FluidStack.class||!fluid.getDeclaringClass().getName().equals(TANK)||!Modifier.isPublic(fluid.getModifiers())||Modifier.isStatic(fluid.getModifiers())||Modifier.isFinal(fluid.getModifiers()))throw gap("长距端点继承mFluid声明变化");
-            name=owned(type,"getMetaName",COMMON,String.class);real=owned(type,"getRealInventory",COMMON,ItemStack[].class);
-            // Item的size/get/set均会checkTarget；只核最近声明，永不调用。实物只读Common.getRealInventory。
+            ClassLoader loader=type.getClassLoader();
+            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,loader);
+            registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",loader));
+            tier=field(type,"mTier",TIERED,byte.class);
+            fluid=field(type,"mFluid",TANK,FluidStack.class);
+            if(Modifier.isFinal(fluid.getModifiers()))throw gap("长距端点继承mFluid不可写");
+            name=method(type,"getMetaName",COMMON,String.class);real=method(type,"getRealInventory",COMMON,ItemStack[].class);
+            // Item的size/get/set会checkTarget，实物仅消费Common.getRealInventory。
             size=itemMedium?null:GregTechInventoryAbi.size(type,COMMON);get=itemMedium?null:GregTechInventoryAbi.get(type,COMMON);
-            if(itemMedium){GregTechInventoryAbi.size(type,ITEM_TYPE);GregTechInventoryAbi.get(type,ITEM_TYPE);GregTechInventoryAbi.set(type,ITEM_TYPE);}
-            else GregTechInventoryAbi.set(type,META);
-            owned(type,"saveNBTData",BASE,void.class,NBTTagCompound.class);owned(type,"loadNBTData",BASE,void.class,NBTTagCompound.class);owned(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
-            capacity=owned(type,"getCapacity",HULL,int.class);euCapacity=owned(type,"maxEUStore",NON_ELECTRIC,long.class);steamCapacity=owned(type,"maxSteamStore",META,long.class);
-            energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);electric=owned(type,"isElectric",NON_ELECTRIC,boolean.class);pipeMeta=owned(type,"getPipeMeta",type.getName(),int.class);
-            owned(type,"isValidSlot",HULL,boolean.class,int.class);owned(type,"isFacingValid",HULL,boolean.class,ForgeDirection.class);
+            capacity=method(type,"getCapacity",HULL,int.class);euCapacity=method(type,"maxEUStore",NON_ELECTRIC,long.class);steamCapacity=method(type,"maxSteamStore",META,long.class);
+            energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);electric=method(type,"isElectric",NON_ELECTRIC,boolean.class);pipeMeta=method(type,"getPipeMeta",type.getName(),int.class);
             Class<?> tileInterface=Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,loader);
-            owned(type,"allowPutStack",HULL,boolean.class,tileInterface,int.class,ForgeDirection.class,ItemStack.class);owned(type,"allowPullStack",HULL,boolean.class,tileInterface,int.class,ForgeDirection.class,ItemStack.class);
-            // Fluid侧向fill/getTankInfo同样是远端代理；只核声明，不调用。
-            if(!itemMedium){owned(type,"fill",TYPE,int.class,ForgeDirection.class,FluidStack.class,boolean.class);
-                owned(type,"drain",TYPE,FluidStack.class,ForgeDirection.class,FluidStack.class,boolean.class);owned(type,"drain",TYPE,FluidStack.class,ForgeDirection.class,int.class,boolean.class);}
-            base=owned(type,"getBaseMetaTileEntity",META,tileInterface);baseType=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,loader);
-            baseMeta=owned(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,loader));baseId=owned(baseType,"getMetaTileID",baseType.getName(),int.class);
+            base=method(type,"getBaseMetaTileEntity",META,tileInterface);baseType=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,loader);
+            baseMeta=method(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,loader));baseId=method(baseType,"getMetaTileID",baseType.getName(),int.class);
             itemName=itemKey.identity;Object nativeItem=Item.itemRegistry.getObject(itemName);
             if(!(nativeItem instanceof Item)||nativeItem.getClass()!=Class.forName("gregtech.common.blocks.ItemMachines",false,loader)||itemKey.damage!=this.id)throw gap("长距端点本机成品引用不符");
             item=(Item)nativeItem;itemId=Item.getIdFromItem(item);
@@ -199,9 +187,5 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
             SemanticValue actual=club.heiqi.qz_architect.platform.forge.content.InventoryCapture.integerSlots(data,"Inventory","IntSlot",1);
             if(!expected.equals(actual))throw new IOException("长距端点本地slot0完整物品读回不符");}
     }
-    private static Method owned(Class<?> type,String method,String owner,Class<?> result,Class<?>...arguments)throws ReflectiveOperationException,IOException{
-        Method value=type.getMethod(method,arguments);if(!value.getDeclaringClass().getName().equals(owner)||value.getReturnType()!=result||!Modifier.isPublic(value.getModifiers())||Modifier.isStatic(value.getModifiers()))throw gap("长距公开ABI最近声明不符："+method);return value;
-    }
-    private static Object call(Method method,Object target,Object...arguments)throws IOException{try{return method.invoke(target,arguments);}catch(ReflectiveOperationException|RuntimeException failure){throw new IOException("长距只读本机ABI调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}}
     private static ForgeBlockContent.HostEncodingGap gap(String message){return new ForgeBlockContent.HostEncodingGap(message);}
 }

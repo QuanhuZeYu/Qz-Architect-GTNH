@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -23,7 +22,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterPro
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.Kind;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** exact三族的普通配置；已知phantom/reserved投影不以配置成功为前提，绝不吞真实0..8。 */
 public final class GregTechAutomationFilterBinding implements GregTechMetaBindings.Binding {
@@ -118,22 +116,18 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
         final Map<?,?> liveMaps;
         RecipeFacts(Class<?> nativeType)throws ReflectiveOperationException,IOException{
             Class<?> mapType=Class.forName("gregtech.api.recipe.RecipeMap",false,nativeType.getClassLoader());
-            getName=owned(nativeType,"getRecipeMapName",RECIPE,String.class);
-            setMap=owned(nativeType,"setRecipeMap",RECIPE,void.class,String.class);
-            getCache=owned(nativeType,"getFilteredMachines",RECIPE,List.class);
-            setCache=owned(nativeType,"setFilteredMachines",RECIPE,void.class,List.class);
-            getRotation=owned(nativeType,"getRotationIndex",RECIPE,int.class);
-            rotation=owned(nativeType,"setRotationIndex",RECIPE,void.class,int.class);
-            selectedMap=nativeType.getField("mRecipeMap");
-            if(selectedMap.getDeclaringClass()!=nativeType||selectedMap.getType()!=mapType||Modifier.isStatic(selectedMap.getModifiers())||Modifier.isFinal(selectedMap.getModifiers()))throw gap("配方筛选器public map字段ABI不符");
-            mapName=mapType.getField("unlocalizedName");
-            if(mapName.getDeclaringClass()!=mapType||mapName.getType()!=String.class||!Modifier.isFinal(mapName.getModifiers())||Modifier.isStatic(mapName.getModifiers()))throw gap("配方表持久命名字段ABI不符");
-            Field directory=mapType.getField("ALL_RECIPE_MAPS");
-            if(directory.getDeclaringClass()!=mapType||directory.getType()!=Map.class||!Modifier.isStatic(directory.getModifiers())||!Modifier.isFinal(directory.getModifiers()))throw gap("配方表公开命名目录ABI不符");
+            getName=method(nativeType, "getRecipeMapName", RECIPE, String.class);
+            setMap=method(nativeType, "setRecipeMap", RECIPE, void.class, String.class);
+            getCache=method(nativeType, "getFilteredMachines", RECIPE, List.class);
+            setCache=method(nativeType, "setFilteredMachines", RECIPE, void.class, List.class);
+            getRotation=method(nativeType, "getRotationIndex", RECIPE, int.class);
+            rotation=method(nativeType, "setRotationIndex", RECIPE, void.class, int.class);
+            selectedMap=field(nativeType,"mRecipeMap",RECIPE,mapType);
+            mapName=field(mapType,"unlocalizedName",mapType.getName(),String.class);
+            Field directory=staticField(mapType,"ALL_RECIPE_MAPS",mapType.getName(),Map.class);
             Object raw=directory.get(null);if(!(raw instanceof Map))throw gap("配方表命名目录不可用");liveMaps=(Map<?,?>)raw;
-            legacy=owned(mapType,"getFromOldIdentifier",mapType.getName(),mapType,String.class);
-            if(!Modifier.isStatic(legacy.getModifiers()))throw gap("配方表旧名解析不再是静态ABI");
-            Map<String,Object> fixed=new HashMap<>();
+            legacy=staticMethod(mapType, "getFromOldIdentifier", mapType.getName(), mapType, String.class);
+                        Map<String,Object> fixed=new HashMap<>();
             for(Map.Entry<?,?> entry:liveMaps.entrySet()){
                 if(!(entry.getKey() instanceof String)||!mapType.isInstance(entry.getValue()))throw gap("配方表命名目录成员类型无效");
                 String name=(String)entry.getKey();
@@ -174,9 +168,6 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
                     throw new IOException("配方筛选器旧map轮播缓存、样本或游标未清空");
             }
         }
-        private static Object read(Field field,Object owner)throws IOException{
-            try{return field.get(owner);}catch(IllegalAccessException failure){throw new IOException("配方筛选器公开事实读取失败："+field.getName(),failure);}
-        }
     }
     /** 只在机器正式发布边界构造；Definition重组复用，不重扫Item、prefix或map。 */
     static final class Facts {
@@ -187,12 +178,12 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
             common=new GregTechBufferBinding.CommonFacts(nativeType);
             String[] methods={"InvertFilter",kind==Kind.ITEM?"IgnoreNbt":"AllowNbt"};
             for(int index=0;index<methods.length;index++){String owner=index==0?BASE:kind==Kind.ITEM?FILTER:SPECIAL;
-                get[index]=owned(nativeType,"is"+methods[index],owner,boolean.class);set[index]=owned(nativeType,"set"+methods[index],owner,void.class,boolean.class);}
+                get[index]=method(nativeType, "is"+methods[index], owner, boolean.class);set[index]=method(nativeType, "set"+methods[index], owner, void.class, boolean.class);}
             if(kind==Kind.TYPE){Class<?> prefix=Class.forName("gregtech.api.enums.OrePrefixes",false,nativeType.getClassLoader());
-                getPrefix=owned(nativeType,"getPrefix",TYPE,String.class);setPrefix=owned(nativeType,"setPrefix",TYPE,void.class,String.class);
-                lookupPrefix=owned(prefix,"getPrefix",prefix.getName(),prefix,String.class,prefix);if(!Modifier.isStatic(lookupPrefix.getModifiers()))throw gap("prefix命名查询不再是静态ABI");
-                rotation=owned(nativeType,"setRotationIndex",TYPE,void.class,int.class);prefixName=owned(prefix,"getName",prefix.getName(),String.class);
-                Field values=prefix.getField("VALUES");if(values.getDeclaringClass()!=prefix||!values.getType().isArray()||values.getType().getComponentType()!=prefix||!Modifier.isStatic(values.getModifiers())||!Modifier.isFinal(values.getModifiers()))throw gap("prefix公开命名目录ABI不符");
+                getPrefix=method(nativeType, "getPrefix", TYPE, String.class);setPrefix=method(nativeType, "setPrefix", TYPE, void.class, String.class);
+                lookupPrefix=staticMethod(prefix, "getPrefix", prefix.getName(), prefix, String.class, prefix);
+            rotation=method(nativeType, "setRotationIndex", TYPE, void.class, int.class);prefixName=method(prefix, "getName", prefix.getName(), String.class);
+                Field values=staticField(prefix,"VALUES",prefix.getName(),java.lang.reflect.Array.newInstance(prefix,0).getClass());
                 Map<String,Object> names=new HashMap<>();
                 // GT265的OrePrefixes已是命名类而非Java enum；固定公开VALUES和getName，绝不依赖ordinal。
                 for(Object value:((Object[])values.get(null)).clone()){String name=(String)call(prefixName,value);if(name==null||names.put(name,value)!=null||!name.equals(value.toString()))throw gap("prefix命名目录与持久名不一致");}prefixes=Collections.unmodifiableMap(names);
@@ -245,7 +236,5 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
         private ItemStack restore(SemanticValue value)throws IOException{return templateItems.restore(value);}
 
     }
-    private static Method owned(Class<?> type,String name,String owner,Class<?> returns,Class<?>...args)throws ReflectiveOperationException,IOException{Method method=type.getMethod(name,args);if(!method.getDeclaringClass().getName().equals(owner)||method.getReturnType()!=returns)throw gap("筛选器公开ABI不符："+name);return method;}
-    private static Object call(Method method,Object owner,Object...args)throws IOException{try{return method.invoke(owner,args);}catch(ReflectiveOperationException failure){throw new IOException("筛选器原生调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}}
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

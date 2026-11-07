@@ -4,10 +4,8 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,7 +73,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             prototypes = (Object[]) abi.registry.get(null); materials = (Materials[]) abi.materials.get(null);
             Map<String, Integer> occurrences = new LinkedHashMap<>();
             for (Object prototype : prototypes) if (prototype != null && ForgeGregTechMachines.inherits(prototype.getClass(), Abi.FRAME)) {
-                String name = (String) abi.call(abi.name, prototype);
+                String name = (String) call(abi.name, prototype);
                 occurrences.put(name, occurrences.containsKey(name) ? occurrences.get(name) + 1 : 1);
             }
             Map<String, Integer> materialNames = new LinkedHashMap<>();
@@ -88,12 +86,12 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
                 if (material == null || !material.hasMetalItems() || id >= prototypes.length) continue;
                 Object raw = prototypes[id];
                 if (raw == null || raw.getClass() != abi.frameType) continue;
-                Object prototype = raw; String machine = (String) abi.call(abi.name, prototype), name = "gregtech:" + material.getInternalName();
-                Object base = abi.call(abi.base, prototype);
-                if (base == null || base.getClass() != abi.baseType || ((Number) abi.call(abi.id, base)).intValue() != id
+                Object prototype = raw; String machine = (String) call(abi.name, prototype), name = "gregtech:" + material.getInternalName();
+                Object base = call(abi.base, prototype);
+                if (base == null || base.getClass() != abi.baseType || ((Number) call(abi.id, base)).intValue() != id
                     || materialNames.get(name) != 1 || !name.matches("gregtech:[A-Za-z_][A-Za-z0-9_]*") || machine == null
-                    || !machine.matches("[a-z0-9_./-]+") || occurrences.get(machine) != 1 || abi.call(abi.material, prototype) != material) continue;
-                ItemStack stack = (ItemStack) abi.call(abi.stack, block, 1, slot);
+                    || !machine.matches("[a-z0-9_./-]+") || occurrences.get(machine) != 1 || call(abi.material, prototype) != material) continue;
+                ItemStack stack = (ItemStack) call(abi.stack, block, 1, slot);
                 if (stack == null || stack.getItem() != item || stack.getItemDamage() != slot || stack.stackSize != 1 || stack.hasTagCompound()) continue;
                 String itemName = (String) Item.itemRegistry.getNameForObject(item);
                 if (itemName == null || Item.itemRegistry.getObject(itemName) != item) continue;
@@ -143,8 +141,8 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             || table.abi == null || table.block.getClass() != table.abi.blockType || table.item.getClass() != table.abi.itemType
             || registry(table.abi.registry) != table.prototypes || table.prototypes[binding.id] != binding.prototype
             || registry(table.abi.materials) != table.materials || table.materials[binding.slot] != binding.material
-            || binding.prototype.getClass() != table.abi.frameType || table.abi.call(table.abi.material, binding.prototype) != binding.material
-            || !binding.machine.equals(table.abi.call(table.abi.name, binding.prototype)))
+            || binding.prototype.getClass() != table.abi.frameType || call(table.abi.material, binding.prototype) != binding.material
+            || !binding.machine.equals(call(table.abi.name, binding.prototype)))
             throw gap("GT框架固定注册绑定已变化");
     }
     @Override public String problem(SemanticValue state) { try { binding(state); return ""; } catch (IOException invalid) { return invalid.getMessage(); } }
@@ -200,14 +198,14 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     public String machineName(TileEntity tile) throws IOException {
         Abi abi = table.abi;
         if (tile == null || abi == null || !table.problem.isEmpty() || tile.getClass() != abi.baseType) return null;
-        Object frame = abi.call(abi.meta, tile);
+        Object frame = call(abi.meta, tile);
         if (frame == null || frame.getClass() != abi.frameType) return null;
-        int id = ((Number) abi.call(abi.id, tile)).intValue();
+        int id = ((Number) call(abi.id, tile)).intValue();
         Binding binding = table.ids.get(id);
         if (binding == null) return null;
         validate(binding);
-        return id == binding.id && binding.machine.equals(abi.call(abi.name, frame))
-            && abi.call(abi.material, frame) == binding.material ? binding.machine : null;
+        return id == binding.id && binding.machine.equals(call(abi.name, frame))
+            && call(abi.material, frame) == binding.material ? binding.machine : null;
     }
     public RecordRef capture(ForgeCaptureSource.Cell cell, ContentAssembler assembler) throws IOException {
         SemanticValue state = extras(cell.identity, decode(cell.identity, cell.metadata), cell.nbt == null ? null : NbtSnapshot.decode(cell.nbt), true, cell.x, cell.y, cell.z);
@@ -291,13 +289,13 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     public void configureNative(TileEntity base, SemanticValue state) throws IOException {
         Binding binding = binding(state);
         if (!binding.machine.equals(machineName(base))) throw gap("GT框架配置前原型不符");
-        Abi abi = table.abi; Object frame = abi.call(abi.meta, base);
-        abi.call(abi.color, base, (byte) SemanticFields.integer(state, "color", -1));
-        abi.call(SemanticFields.flag(state, "work_allowed") ? abi.enable : abi.disable, base);
+        Abi abi = table.abi; Object frame = call(abi.meta, base);
+        call(abi.color, base, (byte) SemanticFields.integer(state, "color", -1));
+        call(SemanticFields.flag(state, "work_allowed") ? abi.enable : abi.disable, base);
         byte connections = (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0));
         abi.setByte(abi.baseConnections, base, connections); abi.setByte(abi.frameConnections, frame, connections);
-        abi.call(abi.strong, base, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
-        for (int side = 0; side < 6; side++) abi.call(abi.redstone, base, ForgeDirection.getOrientation(side),
+        call(abi.strong, base, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
+        for (int side = 0; side < 6; side++) call(abi.redstone, base, ForgeDirection.getOrientation(side),
             (byte) SemanticFields.integer(SemanticFields.get(state, "redstone_outputs"), GregTechMetaState.SIDES.get(side), 0));
         base.markDirty();
     }
@@ -314,13 +312,13 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         validate(binding);
         if (stack == null || stack.getItem() != table.item || stack.getItemDamage() != binding.slot || stack.stackSize != 1 || stack.hasTagCompound())
             throw gap("GT框架原生放置成品与固定材料不符");
-        return (Boolean) table.abi.call(table.abi.place, table.item, stack, actor, world, p[0], p[1], p[2], 6, .5F, .5F, .5F, binding.slot);
+        return (Boolean) call(table.abi.place, table.item, stack, actor, world, p[0], p[1], p[2], 6, .5F, .5F, .5F, binding.slot);
     }
     public TileEntity spawnNative(Binding binding, World world, EntityPlayer actor, int[] p) throws IOException {
         validate(binding);
         if (world.getBlock(p[0], p[1], p[2]) != table.block || world.getBlockMetadata(p[0], p[1], p[2]) != binding.slot)
             throw gap("GT框架初始化前主体材料不符");
-        Object base = table.abi.call(table.abi.spawn, table.block, world, actor, p[0], p[1], p[2]);
+        Object base = call(table.abi.spawn, table.block, world, actor, p[0], p[1], p[2]);
         if (!(base instanceof TileEntity) || base.getClass() != table.abi.baseType) throw gap("GT框架原生初始化返回错误TE类型");
         return (TileEntity) base;
     }
@@ -385,45 +383,24 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             blockType = Class.forName("gregtech.common.blocks.BlockFrameBox", false, loader);
             itemType = Class.forName("gregtech.common.blocks.ItemFrames", false, loader);
             Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader);
-            registry = field(api, "METATILEENTITIES", api.getName()); materials = field(api, "sGeneratedMaterials", api.getName());
-            name = method(frameType, "getMetaName", ROOT + "CommonMetaTileEntity");
-            material = method(frameType, "getMaterial", FRAME); base = method(frameType, "getBaseMetaTileEntity", ROOT + "MetaPipeEntity");
-            meta = method(baseType, "getMetaTileEntity", BASE); id = method(baseType, "getMetaTileID", BASE);
-            stack = method(blockType, "getStackForm", blockType.getName(), int.class, int.class);
-            place = method(itemType, "placeBlockAt", ItemBlock.class.getName(), ItemStack.class, EntityPlayer.class, World.class,
+            registry = staticField(api, "METATILEENTITIES", api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader));
+            materials = staticField(api, "sGeneratedMaterials", api.getName(), Materials[].class);
+            name = method(frameType, "getMetaName", ROOT + "CommonMetaTileEntity", String.class);
+            material = method(frameType, "getMaterial", FRAME, Materials.class);
+            base = method(frameType, "getBaseMetaTileEntity", ROOT + "MetaPipeEntity", nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader));
+            meta = method(baseType, "getMetaTileEntity", BASE, nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity", loader));
+            id = method(baseType, "getMetaTileID", BASE, int.class);
+            stack = method(blockType, "getStackForm", blockType.getName(), ItemStack.class, int.class, int.class);
+            place = method(itemType, "placeBlockAt", ItemBlock.class.getName(), boolean.class, ItemStack.class, EntityPlayer.class, World.class,
                 int.class, int.class, int.class, int.class, float.class, float.class, float.class, int.class);
-            spawn = method(blockType, "spawnFrameEntity", blockType.getName(), World.class, EntityPlayer.class, int.class, int.class, int.class);
-            color = method(baseType, "setColorization", BASE, byte.class);
-            enable = method(baseType, "enableWorking", BASE); disable = method(baseType, "disableWorking", BASE);
-            strong = method(baseType, "setStrongRedstone", ROOT + "CoverableTileEntity", byte.class);
-            redstone = method(baseType, "setOutputRedstoneSignal", ROOT + "CoverableTileEntity", ForgeDirection.class, byte.class);
-            baseConnections = field(baseType, "mConnections", BASE); frameConnections = field(frameType, "mConnections", ROOT + "MetaPipeEntity");
-            if (name.getReturnType() != String.class || material.getReturnType() != Materials.class || id.getReturnType() != int.class
-                || !base.getReturnType().getName().equals("gregtech.api.interfaces.tileentity.IGregTechTileEntity")
-                || !meta.getReturnType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")
-                || stack.getReturnType() != ItemStack.class || place.getReturnType() != boolean.class
-                || spawn.getReturnType() != baseType || color.getReturnType() != byte.class || enable.getReturnType() != void.class
-                || disable.getReturnType() != void.class || strong.getReturnType() != void.class || redstone.getReturnType() != void.class
-                || baseConnections.getType() != byte.class || frameConnections.getType() != byte.class
-                || !registry.getType().isArray() || !registry.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")
-                || materials.getType() != Materials[].class
-                || field(blockType, "MATERIAL_MASK", blockType.getName()).getInt(null) != MATERIAL_MASK
-                || field(blockType, "MTE_BIT", blockType.getName()).getInt(null) != MTE_BIT) throw gap("GT框架ABI返回型或原生编码不符");
-        }
-        private static Method method(Class<?> type, String name, String owner, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-            Method method = type.getMethod(name, arguments);
-            if (!method.getDeclaringClass().getName().equals(owner)) throw gap("GT框架方法声明者不符：" + name);
-            return method;
-        }
-        private static Field field(Class<?> type, String name, String owner) throws ReflectiveOperationException, IOException {
-            Field field = type.getField(name);
-            if (!field.getDeclaringClass().getName().equals(owner)) throw gap("GT框架字段声明者不符：" + name);
-            return field;
-        }
-        Object call(Method method, Object target, Object... arguments) throws IOException {
-            try { return method.invoke(target, arguments); }
-            catch (InvocationTargetException failure) { throw new IOException("GT框架原生调用失败：" + method.getName(), ForgeGregTechMachines.cause(failure)); }
-            catch (ReflectiveOperationException | IllegalArgumentException failure) { throw new IOException("GT框架固定ABI不可调用：" + method.getName(), failure); }
+            spawn = method(blockType, "spawnFrameEntity", blockType.getName(), baseType, World.class, EntityPlayer.class, int.class, int.class, int.class);
+            color = method(baseType, "setColorization", BASE, byte.class, byte.class);
+            enable = method(baseType, "enableWorking", BASE, void.class); disable = method(baseType, "disableWorking", BASE, void.class);
+            strong = method(baseType, "setStrongRedstone", ROOT + "CoverableTileEntity", void.class, byte.class);
+            redstone = method(baseType, "setOutputRedstoneSignal", ROOT + "CoverableTileEntity", void.class, ForgeDirection.class, byte.class);
+            baseConnections = field(baseType, "mConnections", BASE, byte.class); frameConnections = field(frameType, "mConnections", ROOT + "MetaPipeEntity", byte.class);
+            if (staticField(blockType, "MATERIAL_MASK", blockType.getName(), int.class).getInt(null) != MATERIAL_MASK
+                || staticField(blockType, "MTE_BIT", blockType.getName(), int.class).getInt(null) != MTE_BIT) throw gap("GT框架原生编码不符");
         }
         void setByte(Field field, Object target, byte value) throws IOException {
             try { field.setByte(target, value); } catch (IllegalAccessException | IllegalArgumentException failure) { throw new IOException("GT框架固定连接字段不可写", failure); }

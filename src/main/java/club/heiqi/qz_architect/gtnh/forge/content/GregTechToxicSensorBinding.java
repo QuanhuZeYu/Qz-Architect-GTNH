@@ -51,15 +51,10 @@ public final class GregTechToxicSensorBinding extends GregTechSensorBindingBase.
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             super(SENSOR, prototype);
             ClassLoader loader = type.getClassLoader();
-            getThreshold = owned(type, "getThreshold", TYPE, int.class);
-            setThreshold = owned(type, "setThreshold", TYPE, void.class, int.class);
-            isInverted = owned(type, "isInverted", TYPE, boolean.class);
-            setInverted = owned(type, "setInverted", TYPE, void.class, boolean.class);
-            owned(type, "initDefaultModes", TYPE, void.class, NBTTagCompound.class);
-            owned(type, "isFacingValid", TYPE, boolean.class, ForgeDirection.class);
-            owned(type, "isValidSlot", TYPE, boolean.class, int.class);
-            owned(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
-            owned(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
+            getThreshold = method(type, "getThreshold", TYPE, int.class);
+            setThreshold = method(type, "setThreshold", TYPE, void.class, int.class);
+            isInverted = method(type, "isInverted", TYPE, boolean.class);
+            setInverted = method(type, "setInverted", TYPE, void.class, boolean.class);
             Class<?> modeType = Class.forName(TYPE + "$ThresholdType", false, loader);
             if (!modeType.isEnum() || modeType.getDeclaringClass() != type || !Modifier.isPublic(modeType.getModifiers())
                 || !Modifier.isStatic(modeType.getModifiers()) || !Modifier.isFinal(modeType.getModifiers())) throw gap("毒性残留传感器原枚举声明变化");
@@ -67,10 +62,10 @@ public final class GregTechToxicSensorBinding extends GregTechSensorBindingBase.
             if (modes == null || modes.length != 2 || !"FLAT".equals(((Enum<?>) modes[0]).name())
                 || !"PERCENTAGE".equals(((Enum<?>) modes[1]).name())) throw gap("毒性残留传感器原枚举名称或编码变化");
             flat = modes[0]; percentage = modes[1];
-            Method maximum = owned(modeType, "getMaxCapacity", modeType.getName(), int.class);
+            Method maximum = method(modeType, "getMaxCapacity", modeType.getName(), int.class);
             if ((Integer) call(maximum, flat) != Integer.MAX_VALUE || (Integer) call(maximum, percentage) != 100) throw gap("毒性残留传感器GUI枚举容量常量变化");
-            getThresholdType = owned(type, "getThresholdType", TYPE, modeType);
-            setThresholdType = owned(type, "setThresholdType", TYPE, void.class, modeType);
+            getThresholdType = method(type, "getThresholdType", TYPE, modeType);
+            setThresholdType = method(type, "setThresholdType", TYPE, void.class, modeType);
             Field threshold = type.getDeclaredField("threshold"), inverted = type.getDeclaredField("inverted"), mode = type.getDeclaredField("thresholdType");
             if (threshold.getType() != int.class || inverted.getType() != boolean.class || mode.getType() != modeType) throw gap("毒性残留传感器原配置字段类型变化");
             for (Field field : new Field[] {threshold, inverted, mode})

@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -85,37 +84,32 @@ public final class GregTechFluidPipeCodec {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!GregTechFluidPipeBinding.supported(prototype) || type != Class.forName(type.getName(), false, GregTechFluidPipeCodec.class.getClassLoader())) throw gap("流体管 exact classSpace 不符");
             Class<?> nativePipe = Class.forName(GregTechFluidPipeBinding.TYPE, false, loader);
-            if (type != nativePipe && type.getSuperclass() != nativePipe || nativePipe.getSuperclass() != Class.forName(PIPE, false, loader)
-                || nativePipe.getSuperclass().getSuperclass() != Class.forName(COMMON, false, loader)) throw gap("流体管父链不符");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
-            if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())
-                || !registryField.getType().isArray() || !registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")) throw gap("流体管注册表声明不符");
+            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader);
+            registryField = staticField(api, "METATILEENTITIES", api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader));
             registry = (Object[]) registryField.get(null); int found = -1;
             for (int i = 0; i < registry.length; i++) if (registry[i] == prototype) { if (found >= 0) throw gap("流体管原型注册身份重复"); found = i; }
             if (found < 0) throw gap("流体管原型未注册"); id = found;
-            name = owned(type, "getMetaName", COMMON, String.class); canonical = (String) call(name, prototype);
-            countField = immutable(type, "mPipeAmount", int.class); rateField = immutable(type, "mCapacity", int.class);
-            stacks = immutable(type, "mFluids", FluidStack[].class); heat = immutable(type, "mHeatResistance", int.class); gas = immutable(type, "mGasProof", boolean.class);
-            thickness = immutable(type, "mThickNess", float.class); material = immutable(type, "mMaterial", Class.forName("gregtech.api.enums.Materials", false, loader));
+            name = method(type, "getMetaName", COMMON, String.class); canonical = (String) call(name, prototype);
+            countField = field(type, "mPipeAmount", GregTechFluidPipeBinding.TYPE, int.class); rateField = field(type, "mCapacity", GregTechFluidPipeBinding.TYPE, int.class);
+            stacks = field(type, "mFluids", GregTechFluidPipeBinding.TYPE, FluidStack[].class); heat = field(type, "mHeatResistance", GregTechFluidPipeBinding.TYPE, int.class); gas = field(type, "mGasProof", GregTechFluidPipeBinding.TYPE, boolean.class);
+            thickness = field(type, "mThickNess", GregTechFluidPipeBinding.TYPE, float.class); material = field(type, "mMaterial", GregTechFluidPipeBinding.TYPE, Class.forName("gregtech.api.enums.Materials", false, loader));
             count = countField.getInt(prototype); rate = rateField.getInt(prototype);
             if (!GregTechFluidPipeProfile.normalCount(count) || type != nativePipe && count != 1 || rate <= 0) throw gap("流体管正常单/四/九通道或 GT++ 单通道事实不符");
             perChannel = Math.toIntExact(Math.multiplyExact((long) rate, 20L)); total = Math.toIntExact(Math.multiplyExact((long) perChannel, count));
             heatValue = heat.getInt(prototype); gasValue = gas.getBoolean(prototype); thicknessValue = thickness.getFloat(prototype); materialValue = material.get(prototype);
             if (type == nativePipe) { stats = null; statsValue = null; }
-            else { stats = type.getField("pipeStats"); if (stats.getDeclaringClass() != type || !Modifier.isFinal(stats.getModifiers()) || Modifier.isStatic(stats.getModifiers())) throw gap("GT++ PipeStats 声明变化"); statsValue = stats.get(prototype); if (statsValue == null) throw gap("GT++ 缺 PipeStats"); }
-            capacity = owned(type, "getCapacity", GregTechFluidPipeBinding.TYPE, int.class);
-            save = owned(type, "saveNBTData", GregTechFluidPipeBinding.TYPE, void.class, NBTTagCompound.class);
+            else { stats = field(type, "pipeStats", GregTechFluidPipeBinding.GTPLUS, nativeClass("gtPlusPlus.xmod.gregtech.registration.gregtech.GregtechConduits$PipeStats", loader)); statsValue = stats.get(prototype); if (statsValue == null) throw gap("GT++ 缺 PipeStats"); }
+            capacity = method(type, "getCapacity", GregTechFluidPipeBinding.TYPE, int.class);
+            save = method(type, "saveNBTData", GregTechFluidPipeBinding.TYPE, void.class, NBTTagCompound.class);
             manualConnections = manual(prototype);
-            fill = owned(type, "fill", PIPE, int.class, ForgeDirection.class, FluidStack.class, boolean.class);
-            Method selector = owned(type, "fill_default", GregTechFluidPipeBinding.TYPE, int.class, ForgeDirection.class, FluidStack.class, boolean.class);
-            drain = owned(type, "drain", GregTechFluidPipeBinding.TYPE, FluidStack.class, ForgeDirection.class, FluidStack.class, boolean.class);
-            if (!Modifier.isFinal(selector.getModifiers()) || !Modifier.isFinal(capacity.getModifiers())) throw gap("流体管原生选择器不再 final");
-            tankInfo = owned(type, "getTankInfo", GregTechFluidPipeBinding.TYPE, FluidTankInfo[].class, ForgeDirection.class);
-            base = owned(type, "getBaseMetaTileEntity", PIPE, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
+            fill = method(type, "fill", PIPE, int.class, ForgeDirection.class, FluidStack.class, boolean.class);
+            drain = method(type, "drain", GregTechFluidPipeBinding.TYPE, FluidStack.class, ForgeDirection.class, FluidStack.class, boolean.class);
+            tankInfo = method(type, "getTankInfo", GregTechFluidPipeBinding.TYPE, FluidTankInfo[].class, ForgeDirection.class);
+            base = method(type, "getBaseMetaTileEntity", PIPE, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
             Class<?> tile = Class.forName("gregtech.api.metatileentity.BaseMetaPipeEntity", false, loader);
-            baseMeta = owned(tile, "getMetaTileEntity", tile.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(tile, "getMetaTileID", tile.getName(), int.class);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class); size = GregTechInventoryAbi.size(type, COMMON);
+            baseMeta = method(tile, "getMetaTileEntity", tile.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = method(tile, "getMetaTileID", tile.getName(), int.class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); size = GregTechInventoryAbi.size(type, COMMON);
             shape(prototype);
             for (FluidStack value : array(prototype)) if (value != null) throw gap("流体管原型含存量");
         }
@@ -330,15 +324,6 @@ public final class GregTechFluidPipeCodec {
             if (held == null && selected < 0) selected = i;
         }
         return selected;
-    }
-    private static Field immutable(Class<?> type, String name, Class<?> fieldType) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name);
-        if (!field.getDeclaringClass().getName().equals(GregTechFluidPipeBinding.TYPE) || field.getType() != fieldType
-            || Modifier.isStatic(field.getModifiers()) || !Modifier.isFinal(field.getModifiers())) throw gap("流体管公开 final 字段 ABI 不符：" + name); return field;
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, parameters);
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || Modifier.isStatic(method.getModifiers())) throw gap("流体管方法声明不符：" + name); return method;
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

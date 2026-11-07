@@ -42,12 +42,10 @@ public final class GregTechHeatSensorBinding extends GregTechSensorBindingBase.P
         final Method getThreshold, setThreshold, isInverted, setInverted;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             super(SENSOR, prototype);
-            getThreshold = owned(type, "getThreshold", TYPE, double.class);
-            setThreshold = owned(type, "setThreshold", TYPE, void.class, double.class);
-            isInverted = owned(type, "isInverted", TYPE, boolean.class);
-            setInverted = owned(type, "setInverted", TYPE, void.class, boolean.class);
-            owned(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
-            owned(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
+            getThreshold = method(type, "getThreshold", TYPE, double.class);
+            setThreshold = method(type, "setThreshold", TYPE, void.class, double.class);
+            isInverted = method(type, "isInverted", TYPE, boolean.class);
+            setInverted = method(type, "setInverted", TYPE, void.class, boolean.class);
             Field threshold = type.getDeclaredField("threshold"), inverted = type.getDeclaredField("inverted");
             if (threshold.getType() != double.class || inverted.getType() != boolean.class || !Modifier.isProtected(threshold.getModifiers())
                 || !Modifier.isProtected(inverted.getModifiers()) || Modifier.isStatic(threshold.getModifiers()) || Modifier.isStatic(inverted.getModifiers())

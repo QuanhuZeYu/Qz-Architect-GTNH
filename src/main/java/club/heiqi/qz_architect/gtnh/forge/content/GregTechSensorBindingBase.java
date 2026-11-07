@@ -17,7 +17,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 单格传感器共享配置流程；叶决定身份、编码和原setter，额外现场/保留资料门禁由各自Facts补足。 */
 abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Facts> implements GregTechMetaBindings.Binding {
@@ -137,21 +136,15 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         }
         Facts(Sensor sensor, Object prototype, Object[] registry) throws ReflectiveOperationException, IOException {
             this.sensor = sensor; this.prototype = prototype; this.registry = registry; type = prototype.getClass();
-            ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {sensor.type, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechSensorBindingBase.class.getClassLoader()))
-                    throw gap(sensor.label + "父链/classSpace不符：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            registryField = registryField(type); tier = type.getField("mTier");
-            if (tier.getType() != byte.class || !tier.getDeclaringClass().getName().equals(TIERED) || !Modifier.isPublic(tier.getModifiers())
-                || !Modifier.isFinal(tier.getModifiers()) || Modifier.isStatic(tier.getModifiers())) throw gap(sensor.label + "tier声明变化");
-            name = owned(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            base = owned(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
+            ClassLoader loader = type.getClassLoader();
+
+            registryField = registryField(type); tier = field(type, "mTier", TIERED, byte.class);
+            name = method(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            base = method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
             baseType = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
+            baseMeta = method(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = method(baseType, "getMetaTileID", baseType.getName(), int.class);
         }
         void published() throws IOException {}
         void resources(Object meta) throws IOException {}
@@ -186,7 +179,7 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         final Item item;
         ProbedFacts(Sensor sensor, Object prototype) throws ReflectiveOperationException, IOException {
             super(sensor, prototype);
-            Method stack = owned(type, "getStackForm", META, ItemStack.class, long.class);
+            Method stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             ItemStack product = (ItemStack) call(stack, prototype, 1L);
             if (product == null || product.stackSize != 1 || product.getItemDamage() != sensor.id || product.getTagCompound() != null
                 || product.getItem() == null || product.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, type.getClassLoader()))
@@ -204,10 +197,10 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
             this.sensor = sensor; fluid = type.getField("mFluid");
             if (!fluid.getDeclaringClass().getName().equals(TANK) || fluid.getType() != FluidStack.class || !Modifier.isPublic(fluid.getModifiers())
                 || Modifier.isStatic(fluid.getModifiers()) || Modifier.isFinal(fluid.getModifiers())) throw gap(sensor.label + "原流体字段声明变化");
-            capacity = owned(type, "getCapacity", COMMON, int.class); euCapacity = owned(type, "maxEUStore", META, long.class);
-            steamCapacity = owned(type, "maxSteamStore", META, long.class); energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            containerModes = new Method[] {owned(type, "doesFillContainers", HATCH, boolean.class), owned(type, "doesEmptyContainers", HATCH, boolean.class),
-                owned(type, "canTankBeFilled", HATCH, boolean.class), owned(type, "canTankBeEmptied", HATCH, boolean.class)};
+            capacity = method(type, "getCapacity", COMMON, int.class); euCapacity = method(type, "maxEUStore", META, long.class);
+            steamCapacity = method(type, "maxSteamStore", META, long.class); energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+            containerModes = new Method[] {method(type, "doesFillContainers", HATCH, boolean.class), method(type, "doesEmptyContainers", HATCH, boolean.class),
+                method(type, "canTankBeFilled", HATCH, boolean.class), method(type, "canTankBeEmptied", HATCH, boolean.class)};
         }
         void verify(Object meta) throws IOException {
             try {
@@ -219,18 +212,8 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         }
     }
     private static Field registryField(Class<?> type) throws ReflectiveOperationException, IOException {
-        Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, type.getClassLoader()); Field field = api.getField("METATILEENTITIES");
-        int flags = field.getModifiers();
-        if (field.getDeclaringClass() != api || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)
-            || !field.getType().isArray() || !field.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))
-            throw gap("传感器原注册表声明变化");
-        return field;
-    }
-    static Method owned(Class<?> type, String method, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(method, arguments);
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(value.getModifiers()) || Modifier.isStatic(value.getModifiers()))
-            throw gap("传感器公开ABI最近声明不符：" + method);
-        return value;
+        Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, type.getClassLoader());
+        return staticField(api, "METATILEENTITIES", api.getName(), Class.forName("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", false, type.getClassLoader()));
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

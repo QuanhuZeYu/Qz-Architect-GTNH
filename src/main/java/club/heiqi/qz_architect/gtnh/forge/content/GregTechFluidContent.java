@@ -170,22 +170,12 @@ public final class GregTechFluidContent {
             digital = GregTechDigitalTankBinding.supported(prototype);
             String owner = digital ? GregTechDigitalTankBinding.BASE : GregTechSolidifierBinding.supported(prototype) ? GregTechHatchBindings.INPUT : type.getName();
             profileId = digital ? GregTechDigitalTankProfile.ID : GregTechTieredTankBinding.supported(prototype) ? GregTechTieredTankProfile.ID : input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
-            fluid = type.getField("mFluid");
-            if (fluid.getType() != FluidStack.class || !fluid.getDeclaringClass().getName().equals(TANK)) throw gap("标准仓持久单槽声明不符");
-            capacity = owned(type, digital ? "getRealCapacity" : "getCapacity", owner, int.class);
-            owned(type, "getCapacity", owner, int.class);
-            owned(type, "getFillableStack", TANK, FluidStack.class);
-            set = owned(type, "setFillableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
-            owned(type, "getDrainableStack", TANK, FluidStack.class);
-            owned(type, "setDrainableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
-            owned(type, "getFluid", TANK, FluidStack.class);
-            owned(type, "isFluidInputAllowed", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : input ? GregTechHatchBindings.INPUT : TANK, boolean.class, FluidStack.class);
-            owned(type, "canTankBeFilled", input ? GregTechHatchBindings.INPUT : owner, boolean.class);
-            owned(type, "canTankBeEmptied", input ? GregTechHatchBindings.INPUT : owner, boolean.class);
-            owned(type, "drain", TANK, FluidStack.class, int.class, boolean.class);
-            Method separate = owned(type, "isDrainableStackSeparate", TANK, boolean.class);
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
+            capacity = method(type, digital ? "getRealCapacity" : "getCapacity", owner, int.class);
+            set = method(type, "setFillableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
+            Method separate = method(type, "isDrainableStackSeparate", TANK, boolean.class);
             if ((Boolean) separate.invoke(prototype)) throw gap("标准仓出现未声明的多槽分离");
-            fill = owned(type, "fill", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
+            fill = method(type, "fill", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
             limit = ((Number) capacity.invoke(prototype)).intValue();
             if (limit <= 0 || inputFacts!=null && limit!=2000000000) throw gap("标准仓发布容量不是所属固定正INT");
             if(inputFacts!=null)inputFacts.shape(prototype);
@@ -359,10 +349,5 @@ public final class GregTechFluidContent {
     }
     public static SemanticValue input(SemanticValue state) { return SemanticFields.get(GregTechMetaResources.resource(state, "fluids"), "input"); }
     public static long amount(SemanticValue state) { return SemanticFields.integer(input(state), "amount", 0); }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> returns, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != returns) throw gap("原生标准仓方法声明不符：" + name);
-        return method;
-    }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

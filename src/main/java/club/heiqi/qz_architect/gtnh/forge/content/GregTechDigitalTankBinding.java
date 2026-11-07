@@ -18,7 +18,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 265数字罐配置绑定；公开setter的资源副作用只在原动作写边界内处理。 */
 public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Binding {
@@ -156,15 +155,15 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
         final Method[] getters;
         Access(Class<?> type) throws ReflectiveOperationException, IOException {
             this.type = type;
-            output = owned(type, "setOutputFluid", BASE, void.class, boolean.class);
-            partial = owned(type, "setVoidFluidPart", BASE, void.class, boolean.class);
-            full = owned(type, "setVoidFluidFull", BASE, void.class, boolean.class);
-            lock = owned(type, "lockFluid", BASE, void.class, boolean.class);
-            locked = owned(type, "setLockedFluid", BASE, void.class, Fluid.class);
-            allowInput = owned(type, "setAllowInputFromOutputSide", BASE, void.class, boolean.class);
-            getters = new Method[] {owned(type,"isOutputFluid",BASE,boolean.class), owned(type,"isVoidFluidPart",BASE,boolean.class),
-                owned(type,"isVoidFluidFull",BASE,boolean.class), owned(type,"isFluidLocked",BASE,boolean.class),
-                owned(type,"isAllowInputFromOutputSide",BASE,boolean.class), owned(type,"getLockedFluid",BASE,Fluid.class)};
+            output = method(type, "setOutputFluid", BASE, void.class, boolean.class);
+            partial = method(type, "setVoidFluidPart", BASE, void.class, boolean.class);
+            full = method(type, "setVoidFluidFull", BASE, void.class, boolean.class);
+            lock = method(type, "lockFluid", BASE, void.class, boolean.class);
+            locked = method(type, "setLockedFluid", BASE, void.class, Fluid.class);
+            allowInput = method(type, "setAllowInputFromOutputSide", BASE, void.class, boolean.class);
+            getters = new Method[] {method(type, "isOutputFluid", BASE, boolean.class), method(type, "isVoidFluidPart", BASE, boolean.class),
+                method(type, "isVoidFluidFull", BASE, boolean.class), method(type, "isFluidLocked", BASE, boolean.class),
+                method(type, "isAllowInputFromOutputSide", BASE, boolean.class), method(type, "getLockedFluid", BASE, Fluid.class)};
             Class<?> base = type.getSuperclass(); if (!base.getName().equals(BASE)) throw gap("数字罐直接父类不符");
             disableFilter = base.getDeclaredField("mDisableFilter");
             if (disableFilter.getType() != boolean.class || !Modifier.isProtected(disableFilter.getModifiers()) || Modifier.isFinal(disableFilter.getModifiers()))
@@ -174,8 +173,8 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
             if (!getTank.getDeclaringClass().getName().equals(BASIC)) throw gap("数字罐派生槽方法owner不符");
             tankType = getTank.getReturnType();
             if (!tankType.getName().equals("com.gtnewhorizons.modularui.common.fluid.FluidStackTank")) throw gap("数字罐派生槽类型不符");
-            overflow = owned(tankType,"setAllowOverflow",tankType.getName(),void.class,boolean.class);
-            prevent = owned(tankType,"setPreventDraining",tankType.getName(),void.class,boolean.class);
+            overflow = method(tankType, "setAllowOverflow", tankType.getName(), void.class, boolean.class);
+            prevent = method(tankType, "setPreventDraining", tankType.getName(), void.class, boolean.class);
         }
         Object tank(Object meta) throws IOException {
             Object value = call(getTank, meta); if (value == null || value.getClass() != tankType) throw gap("数字罐派生槽现场类型不符"); return value;
@@ -189,15 +188,6 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
             if (nativeFluid != null && definition.fluidTank.nativeFluid(name) != nativeFluid) throw gap("数字罐锁流体不属于固定引用");
             return SemanticFields.with(values,"locked_fluid",SemanticValue.text(name));
         }
-    }
-    private static Method owned(Class<?> type,String name,String owner,Class<?> returns,Class<?>... parameters) throws ReflectiveOperationException,IOException {
-        Method method = type.getMethod(name,parameters);
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType()!=returns) throw gap("数字罐方法ABI不符："+name);
-        return method;
-    }
-    private static Object call(Method method,Object owner,Object... arguments) throws IOException {
-        try { return method.invoke(owner,arguments); }
-        catch (ReflectiveOperationException failure) { throw new IOException("数字罐公开配置调用失败："+method.getName(),ForgeGregTechMachines.cause(failure)); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

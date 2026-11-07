@@ -5,11 +5,9 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRackProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -19,12 +17,6 @@ final class GregTechRackCodec {
         TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         META = GregTechMetaFacts.META, COMMON = GregTechMetaFacts.COMMON;
     private GregTechRackCodec() {}
-    static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("机架字段声明变化：" + name);
-        return field;
-    }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry;
         final Field tier, inventory; final Method name, real, getter, size;
@@ -33,7 +25,6 @@ final class GregTechRackCodec {
             registry = GregTechMetaFacts.registry(prototype, TYPE, GregTechRackProfile.NATIVE_ID, GregTechRackProfile.CANONICAL, "机架");
             name = registry.name;
             tier = field(type, "mTier", TIERED, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class);
-            if (!Modifier.isFinal(tier.getModifiers()) || !Modifier.isFinal(inventory.getModifiers())) throw gap("机架固定tier或backing声明变化");
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             getter = GregTechInventoryAbi.get(type, COMMON); size = GregTechInventoryAbi.size(type, TYPE);
             layout(prototype);
@@ -64,23 +55,10 @@ final class GregTechRackCodec {
         final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
-            if (type.getSuperclass() != nativeClass(HATCH) || nativeClass(HATCH).getSuperclass() != nativeClass(TANK)
-                || nativeClass(TANK).getSuperclass() != nativeClass(TIERED) || nativeClass(TIERED).getSuperclass() != nativeClass(META)
-                || nativeClass(META).getSuperclass() != nativeClass(COMMON)) throw gap("机架固定父链变化");
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             setter = GregTechInventoryAbi.set(type, META);
-            Method resolved;
-            try { resolved = method(type, "getInventoryStackLimit", TYPE, int.class); }
-            catch (NoSuchMethodException developmentNameUnavailable) { resolved = method(type, "func_70297_j_", TYPE, int.class); }
-            limit = resolved;
-            method(type, "onContentsChanged", META, void.class, int.class);
-            method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            method(type, "newMetaEntity", TYPE, nativeClass(META), nativeClass(GregTechMetaFacts.TILE));
-            method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
-            method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
+            limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", TYPE, int.class);
             valid = method(type, "isValidItem", TYPE, boolean.class, ItemStack.class);
-            method(type, "getCapacity", COMMON, int.class);
-            method(type, "canTankBeFilled", HATCH, boolean.class); method(type, "canTankBeEmptied", HATCH, boolean.class);
             stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
             ItemStack item = (ItemStack) call(stack, source.prototype, 1L);

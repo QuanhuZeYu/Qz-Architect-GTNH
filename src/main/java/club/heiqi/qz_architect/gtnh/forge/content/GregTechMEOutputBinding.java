@@ -14,7 +14,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -199,43 +198,38 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         final Method getCache, setCache, getCheck, setCheck, getPriority, setPriority, getRefresh, setRefresh, getAllSides, setAllSides;
         Facts(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; this.item = item; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
-            String owner = item ? ITEM_TYPE : FLUID_TYPE; Class<?> ancestor = type;
-            for (String parent : new String[] {owner, item ? BUS : OUTPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(parent, false, loader) || ancestor != Class.forName(parent, false, GregTechMEOutputBinding.class.getClassLoader()))
-                    throw gap("ME输出exact父链或classSpace变化：" + parent);
-                ancestor = ancestor.getSuperclass();
-            }
+            String owner = item ? ITEM_TYPE : FLUID_TYPE;
+
             Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
             if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())) throw gap("ME输出注册表声明变化");
             registry = (Object[]) registryField.get(null); id = item ? 2710 : 2713; canonical = item ? "hatch.output_bus.me" : "hatch.output.me";
             if (registry.length <= id || registry[id] != prototype) throw gap("ME输出原型不属于固定成品注册");
-            tier = type.getField("mTier"); checkField(tier, TIERED, byte.class, true, true);
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            fluid = type.getField("mFluid"); checkField(fluid, TANK, FluidStack.class, false, true);
+            tier = field(type, "mTier", TIERED, byte.class);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
             Class<?> providerBase = Class.forName(PROVIDER, false, loader);
             if (providerBase != Class.forName(PROVIDER, false, GregTechMEOutputBinding.class.getClassLoader())) throw gap("ME输出provider classSpace变化");
             providerType = Class.forName(owner + "$1", false, loader);
             if (providerType.getSuperclass() != providerBase) throw gap("ME输出provider原型派生变化");
-            providerField = type.getDeclaredField("provider"); checkField(providerField, owner, providerBase, true, false); providerField.setAccessible(true);
-            environment = providerBase.getDeclaredField("env"); checkField(environment, PROVIDER, Class.forName(PROVIDER + "$Environment", false, loader), true, false); environment.setAccessible(true);
-            name = owned(type, "getMetaName", COMMON, String.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            GregTechInventoryAbi.set(type, META);
-            accepts = inventoryMethod(type, "isItemValidForSlot", "func_94041_b", owner, boolean.class, int.class, ItemStack.class);
-            owned(type, "onContentsChanged", owner, void.class, int.class); owned(type, "isValidSlot", item ? BUS : owner, boolean.class, int.class);
+            providerField = type.getDeclaredField("provider"); checkPrivateField(providerField, owner, providerBase); providerField.setAccessible(true);
+            environment = providerBase.getDeclaredField("env"); checkPrivateField(environment, PROVIDER, Class.forName(PROVIDER + "$Environment", false, loader)); environment.setAccessible(true);
+            name = method(type, "getMetaName", COMMON, String.class); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+
+            accepts = mapped(type, "isItemValidForSlot", "func_94041_b", owner, boolean.class, int.class, ItemStack.class);
+
             Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class);
-            getProvider = owned(type, "getProvider", owner, providerBase); getCell = owned(type, "getCellStack", owner, ItemStack.class);
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            owned(type, "saveNBTData", owner, void.class, NBTTagCompound.class); owned(type, "loadNBTData", owner, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            getCache = owned(providerBase, "getCacheMode", PROVIDER, boolean.class); setCache = owned(providerBase, "setCacheMode", PROVIDER, void.class, boolean.class);
-            getCheck = owned(providerBase, "getCheckMode", PROVIDER, boolean.class); setCheck = owned(providerBase, "setCheckMode", PROVIDER, void.class, boolean.class);
-            getPriority = owned(providerBase, "getPriority", PROVIDER, int.class); setPriority = owned(providerBase, "setPriority", PROVIDER, void.class, int.class);
-            getRefresh = owned(providerBase, "getRefreshTime", PROVIDER, int.class); setRefresh = owned(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
-            getAllSides = owned(providerBase, "getAdditionalConnection", PROVIDER, boolean.class); setAllSides = owned(providerBase, "setAdditionalConnection", PROVIDER, void.class, boolean.class);
-            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            base = method(type, "getBaseMetaTileEntity", META, tile); baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
+            baseMeta = method(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = method(baseType, "getMetaTileID", baseType.getName(), int.class);
+            getProvider = method(type, "getProvider", owner, providerBase); getCell = method(type, "getCellStack", owner, ItemStack.class);
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+
+            getCache = method(providerBase, "getCacheMode", PROVIDER, boolean.class); setCache = method(providerBase, "setCacheMode", PROVIDER, void.class, boolean.class);
+            getCheck = method(providerBase, "getCheckMode", PROVIDER, boolean.class); setCheck = method(providerBase, "setCheckMode", PROVIDER, void.class, boolean.class);
+            getPriority = method(providerBase, "getPriority", PROVIDER, int.class); setPriority = method(providerBase, "setPriority", PROVIDER, void.class, int.class);
+            getRefresh = method(providerBase, "getRefreshTime", PROVIDER, int.class); setRefresh = method(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
+            getAllSides = method(providerBase, "getAdditionalConnection", PROVIDER, boolean.class); setAllSides = method(providerBase, "setAdditionalConnection", PROVIDER, void.class, boolean.class);
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
                 || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME输出成品不符");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
@@ -279,7 +273,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     private static MaterialContainer.Key materialKey(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
         Class<?> type = prototype.getClass();
-        ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+        ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
         int id = item ? 2710 : 2713;
         if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
             || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, type.getClassLoader()))
@@ -296,20 +290,9 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
             facts.inheritedResources(meta);
         }
     }
-    private static void checkField(Field field, String owner, Class<?> type, boolean immutable, boolean visible) throws IOException {
+    private static void checkPrivateField(Field field, String owner, Class<?> type) throws IOException {
         int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || Modifier.isStatic(flags)
-            || Modifier.isFinal(flags) != immutable || (visible ? !Modifier.isPublic(flags) : !Modifier.isPrivate(flags))) throw gap("ME输出原字段声明变化：" + field.getName());
-    }
-    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { type.getMethod(mcp, arguments); return owned(type, mcp, owner, result, arguments); }
-        catch (NoSuchMethodException absent) { return owned(type, srg, owner, result, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("ME输出公开方法最近声明变化：" + name);
-        return method;
+        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || Modifier.isStatic(flags) || !Modifier.isPrivate(flags)) throw gap("ME输出私有字段声明变化：" + field.getName());
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return GregTechMEOutputCodec.gap(message); }
 }

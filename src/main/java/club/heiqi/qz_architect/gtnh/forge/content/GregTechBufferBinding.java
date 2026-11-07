@@ -15,7 +15,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 有限exact Buffer族共用配置；真实槽/模板/保留位按原族布局，Regulator电池19不是末槽保留位。 */
 public final class GregTechBufferBinding implements GregTechMetaBindings.Binding {
@@ -94,7 +93,7 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
         CommonFacts(Class<?> nativeType)throws ReflectiveOperationException,IOException{
             String[] names={"Output","RedstoneIfFull","Invert","SortStacks","StockingMode"};
             for(int index=0;index<names.length;index++){
-                get[index]=owned(nativeType,"is"+names[index],boolean.class);set[index]=owned(nativeType,"set"+names[index],void.class,boolean.class);
+                get[index]=method(nativeType, "is"+names[index], BASE, boolean.class);set[index]=method(nativeType, "set"+names[index], BASE, void.class, boolean.class);
             }
             target=nativeType.getField("mTargetStackSize");
             if(!target.getDeclaringClass().getName().equals(BASE)||target.getType()!=int.class||Modifier.isStatic(target.getModifiers())||Modifier.isFinal(target.getModifiers()))throw gap("Buffer public INT目标字段ABI不符");
@@ -117,12 +116,6 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
             for(String[] mapping:GregTechBufferProfile.FLAGS)tag.setBoolean(mapping[1],SemanticFields.flag(values,mapping[0]));
             tag.setInteger("mTargetStackSize",SemanticFields.integer(values,"target_stack_size",-1));
         }
-    }
-    private static Method owned(Class<?> nativeType,String name,Class<?> returns,Class<?>...arguments)throws ReflectiveOperationException,IOException{
-        Method method=nativeType.getMethod(name,arguments);if(!method.getDeclaringClass().getName().equals(BASE)||method.getReturnType()!=returns||Modifier.isStatic(method.getModifiers()))throw gap("Buffer公开方法ABI不符："+name);return method;
-    }
-    private static Object call(Method method,Object owner,Object...arguments)throws IOException{
-        try{return method.invoke(owner,arguments);}catch(ReflectiveOperationException failure){throw new IOException("Buffer公开配置调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

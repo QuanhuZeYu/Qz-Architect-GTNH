@@ -77,11 +77,9 @@ public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<Gre
             if (id != 9407 || !"hatch.phsensor".equals(canonical)) throw gap("pH Sensor只接9407及原canonical");
             ClassLoader loader = type.getClassLoader();
             GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
-            getThreshold = owned(type, "getThreshold", TYPE, double.class); setThreshold = owned(type, "setThreshold", TYPE, void.class, double.class);
-            isInverted = owned(type, "isInverted", TYPE, boolean.class); setInverted = owned(type, "setInverted", TYPE, void.class, boolean.class);
-            save = owned(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class); owned(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", TYPE, void.class, NBTTagCompound.class); owned(type, "isFacingValid", TYPE, boolean.class, ForgeDirection.class);
-            owned(type, "isValidSlot", TYPE, boolean.class, int.class);
+            getThreshold = method(type, "getThreshold", TYPE, double.class); setThreshold = method(type, "setThreshold", TYPE, void.class, double.class);
+            isInverted = method(type, "isInverted", TYPE, boolean.class); setInverted = method(type, "setInverted", TYPE, void.class, boolean.class);
+            save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             resources = new ZeroResources(SENSOR, type);
             itemName = itemKey.identity; Object nativeItem = Item.itemRegistry.getObject(itemName);
             if (!(nativeItem instanceof Item) || nativeItem.getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader) || itemKey.damage != 9407) throw gap("pH Sensor成品引用不是本机ItemMachines");

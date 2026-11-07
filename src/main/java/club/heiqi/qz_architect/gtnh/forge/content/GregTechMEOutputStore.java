@@ -78,10 +78,10 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
             if (type != Class.forName(exact, false, loader) || type != Class.forName(exact, false, GregTechMEOutputStore.class.getClassLoader())
                 || product.damage != (item ? 2710 : 2713)) throw gap("ME输出cache固定资源原型/成品不符");
             Class<?> providerBase = Class.forName(BASE, false, loader); counterType = Class.forName(COUNTER, false, loader);
-            provider = owned(type, "getProvider", exact, providerBase);
+            provider = method(type, "getProvider", exact, providerBase);
             providerField = type.getDeclaredField("provider"); cacheField = providerBase.getDeclaredField("cache");
-            if (providerField.getType() != providerBase || !Modifier.isPrivate(providerField.getModifiers()) || !immutable(providerField)
-                || cacheField.getType() != counterType || !Modifier.isProtected(cacheField.getModifiers()) || !immutable(cacheField)) throw gap("ME输出provider/cache不可变声明变化");
+            if (providerField.getType() != providerBase || !Modifier.isPrivate(providerField.getModifiers()) || Modifier.isStatic(providerField.getModifiers())
+                || cacheField.getType() != counterType || !Modifier.isProtected(cacheField.getModifiers()) || Modifier.isStatic(cacheField.getModifiers())) throw gap("ME输出provider/cache不可变声明变化");
             providerField.setAccessible(true); cacheField.setAccessible(true);
             Object owner = call(provider, prototype); if (owner == null || providerField.get(prototype) != owner || owner.getClass().getSuperclass() != providerBase) throw gap("ME输出provider原匿名实现变化");
             providerType = owner.getClass();
@@ -91,22 +91,20 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
             Class<?> aeInterface = Class.forName("appeng.api.storage.data.IAEStack", false, loader);
             Class<?> aeBase = Class.forName("appeng.util.item.AEStack", false, loader);
             aeType = Class.forName("appeng.util.item.AE" + (item ? "Item" : "Fluid") + "Stack", false, loader);
-            aeCreate = owned(aeType, "create", aeType.getName(), aeType, item ? ItemStack.class : Object.class);
-            if (!Modifier.isStatic(aeCreate.getModifiers())) throw gap("ME输出AE create不是原静态入口");
-            aeSetCount = owned(aeType, "setStackSize", aeBase.getName(), aeInterface, long.class);
-            sourceSave = owned(type, "saveStackToNBT", exact, NBTTagCompound.class,
-                Class.forName("appeng.api.storage.data.IAE" + (item ? "Item" : "Fluid") + "Stack", false, loader));
-            aeStack = owned(aeType, item ? "getItemStack" : "getFluidStack", aeType.getName(), item ? ItemStack.class : FluidStack.class);
-            aeEquals = owned(aeType, "equals", aeType.getName(), boolean.class, Object.class);
-            add = owned(providerBase, "addToCache", BASE, void.class, aeInterface);
-            iterate = owned(counterType, "iterateAll", COUNTER, void.class, ObjLongConsumer.class); total = owned(counterType, "getTotal", COUNTER, long.class);
-            backing = owned(type, "getRealInventory", COMMON, ItemStack[].class); name = owned(type, "getMetaName", COMMON, String.class);
+            aeCreate = staticMethod(aeType, "create", aeType.getName(), aeType, item ? ItemStack.class : Object.class);
+                        aeSetCount = method(aeType, "setStackSize", aeBase.getName(), aeInterface, long.class);
+            sourceSave = method(type, "saveStackToNBT", exact, NBTTagCompound.class, Class.forName("appeng.api.storage.data.IAE" + (item ? "Item" : "Fluid") + "Stack", false, loader));
+            aeStack = method(aeType, item ? "getItemStack" : "getFluidStack", aeType.getName(), item ? ItemStack.class : FluidStack.class);
+            aeEquals = method(aeType, "equals", aeType.getName(), boolean.class, Object.class);
+            add = method(providerBase, "addToCache", BASE, void.class, aeInterface);
+            iterate = method(counterType, "iterateAll", COUNTER, void.class, ObjLongConsumer.class); total = method(counterType, "getTotal", COUNTER, long.class);
+            backing = method(type, "getRealInventory", COMMON, ItemStack[].class); name = method(type, "getMetaName", COMMON, String.class);
             canonical = (String) call(name, prototype);
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            base = owned(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+            base = method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
             Class<?> carrier = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
-            baseMeta = owned(carrier, "getMetaTileEntity", carrier.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
-            baseId = owned(carrier, "getMetaTileID", carrier.getName(), int.class);
+            baseMeta = method(carrier, "getMetaTileEntity", carrier.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
+            baseId = method(carrier, "getMetaTileID", carrier.getName(), int.class);
             Map<String, Item> frozenItems = new HashMap<>();
             for (Object raw : Item.itemRegistry) if (raw instanceof Item) { Item value = (Item) raw; String key = (String) Item.itemRegistry.getNameForObject(value);
                 if (key == null || frozenItems.put(key, value) != null) throw gap("ME输出物品注册键不唯一"); }
@@ -358,13 +356,6 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         return GregTechMEInputCodec.fluid(single.writeToNBT(new NBTTagCompound()));
     }
     private static NBTTagCompound stackTag(ItemStack stack) { return stack == null ? null : stack.writeToNBT(new NBTTagCompound()); }
-    private static boolean immutable(Field field) { return Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers()); }
     private static String append(String old, String next) { return old.isEmpty() ? next : old + ";" + next; }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments);
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers())
-            || Modifier.isStatic(method.getModifiers()) != "create".equals(name)) throw gap("ME输出资源公开ABI变化：" + name);
-        return method;
-    }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

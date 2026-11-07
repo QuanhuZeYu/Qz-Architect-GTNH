@@ -4,7 +4,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -14,7 +13,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 只配置六面玩家配额；原setter保现场输送进度，真实库存与Buffer配置归原owner。 */
 public final class GregTechDistributorBinding implements GregTechMetaBindings.Binding {
@@ -90,7 +88,7 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
             nativeType=prototype.getClass();this.buffer=buffer;
             if(!nativeType.getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTEBuffer")
                 ||!nativeType.getSuperclass().getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock"))throw gap("Distributor原配额配置父链ABI变化");
-            getQuota=owned(nativeType,"getItemsPerSide",byte.class,int.class);setQuota=owned(nativeType,"setItemsPerSide",void.class,int.class,byte.class);
+            getQuota=method(nativeType, "getItemsPerSide", TYPE, byte.class, int.class);setQuota=method(nativeType, "setItemsPerSide", TYPE, void.class, int.class, byte.class);
             read(prototype);
         }
         SemanticValue read(Object meta)throws IOException{
@@ -101,12 +99,6 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
             String problem=GregTechDistributorProfile.INSTANCE.validate(value);if(!problem.isEmpty())throw gap(problem);
             return value;
         }
-    }
-    private static Method owned(Class<?> type,String name,Class<?> returns,Class<?>...arguments)throws ReflectiveOperationException,IOException{
-        Method method=type.getMethod(name,arguments);if(!method.getDeclaringClass().getName().equals(TYPE)||method.getReturnType()!=returns||!Modifier.isPublic(method.getModifiers())||Modifier.isStatic(method.getModifiers()))throw gap("Distributor公开小配置ABI不符："+name);return method;
-    }
-    private static Object call(Method method,Object owner,Object...arguments)throws IOException{
-        try{return method.invoke(owner,arguments);}catch(ReflectiveOperationException failure){throw new IOException("Distributor原公开小配置调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

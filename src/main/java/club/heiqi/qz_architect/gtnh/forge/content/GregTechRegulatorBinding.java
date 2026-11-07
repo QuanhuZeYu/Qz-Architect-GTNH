@@ -4,7 +4,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -19,7 +18,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** Regulator目标及模板的唯一owner；共同六字段、电池19和其它实物均沿原Buffer/库存职责。 */
 public final class GregTechRegulatorBinding implements GregTechMetaBindings.Binding {
@@ -77,7 +75,7 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
             nativeType=prototype.getClass();this.buffer=buffer;
             if(!nativeType.getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTEBuffer")
                 ||!nativeType.getSuperclass().getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock"))throw gap("Regulator原父链ABI不符");
-            getTarget=owned(nativeType,"getTargetSlot",int.class,int.class);setTarget=owned(nativeType,"setTargetSlots",void.class,int.class,int.class);
+            getTarget=method(nativeType, "getTargetSlot", TYPE, int.class, int.class);setTarget=method(nativeType, "setTargetSlots", TYPE, void.class, int.class, int.class);
             templateItems=new GregTechTemplateItems();configuration(prototype);
         }
         void nativeAvailable(Object meta)throws IOException{
@@ -119,12 +117,6 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
             }
             return true;
         }
-    }
-    private static Method owned(Class<?> type,String name,Class<?> returns,Class<?>...arguments)throws ReflectiveOperationException,IOException{
-        Method method=type.getMethod(name,arguments);if(!method.getDeclaringClass().getName().equals(TYPE)||method.getReturnType()!=returns||Modifier.isStatic(method.getModifiers()))throw gap("Regulator公开目标ABI不符："+name);return method;
-    }
-    private static Object call(Method method,Object owner,Object...arguments)throws IOException{
-        try{return method.invoke(owner,arguments);}catch(ReflectiveOperationException failure){throw new IOException("Regulator原公开目标调用失败："+method.getName(),ForgeGregTechMachines.cause(failure));}
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

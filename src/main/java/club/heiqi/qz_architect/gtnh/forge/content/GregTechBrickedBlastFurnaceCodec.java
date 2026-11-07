@@ -6,11 +6,9 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechMetaFacts.META;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBrickedBlastFurnaceProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -19,9 +17,8 @@ final class GregTechBrickedBlastFurnaceCodec {
     static final String TYPE = "gregtech.common.tileentities.machines.multi.MTEBrickedBlastFurnace", COMMON = GregTechMetaFacts.COMMON;
     private GregTechBrickedBlastFurnaceCodec() {}
     private static void constant(Class<?> type, String name, int expected) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!TYPE.equals(field.getDeclaringClass().getName()) || field.getType() != int.class || !Modifier.isPublic(flags)
-            || !Modifier.isStatic(flags) || !Modifier.isFinal(flags) || ((Integer) read(field, null)).intValue() != expected)
+        Field field = staticField(type, name, TYPE, int.class);
+        if (((Integer) read(field, null)).intValue() != expected)
             throw gap("砖高炉原生槽声明变化：" + name);
     }
     static final class SourceFacts {
@@ -34,10 +31,7 @@ final class GregTechBrickedBlastFurnaceCodec {
             name = registry.name;
             constant(type, "INPUT_SLOTS", GregTechBrickedBlastFurnaceProfile.INPUT_SLOTS);
             constant(type, "OUTPUT_SLOTS", GregTechBrickedBlastFurnaceProfile.SLOTS - GregTechBrickedBlastFurnaceProfile.INPUT_SLOTS);
-            inventory = type.getField("mInventory"); int flags = inventory.getModifiers();
-            if (!COMMON.equals(inventory.getDeclaringClass().getName()) || inventory.getType() != ItemStack[].class
-                || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || !Modifier.isFinal(flags))
-                throw gap("砖高炉真实backing声明变化");
+            inventory = field(type, "mInventory", COMMON, ItemStack[].class);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             getter = GregTechInventoryAbi.get(type, COMMON); size = GregTechInventoryAbi.size(type, COMMON);
             layout(prototype);
@@ -69,22 +63,10 @@ final class GregTechBrickedBlastFurnaceCodec {
         final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
-            if (type.getSuperclass() != nativeClass(META) || nativeClass(META).getSuperclass() != nativeClass(COMMON))
-                throw gap("砖高炉固定父链变化");
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             setter = GregTechInventoryAbi.set(type, META);
-            Method resolved;
-            try { resolved = method(type, "isItemValidForSlot", COMMON, boolean.class, int.class, ItemStack.class); }
-            catch (NoSuchMethodException developmentNameUnavailable) { resolved = method(type, "func_94041_b", COMMON, boolean.class, int.class, ItemStack.class); }
-            predicate = resolved;
-            try { resolved = method(type, "getInventoryStackLimit", COMMON, int.class); }
-            catch (NoSuchMethodException developmentNameUnavailable) { resolved = method(type, "func_70297_j_", COMMON, int.class); }
-            limit = resolved;
-            method(type, "onContentsChanged", META, void.class, int.class);
-            method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            method(type, "newMetaEntity", TYPE, nativeClass(META), nativeClass(GregTechMetaFacts.TILE));
-            method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
-            method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
+            predicate = mapped(type, "isItemValidForSlot", "func_94041_b", COMMON, boolean.class, int.class, ItemStack.class);
+            limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
             stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             baseType = method(type, "getTileEntityBaseType", TYPE, byte.class);
             ItemStack item = (ItemStack) call(stack, source.prototype, 1L);
