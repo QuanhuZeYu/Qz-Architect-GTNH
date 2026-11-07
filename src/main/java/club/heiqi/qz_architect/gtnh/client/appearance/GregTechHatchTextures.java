@@ -52,7 +52,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
-        INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output", VOID_FLUID = HATCH + "Void", VOID_ITEM = HATCH + "VoidBus",
+        INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output", GIANT_OUTPUT = "bartworks.common.tileentities.tiered.MTEGiantOutputHatch", VOID_FLUID = HATCH + "Void", VOID_ITEM = HATCH + "VoidBus",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
         HUMONGOUS = "bartworks.common.tileentities.tiered.MTEHumongousInputHatch", MUFFLER = HATCH + "Muffler",
         ME_INPUT_BUS = "gregtech.common.tileentities.machines.MTEHatchInputBusME", ME_INPUT = "gregtech.common.tileentities.machines.MTEHatchInputME",
@@ -94,7 +94,7 @@ final class GregTechHatchTextures {
                 String configProblem = GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechCompressedInputProfile.ID));
                 if (!configProblem.isEmpty()) throw gap(configProblem);
             }
-        } else if (fluidInput(type.getName()) || MULTI_INPUT.equals(type.getName()) || outputBus(type.getName()) || OUTPUT.equals(type.getName())) {
+        } else if (fluidInput(type.getName()) || MULTI_INPUT.equals(type.getName()) || outputBus(type.getName()) || OUTPUT.equals(type.getName()) || GIANT_OUTPUT.equals(type.getName())) {
             kind = MULTI_INPUT.equals(type.getName()) ? MULTI_INPUT_KIND : fluidInput(type.getName()) ? FLUID_INPUT_KIND
                 : outputBus(type.getName()) ? ITEM_OUTPUT_KIND : FLUID_OUTPUT_KIND;
             pose = null;
@@ -604,7 +604,7 @@ final class GregTechHatchTextures {
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
             require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
             require(type, "getCasingTexture", HATCH, texture);
-            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier ? FLUID_INPUT : type.getName();
+            String portOwner = compressedOutput ? OUTPUT_BUS : compressedInput || chisel ? INPUT : humongous || solidifier ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
             require(type, "getTexturesActive", portOwner, textureArray, texture);
             require(type, "getTexturesInactive", portOwner, textureArray, texture);
             // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。

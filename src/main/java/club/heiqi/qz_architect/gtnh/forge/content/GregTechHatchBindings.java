@@ -56,7 +56,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static boolean inputType(String type) { return INPUT.equals(type) || HUMONGOUS.equals(type) || GregTechMultiInputBinding.TYPE.equals(type) || GregTechSolidifierBinding.TYPE.equals(type) || GregTechAirIntakeBinding.supportedType(type); }
     public static boolean inputPrototype(Object prototype) { return prototype != null && inputType(prototype.getClass().getName()); }
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
-    private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type); }
+    private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type) || GregTechGiantOutputBinding.TYPE.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
     private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
     /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
@@ -75,6 +75,10 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String name = type.getName();
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
             : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name) || MUFFLER.equals(name);
+    }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        if (!probe(prototype)) return null;
+        return kind == Kind.FLUID && GregTechGiantOutputBinding.supported(prototype) ? new GregTechGiantOutputBinding(prototype, this) : this;
     }
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
@@ -143,6 +147,11 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         // lockedItem在独立字段，不在Inventory中；不修改physical，也不产生物品需求。
         return GregTechHatchProfiles.itemOutput(source.hasKey("lockedItem")
             ? access.item(source.getCompoundTag("lockedItem")) : SemanticValue.properties());
+    }
+    /** 所属输出派生读回既有固定setter配对的getter；不依赖首次tick前的save省略行为。 */
+    SemanticValue readFluidOutput(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        Access access = access(definition); access.nativeAvailable(meta);
+        return access.fluidState(meta, definition);
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String problem = profile.validate(values);
@@ -461,7 +470,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         Access(Class<?> type, Kind kind) throws ReflectiveOperationException, IOException {
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
-            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name) && !GregTechVoidBinding.FLUID.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
+            if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name) && !GregTechVoidBinding.FLUID.equals(name) && !GregTechGiantOutputBinding.TYPE.equals(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
             if (kind == Kind.INPUT) {
                 Class<?> recipeType = Class.forName("gregtech.api.recipe.RecipeMap", false, type.getClassLoader());
                 containsFluid = method(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);

@@ -342,7 +342,7 @@ public final class GregTechFluidContent {
         if(GregTechMultiInputBinding.supported(prototype))return null; // 四槽不能借父单mFluid或单Tank作权威。
         String type = prototype.getClass().getName();
         String profile = GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID : GregTechTieredTankBinding.supported(prototype) ? GregTechTieredTankProfile.ID
-            : GregTechHatchBindings.inputPrototype(prototype) ? GregTechHatchProfiles.FLUID_INPUT_ID : type.equals(OUTPUT) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
+            : GregTechHatchBindings.inputPrototype(prototype) ? GregTechHatchProfiles.FLUID_INPUT_ID : (type.equals(OUTPUT) || type.equals(GregTechGiantOutputBinding.TYPE)) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
         if (profile == null) return null;
         try { return new Tank(prototype, profiles, facts,inputFacts); }
         catch (ReflectiveOperationException | IOException unavailable) { return null; }
