@@ -46,9 +46,9 @@ final class GregTechJukeboxCodec {
         return value;
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type, baseType; final Object[] registry;
-        final Field registryField, tier, inputs, maximumTier, vanillaVolume;
-        final Method name, size, real, base, baseMeta, baseId, loop, shuffle, playback, p2p, listening, distance;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
+        final Field tier, inputs, maximumTier, vanillaVolume;
+        final Method name, size, real, loop, shuffle, playback, p2p, listening, distance;
         final int id, tierValue, metadata, itemId; final String canonical, itemName; final Item item;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
@@ -58,27 +58,18 @@ final class GregTechJukeboxCodec {
                 ancestor = ancestor.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("唱片机缺少本地 IInventory");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader);
-            registryField = api.getField("METATILEENTITIES"); field(registryField, api.getName(), Class.forName("[L" + INTERFACE + ";", false, loader), true, true);
-            registry = (Object[]) registryField.get(null); int found = -1;
-            for (int candidate = 14301; candidate <= 14305; candidate++) if (registry.length > candidate && registry[candidate] == prototype) {
-                if (found >= 0) throw gap("唱片机原型重复注册"); found = candidate;
-            }
-            if (found < 0) throw gap("唱片机原型不属已核五款注册");
-            id = found; tierValue = id - 14300; canonical = GregTechJukeboxProfile.machine(tierValue);
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tierValue = tier.getByte(prototype); id = GregTechJukeboxProfile.nativeId(tierValue); canonical = GregTechJukeboxProfile.machine(tierValue);
+            if (id < 0) throw gap("唱片机原型不属已核五款注册");
+            registry = GregTechMetaFacts.registry(prototype, GregTechJukeboxBinding.TYPE, id, canonical, "唱片机");
             inputs = type.getField("mInputSlotCount"); field(inputs, BASIC, int.class, false, true);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
             field(type.getField("INPUT_SLOTS"), GregTechJukeboxBinding.TYPE, int.class, true, true);
             if (type.getField("INPUT_SLOTS").getInt(null) != 21) throw gap("唱片机输入槽常量变化");
-            name = owned(type, "getMetaName", COMMON, String.class, false);
+            name = registry.name;
             size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false);
             GregTechInventoryAbi.get(type, COMMON);
-            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tile, false);
-            baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), Class.forName(INTERFACE, false, loader), false);
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class, false);
+            carrier = GregTechMetaFacts.carrier(type);
             owned(type, "saveNBTData", GregTechJukeboxBinding.TYPE, void.class, false, NBTTagCompound.class);
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
             ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
@@ -98,8 +89,9 @@ final class GregTechJukeboxCodec {
             shape(prototype); registered();
         }
         void registered() throws IOException {
+            registry.published("唱片机");
             try {
-                if (registryField.get(null) != registry || registry[id] != prototype || Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item)
+                if (Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item)
                     throw gap("唱片机固定原型或成品注册代际变化");
                 if (maximumTier.getInt(null) != 5 || vanillaVolume.getDouble(null) != 4
                     || ((Double) call(listening, null, tierValue)) * 16 != GregTechJukeboxProfile.maximumRange(tierValue)
@@ -123,9 +115,9 @@ final class GregTechJukeboxCodec {
             } catch (IllegalAccessException failure) { throw new IOException("唱片机固定布局读取失败", failure); }
         }
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-            definition(definition); shape(meta); Object candidate = call(base, meta);
-            if (!baseType.isInstance(candidate) || !(candidate instanceof TileEntity) || call(baseMeta, candidate) != meta
-                || !Integer.valueOf(id).equals(call(baseId, candidate))) throw gap("唱片机当前载体或 MTE 引用变化");
+            definition(definition); shape(meta); Object candidate = carrier.tile(meta);
+            if (!carrier.carrierType.isInstance(candidate) || !(candidate instanceof TileEntity) || call(carrier.meta, candidate) != meta
+                || !Integer.valueOf(id).equals(call(carrier.id, candidate))) throw gap("唱片机当前载体或 MTE 引用变化");
             TileEntity tile = (TileEntity) candidate;
             if (tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote
                 || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) throw gap("唱片机配置需要当前服务端真实现场");

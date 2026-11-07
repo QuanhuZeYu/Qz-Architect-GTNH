@@ -14,7 +14,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -30,7 +29,7 @@ final class GregTechMaintenanceCodec {
         CREATIVE = "tectech.thing.metaTileEntity.hatch.MTEHatchCreativeMaintenance",
         HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity",
-        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
+        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
         TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity",
         ALIGNMENT = "com.gtnewhorizon.structurelib.alignment.IAlignment", LIMITS = "com.gtnewhorizon.structurelib.alignment.IAlignmentLimits",
         EXTENDED = "com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing";
@@ -54,24 +53,22 @@ final class GregTechMaintenanceCodec {
         return GregTechAlignmentProfile.rotationPose(GregTechMetaState.SIDES.get(source.getShort("mFacing")), source.getByte("mRotation"), 0);
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final Field registry, tier, automatic, inventory; final Object[] table;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final Field tier, automatic, inventory;
         final Method name, size, real; final int id, tierValue, slots;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
-            if (!GregTechMaintenanceBinding.supported(prototype) || type != nativeClass(type.getName())) throw gap("维护exact classSpace变化");
-            registry = nativeClass("gregtech.api.GregTechAPI").getField("METATILEENTITIES"); int flags = registry.getModifiers();
-            if (!"gregtech.api.GregTechAPI".equals(registry.getDeclaringClass().getName()) || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)
-                || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")) throw gap("维护原生注册表声明变化");
-            table = (Object[]) read(registry, null); int found = -1;
-            for (int candidate : new int[] {90, 111, 15753, 15497}) if (candidate < table.length && table[candidate] == prototype) { if (found >= 0) throw gap("维护四型原型注册重复"); found = candidate; }
-            id = found; if (id < 0 || !type.getName().equals(type(id))) throw gap("维护原型不属于四个已核注册");
+            if (!GregTechMaintenanceBinding.supported(prototype)) throw gap("维护exact classSpace变化");
+            name = method(type, "getMetaName", COMMON, String.class);
+            id = GregTechMaintenanceProfile.nativeId((String) call(name, prototype));
+            if (id < 0 || !type.getName().equals(type(id))) throw gap("维护原型不属于四个已核注册");
+            registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechMaintenanceProfile.machine(id), "维护");
             tierValue = GregTechMaintenanceProfile.tier(id); slots = GregTechMaintenanceProfile.slots(id);
             tier = field(type, "mTier", TIERED, byte.class, true); automatic = field(type, "mAuto", MAINTENANCE, boolean.class, false);
             inventory = field(type, "mInventory", COMMON, ItemStack[].class, true);
-            name = method(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             layout(prototype);
         }
-        void published() throws IOException { if (read(registry, null) != table || table[id] != prototype) throw gap("维护固定注册代际变化"); }
+        void published() throws IOException { registry.published("维护"); }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.pipe || definition.circuitSlot != -1
                 || !GregTechMaintenanceProfile.machine(id).equals(definition.nativeCanonical)) throw gap("维护不属于本用途固定Definition");
@@ -89,8 +86,8 @@ final class GregTechMaintenanceCodec {
         NativePose(Object value, ForgeDirection forward, int rotation) { this.value = value; this.forward = forward; this.rotation = rotation; }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Class<?> carrier;
-        final Method base, baseMeta, baseId, baseType, getter, setter, stackLimit, stack, getAlignment, getExtended, checkedSet, allowed;
+        final SourceFacts source; final GregTechMetaFacts.Carrier carrier;
+        final Method baseType, getter, setter, stackLimit, stack, getAlignment, getExtended, checkedSet, allowed;
         final Method relativeForward, relativeUp, relativeRight; final Map<SemanticValue, NativePose> poses;
         final Item product; final int productId, metadata; final String productName;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
@@ -110,8 +107,7 @@ final class GregTechMaintenanceCodec {
             stackLimit = method(type, "getStackSizeLimit", MTE, int.class, int.class, ItemStack.class);
             if (!Integer.valueOf(64).equals(call(minecraftMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class), source.prototype))) throw gap("维护普通库存限堆不再为64");
             getter = GregTechInventoryAbi.get(type, COMMON); setter = GregTechInventoryAbi.set(type, META);
-            base = method(type, "getBaseMetaTileEntity", META, nativeClass(TILE)); carrier = nativeClass(BASE);
-            baseMeta = method(carrier, "getMetaTileEntity", BASE, nativeClass(MTE)); baseId = method(carrier, "getMetaTileID", BASE, int.class);
+            carrier = GregTechMetaFacts.carrier(type);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
             for (String key : new String[] {"doesFillContainers", "doesEmptyContainers", "canTankBeFilled", "canTankBeEmptied"})
                 if (!Boolean.FALSE.equals(call(method(type, key, HATCH, boolean.class), source.prototype))) throw gap("维护继承罐出现未声明填排能力");
@@ -146,11 +142,8 @@ final class GregTechMaintenanceCodec {
             ItemStack[] items = source.layout(meta);
             if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product || ((Byte) call(baseType, meta)).intValue() != metadata) throw gap("维护固定物品注册或metadata变化");
             for (int slot = 0; slot < source.slots; slot++) if (call(getter, meta, slot) != items[slot]) throw gap("维护本地getter与backing不一致");
-            Object linked = call(base, meta);
-            if (linked == null || linked.getClass() != carrier || !(linked instanceof TileEntity) || call(baseMeta, linked) != meta || !Integer.valueOf(source.id).equals(call(baseId, linked)) || call(getAlignment, meta) != meta) throw gap("维护载体身份或alignment provider变化");
-            TileEntity tile = (TileEntity) linked; World world = tile.getWorldObj();
-            if (world == null) { if (!detached) throw gap("维护现场不在目标世界"); }
-            else if (world.isRemote || tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || world.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("维护目标现场或metadata变化");
+            carrier.live(meta, source.id, metadata, detached, "维护");
+            if (call(getAlignment, meta) != meta) throw gap("维护alignment provider变化");
         }
         NativePose desired(SemanticValue pose) throws IOException {
             String invalid = ALIGNMENT_PROFILE.validate(pose); if (!invalid.isEmpty()) throw gap(invalid);
@@ -165,7 +158,7 @@ final class GregTechMaintenanceCodec {
             preflightPose(pose, meta); NativePose wanted = desired(pose);
             if (!Boolean.TRUE.equals(call(checkedSet, meta, wanted.value)) || !pose.equals(currentPose(meta))) throw gap("维护公开姿态setter或完整姿态读回不符");
         }
-        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException { shape(meta, false); if (call(base, meta) != tile) throw gap("维护库存不属于目标载体"); return source.layout(meta); }
+        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException { shape(meta, false); if (carrier.tile(meta) != tile) throw gap("维护库存不属于目标载体"); return source.layout(meta); }
         int limit(Object meta, int slot, ItemStack item) throws IOException {
             int value = ((Integer) call(stackLimit, meta, slot, item)).intValue();
             if (value <= 0 || value > Math.min(64, item == null ? 64 : item.getMaxStackSize())) throw gap("维护正常槽限堆变化"); return value;

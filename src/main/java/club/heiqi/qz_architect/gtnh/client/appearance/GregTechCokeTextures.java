@@ -20,14 +20,13 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCokeBinding;
-import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 原casing12:0与初装inactive口层；控制器UV消费正式Alignment，仓管口沿普通世界面。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechCokeTextures {
     private GregTechCokeTextures() {}
     public static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechCokeBinding.supported(definition.prototype()); }
-    public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color, int facing, ForgeBlockContent source) {
+    public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color) {
         if (!matches(definition) || color < -1 || color > 15) throw gap("焦炉成品或正式染色不符");
         SemanticValue values = GregTechMetaProfiles.values(state, GregTechCokeProfile.ID); String invalid = GregTechCokeProfile.INSTANCE.validate(values, state); if (!invalid.isEmpty()) throw gap(invalid);
         try { GregTechCokeBinding.requireAppearance(definition); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
@@ -35,7 +34,7 @@ public final class GregTechCokeTextures {
         if (controller) {
             SemanticValue alignment = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID); invalid = new GregTechAlignmentProfile().validate(alignment); if (!invalid.isEmpty()) throw gap(invalid);
             pose = new GregTechMachineTextures.Pose(alignment); front = GregTechMetaState.SIDES.indexOf(SemanticFields.text(alignment, "forward")); mode = -1;
-        } else { pose = null; front = facing; mode = GregTechCokeProfile.mode(values); }
+        } else { pose = null; front = GregTechMetaState.SIDES.indexOf(SemanticFields.text(state, "facing")); mode = GregTechCokeProfile.mode(values); }
         if (front < 0 || front > 5 || !controller && mode < 0) throw gap("焦炉缺少正式前面或仓模式");
         long revision = GregTechMachineResources.revision(); boolean indicators = !controller && GregTechMachineResources.hatchIndicators();
         Object background = Textures.BlockIcons.getCasingTextureForId(GTUtility.getCasingTextureIndex(GregTechAPI.sBlockCasings12, 0)); if (background == null) throw gap("焦炉casing12:0背景未注册");

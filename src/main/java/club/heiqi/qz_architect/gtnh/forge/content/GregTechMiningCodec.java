@@ -41,9 +41,9 @@ final class GregTechMiningCodec {
         return value;
     }
     static final class Facts {
-        final Object prototype; final boolean pump; final Class<?> type, carrierType; final Object[] registry;
-        final Field registryField, tier, inputCount, radius, retract, main;
-        final Method name, size, real, get, set, input, output, special, select, metadata, base, baseMeta, baseId, front, screw, solder;
+        final Object prototype; final boolean pump; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
+        final Field tier, inputCount, radius, retract, main;
+        final Method name, size, real, get, set, input, output, special, select, metadata, front, screw, solder;
         final int id, tierValue, baseMetadata, productId; final String canonical, productName; final Item product;
         Facts(Object prototype, boolean pump) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; this.pump = pump; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
@@ -52,13 +52,10 @@ final class GregTechMiningCodec {
                 if (ancestor != nativeClass(owner, loader)) throw gap("采掘机 exact 父链变化：" + owner);
                 ancestor = ancestor.getSuperclass();
             }
-            Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader); registryField = api.getField("METATILEENTITIES");
-            publicField(registryField, api.getName(), nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader), true, true);
-            registry = (Object[]) registryField.get(null);
             tier = type.getField("mTier"); publicField(tier, TIERED, byte.class, false, true); tierValue = tier.getByte(prototype);
-            name = owned(type, "getMetaName", COMMON, String.class); canonical = (String) call(name, prototype);
-            id = GregTechMiningProfile.nativeId(pump, tierValue);
-            if (id < 0 || !GregTechMiningProfile.machine(pump, tierValue).equals(canonical) || registry.length <= id || registry[id] != prototype) throw gap("采掘机原型不属已核注册身份");
+            id = GregTechMiningProfile.nativeId(pump, tierValue); canonical = GregTechMiningProfile.machine(pump, tierValue);
+            if (id < 0) throw gap("采掘机原型不属已核注册身份");
+            registry = GregTechMetaFacts.registry(prototype, exact, id, canonical, "采掘机"); name = registry.name;
             inputCount = type.getField("mInputSlotCount"); publicField(inputCount, BASIC, int.class, false, true);
             main = type.getField("mMainFacing"); publicField(main, BASIC, ForgeDirection.class, false, false);
             radius = readable(type, "radiusConfig", int.class); retract = pump ? readable(type, "mDisallowRetract", boolean.class) : null;
@@ -67,11 +64,8 @@ final class GregTechMiningCodec {
             input = owned(type, "getInputSlot", BASIC, int.class); output = owned(type, "getOutputSlot", BASIC, int.class);
             special = owned(type, "getSpecialSlotIndex", BASIC, int.class); select = owned(type, "allowSelectCircuit", BASIC, boolean.class);
             metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
-            Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tile); carrierType = nativeClass(ROOT + "BaseMetaTileEntity", loader);
-            baseMeta = owned(carrierType, "getMetaTileEntity", carrierType.getName(), nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity", loader));
-            baseId = owned(carrierType, "getMetaTileID", carrierType.getName(), int.class);
-            front = owned(carrierType, "getFrontFacing", carrierType.getName(), ForgeDirection.class);
+            carrier = GregTechMetaFacts.carrier(type);
+            front = owned(carrier.carrierType, "getFrontFacing", carrier.carrierType.getName(), ForgeDirection.class);
             screw = owned(type, "onScrewdriverRightClick", exact, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
             solder = pump ? owned(type, "onSolderingToolRightClick", exact, boolean.class, ForgeDirection.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class) : null;
             owned(type, "saveNBTData", exact, void.class, NBTTagCompound.class); owned(type, "loadNBTData", exact, void.class, NBTTagCompound.class);
@@ -84,9 +78,9 @@ final class GregTechMiningCodec {
             if (!GregTechMiningProfile.values(pump, GregTechMiningProfile.maximumRadius(pump, tierValue), true).equals(configuration(prototype))) throw gap("采掘机原型工具缺省配置变化");
         }
         void published() throws IOException {
+            registry.published("采掘机");
             try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || tier.getByte(prototype) != tierValue
-                    || !canonical.equals(call(name, prototype)) || productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product)
+                if (tier.getByte(prototype) != tierValue || productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product)
                     throw gap("采掘机固定原型或成品注册引用变化");
             } catch (IllegalAccessException failure) { throw new IOException("采掘机固定注册读取失败", failure); }
         }
@@ -105,9 +99,9 @@ final class GregTechMiningCodec {
                     || (Integer) call(input, meta) != 5 || (Integer) call(output, meta) != 7 || (Integer) call(special, meta) != 3
                     || !Boolean.FALSE.equals(call(select, meta)) || (Byte) call(metadata, meta) != baseMetadata) throw gap("采掘机固定十槽、等级或输入输出形状变化");
                 for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot]) throw gap("采掘机原库存引用不一致");
-                Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != carrierType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("采掘机本地载体引用不符");
-                TileEntity tile = (TileEntity) carrier;
+                Object linked = carrier.tile(meta);
+                if (!carrier.identity(meta, linked, id)) throw gap("采掘机本地载体引用不符");
+                TileEntity tile = (TileEntity) linked;
                 if (tile.getWorldObj() == null) { if (!detached) throw gap("采掘机现场缺服务端世界"); }
                 else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
                     || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != baseMetadata) throw gap("采掘机现场世界或 metadata 变化");
@@ -127,13 +121,13 @@ final class GregTechMiningCodec {
                 || actor.worldObj.isRemote || !actor.worldObj.playerEntities.contains(actor)) throw gap("采掘配置变化需要服务端真实授权玩家的工具入口");
             // null 是即将正常初始化的载体；尚未挂世界，由调用端核目标世界与玩家。
             if (meta != null) {
-                shape(meta, false); TileEntity tile = (TileEntity) call(base, meta);
+                shape(meta, false); TileEntity tile = (TileEntity) carrier.tile(meta);
                 if (actor.worldObj != tile.getWorldObj()) throw gap("采掘工具操作者与目标不在同一世界");
             }
         }
         private ForgeDirection side(Object meta) throws IOException {
             try {
-                ForgeDirection facing = (ForgeDirection) call(front, call(base, meta)), mainFacing = (ForgeDirection) main.get(meta);
+                ForgeDirection facing = (ForgeDirection) call(front, carrier.tile(meta)), mainFacing = (ForgeDirection) main.get(meta);
                 for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) if (side != facing && side != mainFacing) return side;
                 throw gap("采掘机缺少不改变共同配置的工具侧面");
             } catch (IllegalAccessException failure) { throw new IOException("采掘工具面读取失败", failure); }

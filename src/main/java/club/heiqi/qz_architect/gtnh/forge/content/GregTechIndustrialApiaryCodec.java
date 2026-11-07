@@ -40,8 +40,8 @@ final class GregTechIndustrialApiaryCodec {
             !source.hasKey("mAutoQueen") || source.getBoolean("mAutoQueen"));
     }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type, baseType; final Object[] registry;
-        final Field registryField, tier, inputCount; final Method name, size, real, base, baseMeta, baseId, speed, locked, autoQueen;
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
+        final Field tier, inputCount; final Method name, size, real, speed, locked, autoQueen;
         final Item item; final int itemId, metadata; final String itemName;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> current = type;
@@ -51,19 +51,14 @@ final class GregTechIndustrialApiaryCodec {
                 current = current.getSuperclass();
             }
             if (!IInventory.class.isAssignableFrom(type)) throw gap("工业蜂房缺少真实IInventory");
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader), contract = Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader);
-            registryField = api.getField("METATILEENTITIES"); field(registryField, api.getName(), java.lang.reflect.Array.newInstance(contract, 0).getClass(), true, true);
-            registry = (Object[]) registryField.get(null);
+            registry = GregTechMetaFacts.registry(prototype, GregTechIndustrialApiaryBinding.TYPE,
+                GregTechIndustrialApiaryProfile.META_ID, GregTechIndustrialApiaryProfile.MACHINE, "工业蜂房");
             tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
             inputCount = type.getField("mInputSlotCount"); field(inputCount, BASIC, int.class, false, true);
             field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
-            name = owned(type, "getMetaName", COMMON, String.class, false); size = GregTechInventoryAbi.size(type, COMMON);
+            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false); GregTechInventoryAbi.get(type, COMMON);
-            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            base = owned(type, "getBaseMetaTileEntity", META, tile, false);
-            baseType = Class.forName(ROOT + "BaseMetaTileEntity", false, loader);
-            baseMeta = owned(baseType, "getMetaTileEntity", baseType.getName(), contract, false);
-            baseId = owned(baseType, "getMetaTileID", baseType.getName(), int.class, false);
+            carrier = GregTechMetaFacts.carrier(type);
             owned(type, "saveNBTData", GregTechIndustrialApiaryBinding.TYPE, void.class, false, NBTTagCompound.class);
             metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
             ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
@@ -77,11 +72,8 @@ final class GregTechIndustrialApiaryCodec {
             shape(prototype); registered();
         }
         void registered() throws IOException {
-            try {
-                if (registryField.get(null) != registry || registry.length <= GregTechIndustrialApiaryProfile.META_ID
-                    || registry[GregTechIndustrialApiaryProfile.META_ID] != prototype || Item.itemRegistry.getObject(itemName) != item
-                    || Item.getItemById(itemId) != item) throw gap("工业蜂房固定注册代际变化");
-            } catch (IllegalAccessException unavailable) { throw new IOException("工业蜂房注册读取失败", unavailable); }
+            registry.published("工业蜂房");
+            if (Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item) throw gap("工业蜂房固定注册代际变化");
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             if (definition == null || definition.prototype() != prototype || definition.id != GregTechIndustrialApiaryProfile.META_ID
@@ -101,9 +93,9 @@ final class GregTechIndustrialApiaryCodec {
             return (ItemStack[]) inventory;
         }
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-            definition(definition); shape(meta); Object host = call(base, meta);
-            if (!baseType.isInstance(host) || !(host instanceof TileEntity) || call(baseMeta, host) != meta
-                || !Integer.valueOf(GregTechIndustrialApiaryProfile.META_ID).equals(call(baseId, host))) throw gap("工业蜂房当前载体/MTE不符");
+            definition(definition); shape(meta); Object host = carrier.tile(meta);
+            if (!carrier.carrierType.isInstance(host) || !(host instanceof TileEntity) || call(carrier.meta, host) != meta
+                || !Integer.valueOf(GregTechIndustrialApiaryProfile.META_ID).equals(call(carrier.id, host))) throw gap("工业蜂房当前载体/MTE不符");
             TileEntity tile = (TileEntity) host;
             if (tile.isInvalid() || tile.getWorldObj() == null || tile.getWorldObj().isRemote
                 || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile) throw gap("工业蜂房需要当前服务端真实现场");
