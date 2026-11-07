@@ -53,13 +53,19 @@ final class GregTechMetaFacts {
                 && call(meta, linked) == value && ((Number) call(id, linked)).intValue() == nativeId;
         }
         /** 现场或原型载体：world为空只允许原型；本地存活、座标与metadata由同一处核对。 */
-        void live(Object value, int nativeId, int metadata, boolean detached, String label) throws IOException {
+        TileEntity present(Object value, int nativeId, int metadata, boolean detached, String label) throws IOException {
             Object linked = call(base, value);
             if (!identity(value, linked, nativeId)) throw gap(label + "载体身份变化");
             TileEntity tile = (TileEntity) linked; World world = tile.getWorldObj();
             if (world == null) { if (!detached) throw gap(label + "现场缺少世界"); }
-            else if (world.isRemote || tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
+            else if (tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
                 || world.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap(label + "现场或metadata变化");
+            return tile;
+        }
+        /** 写操作在同一真实现场核对后，再要求服务端权限；来源只读可消费present。 */
+        void live(Object value, int nativeId, int metadata, boolean detached, String label) throws IOException {
+            TileEntity tile = present(value, nativeId, metadata, detached, label);
+            if (tile.getWorldObj() != null && tile.getWorldObj().isRemote) throw gap(label + "现场或metadata变化");
         }
     }
     static Carrier carrier(Class<?> type) throws ReflectiveOperationException, IOException {
