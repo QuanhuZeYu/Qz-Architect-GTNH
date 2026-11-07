@@ -57,18 +57,19 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type) || GregTechBwFluidHatchBinding.OUTPUT.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
-    private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || DYNAMO_BUFFER.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
+    private static boolean energyType(String type) { return GregTechEnergyContent.hatchType(type); }
     /** 已核本地能源端口精确类型；缓冲动力仓复用Dynamo储能，不借多安培运行配置准入。 */
-    public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
+    public static boolean energyHatch(ForgeGregTechMachines.Definition definition) { return definition.energyStore != null && definition.energyStore.hatch(); }
     /** 普通Muffler仅九个已核原型，未知高级排气仓不借appearance准入。 */
     public static boolean mufflerPrototype(Object prototype) { return prototype != null && MUFFLER.equals(prototype.getClass().getName()); }
     /** 仅供共同wrapper选择已核分支；实际受理仍须检查Definition固定profile与完整目标。 */
     public static boolean outputPrototype(Object prototype) {
         return prototype != null && (fluidType(prototype.getClass().getName()) || itemType(prototype.getClass().getName()));
     }
-    /** 标准仓、既有downlink及四种本地能源端口的配置入口，输出分类仍保持原范围。 */
-    public static boolean configurationPrototype(Object prototype) {
-        return prototype != null && (inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype) || energyPrototype(prototype) || mufflerPrototype(prototype));
+    /** 标准仓、既有downlink及固定本地能源仓能力的配置入口，输出分类仍保持原范围。 */
+    public static boolean configurationPrototype(ForgeGregTechMachines.Definition definition) {
+        Object prototype=definition.prototype();
+        return inputType(prototype.getClass().getName()) || outputPrototype(prototype) || GregTechDroneBinding.isDownlink(prototype) || energyHatch(definition) || mufflerPrototype(prototype);
     }
     private boolean accepts(Class<?> type) {
         String name = type.getName();
@@ -238,7 +239,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         String type = definition.prototype().getClass().getName();
         String specific = GregTechDroneBinding.DOWNLINK.equals(type) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.DOWNLINK_ID : inputType(type) ? GregTechHatchProfiles.FLUID_INPUT_ID : fluidType(type) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : itemType(type) ? GregTechHatchProfiles.ITEM_OUTPUT_ID : null;
-        if (specific == null && !energyType(type) && !mufflerPrototype(definition.prototype())) return "GT仓配置不属于已核精确仓室族";
+        if (specific == null && !energyHatch(definition) && !mufflerPrototype(definition.prototype())) return "GT仓配置不属于已核精确仓室族";
         String appearance=requiredAppearance(definition,state);if(!appearance.isEmpty())return appearance;
         if(specific!=null&&(!definition.profiles.has(specific)||GregTechMetaProfiles.values(state,specific)==null))
             return "GT仓目标缺少固定配置能力："+specific;
@@ -252,8 +253,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(definition.mufflerFacts==null)return "Muffler缺少固定零槽零资源事实";
             return definition.mufflerFacts.targetProblem(state);
         }
-        if (energyType(type)) {
-            if (definition.energyStore == null) return "能源仓缺少固定原生EU事实";
+        if (energyHatch(definition)) {
             SemanticValue inventory = SemanticFields.get(state,"inventory");
             SemanticValue items = SemanticFields.get(inventory,"items");
             if (inventory != null && (SemanticFields.integer(inventory,"slots",-1) != 0 || items == null || items.type != SemanticValue.Type.LIST || !items.list().isEmpty()))
@@ -280,7 +280,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         definition.mufflerFacts.shape(meta);
     }
     public static void energyNativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-        if (!energyPrototype(definition.prototype())) return;
+        if (!energyHatch(definition)) return;
         GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechHatchProfiles.APPEARANCE_ID);
         if (binding == null) throw gap("能源仓缺少所属固定外观ABI");
         if (meta == null || meta.getClass() != definition.prototype().getClass() || !(meta instanceof net.minecraft.inventory.IInventory)

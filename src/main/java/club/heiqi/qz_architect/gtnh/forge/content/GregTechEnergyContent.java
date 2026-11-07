@@ -109,7 +109,9 @@ public final class GregTechEnergyContent {
 
     private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER }
     private static NativeKind kind(Object prototype) {
-        if(prototype==null)return null;String name=prototype.getClass().getName();
+        return prototype==null?null:kind(prototype.getClass().getName());
+    }
+    private static NativeKind kind(String name) {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
@@ -119,6 +121,11 @@ public final class GregTechEnergyContent {
         if(GregTechHatchBindings.ENERGY_MULTI.equals(name))return NativeKind.ENERGY_MULTI;
         return GregTechHatchBindings.DYNAMO_MULTI.equals(name)?NativeKind.DYNAMO_MULTI:null;
     }
+    private static boolean hatch(NativeKind kind) {
+        return kind==NativeKind.ENERGY_HATCH||kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI;
+    }
+    /** 捕获尚无Definition时只复用原生分类；配置执行消费Store已固定的家族。 */
+    static boolean hatchType(String name) { return hatch(kind(name)); }
     /** 原生家族事实只在机器正式发布时构造；供给provider与配置重组不重读原型运行Amperes。 */
     private static final class FamilyFacts {
         final NativeKind kind;
@@ -228,6 +235,8 @@ public final class GregTechEnergyContent {
         private void available()throws IOException {if(facts==null)throw gap(unavailable);}
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
         public boolean steamPowered(){return kind==NativeKind.BASIC_STEAM;}
+        public boolean hatch(){return GregTechEnergyContent.hatch(kind);}
+        public boolean localConfiguration(){return hatch()||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER;}
         public boolean preservesRawEnergy(){return true;}
         public boolean preservesRawSteam(){return steamPowered();}
         public boolean supports(String contract){return basic()
@@ -314,14 +323,12 @@ public final class GregTechEnergyContent {
         try {if(units<0)throw new ArithmeticException("negative steam units");return Math.multiplyExact(units,2L);}
         catch(ArithmeticException overflow){throw gap("steam 内部数量无法表示为完整二倍 mB 预扣");}
     }
-    public static boolean basicPrototype(Object prototype){return prototype!=null&&GregTechEnergyContentBasicEnergyBinding.capacityOwner(prototype.getClass().getName())!=null;}
     static Store bind(Object[] registry,int id,int metadata,Object prototype,String canonical,GregTechEnergyModeBindings.Facts mode) {
         NativeKind kind=kind(prototype);if(kind==null)return null;
         try{return new Store(new FamilyFacts(registry,id,metadata,prototype,canonical,kind,mode));}
         catch(ReflectiveOperationException|IOException|RuntimeException unavailable){
-            // 已知 basic 仍持有明确能力缺口；捕获方可保留 raw 与其它已知语义。
-            return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM
-                ?new Store(kind,"basic 固定能源 ABI 不可用："+ForgeGregTechMachines.cause(unavailable)):null;
+            // 已识别家族保留失败能力；调用方仍按固定家族分派，由Store在执行边界交付具体缺口。
+            return new Store(kind,"固定能源 ABI 不可用："+ForgeGregTechMachines.cause(unavailable));
         }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }

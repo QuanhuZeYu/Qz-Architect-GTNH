@@ -161,7 +161,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             // 只读背景不再是目标profile；真实配置资格仍由同一固定Definition和supported核。
-            || definition!=null&&GregTechHatchBindings.configurationPrototype(definition.prototype())
+            || definition!=null&&GregTechHatchBindings.configurationPrototype(definition)
                 && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
@@ -176,7 +176,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";
-        if (GregTechHatchBindings.configurationPrototype(definition.prototype())) return GregTechHatchBindings.requiredProfiles(definition, state);
+        if (GregTechHatchBindings.configurationPrototype(definition)) return GregTechHatchBindings.requiredProfiles(definition, state);
         return !definition.pipe && definition.profiles.machineConfiguration().available() ? "" : "GT配置仅接受已核共同能力、控制器或标准仓室";
     }
     private static boolean compressedConfiguration(ForgeGregTechMachines.Definition definition) {
