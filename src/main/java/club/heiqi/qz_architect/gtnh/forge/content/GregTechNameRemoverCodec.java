@@ -113,7 +113,7 @@ final class GregTechNameRemoverCodec {
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             source.definition(definition); ItemStack item = definition.stack();
-            if (definition.baseType != metadata || item.getItem() != product || item.getItemDamage() != GregTechNameRemoverProfile.NATIVE_ID || item.stackSize != 1 || item.hasTagCompound()) throw gap("NameRemover固定成品材料或metadata变化");
+            if (item.getItem() != product || item.getItemDamage() != GregTechNameRemoverProfile.NATIVE_ID || item.stackSize != 1 || item.hasTagCompound()) throw gap("NameRemover固定成品材料或metadata变化");
         }
         ItemStack[] shape(Object meta) throws IOException {
             ItemStack[] items = source.shape(meta);

@@ -19,17 +19,23 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchExtrusion";
     private final Object prototype;
     private final GregTechExtrusionCodec.SourceFacts source;
+    private final GregTechExtrusionCodec.ShapeFacts shapes;
     private final GregTechExtrusionCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
+    private final String sourceProblem, shapeProblem, operationProblem;
     public GregTechExtrusionBinding() {
-        prototype = null; source = null; operations = null; sourceProblem = operationProblem = "挤压总线尚未绑定固定原型";
+        prototype = null; source = null; shapes = null; operations = null; sourceProblem = shapeProblem = operationProblem = "挤压总线尚未绑定固定原型";
     }
     private GregTechExtrusionBinding(Object prototype) {
         this.prototype = prototype; GregTechExtrusionCodec.SourceFacts fixed = null; String sourceFailure = "";
         try { fixed = new GregTechExtrusionCodec.SourceFacts(prototype); }
         catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { sourceFailure = "挤压总线来源ABI不可用：" + ForgeGregTechMachines.cause(failure); }
-        source = fixed; sourceProblem = sourceFailure; GregTechExtrusionCodec.OperationFacts normal = null; String operationFailure = sourceFailure;
-        if (fixed != null) try { normal = new GregTechExtrusionCodec.OperationFacts(fixed); operationFailure = ""; }
+        source = fixed; sourceProblem = sourceFailure;
+        GregTechExtrusionCodec.ShapeFacts catalog = null; String shapeFailure = sourceFailure;
+        if (fixed != null) try { catalog = new GregTechExtrusionCodec.ShapeFacts(fixed); shapeFailure = ""; }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { shapeFailure = "挤压总线模板目录ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        shapes = catalog; shapeProblem = shapeFailure;
+        GregTechExtrusionCodec.OperationFacts normal = null; String operationFailure = shapeFailure;
+        if (fixed != null && catalog != null) try { normal = new GregTechExtrusionCodec.OperationFacts(fixed, catalog); operationFailure = ""; }
         catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { operationFailure = "挤压总线正常操作ABI不可用：" + ForgeGregTechMachines.cause(failure); }
         operations = normal; operationProblem = operationFailure;
     }
@@ -108,18 +114,21 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
     }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {
         GregTechExtrusionCodec.sourceSlots(definition, prototype, this);
+        requireEmptyResources(raw); return SemanticValue.properties();
+    }
+    private static void requireEmptyResources(NBTTagCompound raw) throws IOException {
         for (String key : new String[] {"mStoredEnergy", "mStoredSteam"})
             if (raw.hasKey(key) && (!raw.hasKey(key, 4) || raw.getLong(key) != 0)) throw GregTechExtrusionCodec.gap("挤压总线来源含无所属能源或蒸汽资源：" + key);
         if (raw.hasKey("mFluid")) throw GregTechExtrusionCodec.gap("挤压总线没有本地流体槽");
-        return SemanticValue.properties();
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound raw, NBTTagCompound physical, int slots) throws IOException {
         int expected = GregTechExtrusionCodec.sourceSlots(definition, prototype, this);
         if (slots != expected) throw GregTechExtrusionCodec.gap("挤压总线来源未保持正常放置backing");
-        captureResources(definition, raw);
+        requireEmptyResources(raw);
         GregTechExtrusionCodec.SourceFacts fixed = require(definition);
         SemanticValue value = GregTechExtrusionCodec.capture(raw, slots, fixed.shapeSlot);
-        normal(definition).stack(SemanticFields.get(value, "shape")); return value;
+        if (shapes == null) throw GregTechExtrusionCodec.gap(shapeProblem);
+        shapes.stack(SemanticFields.get(value, "shape")); return value;
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String invalid = GregTechExtrusionProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw GregTechExtrusionCodec.gap(invalid);

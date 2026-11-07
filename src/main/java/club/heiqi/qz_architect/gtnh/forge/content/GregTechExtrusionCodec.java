@@ -36,7 +36,6 @@ final class GregTechExtrusionCodec {
         return GregTechExtrusionProfile.slots(tier);
     }
     static SemanticValue capture(NBTTagCompound source, int slots, int shapeSlot) throws IOException {
-        if (source.hasKey("mFluid")) throw gap("挤压总线没有本地流体槽");
         if (source.hasKey("Inventory") && !source.hasKey("Inventory", 9)) throw gap("挤压总线Inventory须为compound列表");
         NBTTagList inventory = source.getTagList("Inventory", 10);
         if (source.hasKey("Inventory", 9)) {
@@ -137,25 +136,13 @@ final class GregTechExtrusionCodec {
             if (Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item) throw gap("挤压总线shape注册代际变化，需重发Binding");
         }
     }
-    static final class OperationFacts {
-        final SourceFacts source; final Field shapes, handler, fluid; final Method matching, setShape, handlerGet, rawEU, rawSteam;
-        final List<Shape> choices;
-        OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
-            this.source = source; Class<?> type = source.type;
+    /** 只读选择目录独立于GUI与setter；来源和正常操作共同消费同一固定模板事实。 */
+    static final class ShapeFacts {
+        final Field shapes; final Method matching; final List<Shape> choices;
+        ShapeFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
+            Class<?> type = source.type;
             shapes = staticField(type, "extruderShapes", GregTechExtrusionBinding.TYPE, ItemStack[].class);
             matching = staticMethod(type, "findMatchingShape", GregTechExtrusionBinding.TYPE, ItemStack.class, ItemStack.class);
-            setShape = method(type, "setShape", GregTechExtrusionBinding.TYPE, void.class, ItemStack.class);
-            // Meta在Common之上覆写setter；完整最近声明也属于正常库存ABI。
-            GregTechInventoryAbi.set(type, META);
-            Class<?> handlerType = nativeClass(HANDLER); handler = field(type, "inventoryHandler", META, handlerType);
-            handlerGet = method(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
-            rawEU = method(type, "getEUVar", META, long.class); rawSteam = method(type, "getSteamVar", META, long.class);
-            fluid = field(type, "mFluid", "gregtech.api.metatileentity.implementations.MTEBasicTank", net.minecraftforge.fluids.FluidStack.class);
-            if (!Boolean.TRUE.equals(call(method(type, "isElectric", META, boolean.class), source.prototype))) throw gap("挤压总线原生电气标记变化");
-            for (String name : new String[] {"isEnetInput", "isEnetOutput"})
-                if (Boolean.TRUE.equals(call(method(type, name, META, boolean.class), source.prototype))) throw gap("挤压总线不接入能源网络");
-            for (String name : new String[] {"maxEUStore", "maxEUInput", "maxEUOutput"})
-                if (((Number) call(method(type, name, META, long.class), source.prototype)).longValue() != 0) throw gap("挤压总线没有能源存储或传输能力");
             ItemStack[] nativeShapes = (ItemStack[]) read(shapes, null); if (nativeShapes == null || nativeShapes.length == 0) throw gap("挤压总线选择器目录缺席");
             List<Shape> frozen = new ArrayList<>();
             for (ItemStack stack : nativeShapes) {
@@ -164,7 +151,7 @@ final class GregTechExtrusionCodec {
                 if (selected == null || !choice.value.equals(item(selected.writeToNBT(new NBTTagCompound())))) throw gap("挤压总线目录与findMatchingShape完整返回值不符");
                 frozen.add(choice);
             }
-            choices = Collections.unmodifiableList(frozen); view(source.prototype);
+            choices = Collections.unmodifiableList(frozen);
         }
         void catalog() throws IOException {
             ItemStack[] current = (ItemStack[]) read(shapes, null);
@@ -186,6 +173,27 @@ final class GregTechExtrusionCodec {
             }
             throw gap("挤压总线shape不在本次固定原生目录内");
         }
+    }
+    static final class OperationFacts {
+        final SourceFacts source; final ShapeFacts shapes; final Field handler, fluid;
+        final Method setShape, handlerGet, rawEU, rawSteam;
+        OperationFacts(SourceFacts source, ShapeFacts shapes) throws ReflectiveOperationException, IOException {
+            this.source = source; this.shapes = shapes; Class<?> type = source.type;
+            setShape = method(type, "setShape", GregTechExtrusionBinding.TYPE, void.class, ItemStack.class);
+            // Meta在Common之上覆写setter；完整最近声明也属于正常库存ABI。
+            GregTechInventoryAbi.set(type, META);
+            Class<?> handlerType = nativeClass(HANDLER); handler = field(type, "inventoryHandler", META, handlerType);
+            handlerGet = method(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
+            rawEU = method(type, "getEUVar", META, long.class); rawSteam = method(type, "getSteamVar", META, long.class);
+            fluid = field(type, "mFluid", "gregtech.api.metatileentity.implementations.MTEBasicTank", net.minecraftforge.fluids.FluidStack.class);
+            if (!Boolean.TRUE.equals(call(method(type, "isElectric", META, boolean.class), source.prototype))) throw gap("挤压总线原生电气标记变化");
+            for (String name : new String[] {"isEnetInput", "isEnetOutput"})
+                if (Boolean.TRUE.equals(call(method(type, name, META, boolean.class), source.prototype))) throw gap("挤压总线不接入能源网络");
+            for (String name : new String[] {"maxEUStore", "maxEUInput", "maxEUOutput"})
+                if (((Number) call(method(type, name, META, long.class), source.prototype)).longValue() != 0) throw gap("挤压总线没有能源存储或传输能力");
+            view(source.prototype);
+        }
+        ItemStack stack(SemanticValue value) throws IOException { return shapes.stack(value); }
         private ItemStack[] view(Object meta) throws IOException {
             ItemStack[] local = source.shape(meta); Object gui = read(handler, meta);
             if (gui == null || !gui.getClass().getName().equals("gregtech.common.gui.modularui.util.MTEItemStackHandler")) throw gap("挤压总线GUI handler类型变化");
