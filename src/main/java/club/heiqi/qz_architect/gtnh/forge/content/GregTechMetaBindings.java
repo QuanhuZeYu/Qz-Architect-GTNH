@@ -41,6 +41,8 @@ public final class GregTechMetaBindings {
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
+        /** 固定单罐所属声明；共同Tank复用原生操作，固有配置与准入归模块。 */
+        default GregTechFluidContent.SingleTank singleTank() { return null; }
         /** 固定所属模块声明原生构造会生成的精确运行类；共同身份仍由注册ID和原生名验证。 */
         default boolean acceptsRuntimeClass(ForgeGregTechMachines.Definition definition, Class<?> actual) { return false; }
         boolean probe(Object prototype);
@@ -90,6 +92,7 @@ public final class GregTechMetaBindings {
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID, "qz:gregtech", null, new GregTechCraftingInputBinding(true)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile.SLAVE_ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockerProfile.ID, "qz:gregtech", null, new GregTechLockerBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockerProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppBusProfile.ID, "qz:gregtech", null, new GregTechGtppBusBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppBusProfile.ID);
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockedFluidHatchProfile.ID, "qz:gregtech", null, new GregTechLockedFluidHatchBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockedFluidHatchProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID, "qz:gregtech", null, new GregTechTieredTankBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTieredTankProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDataEndpointProfile.ID, "qz:gregtech", null, new GregTechDataEndpointBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDataEndpointProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaintenanceProfile.ID, "qz:gregtech", null, new GregTechMaintenanceBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaintenanceProfile.ID);
@@ -212,6 +215,16 @@ public final class GregTechMetaBindings {
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
         private final Set<String> sourceFields;
         public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
+        GregTechFluidContent.SingleTank singleTank() {
+            GregTechFluidContent.SingleTank result = null;
+            for (Entry entry : entries) {
+                GregTechFluidContent.SingleTank own = entry.binding.singleTank();
+                if (own == null) continue;
+                if (result != null) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
+                result = own;
+            }
+            return result;
+        }
         /** 有界来源：语义层声明消费的原生配置根。 */
         public Set<String> sourceFields() { return sourceFields; }
         public GregTechHatchContext hatchContext() { return hatchContext; }

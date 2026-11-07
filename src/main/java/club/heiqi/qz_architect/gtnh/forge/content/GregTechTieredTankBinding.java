@@ -15,7 +15,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
 /** 四型容器普通库存与单罐能力的固定所属；没有额外玩家开关与自建流体owner。 */
-public final class GregTechTieredTankBinding implements GregTechMetaBindings.Binding {
+public final class GregTechTieredTankBinding implements GregTechMetaBindings.Binding, GregTechFluidContent.SingleTank {
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.common.tileentities.storage.MTETieredTank";
     private final Object prototype; private final GregTechTieredTankCodec.SourceFacts source; private final GregTechTieredTankCodec.OperationFacts operations;
     private final String sourceProblem, operationProblem;
@@ -29,6 +29,19 @@ public final class GregTechTieredTankBinding implements GregTechMetaBindings.Bin
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override public GregTechFluidContent.SingleTank singleTank() { return prototype == null ? null : this; }
+    @Override public String profileId() { return GregTechTieredTankProfile.ID; }
+    @Override public String capacityOwner() { return TYPE; }
+    @Override public void require(SemanticValue state) throws IOException {
+        if (source == null) throw GregTechTieredTankCodec.gap(sourceProblem);
+        String invalid = GregTechTieredTankProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechTieredTankProfile.ID), state);
+        if (!invalid.isEmpty()) throw GregTechTieredTankCodec.gap(invalid);
+        if (!GregTechTieredTankProfile.values(source.id).equals(GregTechMetaProfiles.values(state, GregTechTieredTankProfile.ID))) throw GregTechTieredTankCodec.gap("TieredTank固有配置与固定原型不符");
+    }
+    @Override public void nativeAvailable(Object meta) throws IOException {
+        if (operations == null) throw GregTechTieredTankCodec.gap(operationProblem);
+        operations.shape(meta);
+    }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechTieredTankBinding(prototype) : null; }
     private int sourceId(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || definition.prototype() != prototype || !supported(prototype) || definition.pipe || GregTechTieredTankProfile.tier(definition.id) < 0

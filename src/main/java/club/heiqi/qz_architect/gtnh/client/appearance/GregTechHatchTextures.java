@@ -72,7 +72,7 @@ final class GregTechHatchTextures {
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
         ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20,
-        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25, LENS_INDICATOR_KIND = 26, DYNAMO_BUFFER_KIND = 27;
+        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25, LENS_INDICATOR_KIND = 26, DYNAMO_BUFFER_KIND = 27, LOCKED_FLUID_KIND = 28;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -129,6 +129,12 @@ final class GregTechHatchTextures {
             kind = meKind >= 0 ? meKind : meOutputKind; pose = null;
         } else if (dataPortKind >= 0) {
             kind = dataPortKind; pose = null;
+        } else if (club.heiqi.qz_architect.gtnh.forge.content.GregTechLockedFluidHatchBinding.TYPE.equals(type.getName())) {
+            kind = LOCKED_FLUID_KIND; pose = null;
+            String id = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockedFluidHatchProfile.ID;
+            if (!definition.profiles.has(id)) throw gap("固定流体仓缺少所属配置");
+            String problem = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLockedFluidHatchProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, id), state);
+            if (!problem.isEmpty()) throw gap(problem);
         } else if (gtppKind >= 0) {
             kind = gtppKind; pose = null;
         } else if (MUFFLER.equals(type.getName())) {
@@ -314,6 +320,13 @@ final class GregTechHatchTextures {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("Downlink机壳背景不可见");
             if (front) layers.addAll(GregTechMachineTextures.extendedIcon(module, side, pose));
+            result = Collections.unmodifiableList(layers);
+        } else if (kind == LOCKED_FLUID_KIND) {
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (front) {
+                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_IN, side, 0xFFFFFF, false));
+                if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.FLUID_STEAM_IN_SIGN, side, 0xFFFFFF, false));
+            }
             result = Collections.unmodifiableList(layers);
         } else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND || kind == CHISEL_BUS_KIND || kind == SOLIDIFIER_KIND) {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));

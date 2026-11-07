@@ -151,6 +151,14 @@ public final class GregTechFluidContent {
         }
     }
 
+    /** 固定模块提供单罐语义与精确容量归属，不承担共同填充执行。 */
+    public interface SingleTank {
+        String profileId();
+        String capacityOwner();
+        void require(SemanticValue state) throws IOException;
+        void nativeAvailable(Object meta) throws IOException;
+    }
+
     /** 与Definition共持不可变流体事实、公开单槽ABI和发布时容量；现场只重核原生可用性。 */
     public static final class Tank {
         private final Class<?> type;
@@ -160,6 +168,7 @@ public final class GregTechFluidContent {
         private final boolean digital;
         private final int limit;
         private final String profileId;
+        private final SingleTank singleTank;
         private final GregTechMetaBindings.Snapshot profiles;
         private final GregTechFluidFacts facts;
         private final GregTechHatchBindings.InputFacts inputFacts;
@@ -168,8 +177,9 @@ public final class GregTechFluidContent {
             boolean input=GregTechHatchBindings.inputPrototype(prototype);
             if(GregTechHatchBindings.humongous(prototype)&&inputFacts==null)throw gap("Humongous流体绑定缺少固定原型4/现场3事实");
             digital = GregTechDigitalTankBinding.supported(prototype);
-            String owner = digital ? GregTechDigitalTankBinding.BASE : GregTechSolidifierBinding.supported(prototype) ? GregTechHatchBindings.INPUT : type.getName();
-            profileId = digital ? GregTechDigitalTankProfile.ID : GregTechTieredTankBinding.supported(prototype) ? GregTechTieredTankProfile.ID : input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
+            singleTank = profiles.singleTank();
+            String owner = singleTank != null ? singleTank.capacityOwner() : digital ? GregTechDigitalTankBinding.BASE : GregTechSolidifierBinding.supported(prototype) ? GregTechHatchBindings.INPUT : type.getName();
+            profileId = singleTank != null ? singleTank.profileId() : digital ? GregTechDigitalTankProfile.ID : input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
             fluid = field(type, "mFluid", TANK, FluidStack.class);
             capacity = method(type, digital ? "getRealCapacity" : "getCapacity", owner, int.class);
             set = method(type, "setFillableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
@@ -180,21 +190,25 @@ public final class GregTechFluidContent {
             if (limit <= 0 || inputFacts!=null && limit!=2000000000) throw gap("标准仓发布容量不是所属固定正INT");
             if(inputFacts!=null)inputFacts.shape(prototype);
             if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,prototype);
-            if (GregTechTieredTankBinding.supported(prototype)) GregTechTieredTankBinding.nativeAvailable(profiles, prototype, prototype);
+            if (singleTank != null) singleTank.nativeAvailable(prototype);
             if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, prototype);
         }
         private Tank(Tank previous,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
             this.prototype=previous.prototype;this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
             this.digital=previous.digital;this.limit=previous.limit;this.profileId=previous.profileId;this.inputFacts=previous.inputFacts;this.profiles=profiles;this.facts=facts;
+            this.singleTank=profiles.singleTank();
         }
         Tank withProfiles(GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
+            SingleTank next = profiles.singleTank();
+            if ((singleTank == null) != (next == null) || next != null
+                && (!profileId.equals(next.profileId()) || !singleTank.capacityOwner().equals(next.capacityOwner()))) return null;
             return profiles.has(profileId)?new Tank(this,profiles,facts):null;
         }
         private void nativeAvailable(Object meta)throws IOException {
             if(meta==null||meta.getClass()!=type)throw gap("标准仓现场类与固定绑定不符");
             if(inputFacts!=null)inputFacts.shape(meta);
             if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,meta);
-            if (GregTechTieredTankBinding.supported(prototype)) GregTechTieredTankBinding.nativeAvailable(profiles, prototype, meta);
+            if (singleTank != null) singleTank.nativeAvailable(meta);
             if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, meta);
         }
         public String configurationId() { return profileId; }
@@ -205,7 +219,8 @@ public final class GregTechFluidContent {
             if(inputFacts!=null){String layout=inputFacts.targetProblem(state);if(!layout.isEmpty())throw gap(layout);}
             SemanticValue profile = GregTechMetaProfiles.values(state, profileId);
             if (profile == null) throw gap("单槽流体恢复需要正式标准仓配置");
-            String problem = digital ? DIGITAL_PROFILE.validate(profile) : profileId.equals(GregTechTieredTankProfile.ID) ? GregTechTieredTankProfile.INSTANCE.validate(profile, state) : profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) ? GregTechHatchProfiles.FLUID_INPUT.validate(profile)
+            if (singleTank != null) singleTank.require(state);
+            String problem = singleTank != null ? "" : digital ? DIGITAL_PROFILE.validate(profile) : profileId.equals(GregTechHatchProfiles.FLUID_INPUT_ID) ? GregTechHatchProfiles.FLUID_INPUT.validate(profile)
                 : GregTechHatchProfiles.FLUID_OUTPUT.validate(profile);
             if (!problem.isEmpty()) throw gap(problem);
             for (String name : new String[] {"stored_energy", "stored_steam"}) {
@@ -341,7 +356,8 @@ public final class GregTechFluidContent {
     static Tank bind(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts, GregTechHatchBindings.InputFacts inputFacts) {
         if(GregTechMultiInputBinding.supported(prototype))return null; // 四槽不能借父单mFluid或单Tank作权威。
         String type = prototype.getClass().getName();
-        String profile = GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID : GregTechTieredTankBinding.supported(prototype) ? GregTechTieredTankProfile.ID
+        SingleTank singleTank = profiles.singleTank();
+        String profile = singleTank != null ? singleTank.profileId() : GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID
             : GregTechHatchBindings.inputPrototype(prototype) ? GregTechHatchProfiles.FLUID_INPUT_ID : (type.equals(OUTPUT) || type.equals(GregTechBwFluidHatchBinding.OUTPUT)) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
         if (profile == null) return null;
         try { return new Tank(prototype, profiles, facts,inputFacts); }
