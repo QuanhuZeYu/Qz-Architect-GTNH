@@ -447,7 +447,7 @@ public final class GregTechMetaContent {
                 throw new IllegalStateException("GT固定库存载体不再提供原库存接口，不能回退到默认库存");
             ForgeInventoryConstruction.Access local = fixed.profiles.localInventory(fixed, owner.state, tile, meta, actor);
             if (local != null) return local;
-            if (fixed != null && fixed.digitalChest != null && fixed.profiles.resourceProblem(owner.state).isEmpty()
+            if (fixed.digitalChest != null && fixed.profiles.resourceProblem(owner.state).isEmpty()
                 && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.resource(owner.state) != null)
                 return new ForgeInventoryConstruction.Access() {
                     // 仍保持原3槽坐标，generic视图中owner槽为空且不可写；不能返回null触发Host的默认IInventory回退。
@@ -457,7 +457,7 @@ public final class GregTechMetaContent {
                     public int limit(int slot, ItemStack item) { return 0; }
                     public void set(int slot, ItemStack item) { throw new IllegalStateException("数字箱owner槽只能由整体资源INSTALL写入"); }
                 };
-            if(fixed!=null&&GregTechCompressedInputBinding.supported(fixed.prototype())){
+            if(GregTechCompressedInputBinding.supported(fixed.prototype())){
                 if(fixed.compressedInput==null)throw new IllegalStateException("压缩库不能回退为INT普通库存");
                 try{fixed.compressedInput.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("压缩总线原库资格失败",unavailable);}
                 return new ForgeInventoryConstruction.Access(){
@@ -465,17 +465,17 @@ public final class GregTechMetaContent {
                     public void set(int slot,ItemStack item){throw new IllegalStateException("压缩库实物仅经AE资源INSTALL，raw0仅ghost");}
                 };
             }
-            if(fixed!=null&&GregTechLongDistanceBinding.supported(fixed.prototype())) {
+            if(GregTechLongDistanceBinding.supported(fixed.prototype())) {
                 if(fixed.longDistanceFacts==null)throw new IllegalStateException("长距端点缺固定本地库存事实");
                 try{fixed.longDistanceFacts.shape(meta,false);}catch(IOException unavailable){throw new IllegalStateException("长距本地slot0资格失效",unavailable);}
             }
-            final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed==null ? Collections.emptySet() : fixed.profiles.hiddenInventorySlots(fixed));
-            if(fixed!=null&&GregTechHatchBindings.humongous(fixed.prototype())) {
+            final java.util.Set<Integer> hidden = new java.util.HashSet<>(fixed.profiles.hiddenInventorySlots(fixed));
+            if(GregTechHatchBindings.humongous(fixed.prototype())) {
                 if(fixed.inputFacts==null)throw new IllegalStateException("Humongous库存缺固定布局，不能回退为普通库存");
                 try{fixed.inputFacts.shape(meta);}catch(IOException unavailable){throw new IllegalStateException("Humongous现场三槽布局不可用",unavailable);}
                 hidden.add(2);
             }
-            if(fixed!=null&&GregTechMultiInputBinding.supported(fixed.prototype())){
+            if(GregTechMultiInputBinding.supported(fixed.prototype())){
                 if(fixed.multiInput==null)throw new IllegalStateException("MultiInput缺固定布局，不能回退generic库存");
                 try{fixed.multiInput.shape(meta);}catch(IOException gap){throw new IllegalStateException("MultiInput非实物槽资格失败",gap);}
                 hidden.addAll(java.util.Arrays.asList(0,1,2,3));
@@ -489,10 +489,9 @@ public final class GregTechMetaContent {
                 public int size() { return inventory.getSizeInventory(); }
                 public ItemStack get(int slot) { return hidden.contains(slot) ? null : inventory.getStackInSlot(slot); }
                 public boolean accepts(int slot, ItemStack item) {
-                    ForgeGregTechMachines.Definition definition = fixed;
-                    if (definition == null || hidden.contains(slot) || slot == definition.circuitSlot || slot < 0 || slot >= size()) return false;
+                    if (hidden.contains(slot) || slot == fixed.circuitSlot || slot < 0 || slot >= size()) return false;
                     if (inventory.isItemValidForSlot(slot, item)) return true;
-                    if (!definition.family.equals("basic")) return false;
+                    if (!fixed.family.equals("basic")) return false;
                     int special = ((Number) call("getSpecialSlotIndex", new Class<?>[0])).intValue();
                     if (slot == special) return true;
                     for (String prefix : new String[] {"recharger", "decharger"}) {

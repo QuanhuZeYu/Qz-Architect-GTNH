@@ -568,8 +568,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return GregTechActors.find(world, actor);
     }
 
-    private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException { configure(tile, state, definition, null); }
-
     private static void configure(TileEntity tile, SemanticValue state, Definition definition, EntityPlayer actor) throws ReflectiveOperationException, IOException {
         state = definition.profiles.normalize(state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
