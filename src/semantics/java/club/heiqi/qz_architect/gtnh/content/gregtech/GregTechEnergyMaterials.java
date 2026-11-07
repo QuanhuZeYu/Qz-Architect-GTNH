@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.storage.binary.ValueCodec;
@@ -30,7 +31,10 @@ public final class GregTechEnergyMaterials {
     public static long amount(SemanticValue state) throws IOException { return amount(state, false); }
     /** 旧卡缺字段按原生空余额解释；steam 数量保留原内部单位。 */
     public static long amount(SemanticValue state, boolean steam) throws IOException {
-        SemanticValue value = GregTechMetaResources.resource(state, steam ? "stored_steam" : "stored_energy");
+        return amountValue(GregTechMetaResources.resource(state, steam ? "stored_steam" : "stored_energy"));
+    }
+    /** 已取得的单项正式资源值；旧卡的正常化仍由调用入口负责。 */
+    public static long amountValue(SemanticValue value) throws IOException {
         if (value == null) return 0;
         if (value.type != SemanticValue.Type.LONG || value.bits() < 0) throw new IOException("能源资源需要非负LONG数量");
         return value.bits();
@@ -49,7 +53,9 @@ public final class GregTechEnergyMaterials {
             SemanticValue.property("amount", SemanticValue.intValue(0))), millibuckets);
     }
     public static List<Material> materials(SemanticValue state) throws IOException {
-        long eu = amount(state), steam = amount(state, true);
+        SemanticValue resources = SemanticFields.get(GregTechMetaResources.normalize(state), "resources");
+        long eu = amountValue(SemanticFields.get(resources, "stored_energy")),
+            steam = amountValue(SemanticFields.get(resources, "stored_steam"));
         if (eu == 0 && steam == 0) return Collections.emptyList();
         List<Material> materials = new ArrayList<>();
         if (eu != 0) materials.add(material(eu));

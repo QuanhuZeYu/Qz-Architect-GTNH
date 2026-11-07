@@ -189,7 +189,7 @@ public final class GregTechEnergyContent {
             if(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
                 ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
             if(physicalInventory){
-                if(slots<0||realInventory.invoke(prototype)!=nativeInventory)throw gap("能源原型真实库存身份不符");
+                if(realInventory.invoke(prototype)!=nativeInventory)throw gap("能源原型真实库存身份不符");
             }
             if(kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI){
                 maxAmperes=field(type,"maxAmperes",type.getName(),int.class);
@@ -255,9 +255,11 @@ public final class GregTechEnergyContent {
         public long nominalCapacity(){return facts==null?0:facts.nominalCapacity;}
         public long nominalSteamCapacity(){return facts==null?0:facts.steamCapacity;}
         public void require(SemanticValue state)throws IOException {
-            available();long amount=GregTechEnergyMaterials.amount(state),storedSteam=steamAmount(state);
+            available();
+            SemanticValue resources=SemanticFields.get(GregTechMetaResources.normalize(state),"resources");
+            long amount=GregTechEnergyMaterials.amountValue(SemanticFields.get(resources,"stored_energy")),storedSteam=steamAmountValue(SemanticFields.get(resources,"stored_steam"));
             if(steamPowered()?amount!=0:storedSteam!=0)throw gap("原型能源介质与目标 raw 资源不符");
-            SemanticValue fluids=GregTechMetaResources.resource(state,"fluids");
+            SemanticValue fluids=SemanticFields.get(resources,"fluids");
             if(!basic()&&fluids!=null&&(fluids.type!=SemanticValue.Type.PROPERTIES||!fluids.propertyValues().isEmpty()))
                 throw gap("EU策略不接纳流体资源");
             SemanticValue slots=SemanticFields.get(state,"inventory"),items=SemanticFields.get(slots,"items");
@@ -325,7 +327,10 @@ public final class GregTechEnergyContent {
     }
     /** 旧卡缺字段按原生空存量解释；错误类型及负 raw 保留为精确 gap。 */
     public static long steamAmount(SemanticValue state)throws IOException {
-        SemanticValue value=GregTechMetaResources.resource(state,"stored_steam");if(value==null)return 0;
+        return steamAmountValue(GregTechMetaResources.resource(state,"stored_steam"));
+    }
+    private static long steamAmountValue(SemanticValue value)throws IOException {
+        if(value==null)return 0;
         if(value.type!=SemanticValue.Type.LONG||value.bits()<0)throw gap("steam 资源需要非负 LONG 内部数量");
         return value.bits();
     }

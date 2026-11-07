@@ -35,9 +35,7 @@ final class GregTechChargingTextures {
     private GregTechChargingTextures() {}
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
-        if (definition == null || definition.pipe || !GregTechChargingBinding.supported(definition.prototype())) return false;
-        String name = definition.prototype().getClass().getName();
-        return BUFFER.equals(name) || CHARGER.equals(name) || TURBO.equals(name);
+        return definition != null && !definition.pipe && GregTechChargingBinding.supported(definition.prototype());
     }
 
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
@@ -51,19 +49,17 @@ final class GregTechChargingTextures {
         if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
         Model model = MODELS.get(definition);
         if (model == null) { model = new Model(definition.prototype(), tier, revision); MODELS.put(definition, model); }
-        if (model.tier != tier) throw gap("固定原型等级变化");
         Model fixed = model;
         return side -> fixed.layers(side == facing ? 1 : 0, color + 1, side);
     }
 
     private static final class Model {
-        final int tier;
         final long revision;
         final Object[][][] textures;
         final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
 
         Model(Object prototype, int tier, long revision) {
-            this.tier = tier; this.revision = revision;
+            this.revision = revision;
             try {
                 Class<?> type = prototype.getClass();
                 Field field = verify(type);
