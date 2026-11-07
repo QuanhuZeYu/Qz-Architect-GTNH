@@ -65,7 +65,8 @@ final class GregTechNameRemoverCodec {
             if (!Boolean.FALSE.equals(call(select, meta)) || !Integer.valueOf(4).equals(call(circuit, meta)) || !Integer.valueOf(5).equals(call(input, meta))
                 || !Integer.valueOf(7).equals(call(output, meta)) || !Integer.valueOf(3).equals(call(special, meta)) || !Integer.valueOf(2).equals(call(display, meta))) throw gap("NameRemover普通输入、输出或电路选择布局变化");
             for (int slot = 0; slot < 9; slot++) if (!Boolean.valueOf(GregTechNameRemoverProfile.physicalSlot(slot)).equals(call(valid, meta, slot))) throw gap("NameRemover原生有效槽变化");
-            carrier.present(meta, registry.id, metadata, meta == prototype, "NameRemover"); return (ItemStack[]) items;
+            // 创造恢复在写世界前以离线载体读回来源；真实写操作仍由OperationFacts核live。
+            carrier.present(meta, registry.id, metadata, true, "NameRemover"); return (ItemStack[]) items;
         }
         void resources(NBTTagCompound raw) throws IOException {
             registry.published("NameRemover");
