@@ -24,6 +24,8 @@ public final class EtFuturumDecorativeBlocks {
         names.put("etfuturum:deepslate_bricks", Collections.unmodifiableList(Arrays.asList(
             "etfuturum:deepslate_bricks", "etfuturum:cracked_deepslate_bricks", "etfuturum:deepslate_tiles",
             "etfuturum:cracked_deepslate_tiles", "etfuturum:chiseled_deepslate")));
+        names.put("etfuturum:calcite", Collections.singletonList("etfuturum:calcite"));
+        names.put("etfuturum:smooth_basalt", Collections.singletonList("etfuturum:smooth_basalt"));
         VARIANTS = Collections.unmodifiableMap(names);
     }
     private EtFuturumDecorativeBlocks() {}
