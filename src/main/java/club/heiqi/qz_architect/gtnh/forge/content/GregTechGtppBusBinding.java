@@ -60,7 +60,7 @@ public final class GregTechGtppBusBinding implements GregTechMetaBindings.Bindin
         try { normal(definition); String invalid = GregTechGtppBusProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechGtppBusProfile.ID), state); if (!invalid.isEmpty()) return invalid;
             String parent = GregTechGtppBusProfile.input(definition.id) ? GregTechMetaProfiles.INPUT_BUS : GregTechHatchProfiles.ITEM_OUTPUT_ID;
             if (!definition.profiles.has(parent) || GregTechMetaProfiles.values(state, parent) == null) return "GT++总线缺少固定父配置：" + parent;
-            if (!definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID) || GregTechMetaProfiles.values(state, GregTechHatchProfiles.APPEARANCE_ID) == null) return "GT++总线缺少固定Hatch背景观察";
+            String appearance = GregTechHatchBindings.requiredAppearance(definition, state); if (!appearance.isEmpty()) return appearance;
             return "";
         } catch (IOException unavailable) { return unavailable.getMessage(); }
     }
