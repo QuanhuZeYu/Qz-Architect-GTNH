@@ -285,7 +285,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (binding == null) throw gap("能源仓缺少所属固定外观ABI");
         if (meta == null || meta.getClass() != definition.prototype().getClass() || !(meta instanceof net.minecraft.inventory.IInventory)
             || ((net.minecraft.inventory.IInventory)meta).getSizeInventory() != 0) throw gap("能源仓原生身份或零槽布局变化");
-        if (binding instanceof GregTechHatchBindings) ((GregTechHatchBindings)binding).access(definition).nativeAvailable(meta);
+        // APPEARANCE只发布观察能力，不发布配置Access；能源原生事实由固定energyStore负责。
     }
     /** 只读核固定Input binding内的目标recipe/filter；不临时修改现场再模拟fill。 */
     static boolean targetFluidAllowed(GregTechMetaBindings.Snapshot profiles, Class<?> type, SemanticValue state,Object meta, net.minecraftforge.fluids.FluidStack fluid) throws IOException {
