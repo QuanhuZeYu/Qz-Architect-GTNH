@@ -72,6 +72,11 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         }
     }
 
+    /** 管道载体没有机器私有访问接口；已固定定义决定访问能力，不靠反射失败猜测公开。 */
+    static boolean allowsAccess(TileEntity tile, ForgeGregTechMachines.Definition machine, UUID actor) throws ReflectiveOperationException {
+        return machine.pipe || !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile)
+            || actor != null && actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
+    }
     public static boolean ownerMatches(WorldServer world, int[] p, Target target, ForgeBlockContent content, UUID actor) throws IOException {
         if (target.interpretation == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.interpretation.identity)) return true;
         if (!target.interpretation.semanticComplete || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])))) return false;
@@ -80,8 +85,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (world.getBlockMetadata(p[0], p[1], p[2]) != machine.baseType || !machine.matches(tile)) return false;
             // privateAccess/getOwnerUuid均只读；playerOwnsThis会给无主机赋主，不能作为查询。
-            if (!machine.pipe && (Boolean) tile.getClass().getMethod("privateAccess").invoke(tile)
-                && (actor == null || !actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)))) return false;
+            if (!allowsAccess(tile, machine, actor)) return false;
             Interpretation observed = content.observeContent(ForgeGregTechMachines.HOST, machine.baseType, tile, target.interpretation);
             if (!observed.semanticComplete || !observed.problem.isEmpty()) return false;
             SemanticValue inventory = target.content==null ? null : SemanticFields.get(target.content.value,"inventory");

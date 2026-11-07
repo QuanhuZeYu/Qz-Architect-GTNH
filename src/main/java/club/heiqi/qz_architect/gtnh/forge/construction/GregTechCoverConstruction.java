@@ -178,8 +178,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
                 GregTechCoverContent.preflight(tile, GregTechCoverState.SIDES.indexOf(side.getKey()), side.getValue(), snapshot);
     }
     private static boolean ownerMatches(TileEntity tile, ForgeGregTechMachines.Definition machine, UUID actor) throws IOException {
-        if (machine.pipe) return true;
-        try { return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)); }
+        try { return ForgeGregTechConstruction.allowsAccess(tile, machine, actor); }
         catch (ReflectiveOperationException failure) { throw new IOException("GT盖板玩家归属不可读", ForgeGregTechMachines.cause(failure)); }
     }
     private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
