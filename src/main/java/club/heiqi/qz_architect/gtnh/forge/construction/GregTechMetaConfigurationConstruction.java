@@ -42,7 +42,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;

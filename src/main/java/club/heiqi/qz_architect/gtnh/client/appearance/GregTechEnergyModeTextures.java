@@ -21,7 +21,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
-/** 两个精确能源模式原型的矩阵资料；Wet按共同工作许可，GT++固定初始空闲行。 */
+/** 精确普通/Wet变压器共用工作许可行选择，分别读取各自原型矩阵；GT++固定初始空闲行。 */
 @SideOnly(Side.CLIENT)
 final class GregTechEnergyModeTextures {
     private static final String IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.", WET = IMPLEMENTATIONS + "MTEWetTransformer",
@@ -36,10 +36,10 @@ final class GregTechEnergyModeTextures {
         Object prototype = definition.prototype();
         return prototype != null && supported(prototype.getClass().getName());
     }
-    private static boolean supported(String type) { return WET.equals(type) || BUFFER.equals(type); }
+    private static boolean supported(String type) { return TRANSFORMER.equals(type) || WET.equals(type) || BUFFER.equals(type); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, int color, int facing) {
-        if (!matches(definition) || definition.pipe) throw gap("不是精确WetTransformer或GT++ EnergyBuffer原型");
+        if (!matches(definition) || definition.pipe) throw gap("不是精确普通/WetTransformer或GT++ EnergyBuffer原型");
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("能源模式机器缺少合法正式染色或六侧front");
         long revision = GregTechMachineResources.revision();
         if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
@@ -47,35 +47,35 @@ final class GregTechEnergyModeTextures {
         if (model == null) { model = new Model(definition.prototype(), revision); MODELS.put(definition, model); }
         Model fixed = model;
         boolean mode;
-        if (fixed.wet) {
+        if (fixed.transformer) {
             SemanticValue work = SemanticFields.get(state, "work_allowed");
-            if (work != null && work.type != SemanticValue.Type.BOOLEAN) throw gap("Wet工作许可不是正式BOOLEAN");
-            // Base读缺席mWorks为false再取反，工作许可缺省true；half_mode与mActive不影响Wet贴图。
+            if (work != null && work.type != SemanticValue.Type.BOOLEAN) throw gap("变压器工作许可不是正式BOOLEAN");
+            // Base读缺席mWorks为false再取反，工作许可缺省true；普通/Wet共用此行选择，Wet半模式与mActive不参与。
             mode = work == null || SemanticFields.flag(state, "work_allowed");
         } else {
             mode = false; // 新放置的空闲外观；原机随后决定活动状态。
         }
-        return side -> fixed.layers(row(fixed.wet, mode, facing, side), color + 1, side);
+        return side -> fixed.layers(row(fixed.transformer, mode, facing, side), color + 1, side);
     }
-    private static int row(boolean wet, boolean mode, int facing, int side) {
+    private static int row(boolean transformer, boolean mode, int facing, int side) {
         if (facing < 0 || facing > 5 || side < 0 || side > 5) throw gap("能源模式材质面超出六侧");
-        if (wet) return Math.min(2, side) + (side == facing ? 3 : 0) + (mode ? 0 : 6);
+        if (transformer) return Math.min(2, side) + (side == facing ? 3 : 0) + (mode ? 0 : 6);
         return (mode ? 5 : 0) + (side == facing ? 0 : side == (facing ^ 1) ? 1 : side == 0 ? 2 : side == 1 ? 3 : 4);
     }
     private static final class Model {
-        final boolean wet;
+        final boolean transformer;
         final long revision;
         final Object[][][] textures;
         final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
         Model(Object prototype, long revision) {
             this.revision = revision;
-            Class<?> type = prototype.getClass(); wet = WET.equals(type.getName());
+            Class<?> type = prototype.getClass(); transformer = !BUFFER.equals(type.getName());
             try {
                 Field field = verify(type);
                 int tier = type.getField("mTier").getByte(prototype);
-                if (tier < 0 || tier > (wet ? 13 : 9)) throw gap("能源模式等级超出原已发布域");
+                if (tier < 0 || tier > (transformer ? 13 : 9)) throw gap("能源模式等级超出原已发布域");
                 Object[][][] source = (Object[][][]) field.get(prototype);
-                int rows = wet ? 12 : 10;
+                int rows = transformer ? 12 : 10;
                 if (source == null || source.length != rows) throw gap("原能源模式矩阵行数不符：" + rows);
                 textures = new Object[rows][][];
                 for (int row = 0; row < rows; row++) {
@@ -121,10 +121,12 @@ final class GregTechEnergyModeTextures {
             || !TIERED.equals(textures.getDeclaringClass().getName()) || !immutableInstance(textures)) throw gap("能源模式等级/材质不属原Tiered final实例字段");
         Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, type.getClassLoader()), array = Array.newInstance(texture, 0).getClass();
         if (textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()) throw gap("能源模式原材质字段数组类型变化");
-        String textureOwner = wet ? TRANSFORMER : BUFFER;
+        boolean transformer = !BUFFER.equals(type.getName());
+        String textureOwner = transformer ? TRANSFORMER : BUFFER;
         require(type, "getTexture", textureOwner, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+        // 265普通/Wet共用Transformer选行；Wet自行声明矩阵，getTextureSet须分别核对精确原型owner。
         require(type, "getTextureSet", type.getName(), Array.newInstance(texture, 0, 0, 0).getClass(), array);
-        if (!wet) for (String face : new String[] {"Front", "Back", "Bottom", "Top", "Sides"}) {
+        if (!transformer) for (String face : new String[] {"Front", "Back", "Bottom", "Top", "Sides"}) {
             require(type, "get" + face, BUFFER, array, byte.class);
             require(type, "get" + face + "Active", BUFFER, array, byte.class);
         }
