@@ -122,7 +122,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             shape(prototype);read(prototype);
         }
         void published()throws IOException{
-            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||prototype.getClass()!=type
+            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype
                 ||tier.getByte(prototype)!=tierValue||!canonical.equals(call(name,prototype))||voltageField.get(null)!=voltages
                 ||voltages[tierValue]!=lowerVoltage||voltages[tierValue+1]!=upperVoltage)throw gap("能源模式固定原型或公开电压事实变化");}
             catch(IllegalAccessException failure){throw new IOException("能源模式固定事实读取失败",failure);}

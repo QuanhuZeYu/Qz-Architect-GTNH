@@ -192,7 +192,7 @@ public final class GregTechEnergyContent {
         }
         void published()throws IOException,ReflectiveOperationException {
             if(registryField.get(null)!=registry||nativeId<0||nativeId>=registry.length||registry[nativeId]!=prototype
-                ||prototype.getClass()!=type||tier.getByte(prototype)!=tierValue||!canonical.equals(name.invoke(prototype))
+                ||tier.getByte(prototype)!=tierValue||!canonical.equals(name.invoke(prototype))
                 ||((Number)capacity.invoke(prototype)).longValue()!=nominalCapacity||voltage!=null&&((Number)voltage.invoke(prototype)).longValue()!=portVoltage
                 ||(Boolean)powered.invoke(prototype)!=steamPowered||steamLimit!=null&&((Number)steamLimit.invoke(prototype)).longValue()!=steamCapacity)
                 throw gap("EU固定原型、注册引用或额定事实已变化");
