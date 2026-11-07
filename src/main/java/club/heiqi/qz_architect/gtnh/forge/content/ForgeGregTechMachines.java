@@ -35,6 +35,7 @@ import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 import cpw.mods.fml.common.Loader;
@@ -931,14 +932,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
     /** 不以用户配置完整性判断物品是否存在，来源关系gap不能允许删除已消费成品。 */
-    private String nativeResourceContents(TileEntity tile) throws IOException {
+    private String nativeResourceContents(TileEntity tile) throws IOException { return nativeResourceContents(tile, true); }
+    private String nativeResourceContents(TileEntity tile, boolean checkEnergy) throws IOException {
         if (tile == null) return "";
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null) return "";
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
-        if (definition.energyStore != null && definition.energyStore.basic()) {
+        if (checkEnergy && definition.energyStore != null && definition.energyStore.basic()) {
             long eu = definition.energyStore.raw(tile);
             long steam = definition.energyStore.steamPowered() ? definition.energyStore.rawSteam(tile) : 0;
             // 原生掉落不保存这两种余额；没有所属迁移入口时保留原机。
@@ -1002,11 +1004,26 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             }
         }
         String retained = nativeResourceContents(context.previous);
+        // 两阶段恢复会再次替换已带目标能源的主体；只允许同固定原型、正式声明且严格等量的守恒替换。
+        if ((retained.equals("stored_energy") || retained.equals("stored_steam")) && sameBasicRestoreEnergy(context))
+            retained = nativeResourceContents(context.previous, false); // 其它所属资源与待产物继续独立把关。
         boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
             && definition(context.target.state).digitalChest != null;
         boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&definition(context.target.state).compressedInput!=null;
         if (!retained.isEmpty() && !exactChestOverwrite && !exactCompressedOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
         GregTechCoverContent.checkReplacementRemoval(context, covers);
+    }
+    private boolean sameBasicRestoreEnergy(ForgeBlockContent.RestoreContext context) throws IOException {
+        Definition target = definition(context.target.state);
+        if (target.energyStore == null || !target.energyStore.basic() || context.previous == null) return false;
+        try { if (!target.matches(context.previous)) return false; }
+        catch (ReflectiveOperationException failure) { throw new IOException("Basic等量恢复身份读取失败", cause(failure)); }
+        SemanticValue eu = GregTechMetaResources.resource(context.target.state, "stored_energy");
+        SemanticValue steam = GregTechMetaResources.resource(context.target.state, "stored_steam");
+        if (eu == null || steam == null || eu.type != SemanticValue.Type.LONG || steam.type != SemanticValue.Type.LONG) return false;
+        target.energyStore.require(context.target.state);
+        return target.energyStore.raw(context.previous) == eu.bits()
+            && (!target.energyStore.steamPowered() || target.energyStore.rawSteam(context.previous) == steam.bits());
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         EntityPlayer operator = configurationActor(context.world, context.actor);
