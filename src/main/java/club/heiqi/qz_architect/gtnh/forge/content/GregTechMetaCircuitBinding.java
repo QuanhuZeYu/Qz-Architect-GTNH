@@ -26,6 +26,9 @@ final class GregTechMetaCircuitBinding implements GregTechMetaBindings.Binding {
         return prototype instanceof IInventory && slot < ((IInventory) prototype).getSizeInventory() ? slot : -1;
     }
     public boolean probe(Object prototype) { return slot(prototype) >= 0; }
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+        return GregTechExtrusionBinding.parentConfigurationAvailable(definition);
+    }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         boolean compressed=GregTechCompressedInputBinding.inputPrototype(definition.prototype());
         int rawSlot=compressed?0:definition.circuitSlot;
