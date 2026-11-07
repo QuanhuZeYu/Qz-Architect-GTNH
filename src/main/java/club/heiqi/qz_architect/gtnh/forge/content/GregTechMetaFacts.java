@@ -5,9 +5,14 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
 /** 原生MTE共同事实：注册身份与载体；各族只保留自己的字段与GUI差异。 */
 final class GregTechMetaFacts {
@@ -75,6 +80,60 @@ final class GregTechMetaFacts {
         Method meta = method(carrier, "getMetaTileEntity", BASE, mte);
         Method id = method(carrier, "getMetaTileID", BASE, int.class);
         return new Carrier(carrier, base, meta, id);
+    }
+    /** 来源与独立构造的正常操作共用零槽布局事实；注册身份、载体存活、玩家权限与电气资格仍由所属边界核对。 */
+    static final class ZeroSlotTiered {
+        private static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
+        private final Field tier, inventory; private final Method size, real, baseType; final int level, metadata;
+        ZeroSlotTiered(Object prototype) throws ReflectiveOperationException, IOException {
+            Class<?> type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class);
+            inventory = field(type, "mInventory", COMMON, ItemStack[].class);
+            size = GregTechInventoryAbi.size(type, COMMON);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
+            level = ((Byte) read(tier, prototype)).intValue(); metadata = ((Byte) call(baseType, prototype)).intValue();
+        }
+        interface Current { void require() throws IOException; }
+        /** 空inventory仍通过配对Access读回；零槽没有有效slot，slot 0同样越界。 */
+        ForgeInventoryConstruction.Access access(final Current current, final String label) throws IOException {
+            current.require();
+            return new ForgeInventoryConstruction.Access() {
+                private void present() {
+                    try { current.require(); }
+                    catch (IOException unavailable) { throw new IllegalStateException(label + "零槽库存事实变化", unavailable); }
+                }
+                private IndexOutOfBoundsException absent() { present(); return new IndexOutOfBoundsException(label + "没有本地物品槽"); }
+                public int size() { present(); return 0; }
+                public ItemStack get(int slot) { throw absent(); }
+                public void set(int slot, ItemStack item) { throw absent(); }
+                public boolean accepts(int slot, ItemStack item) { present(); return false; }
+                public int limit(int slot, ItemStack item) { present(); return 0; }
+            };
+        }
+        // 只认零槽布局与无CIRCUIT；精确id、canonical与固定用途仍由叶判定。
+        boolean matchesDefinition(int baseType, int circuitSlot) { return baseType == metadata && circuitSlot == -1; }
+        void shape(Object meta, int expectedTier, String label) throws IOException {
+            if (!(meta instanceof IInventory) || ((Byte) read(tier, meta)).intValue() != expectedTier
+                || ((Byte) call(baseType, meta)).intValue() != metadata || !Integer.valueOf(0).equals(call(size, meta)))
+                throw gap(label + "等级或零槽布局变化");
+            Object items = read(inventory, meta);
+            if (!(items instanceof ItemStack[]) || ((ItemStack[]) items).length != 0 || call(real, meta) != items)
+                throw gap(label + "零槽backing变化");
+        }
+    }
+    /** 仅检查原始零槽库存；调用位置由各叶原有入口负责，资源移除资格不会因此扩大。 */
+    static void emptyInventory(NBTTagCompound raw, String invalidType, String nonempty) throws IOException {
+        if (raw.hasKey("Inventory")) {
+            if (!raw.hasKey("Inventory", 9)) throw gap(invalidType);
+            if (((NBTTagList) raw.getTag("Inventory")).tagCount() != 0) throw gap(nonempty);
+        }
+    }
+    /** 完整原始EU余额（含合法raw overcap）由EnergyStore承担；这里只约束零蒸汽与无流体身份。 */
+    static void zeroSteamNoFluid(NBTTagCompound raw, String label) throws IOException {
+        if (raw.hasKey("mStoredSteam") && (!raw.hasKey("mStoredSteam", 4) || raw.getLong("mStoredSteam") != 0))
+            throw gap(label + "来源含未承担的蒸汽");
+        if (raw.hasKey("mFluid") || raw.hasKey("mFluidOut")) throw gap(label + "来源含未承担的流体身份");
     }
     static ForgeBlockContent.HostEncodingGap gap(String detail) { return new ForgeBlockContent.HostEncodingGap(detail); }
 }

@@ -3,6 +3,8 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import java.io.IOException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWorldAcceleratorProfile;
@@ -63,6 +65,15 @@ public final class GregTechWorldAcceleratorBinding implements GregTechMetaBindin
     public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechWorldAcceleratorCodec.SourceFacts fixed = source(definition); fixed.shape(meta == null ? prototype : meta); return 0;
+    }
+    /** 来源零槽视图只依赖source；每次访问重核固定用途、布局与目标载体，不以正常操作ABI作为读取门禁。 */
+    @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
+        final GregTechWorldAcceleratorCodec.SourceFacts fixed = source(definition);
+        return fixed.layout.access(() -> {
+            source(definition).shape(meta);
+            if (fixed.carrier.present(meta, fixed.registry.id, fixed.metadata, true, "世界加速器") != tile)
+                throw GregTechWorldAcceleratorCodec.gap("世界加速器零槽视图不是目标载体");
+        }, "世界加速器");
     }
     public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return false; }
     public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {

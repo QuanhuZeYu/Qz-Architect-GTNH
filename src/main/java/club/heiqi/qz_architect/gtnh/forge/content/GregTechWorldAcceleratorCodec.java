@@ -9,7 +9,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -24,21 +23,18 @@ final class GregTechWorldAcceleratorCodec {
     private GregTechWorldAcceleratorCodec() {}
     static final class SourceFacts {
         final Object prototype; final Class<?> type;
-        final Field tier, inventory, mode, speed, radius;
-        final Method size, real, baseType, save, load;
+        final Field mode, speed, radius;
+        final Method save, load;
+        final GregTechMetaFacts.ZeroSlotTiered layout;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final int level, metadata;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
             if (!TIERED.equals(type.getSuperclass().getName())) throw gap("世界加速器直接父类变化");
-            tier = field(type, "mTier", TIERED, byte.class); level = ((Byte) read(tier, prototype)).intValue();
+            layout = new GregTechMetaFacts.ZeroSlotTiered(prototype); level = layout.level; metadata = layout.metadata;
             if (GregTechWorldAcceleratorProfile.nativeId(level) < 0) throw gap("世界加速器等级身份变化");
             registry = GregTechMetaFacts.registry(prototype, TYPE, GregTechWorldAcceleratorProfile.nativeId(level), GregTechWorldAcceleratorProfile.machine(level), "世界加速器");
             carrier = GregTechMetaFacts.carrier(type);
-            inventory = field(type, "mInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
-            size = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
-            real = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
-            baseType = method(type, "getTileEntityBaseType", TIERED, byte.class); metadata = ((Byte) call(baseType, prototype)).intValue();
             mode = privateField(type, "mMode", byte.class); speed = privateField(type, "_mSpeedTierOverride", int.class); radius = privateField(type, "_mRadiusTierOverride", int.class);
             save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             load = method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
@@ -47,25 +43,19 @@ final class GregTechWorldAcceleratorCodec {
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             registry.published("世界加速器");
             if (definition == null || definition.prototype() != prototype || definition.id != registry.id || definition.pipe
-                || definition.baseType != metadata || definition.circuitSlot != -1 || !registry.canonical.equals(definition.nativeCanonical)) throw gap("世界加速器固定用途身份变化");
+                || !layout.matchesDefinition(definition.baseType, definition.circuitSlot) || !registry.canonical.equals(definition.nativeCanonical)) throw gap("世界加速器固定用途身份变化");
         }
         void shape(Object meta) throws IOException {
             registry.published("世界加速器");
-            if (meta == null || meta.getClass() != type || !(meta instanceof IInventory) || !registry.canonical.equals(call(registry.name, meta))
-                || !Byte.valueOf((byte) level).equals(read(tier, meta)) || !Byte.valueOf((byte) metadata).equals(call(baseType, meta))
-                || !Integer.valueOf(0).equals(call(size, meta))) throw gap("世界加速器精确类型、等级或零槽布局变化");
-            Object items = read(inventory, meta);
-            if (!(items instanceof ItemStack[]) || ((ItemStack[]) items).length != 0 || call(real, meta) != items) throw gap("世界加速器零槽backing变化");
+            if (meta == null || meta.getClass() != type || !registry.canonical.equals(call(registry.name, meta)))
+                throw gap("世界加速器精确类型、等级或零槽布局变化");
+            layout.shape(meta, level, "世界加速器");
             carrier.present(meta, registry.id, metadata, true, "世界加速器");
         }
         void resources(NBTTagCompound raw) throws IOException {
             registry.published("世界加速器");
-            // EU完整原始余额由共同Store承担，包含合法raw overcap；此处仅约束无蒸汽、无流体。
-            if (raw.hasKey("mStoredSteam") && (!raw.hasKey("mStoredSteam", 4) || raw.getLong("mStoredSteam") != 0)) throw gap("世界加速器来源含未承担的蒸汽");
-            if (raw.hasKey("mFluid") || raw.hasKey("mFluidOut")) throw gap("世界加速器来源含未承担的流体身份");
-            if (raw.hasKey("Inventory")) {
-                if (!raw.hasKey("Inventory", 9) || ((NBTTagList) raw.getTag("Inventory")).tagCount() != 0) throw gap("世界加速器零槽来源库存含项或类型错误");
-            }
+            GregTechMetaFacts.zeroSteamNoFluid(raw, "世界加速器");
+            GregTechMetaFacts.emptyInventory(raw, "世界加速器零槽来源库存含项或类型错误", "世界加速器零槽来源库存含项或类型错误");
         }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             resources(raw); if (slots != 0) throw gap("世界加速器来源须为零槽");

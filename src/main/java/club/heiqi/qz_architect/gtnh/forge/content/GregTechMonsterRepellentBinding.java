@@ -2,6 +2,8 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMonsterRepellentProfile;
@@ -64,6 +66,15 @@ public final class GregTechMonsterRepellentBinding implements GregTechMetaBindin
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         source(definition).shape(meta == null ? prototype : meta); return 0;
+    }
+    /** 来源零槽视图只依赖source；每次访问重核固定用途、布局与目标载体，不以正常操作ABI作为读取门禁。 */
+    @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
+        final GregTechMonsterRepellentCodec.SourceFacts fixed = source(definition);
+        return fixed.layout.access(() -> {
+            source(definition).shape(meta);
+            if (fixed.carrier.present(meta, fixed.id, fixed.metadata, true, "驱怪器") != tile)
+                throw GregTechMonsterRepellentCodec.gap("驱怪器零槽视图不是目标载体");
+        }, "驱怪器");
     }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return false; }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {
