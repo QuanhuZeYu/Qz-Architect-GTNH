@@ -85,7 +85,9 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged(name + " expected 已变化", null);
             Plan checked = plan(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken, true,
                 action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
-            if (checked == null || checked.action == null || !sameMaterials(action.materials, checked.action.materials)) return unchanged(name + "现场正差与预扣不符", null);
+            // 零材料配置也使用INSTALL；本资源规划未认领时交还后继配置，不能将它误报为资源冲突。
+            if (checked == null) return null;
+            if (checked.action == null || !sameMaterials(action.materials, checked.action.materials)) return unchanged(name + "现场正差与预扣不符", null);
             meta = store.meta(tile); session = store.prepareFill(meta, action.state);
             if (!sameMaterials(action.materials, session.materials())) return unchanged(name + "所属通道正差再次变化", null);
             session.preflight();
