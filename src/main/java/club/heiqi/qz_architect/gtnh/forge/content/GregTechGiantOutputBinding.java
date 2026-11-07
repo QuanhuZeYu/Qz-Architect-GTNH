@@ -52,32 +52,32 @@ final class GregTechGiantOutputBinding implements GregTechMetaBindings.Binding {
         if (definition.prototype() != prototype || definition.id != registry.id || definition.profiles.binding(GregTechHatchProfiles.FLUID_OUTPUT_ID) != this) throw gap("巨型输出仓固定用途变化");
     }
     private ItemStack[] shape(Object meta) throws IOException {
-        if (!problem.isEmpty()) throw gap(problem); registry.published("巨型输出仓");
         if (meta == null || meta.getClass() != prototype.getClass() || ((Number) call(metadata, meta)).intValue() != baseMetadata) throw gap("巨型输出仓本体变化");
         ItemStack[] result = (ItemStack[]) call(inventory, meta);
         if (result == null || result.length != slots || !(meta instanceof IInventory) || ((IInventory) meta).getSizeInventory() != slots) throw gap("巨型输出仓真实布局变化");
         if (!hidden.contains((Integer) call(stackDisplay, meta)) || !hidden.contains((Integer) call(lockDisplay, meta))) throw gap("巨型输出仓原生显示槽变化");
-        carrier.present(meta, registry.id, baseMetadata, meta == prototype, "巨型输出仓");
         return result;
     }
     public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return hidden; }
     public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { /* 新机由父writer写配置；既有载体保留现场，随后走正常setter。 */ }
     public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return definition.prototype() == prototype; }
-    public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { definition(definition); shape(meta == null ? prototype : meta); return slots; }
+    public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { definition(definition); Object source = meta == null ? prototype : meta; shape(source); carrier.present(source, registry.id, baseMetadata, source == prototype, "巨型输出仓"); return slots; }
     public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
-            definition(definition); shape(prototype); if (definition.fluidTank == null) return "巨型输出仓缺少固定原生单槽Tank";
+            definition(definition); shape(prototype); carrier.present(prototype, registry.id, baseMetadata, true, "巨型输出仓"); if (definition.fluidTank == null) return "巨型输出仓缺少固定原生单槽Tank";
             String required = output.localConfigurationProblem(definition, state); if (!required.isEmpty()) return required;
             SemanticValue inventory = SemanticFields.get(state, "inventory"); if (inventory != null && SemanticFields.integer(inventory, "slots", -1) != slots) return "巨型输出仓目标槽数与固定原型不符";
-            preflight(definition, GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID), null); return "";
+            output.preflight(definition, GregTechMetaProfiles.values(state, GregTechHatchProfiles.FLUID_OUTPUT_ID), null); return "";
         } catch (IOException unavailable) { return unavailable.getMessage(); }
     }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int count) throws IOException { definition(definition); if (count != slots) throw gap("巨型输出仓来源槽数变化"); return output.capture(definition, source, physical, count); }
-    public SemanticValue read(ForgeGregTechMachines.Definition definition, NBTTagCompound raw, Object meta) throws IOException { definition(definition); shape(meta); return output.readFluidOutput(definition, meta); }
-    public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return read(definition, new NBTTagCompound(), meta); }
-    public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { definition(definition); if (meta != null) { shape(meta); carrier.live(meta, registry.id, baseMetadata, meta == prototype, "巨型输出仓"); } output.preflight(definition, values, meta); }
-    public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { preflight(definition, values, meta); output.apply(definition, values, meta); if (!values.equals(read(definition, new NBTTagCompound(), meta))) throw gap("巨型输出仓模式或流体锁读回不符"); }
-    public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); output.write(definition, values, tag); }
+    public SemanticValue read(ForgeGregTechMachines.Definition definition, NBTTagCompound raw, Object meta) throws IOException { definition(definition); shape(meta); carrier.present(meta, registry.id, baseMetadata, meta == prototype, "巨型输出仓"); return output.readFluidOutput(definition, meta); }
+    public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return read(definition, null, meta); }
+    // 族准入与父输出配置各自负责一次；父apply已经完整回证模式与流体锁。
+    private void requireWritable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { definition(definition); if (meta != null) { shape(meta); carrier.live(meta, registry.id, baseMetadata, meta == prototype, "巨型输出仓"); } }
+    public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { requireWritable(definition, meta); output.preflight(definition, values, meta); }
+    public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { requireWritable(definition, meta); output.apply(definition, values, meta); }
+    public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { requireWritable(definition, null); output.write(definition, values, tag); }
     public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
     public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
         definition(definition); shape(meta); carrier.live(meta, registry.id, baseMetadata, false, "巨型输出仓"); if (carrier.tile(meta) != tile) throw gap("巨型输出仓库存载体变化");

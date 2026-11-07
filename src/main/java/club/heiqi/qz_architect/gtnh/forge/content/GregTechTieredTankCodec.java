@@ -59,7 +59,7 @@ final class GregTechTieredTankCodec {
             for (String method : new String[] {"doesFillContainers", "doesEmptyContainers", "canTankBeFilled", "canTankBeEmptied"}) if (!Boolean.TRUE.equals(call(method(type, method, type.getName(), boolean.class), source.prototype))) throw gap("TieredTank原生容器/单罐能力变化");
             shape(source.prototype);
         }
-        void shape(Object meta) throws IOException { source.shape(meta); if (!Integer.valueOf(GregTechTieredTankProfile.capacity(source.id)).equals(call(capacity, meta))) throw gap("TieredTank当前容量与固定四型规格不符"); }
+        ItemStack[] shape(Object meta) throws IOException { ItemStack[] slots = source.shape(meta); if (!Integer.valueOf(GregTechTieredTankProfile.capacity(source.id)).equals(call(capacity, meta))) throw gap("TieredTank当前容量与固定四型规格不符"); return slots; }
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

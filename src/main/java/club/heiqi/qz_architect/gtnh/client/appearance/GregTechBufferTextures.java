@@ -132,7 +132,6 @@ final class GregTechBufferTextures {
         require(type, "getTextureSet", textureOwner, Array.newInstance(texture, 0, 0, 0).getClass(), array);
         // 七个精确类各自声明族图标＋glow；只读原型已生成的final矩阵。
         require(type, "getOverlayIcon", type.getName(), texture);
-        require(type, "isFacingValid", BUFFER, boolean.class, ForgeDirection.class);
         require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
         require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
         return textures;

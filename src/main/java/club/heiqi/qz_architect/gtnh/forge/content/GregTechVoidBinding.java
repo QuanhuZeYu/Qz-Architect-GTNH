@@ -30,11 +30,12 @@ public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
     private final GregTechMetaFacts.Carrier carrier;
     private final Method inventory, metadata, copy, paste;
     private final int slots, baseMetadata;
+    private final Set<Integer> hidden;
     private final String problem;
-    public GregTechVoidBinding() { prototype = null; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = baseMetadata = 0; problem = "虚空仓尚未绑定"; }
-    private GregTechVoidBinding(Object prototype, String problem) { this.prototype = prototype; this.problem = problem; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = ITEM.equals(prototype.getClass().getName()) ? 4 : 1; baseMetadata = 0; }
+    public GregTechVoidBinding() { prototype = null; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = baseMetadata = 0; hidden = hidden(slots); problem = "虚空仓尚未绑定"; }
+    private GregTechVoidBinding(Object prototype, String problem) { this.prototype = prototype; this.problem = problem; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = ITEM.equals(prototype.getClass().getName()) ? 4 : 1; hidden = hidden(slots); baseMetadata = 0; }
     private GregTechVoidBinding(Object prototype) throws ReflectiveOperationException, IOException {
-        this.prototype = prototype; problem = ""; Class<?> type = prototype.getClass(); boolean item = ITEM.equals(type.getName()); slots = item ? 4 : 1;
+        this.prototype = prototype; problem = ""; Class<?> type = prototype.getClass(); boolean item = ITEM.equals(type.getName()); slots = item ? 4 : 1; hidden = hidden(slots);
         registry = GregTechMetaFacts.registry(prototype, item ? ITEM : FLUID, item ? 12110 : 12109, item ? "hatch.void_bus.tier.00" : "hatch.void.tier.00", "虚空仓");
         carrier = GregTechMetaFacts.carrier(type);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
@@ -56,7 +57,6 @@ public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
         if (definition.prototype() != prototype || definition.id != registry.id || definition.profiles.binding(GregTechVoidProfile.ID) != this) throw new ForgeBlockContent.HostEncodingGap("虚空仓不属于固定用途");
     }
     private ItemStack[] shape(Object meta) throws IOException {
-        registry.published("虚空仓");
         if (meta == null || meta.getClass() != prototype.getClass() || ((Number) call(metadata, meta)).intValue() != baseMetadata) throw new ForgeBlockContent.HostEncodingGap("虚空仓本体变化");
         ItemStack[] items = (ItemStack[]) call(inventory, meta); if (items == null || items.length != slots) throw new ForgeBlockContent.HostEncodingGap("虚空仓原生ghost布局变化"); return items;
     }
@@ -70,7 +70,8 @@ public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
         }
     }
     public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { definition(definition); if (meta != null) shape(meta); return slots; }
-    public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { Set<Integer> result = new HashSet<>(); for (int slot = 0; slot < slots; slot++) result.add(slot); return result; }
+    private static Set<Integer> hidden(int slots) { Set<Integer> result = new HashSet<>(); for (int slot = 0; slot < slots; slot++) result.add(slot); return Collections.unmodifiableSet(result); }
+    public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return hidden; }
     public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return false; }
     private SemanticValue value(List<SemanticValue> filters) { return SemanticValue.properties(SemanticValue.property("kind", SemanticValue.text(slots == 4 ? "item" : "fluid")), SemanticValue.property("filters", SemanticValue.list(filters))); }
     private void readList(List<SemanticValue> filters, NBTTagList items, String key) throws IOException {

@@ -61,7 +61,6 @@ public final class GregTechLockerTextures {
     private static void requireAbi(Class<?> actual) throws ReflectiveOperationException {
         owner(actual.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), TYPE, ITexture[].class);
         owner(actual.getMethod("getTextureSet", ITexture[].class), TYPE, ITexture[][][].class);
-        owner(actual.getMethod("isFacingValid", ForgeDirection.class), TYPE, boolean.class);
         owner(actual.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         owner(actual.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
     }

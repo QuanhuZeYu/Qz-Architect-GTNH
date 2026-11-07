@@ -5,6 +5,9 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -201,7 +204,8 @@ public final class GregTechMetaBindings {
     }
     public static final class Snapshot {
         public final long hostRevision, semanticRevision;
-        private final List<Entry> entries;
+        private final Map<String, Entry> entriesById;
+        private final Collection<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
         private final GregTechHatchContext hatchContext;
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
@@ -212,7 +216,10 @@ public final class GregTechMetaBindings {
         public GregTechHatchContext hatchContext() { return hatchContext; }
         Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration) {
             this.machineConfiguration = java.util.Objects.requireNonNull(machineConfiguration);
-            this.entries = Collections.unmodifiableList(new ArrayList<>(entries));
+            Map<String, Entry> indexed = new LinkedHashMap<>();
+            for (Entry entry : entries) indexed.put(entry.id, entry);
+            this.entriesById = Collections.unmodifiableMap(indexed);
+            this.entries = entriesById.values();
             Set<String> fields = new LinkedHashSet<>();
             for (Entry entry : entries) fields.addAll(entry.profile.sourceFields());
             this.sourceFields = Collections.unmodifiableSet(fields);
@@ -269,7 +276,7 @@ public final class GregTechMetaBindings {
         }
         public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.materials(state, semantics); }
         public String resourceContents(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.contents(state, semantics); }
-        public boolean has(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return true; return false; }
+        public boolean has(String id) { return entriesById.containsKey(id); }
         boolean runtimeClassMatches(ForgeGregTechMachines.Definition definition, Object meta) {
             if (meta == null) return false;
             if (meta.getClass() == definition.prototype().getClass()) return true;
@@ -315,7 +322,7 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) values = SemanticFields.without(values, entry.id);
             return values;
         }
-        Binding binding(String id) { for (Entry entry : entries) if (entry.id.equals(id)) return entry.binding; return null; }
+        Binding binding(String id) { Entry entry = entriesById.get(id); return entry == null ? null : entry.binding; }
         boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
             for (Entry entry : entries) if (entry.binding.permitsLocalDefaultModes(definition, declaringOwner)) return true;
             return false;
@@ -391,7 +398,9 @@ public final class GregTechMetaBindings {
         }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             // 旧独立/内嵌背景在同固定语义快照中归为观察，不能继续喂配置writer。
-            state=normalize(state);
+            preflightNormalized(definition, normalize(state), meta);
+        }
+        private void preflightNormalized(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             machineConfiguration.preflight(state, meta);
             Binding appearance=binding(GregTechHatchProfiles.APPEARANCE_ID);
             if(appearance!=null){
@@ -399,9 +408,7 @@ public final class GregTechMetaBindings {
                 SemanticValue observed=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.observed(state);
                 appearance.preflight(definition,observed==null?club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance.tierDefault():observed,meta);
             }
-            boolean ownsResources = false;
-            for (Entry entry : entries) if (!entry.profile.resourceKeys().isEmpty()) ownsResources = true;
-            if (meta != null && ownsResources) {
+            if (meta != null) {
                 for (Entry entry : entries) {
                     if (entry.profile.resourceKeys().isEmpty()) continue;
                     SemanticValue resources = entry.binding.captureLiveResources(definition, meta);
@@ -415,8 +422,7 @@ public final class GregTechMetaBindings {
             SemanticValue profiles = SemanticFields.get(state, "profiles");
             if (profiles == null) return;
             for (String id : profiles.propertyValues().keySet()) {
-                Entry found = null;
-                for (Entry entry : entries) if (entry.id.equals(id)) found = entry;
+                Entry found = entriesById.get(id);
                 if (found == null) throw new ForgeBlockContent.HostEncodingGap("GT原型未声明配置profile：" + id);
                 SemanticValue value = SemanticFields.get(profiles, id);
                 String problem = found.profile.validate(value, state);
@@ -435,7 +441,7 @@ public final class GregTechMetaBindings {
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException { apply(definition, state, meta, null); }
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
             state = normalize(state);
-            preflight(definition, state, meta);
+            preflightNormalized(definition, state, meta);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
                 if (value != null) entry.binding.apply(definition, value, meta, actor);
@@ -443,7 +449,7 @@ public final class GregTechMetaBindings {
         }
         void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag, boolean existing) throws IOException {
             state = normalize(state);
-            preflight(definition, state, null);
+            preflightNormalized(definition, state, null);
             for (Entry entry : entries) {
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
                 if (value == null) continue;

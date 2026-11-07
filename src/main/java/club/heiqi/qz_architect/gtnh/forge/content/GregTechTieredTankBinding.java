@@ -57,7 +57,7 @@ public final class GregTechTieredTankBinding implements GregTechMetaBindings.Bin
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {
         GregTechTieredTankCodec.OperationFacts fixed = normal(definition); fixed.shape(meta);
         return new ForgeInventoryConstruction.Access() {
-            private ItemStack[] slots() { try { fixed.shape(meta); return fixed.source.shape(meta); } catch (IOException failure) { throw new IllegalStateException("TieredTank本地容器布局变化", failure); } }
+            private ItemStack[] slots() { try { return fixed.shape(meta); } catch (IOException failure) { throw new IllegalStateException("TieredTank本地容器布局变化", failure); } }
             private void index(int slot) { if (slot < 0 || slot > 1) throw new IndexOutOfBoundsException("TieredTank显示位2不是实物槽"); }
             public int size() { slots(); return 3; }
             public ItemStack get(int slot) { index(slot); ItemStack stack = slots()[slot]; return stack == null ? null : stack.copy(); }

@@ -124,7 +124,6 @@ final class GregTechEnergyModeTextures {
         String textureOwner = wet ? TRANSFORMER : BUFFER;
         require(type, "getTexture", textureOwner, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
         require(type, "getTextureSet", type.getName(), Array.newInstance(texture, 0, 0, 0).getClass(), array);
-        require(type, "isFacingValid", textureOwner, boolean.class, ForgeDirection.class);
         if (!wet) for (String face : new String[] {"Front", "Back", "Bottom", "Top", "Sides"}) {
             require(type, "get" + face, BUFFER, array, byte.class);
             require(type, "get" + face + "Active", BUFFER, array, byte.class);

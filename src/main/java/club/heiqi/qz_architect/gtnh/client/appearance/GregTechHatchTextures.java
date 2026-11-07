@@ -544,13 +544,7 @@ final class GregTechHatchTextures {
                 if (type.getSuperclass() == null || !MAINTENANCE.equals(type.getSuperclass().getName())
                     || type.getSuperclass().getSuperclass() == null || !HATCH.equals(type.getSuperclass().getSuperclass().getName())
                     || !hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignment")) throw gap("Downlink精确Maintenance对齐继承闭包已变化");
-                Class<?> alignment = Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignment", false, type.getClassLoader()),
-                    extended = Class.forName("com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing", false, type.getClassLoader()),
-                    limits = Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignmentLimits", false, type.getClassLoader());
-                require(type, "getAlignment", alignment.getName(), alignment);
-                require(type, "getExtendedFacing", MAINTENANCE, extended);
-                require(type, "setExtendedFacing", MAINTENANCE, void.class, extended);
-                require(type, "getAlignmentLimits", MAINTENANCE, limits);
+                // 外观姿态消费正式rotation与facing；原生对齐读写接口归配置绑定。
                 module = type.getDeclaredField("moduleActive");
                 if (module.getType() != IIconContainer.class || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
                     throw gap("Downlink原静态moduleActive图标声明已变化");
