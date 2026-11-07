@@ -31,23 +31,11 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
     private final GregTechMetaFacts.Registry registry;
     private final int limit;
 
-    /** 精确叶类闭包与容量声明一起准入；双罐持久状态及fill仍归共同父类。 */
     private static String capacityOwner(Object prototype) {
         if (prototype == null) return null;
-        String type=prototype.getClass().getName();
-        switch (type) {
-            case TYPE:
-            case "gregtech.common.tileentities.machines.basic.MTEPotionBrewer":
-            case "gregtech.common.tileentities.machines.basic.MTEReplicator":
-            case "gregtech.common.tileentities.machines.basic.MTEMassfabricator":
-            case "gregtech.common.tileentities.machines.basic.MTEScanner": return type;
-            case "gregtech.common.tileentities.machines.basic.MTEBoxinator":
-            case "gregtech.common.tileentities.machines.basic.MTERockBreaker":
-            case "gregtech.common.tileentities.machines.basic.MTEDrawerFramer":
-            // 勘探缓存与ready由原机运行维护，不持久化；该叶类沿用Basic零容量双罐。
-            case "gregtech.common.tileentities.machines.basic.MTEAdvSeismicProspector": return "gregtech.api.metatileentity.CommonMetaTileEntity";
-            default: return null;
-        }
+        String type = prototype.getClass().getName();
+        GregTechBasicMachineDeclarations.Declaration declared = GregTechBasicMachineDeclarations.classify(type);
+        return declared == null ? null : declared.fluidCapacityOwner(type);
     }
     public static boolean supported(Object prototype) { return capacityOwner(prototype) != null; }
     public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {

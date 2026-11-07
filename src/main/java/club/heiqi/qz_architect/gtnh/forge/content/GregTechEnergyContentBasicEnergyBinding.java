@@ -12,19 +12,12 @@ final class GregTechEnergyContentBasicEnergyBinding {
     private GregTechEnergyContentBasicEnergyBinding() {}
 
     static String capacityOwner(String type) {
+        GregTechBasicMachineDeclarations.Declaration declared = GregTechBasicMachineDeclarations.classify(type);
+        if (declared != null) return declared.energyCapacityOwner(type);
         switch (type) {
-            case BASIC + "WithRecipe":
-            case MACHINES + "MTEScanner":
-            case MACHINES + "MTEBoxinator":
-            case MACHINES + "MTERockBreaker":
-            case MACHINES + "MTEReplicator":
-            case MACHINES + "MTEPotionBrewer":
-            case MACHINES + "MTEDrawerFramer":
-            case MACHINES + "MTEAdvSeismicProspector":
             case "bartworks.common.tileentities.tiered.MTEBioLab":
             case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAutoChisel":
                 return BASIC;
-            case MACHINES + "MTEMassfabricator":
             case MACHINES + "MTEBetterJukebox":
             case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAtmosphericReconditioner":
                 return type;
