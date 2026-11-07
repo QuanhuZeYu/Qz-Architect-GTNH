@@ -49,10 +49,6 @@ public final class GregTechTieredTankBinding implements GregTechMetaBindings.Bin
     }
     private GregTechTieredTankCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException { sourceId(definition); if (source == null) throw GregTechTieredTankCodec.gap(sourceProblem); source.definition(definition); return source; }
     private GregTechTieredTankCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException { source(definition); if (operations == null) throw GregTechTieredTankCodec.gap(operationProblem); return operations; }
-    static void nativeAvailable(GregTechMetaBindings.Snapshot profiles, Object prototype, Object meta) throws IOException {
-        GregTechMetaBindings.Binding binding = profiles.binding(GregTechTieredTankProfile.ID); if (!(binding instanceof GregTechTieredTankBinding)) throw GregTechTieredTankCodec.gap("TieredTank缺少固定所属binding");
-        GregTechTieredTankBinding own = (GregTechTieredTankBinding) binding; if (own.prototype != prototype || own.operations == null) throw GregTechTieredTankCodec.gap(own.operationProblem); own.operations.shape(meta);
-    }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechTieredTankProfile.ID) == this; }
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) { return supportsLocalConfiguration(definition) && GregTechTieredTankCodec.COMMON.equals(owner); }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
