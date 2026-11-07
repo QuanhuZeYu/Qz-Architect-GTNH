@@ -72,7 +72,7 @@ final class GregTechHatchTextures {
         TIERED = ROOT + "implementations.MTETieredMachineBlock", COMMON = ROOT + "CommonMetaTileEntity";
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
         ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20,
-        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25, LENS_INDICATOR_KIND = 26;
+        CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25, LENS_INDICATOR_KIND = 26, DYNAMO_BUFFER_KIND = 27;
     private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
     private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
@@ -172,7 +172,7 @@ final class GregTechHatchTextures {
                 throw gap("数据仓等级与精确原注册型号不符");
             if (gtppKind >= 0 && tier != gtppTier(definition, gtppKind, (String) abi.metaName.invoke(prototype)))
                 throw gap("GT++仓等级与精确原注册型号不符");
-            amperes = abi.maxAmperes == null ? 2 : abi.maxAmperes.getInt(prototype);
+            amperes = kind == DYNAMO_BUFFER_KIND ? 4 : abi.maxAmperes == null ? 2 : abi.maxAmperes.getInt(prototype);
             if (energyKind >= 0) {
                 int minimumTier = kind == ENERGY_MULTI_KIND ? 4 : kind == DYNAMO_MULTI_KIND ? 3 : 0;
                 if (tier < minimumTier || tier > 13 || amperes <= 0) throw gap("能源仓原型等级或final安培规格超出已核域");
@@ -234,7 +234,7 @@ final class GregTechHatchTextures {
         List<GregTechMachineTextures.Layer> result = cache.get(key);
         if (result != null) return result;
         if (energyDefinition != null) {
-            // 四类active/inactive相同；仅正式front叠原能源图标，命名背景保持世界面原编码。
+            // 已核本地能源口两态相同；仅正式front叠原能源图标，命名背景保持世界面原编码。
             result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
                 : new Object[] {background}, side);
             if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
@@ -369,9 +369,10 @@ final class GregTechHatchTextures {
     /** Humongous只复用Input口层；容量与原型/现场槽数分别归非客户端能力。 */
     private static boolean fluidInput(String type) { return FLUID_INPUT.equals(type) || HUMONGOUS.equals(type) || BW_COMPRESSED_INPUT.equals(type); }
 
-    /** 有限四exact，不继承准入Tunnel/Wireless；TT输入大于64A与普通TT输出图标规则不同。 */
+    /** 已核本地能源口；缓冲动力仓具有专属口层，TT输入大于64A也使用独立原生图标。 */
     private static int energyKind(String type) {
         return ENERGY.equals(type) ? ENERGY_KIND : DYNAMO.equals(type) ? DYNAMO_KIND
+            : club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchBindings.DYNAMO_BUFFER.equals(type) ? DYNAMO_BUFFER_KIND
             : ENERGY_MULTI.equals(type) ? ENERGY_MULTI_KIND : DYNAMO_MULTI.equals(type) ? DYNAMO_MULTI_KIND : -1;
     }
     /** 已核传感器型号共用标准前口资料入口，不读取threshold、active、被测对象或其它运行态。 */
@@ -439,6 +440,12 @@ final class GregTechHatchTextures {
 
     private static int energyBand(int amperes) { return amperes > 64 ? 4 : amperes > 16 ? 3 : amperes > 4 ? 2 : amperes > 2 ? 1 : 0; }
     private static Object energyOverlay(int kind, int tier, int amperes) {
+        if (kind == DYNAMO_BUFFER_KIND) {
+            Object[] table = Textures.BlockIcons.OVERLAYS_ENERGY_OUT_MULTI_BUFFER;
+            int index = tier + 1;
+            if (table == null || index < 0 || index >= table.length || table[index] == null) throw gap("缓冲动力仓原生口层资料缺失");
+            return table[index];
+        }
         boolean input = kind == ENERGY_KIND || kind == ENERGY_MULTI_KIND;
         Object[][] tables = input ? new Object[][] { Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_2A,
             Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_4A, Textures.BlockIcons.OVERLAYS_ENERGY_IN_MULTI_16A,
@@ -620,7 +627,7 @@ final class GregTechHatchTextures {
             Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, type.getClassLoader());
             Class<?> textureArray = Array.newInstance(texture, 0).getClass();
             if (energyKind >= 0) {
-                String[] ancestors = energyKind == DYNAMO_MULTI_KIND ? new String[] {DYNAMO, HATCH, BASIC_TANK, TIERED}
+                String[] ancestors = energyKind == DYNAMO_MULTI_KIND || energyKind == DYNAMO_BUFFER_KIND ? new String[] {DYNAMO, HATCH, BASIC_TANK, TIERED}
                     : new String[] {HATCH, BASIC_TANK, TIERED};
                 Class<?> ancestor = type.getSuperclass();
                 for (String expected : ancestors) {

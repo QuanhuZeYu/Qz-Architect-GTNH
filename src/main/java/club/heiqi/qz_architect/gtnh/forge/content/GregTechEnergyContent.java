@@ -115,7 +115,7 @@ public final class GregTechEnergyContent {
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
         if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
         if(GregTechHatchBindings.ENERGY.equals(name))return NativeKind.ENERGY_HATCH;
-        if(GregTechHatchBindings.DYNAMO.equals(name))return NativeKind.DYNAMO_HATCH;
+        if(GregTechHatchBindings.DYNAMO.equals(name)||GregTechHatchBindings.DYNAMO_BUFFER.equals(name))return NativeKind.DYNAMO_HATCH;
         if(GregTechHatchBindings.ENERGY_MULTI.equals(name))return NativeKind.ENERGY_MULTI;
         return GregTechHatchBindings.DYNAMO_MULTI.equals(name)?NativeKind.DYNAMO_MULTI:null;
     }
@@ -144,7 +144,7 @@ public final class GregTechEnergyContent {
             if(tierValue<0||!basic&&tierValue>13||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
-            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.DYNAMO_MULTI?GregTechHatchBindings.DYNAMO:type.getName();
+            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):dynamo?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=method(type,"maxEUStore",capacityOwner,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
             voltage=mode==null?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;

@@ -31,6 +31,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     public static final String OUTPUT = "gregtech.api.metatileentity.implementations.MTEHatchOutput";
     public static final String OUTPUT_BUS = "gregtech.api.metatileentity.implementations.MTEHatchOutputBus";
     public static final String ENERGY = "gregtech.api.metatileentity.implementations.MTEHatchEnergy", DYNAMO = "gregtech.api.metatileentity.implementations.MTEHatchDynamo";
+    public static final String DYNAMO_BUFFER = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchDynamoBuffer";
     public static final String ENERGY_MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatchEnergyMulti", DYNAMO_MULTI = "tectech.thing.metaTileEntity.hatch.MTEHatchDynamoMulti";
     private static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch";
     private static final String TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
@@ -56,8 +57,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     static boolean humongous(Object prototype) { return prototype != null && HUMONGOUS.equals(prototype.getClass().getName()); }
     private static boolean fluidType(String type) { return OUTPUT.equals(type) || GregTechVoidBinding.FLUID.equals(type) || GregTechBwFluidHatchBinding.OUTPUT.equals(type); }
     private static boolean itemType(String type) { return OUTPUT_BUS.equals(type) || GregTechCompressedInputBinding.OUTPUT_TYPE.equals(type) || GregTechGtppBusBinding.outputType(type); }
-    private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
-    /** 仅普通本地能源端口四exact；Tunnel/Wireless/Debug与未知子类不借同名方法准入。 */
+    private static boolean energyType(String type) { return ENERGY.equals(type) || DYNAMO.equals(type) || DYNAMO_BUFFER.equals(type) || ENERGY_MULTI.equals(type) || DYNAMO_MULTI.equals(type); }
+    /** 已核本地能源端口精确类型；缓冲动力仓复用Dynamo储能，不借多安培运行配置准入。 */
     public static boolean energyPrototype(Object prototype) { return prototype != null && energyType(prototype.getClass().getName()); }
     /** 普通Muffler仅九个已核原型，未知高级排气仓不借appearance准入。 */
     public static boolean mufflerPrototype(Object prototype) { return prototype != null && MUFFLER.equals(prototype.getClass().getName()); }
