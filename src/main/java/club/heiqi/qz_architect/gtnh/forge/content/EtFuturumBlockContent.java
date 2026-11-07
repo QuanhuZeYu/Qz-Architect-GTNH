@@ -19,16 +19,18 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.nbt.NBTTagCompound;
 
-/** EtFuturum 2.6.65 的深板岩成品表；metadata仅存在于当前宿主边界。 */
+/** EtFuturum 2.6.65-GTNH 的各向同性成品表；metadata仅存在于当前宿主边界。 */
 public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static List<String> identities = Collections.emptyList();
     private final String identity;
     private final Block block;
     private final List<String> variants;
-    private EtFuturumBlockContent(String identity, Block block, List<String> variants) {
+    private final int metadataStart;
+    private EtFuturumBlockContent(String identity, Block block, List<String> variants, int metadataStart) {
         this.identity = identity;
         this.block = block;
         this.variants = variants;
+        this.metadataStart = metadataStart;
     }
     public static List<String> identities() { return identities; }
     public static void install() {
@@ -39,17 +41,31 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
             Object found = Block.blockRegistry.getObject(identity);
             if (!(found instanceof Block) || !identity.equals(Block.blockRegistry.getNameForObject(found))) continue;
             Block block = (Block) found;
-            String expected = identity.equals("etfuturum:deepslate_bricks") ? "BaseSubtypesBlock" : "BaseBlock";
+            String expected;
+            switch (identity) {
+                case "etfuturum:cobbled_deepslate":
+                case "etfuturum:polished_deepslate":
+                case "etfuturum:calcite":
+                case "etfuturum:smooth_basalt": expected = "BaseBlock"; break;
+                case "etfuturum:deepslate_bricks": expected = "BaseSubtypesBlock"; break;
+                case "etfuturum:tuff": expected = "BlockTuff"; break;
+                case "etfuturum:blackstone": expected = "BlockBlackstone"; break;
+                default: continue;
+            }
             if (!("ganymedes01.etfuturum.blocks." + expected).equals(block.getClass().getName())
                 || !block.isOpaqueCube() || !block.renderAsNormalBlock() || block.getRenderType() != 0) continue;
             Item item = Item.getItemFromBlock(block);
             if (!(item instanceof ItemBlock) || !identity.equals(Item.itemRegistry.getNameForObject(item))) continue;
             List<String> variants = EtFuturumDecorativeBlocks.VARIANTS.get(identity);
+            // 黑石原生0有顶底专用贴图；只受理其余连续各向同性成品。
+            int metadataStart = identity.equals("etfuturum:blackstone") ? 1 : 0;
             boolean valid = true;
-            for (int meta = 0; meta < variants.size(); meta++)
+            for (int index = 0; index < variants.size(); index++) {
+                int meta = index + metadataStart;
                 if (block.hasTileEntity(meta) || ((ItemBlock) item).getMetadata(meta) != meta) valid = false;
+            }
             if (!valid) continue;
-            EtFuturumBlockContent adapter = new EtFuturumBlockContent(identity, block, variants);
+            EtFuturumBlockContent adapter = new EtFuturumBlockContent(identity, block, variants, metadataStart);
             String provider = EtFuturumDecorativeBlocks.PROVIDER;
             ForgeSourceInput.register(identity, provider, null, adapter);
             ForgeBlockContent.register(identity, provider, null, adapter);
@@ -59,13 +75,16 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
     }
     public boolean requiresSource() { return false; }
     public SemanticValue decode(String identity, int metadata) {
-        return this.identity.equals(identity) && metadata >= 0 && metadata < variants.size()
-            ? EtFuturumDecorativeBlocks.state(variants.get(metadata)) : null;
+        int index = metadata - metadataStart;
+        return this.identity.equals(identity) && index >= 0 && index < variants.size()
+            ? EtFuturumDecorativeBlocks.state(variants.get(index)) : null;
     }
     public SemanticValue observe(int metadata, NBTTagCompound data) { return decode(identity, metadata); }
     public String problem(SemanticValue state) { return EtFuturumDecorativeBlocks.problem(identity, state); }
     public int encode(SemanticValue state) {
-        return problem(state).isEmpty() ? variants.indexOf(SemanticFields.text(state, "variant")) : -1;
+        if (!problem(state).isEmpty()) return -1;
+        int index = variants.indexOf(SemanticFields.text(state, "variant"));
+        return index < 0 ? -1 : index + metadataStart;
     }
     public List<Material> materials(Interpretation value) throws IOException {
         int metadata = encode(value.state);

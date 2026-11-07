@@ -13,7 +13,7 @@ import club.heiqi.qz_architect.core.content.ContentSemantics;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
-/** 深板岩装饰成品的命名种类；各面共用贴图，不携带固有轴或上方。 */
+/** 各向同性装饰成品的命名种类；各面共用贴图，不携带固有轴或上方。 */
 public final class EtFuturumDecorativeBlocks {
     public static final String PROVIDER = "qz:etfuturum-decorative";
     public static final Map<String, List<String>> VARIANTS;
@@ -26,6 +26,11 @@ public final class EtFuturumDecorativeBlocks {
             "etfuturum:cracked_deepslate_tiles", "etfuturum:chiseled_deepslate")));
         names.put("etfuturum:calcite", Collections.singletonList("etfuturum:calcite"));
         names.put("etfuturum:smooth_basalt", Collections.singletonList("etfuturum:smooth_basalt"));
+        names.put("etfuturum:tuff", Collections.unmodifiableList(Arrays.asList(
+            "etfuturum:tuff", "etfuturum:polished_tuff", "etfuturum:tuff_bricks")));
+        names.put("etfuturum:blackstone", Collections.unmodifiableList(Arrays.asList(
+            "etfuturum:polished_blackstone", "etfuturum:polished_blackstone_bricks",
+            "etfuturum:cracked_polished_blackstone_bricks", "etfuturum:chiseled_polished_blackstone")));
         VARIANTS = Collections.unmodifiableMap(names);
     }
     private EtFuturumDecorativeBlocks() {}
