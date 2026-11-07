@@ -31,21 +31,27 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
     private final GregTechMetaFacts.Registry registry;
     private final int limit;
 
-    public static boolean supported(Object prototype) {
-        if (prototype == null) return false;
-        // 三种专用配方机没有额外持久根，输入资格仍交原生fill，容量固定在本次Definition。
-        switch (prototype.getClass().getName()) {
+    /** 精确叶类闭包与容量声明一起准入；双罐持久状态及fill仍归共同父类。 */
+    private static String capacityOwner(Object prototype) {
+        if (prototype == null) return null;
+        String type=prototype.getClass().getName();
+        switch (type) {
             case TYPE:
             case "gregtech.common.tileentities.machines.basic.MTEPotionBrewer":
             case "gregtech.common.tileentities.machines.basic.MTEReplicator":
-            case "gregtech.common.tileentities.machines.basic.MTEMassfabricator": return true;
-            default: return false;
+            case "gregtech.common.tileentities.machines.basic.MTEMassfabricator":
+            case "gregtech.common.tileentities.machines.basic.MTEScanner": return type;
+            case "gregtech.common.tileentities.machines.basic.MTEBoxinator":
+            case "gregtech.common.tileentities.machines.basic.MTERockBreaker":
+            case "gregtech.common.tileentities.machines.basic.MTEDrawerFramer": return "gregtech.api.metatileentity.CommonMetaTileEntity";
+            default: return null;
         }
     }
+    public static boolean supported(Object prototype) { return capacityOwner(prototype) != null; }
     public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
         if (!supported(definition.prototype())) throw gap("Basic流体只接受已核双罐精确类型");
         this.definition = definition; facts = definition.fluidFacts(); type = definition.prototype().getClass();
-        capacity = method(type,"getCapacity",type.getName(),int.class);
+        capacity = method(type,"getCapacity",capacityOwner(definition.prototype()),int.class);
         input = method(type,"getFillableStack",TANK,FluidStack.class);
         output = method(type,"getDrainableStack",BASIC,FluidStack.class);
         fill = method(type,"fill",TANK,int.class,FluidStack.class,boolean.class);
