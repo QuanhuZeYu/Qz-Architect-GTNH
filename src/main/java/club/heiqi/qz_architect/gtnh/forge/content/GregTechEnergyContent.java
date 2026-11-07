@@ -107,7 +107,7 @@ public final class GregTechEnergyContent {
         }
     }
 
-    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER, ZERO_SLOT_EU }
+    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, WET_TRANSFORMER, GTPLUS_BUFFER, ZERO_SLOT_EU, CHARGING_EU }
     private static NativeKind kind(Object prototype) {
         return prototype==null?null:kind(prototype.getClass().getName());
     }
@@ -115,6 +115,7 @@ public final class GregTechEnergyContent {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
         if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
+        if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name))return NativeKind.CHARGING_EU;
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
         if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
         if(GregTechHatchBindings.ENERGY.equals(name))return NativeKind.ENERGY_HATCH;
@@ -133,7 +134,7 @@ public final class GregTechEnergyContent {
         final Object[] registry;
         final Object prototype;
         final int nativeId,metadata,tierValue,slots,backingSlots,amperage;
-        final boolean basic,steamPowered;
+        final boolean basic,steamPowered,physicalInventory;
         final GregTechEnergyModeBindings.Facts mode;
         final String canonical;
         final Class<?> type,baseType;
@@ -145,6 +146,7 @@ public final class GregTechEnergyContent {
             if((kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
             basic=kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;steamPowered=kind==NativeKind.BASIC_STEAM;
+            physicalInventory=basic||kind==NativeKind.CHARGING_EU;
             Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());
             registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",type.getClassLoader()));
             tier=field(type,"mTier",ROOT+"implementations.MTETieredMachineBlock",byte.class);
@@ -152,7 +154,7 @@ public final class GregTechEnergyContent {
             if(tierValue<0||!basic&&tierValue>13||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
-            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):dynamo?GregTechHatchBindings.DYNAMO:type.getName();
+            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?ROOT+"implementations.MTEBasicBatteryBuffer":dynamo?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=method(type,"maxEUStore",capacityOwner,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
             voltage=mode==null?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
@@ -169,19 +171,19 @@ public final class GregTechEnergyContent {
             id=method(baseType,"getMetaTileID",BASE,int.class);
             increase=method(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
             increaseSteam=steamPowered?method(baseType,"increaseStoredSteam",BASE,boolean.class,long.class,boolean.class):null;
-            base=basic?method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader())):null;
-            realInventory=basic?method(type,"getRealInventory",COMMON,ItemStack[].class):null;
-            if(basic)GregTechInventoryAbi.size(type,COMMON);
+            base=physicalInventory?method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader())):null;
+            realInventory=physicalInventory?method(type,"getRealInventory",COMMON,ItemStack[].class):null;
+            if(physicalInventory)GregTechInventoryAbi.size(type,COMMON);
             canAccess=method(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
             inventory=field(type,"mInventory",COMMON,ItemStack[].class);
-            // 直接Tiered的零槽设备没有Tank父层；能源仍由同一Store计价与回证。
-            fluid=mode==null&&kind!=NativeKind.ZERO_SLOT_EU?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
-            slots=basic?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=mode==null?slots:mode.backingSlots;
+            // 直接Tiered的零槽和充电设备没有Tank父层；真实物品库存与能源合同分别核验。
+            fluid=mode==null&&kind!=NativeKind.ZERO_SLOT_EU&&kind!=NativeKind.CHARGING_EU?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
+            slots=physicalInventory?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=mode==null?slots:mode.backingSlots;
             ItemStack[] nativeInventory=(ItemStack[])inventory.get(prototype);
             if(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
                 ||nativeInventory==null||nativeInventory.length!=backingSlots)throw gap("EU原型真实库存布局不符");
-            if(basic){
-                if(slots<0||realInventory.invoke(prototype)!=nativeInventory)throw gap("basic原型真实库存身份不符");
+            if(physicalInventory){
+                if(slots<0||realInventory.invoke(prototype)!=nativeInventory)throw gap("能源原型真实库存身份不符");
             }
             if(kind==NativeKind.ENERGY_MULTI||kind==NativeKind.DYNAMO_MULTI){
                 maxAmperes=field(type,"maxAmperes",type.getName(),int.class);
@@ -208,7 +210,7 @@ public final class GregTechEnergyContent {
             if(!(machine instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)machine).getSizeInventory()!=slots)throw gap("EU现场真实库存尺寸变化");
             ItemStack[] stacks=(ItemStack[])inventory.get(machine);
             if(stacks==null||stacks.length!=backingSlots)throw gap("EU现场真实库存结构变化");
-            if(basic){if(realInventory.invoke(machine)!=stacks)throw gap("basic现场真实库存身份变化");}
+            if(physicalInventory){if(realInventory.invoke(machine)!=stacks)throw gap("能源现场真实库存身份变化");}
             else for(ItemStack stack:stacks)if(stack!=null)throw gap("EU写入保留现场真实物品");
             if(mode!=null)mode.shape(machine);
             if(!basic&&fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
@@ -220,7 +222,7 @@ public final class GregTechEnergyContent {
                 ||tile.getWorldObj()==null||tile.getWorldObj().isRemote||tile.getWorldObj().getTileEntity(tile.xCoord,tile.yCoord,tile.zCoord)!=tile
                 ||tile.getWorldObj().getBlockMetadata(tile.xCoord,tile.yCoord,tile.zCoord)!=metadata)throw gap("EU当前载体、世界引用或原生id已失效");
             Object machine=meta.invoke(tile);nativeShape(machine);
-            if(basic&&base.invoke(machine)!=tile)throw gap("basic现场MTE反向载体引用不符");
+            if(physicalInventory&&base.invoke(machine)!=tile)throw gap("能源现场MTE反向载体引用不符");
             if(!steamPowered&&((Number)steam.invoke(machine)).longValue()!=0)throw gap("EU写入保留现场蒸汽");
             if(steamPowered&&((Number)energy.invoke(machine)).longValue()!=0)throw gap("steam原机保留不属于本介质的raw EU");
             if(mode!=null)mode.verifyRuntime(machine,null,null);
@@ -238,7 +240,7 @@ public final class GregTechEnergyContent {
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
         public boolean steamPowered(){return kind==NativeKind.BASIC_STEAM;}
         public boolean hatch(){return GregTechEnergyContent.hatch(kind);}
-        public boolean localConfiguration(){return hatch()||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.ZERO_SLOT_EU;}
+        public boolean localConfiguration(){return hatch()||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.ZERO_SLOT_EU||kind==NativeKind.CHARGING_EU;}
         public boolean preservesRawEnergy(){return true;}
         public boolean preservesRawSteam(){return steamPowered();}
         public boolean supports(String contract){return basic()
@@ -253,10 +255,10 @@ public final class GregTechEnergyContent {
             if(!basic()&&fluids!=null&&(fluids.type!=SemanticValue.Type.PROPERTIES||!fluids.propertyValues().isEmpty()))
                 throw gap("EU策略不接纳流体资源");
             SemanticValue slots=SemanticFields.get(state,"inventory"),items=SemanticFields.get(slots,"items");
-            // basic 只固定完整布局；已有物品及持液由完整 expected/读回与所属资源 owner 计价保护。
+            // 真实库存族只固定完整布局；已有物品由完整expected/读回和库存施工保护，basic持液仍归所属owner。
             if(slots!=null&&(slots.type!=SemanticValue.Type.PROPERTIES
                 ||SemanticFields.integer(slots,"slots",-1)!=facts.slots||items==null||items.type!=SemanticValue.Type.LIST
-                ||!basic()&&!items.list().isEmpty()))throw gap("能源目标库存布局与固定原型不符");
+                ||!facts.physicalInventory&&!items.list().isEmpty()))throw gap("能源目标库存布局与固定原型不符");
         }
         public long raw(TileEntity tile)throws IOException {return read(tile,false);}
         public long rawSteam(TileEntity tile)throws IOException {return read(tile,true);}

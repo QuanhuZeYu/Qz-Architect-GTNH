@@ -1,0 +1,95 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import net.minecraft.nbt.NBTTagCompound;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChargingProfile;
+
+/** 固定普通14型与Turbo10型；共同work/facing/color归Host，EU归Store，4槽归普通IInventory。 */
+public final class GregTechChargingBinding implements GregTechMetaBindings.Binding {
+    public static final String CHARGER = "gregtech.common.tileentities.machines.basic.MTECharger",
+        TURBO = "gregtech.common.tileentities.machines.basic.MTETurboCharger";
+    private final Object prototype;
+    private final GregTechChargingCodec.SourceFacts source;
+    private final GregTechChargingCodec.OperationFacts operations;
+    private final String sourceProblem, operationProblem;
+    public GregTechChargingBinding() {
+        prototype = null; source = null; operations = null; sourceProblem = operationProblem = "充电器尚未绑定固定原型";
+    }
+    private GregTechChargingBinding(Object prototype) {
+        this.prototype = prototype; GregTechChargingCodec.SourceFacts captured = null; String failed = "";
+        try { captured = new GregTechChargingCodec.SourceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "充电器来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        source = captured; sourceProblem = failed; GregTechChargingCodec.OperationFacts normal = null; String normalFailed = failed;
+        if (captured != null) try { normal = new GregTechChargingCodec.OperationFacts(captured); normalFailed = ""; }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "充电器正常操作事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        operations = normal; operationProblem = normalFailed;
+    }
+    public static boolean supported(Object prototype) {
+        return prototype != null && (CHARGER.equals(prototype.getClass().getName()) || TURBO.equals(prototype.getClass().getName()));
+    }
+    @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechChargingBinding(prototype) : null; }
+    private GregTechChargingCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (source == null) throw GregTechChargingCodec.gap(sourceProblem);
+        source.definition(definition);
+        if (definition.profiles.binding(GregTechChargingProfile.ID) != this) throw GregTechChargingCodec.gap("充电器缺少同用途固定所属binding");
+        return source;
+    }
+    private GregTechChargingCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
+        source(definition); if (operations == null) throw GregTechChargingCodec.gap(operationProblem);
+        if (!definition.profiles.machineConfiguration().available()) throw GregTechChargingCodec.gap("充电器缺少固定共同机器配置能力");
+        return operations;
+    }
+    private static GregTechChargingBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (definition == null) throw GregTechChargingCodec.gap("充电器缺少固定Definition");
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechChargingProfile.ID);
+        if (!(binding instanceof GregTechChargingBinding)) throw GregTechChargingCodec.gap("充电器缺少所属资格binding");
+        return (GregTechChargingBinding) binding;
+    }
+    /** 外观只依赖来源身份，normal缺口留在正常施工边界。 */
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechChargingBinding own = bound(definition); GregTechChargingCodec.SourceFacts fixed = own.source(definition);
+        fixed.shape(own.prototype); return fixed.tierValue;
+    }
+    /** 主控在已知型号中央门禁调用，profile缺席同样交付所属缺口。 */
+    public static String requiredProfiles(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if (definition == null || !supported(definition.prototype())) return "";
+        try {
+            GregTechChargingBinding own = bound(definition); own.normal(definition).shape(own.prototype);
+            if (definition.energyStore == null) return "充电器缺少固定EU Store";
+            return GregTechChargingProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechChargingProfile.ID), state);
+        } catch (IOException unavailable) { return unavailable.getMessage(); }
+    }
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechChargingProfile.ID) == this;
+    }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        GregTechChargingCodec.SourceFacts fixed = source(definition);
+        if (meta == null) { fixed.shape(prototype); return GregTechChargingProfile.INVENTORY_SLOTS; }
+        // 现场核真实backing后明确回到Host通用库存视图，与Apiary/Chisel的普通库存合同一致。
+        fixed.shape(meta); return -1;
+    }
+    @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return false; }
+    @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {
+        source(definition).resources(raw); return SemanticValue.properties();
+    }
+    @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound raw, NBTTagCompound physical, int slots) throws IOException {
+        source(definition).source(raw, slots); return SemanticValue.properties();
+    }
+    @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException {
+        source(definition).shape(meta);
+        String invalid = GregTechChargingProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw GregTechChargingCodec.gap(invalid);
+        // work由共同Host观察；Turbo的forceCharge沿此开关派生，叶没有可写配置。
+        return SemanticValue.properties();
+    }
+    @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
+        String invalid = GregTechChargingProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw GregTechChargingCodec.gap(invalid);
+        if (definition == null || definition.energyStore == null) throw GregTechChargingCodec.gap("充电器缺少固定EU Store");
+        normal(definition).shape(meta == null ? prototype : meta);
+    }
+    @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { preflight(definition, values, meta); }
+    @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
+}
