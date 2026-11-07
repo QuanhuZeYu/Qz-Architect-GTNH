@@ -39,9 +39,7 @@ public final class GregTechMachines {
         }
         if (SemanticFields.get(state, "facing") == null) return "GT机器缺少正式输出朝向";
 
-        SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
-        String fluidProblem = GregTechMetaResources.fluidsProblem(fluids);
-        return fluidProblem.isEmpty() ? "" : fluidProblem;
+        return "";
     }
 
     /** 旧记录未声明的配置维度保持原生默认，现场比较只消费同一已声明维度。 */

@@ -84,7 +84,7 @@ public final class GregTechMetaResources {
         return SemanticFields.value(tanks);
     }
 
-    private static Map<String, GregTechMetaProfiles.Profile> owners(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+    private static Map<String, GregTechMetaProfiles.Profile> owners(ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         // 资源owner属于固定能力，不依赖配置捕获成功；关系或历史gap不抹掉成品报价。
         return GregTechMetaProfiles.resourceOwners(profiles);
     }
@@ -99,7 +99,7 @@ public final class GregTechMetaResources {
     public static List<Material> materials(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         List<Material> materials = new ArrayList<>();
         SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
-        for (GregTechMetaProfiles.Profile profile : new java.util.LinkedHashSet<>(owners(state, profiles).values())) {
+        for (GregTechMetaProfiles.Profile profile : new java.util.LinkedHashSet<>(owners(profiles).values())) {
             SemanticValue values = owned(resources, profile);
             if (!values.propertyValues().isEmpty() && profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));
         }
@@ -129,7 +129,7 @@ public final class GregTechMetaResources {
         SemanticValue resources = SemanticFields.get(state, "resources");
         if (resources == null) resources = SemanticValue.properties();
         if (resources.type != SemanticValue.Type.PROPERTIES) return "GT正式resources不是compound";
-        Map<String, GregTechMetaProfiles.Profile> owners = owners(state, profiles);
+        Map<String, GregTechMetaProfiles.Profile> owners = owners(profiles);
         for (String key : resources.propertyValues().keySet())
             if (!KEYS.contains(key) && !owners.containsKey(key)) return "GT含未声明的正式资源：" + key;
         for (GregTechMetaProfiles.Profile owner : new java.util.LinkedHashSet<>(owners.values())) {
@@ -175,25 +175,29 @@ public final class GregTechMetaResources {
     /** 只比较目标已经声明的资源，Actual自然保留完整resources子树。 */
     public static String mismatch(SemanticValue target, SemanticValue observed) {
         SemanticValue resources = SemanticFields.get(normalize(target), "resources");
-        if (resources == null || resources.type != SemanticValue.Type.PROPERTIES) return "";
+        if (resources == null || resources.type != SemanticValue.Type.PROPERTIES || resources.propertyValues().isEmpty()) return "";
+        SemanticValue actual = SemanticFields.get(normalize(observed), "resources");
         for (String key : resources.propertyValues().keySet()) {
-            SemanticValue desired = resource(target, key);
-            if (desired != null && !Objects.equals(desired, resource(observed, key))) return key;
+            SemanticValue desired = SemanticFields.get(resources, key);
+            if (desired != null && !Objects.equals(desired, SemanticFields.get(actual, key))) return key;
         }
         return "";
     }
 
     public static String contents(SemanticValue state) { return contents(state, GregTechMetaProfiles.defaults()); }
     public static String contents(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        // 一次判定只消费同一用途快照正规化的资源树，旧流体布局也不借默认Profile重解释。
+        SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
         for (String key : Arrays.asList("stored_energy", "stored_steam")) {
-            SemanticValue value = resource(state, key);
+            SemanticValue value = SemanticFields.get(resources, key);
             if (value != null && value.bits() > 0) return key;
         }
-        SemanticValue fluids = resource(state, "fluids");
+        SemanticValue fluids = SemanticFields.get(resources, "fluids");
         if (fluids != null && fluids.type == SemanticValue.Type.PROPERTIES && !fluids.propertyValues().isEmpty()) return "fluids";
-        SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
-        for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : owners(state, profiles).entrySet())
-            if (!owned(resources, entry.getValue()).propertyValues().isEmpty() && !entry.getValue().resourceMaterials(owned(resources, entry.getValue())).isEmpty()) return entry.getKey();
+        for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : owners(profiles).entrySet()) {
+            SemanticValue values = owned(resources, entry.getValue());
+            if (!values.propertyValues().isEmpty() && !entry.getValue().resourceMaterials(values).isEmpty()) return entry.getKey();
+        }
         return "";
     }
 }
