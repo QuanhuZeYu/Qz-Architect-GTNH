@@ -77,7 +77,9 @@ final class GregTechLockedFluidHatchCodec {
             method(type, "saveNBTData", HATCH, void.class, NBTTagCompound.class);
             method(type, "loadNBTData", HATCH, void.class, NBTTagCompound.class);
             method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, COMMON);
+            GregTechInventoryAbi.get(type, COMMON);
+            // Meta中间层覆写库存setter；不能沿只读库存方法误认Common为最近声明者。
+            GregTechInventoryAbi.set(type, META);
             mapped(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
             put = method(type, "allowPutStack", type.getName(), boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
             method(type, "allowPullStack", type.getName(), boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
