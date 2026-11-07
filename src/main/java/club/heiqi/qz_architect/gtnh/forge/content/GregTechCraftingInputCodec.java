@@ -59,43 +59,33 @@ final class GregTechCraftingInputCodec {
     static SemanticValue slave(boolean reverse, boolean linked, SemanticValue offset) {
         return SemanticValue.properties(SemanticValue.property("reverse_recipes", SemanticValue.bool(reverse)), SemanticValue.property("linked", SemanticValue.bool(linked)), SemanticValue.property("master_offset", offset));
     }
-    static void requireActor(World world, EntityPlayer actor) throws IOException {
-        if (world == null || world.isRemote || !(actor instanceof net.minecraft.entity.player.EntityPlayerMP)
-            || actor.isDead || actor.worldObj != world || !world.playerEntities.contains(actor))
-            throw gap("Slave复制配置需要当前同World真实服务端玩家");
-    }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final GregTechMetaFacts.Carrier carrier; final boolean slave; final int id, slots, tier, metadata;
         final GregTechMetaFacts.Registry registry; final Field tierField; final Method name, size, real, allSides, customName, copied;
         final Field show, optimization, sort, filter, limited; final Item product; final String productName; final int productId;
         SourceFacts(Object prototype, boolean slave) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; this.slave = slave; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {slave ? GregTechCraftingInputBinding.SLAVE_TYPE : GregTechCraftingInputBinding.MASTER_TYPE, INPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechCraftingInputCodec.class.getClassLoader())) throw gap("ME合成输入exact父链/classSpace不符：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            name = owned(type, "getMetaName", COMMON, String.class);
+            this.prototype = prototype; this.slave = slave; type = prototype.getClass();
+            name = method(type, "getMetaName", COMMON, String.class);
             id = GregTechCraftingInputProfile.nativeId((String) call(name, prototype));
             if (slave ? id != 2716 : id != 2714 && id != 2715) throw gap("ME合成输入不属于固定三型");
             registry = GregTechMetaFacts.registry(prototype, slave ? GregTechCraftingInputBinding.SLAVE_TYPE : GregTechCraftingInputBinding.MASTER_TYPE,
                 id, GregTechCraftingInputProfile.machine(id), "ME合成输入");
             slots = slave ? 0 : 46; tier = GregTechCraftingInputProfile.tier(id);
-            tierField = type.getField("mTier"); check(tierField, TIERED, byte.class, false, true);
-            size = mapped(type, "getSizeInventory", "func_70302_i_", COMMON, int.class); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            check(type.getField("mInventory"), COMMON, ItemStack[].class, false, true); mapped(type, "getStackInSlot", "func_70301_a", COMMON, ItemStack.class, int.class);
+            tierField = field(type, "mTier", TIERED, byte.class);
+            size = mapped(type, "getSizeInventory", "func_70302_i_", COMMON, int.class); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             carrier = GregTechMetaFacts.carrier(type);
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            ItemStack item = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            ItemStack item = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (item == null || item.getItem() == null || item.stackSize != 1 || item.getItemDamage() != id || item.getTagCompound() != null
-                || item.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME合成输入成品身份不符");
+                || item.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("ME合成输入成品身份不符");
             product = item.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
             if (productName == null) throw gap("ME合成输入成品没有命名身份");
-            if (slave) { copied = owned(type, "getCopiedData", type.getName(), NBTTagCompound.class, EntityPlayer.class); allSides = null; customName = null; show = optimization = sort = filter = limited = null; }
+            if (slave) { copied = method(type, "getCopiedData", type.getName(), NBTTagCompound.class, EntityPlayer.class); allSides = null; customName = null; show = optimization = sort = filter = limited = null; }
             else {
-                copied = null; allSides = owned(type, "connectsToAllSides", type.getName(), boolean.class); customName = owned(type, "getCustomName", type.getName(), String.class);
+                copied = null; allSides = method(type, "connectsToAllSides", type.getName(), boolean.class); customName = method(type, "getCustomName", type.getName(), String.class);
                 show = bool(type, "showPattern", type.getName()); optimization = bool(type, "disablePatternOptimization", type.getName());
                 sort = bool(type, "disableSort", INPUT); filter = bool(type, "disableFilter", INPUT); limited = bool(type, "disableLimited", INPUT);
-                if (!Boolean.valueOf(id == 2714).equals(call(owned(type, "supportsFluids", type.getName(), boolean.class), prototype))) throw gap("ME合成输入固定媒介不符");
+                if (!Boolean.valueOf(id == 2714).equals(call(method(type, "supportsFluids", type.getName(), boolean.class), prototype))) throw gap("ME合成输入固定媒介不符");
             }
             shape(prototype); published();
         }
@@ -139,12 +129,11 @@ final class GregTechCraftingInputCodec {
         final SourceFacts[] masters;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
-            owned(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class); saved = owned(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
             if (source.slave) {
-                paste = owned(type, "pasteCopiedData", type.getName(), boolean.class, EntityPlayer.class, NBTTagCompound.class);
+                saved = method(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);
+                paste = method(type, "pasteCopiedData", type.getName(), boolean.class, EntityPlayer.class, NBTTagCompound.class);
                 Class<?> masterType = Class.forName(GregTechCraftingInputBinding.MASTER_TYPE, false, type.getClassLoader());
-                link = owned(type, "trySetMasterFromCoord", type.getName(), masterType, int.class, int.class, int.class);
+                link = method(type, "trySetMasterFromCoord", type.getName(), masterType, int.class, int.class, int.class);
                 masters = new SourceFacts[2];
                 for (int index = 0; index < masters.length; index++) {
                     int id = 2714 + index; Object prototype = source.registry.table.length > id ? source.registry.table[id] : null;
@@ -153,10 +142,10 @@ final class GregTechCraftingInputCodec {
                 }
                 setSides = setName = pattern = null; patternType = null;
             } else {
-                paste = link = null; masters = null; setSides = owned(type, "setConnectsToAllSides", type.getName(), void.class, boolean.class); setName = owned(type, "setCustomName", type.getName(), void.class, String.class);
-                mapped(type, "setInventorySlotContents", "func_70299_a", type.getName(), void.class, int.class, ItemStack.class); patternType = Class.forName("appeng.api.implementations.ICraftingPatternItem", false, type.getClassLoader());
+                saved = paste = link = null; masters = null; setSides = method(type, "setConnectsToAllSides", type.getName(), void.class, boolean.class); setName = method(type, "setCustomName", type.getName(), void.class, String.class);
+                patternType = Class.forName("appeng.api.implementations.ICraftingPatternItem", false, type.getClassLoader());
                 Class<?> details = Class.forName("appeng.api.networking.crafting.ICraftingPatternDetails", false, type.getClassLoader());
-                pattern = owned(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
+                pattern = method(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
             }
         }
         LinkTarget target(World world, int x, int y, int z, SemanticValue value) throws IOException {
@@ -193,7 +182,7 @@ final class GregTechCraftingInputCodec {
             if (value.equals(before) && (!source.slave || !SemanticFields.flag(value, "linked"))) return;
             if (source.slave) {
                 if (!SemanticFields.flag(value, "linked") && SemanticFields.flag(before, "linked")) throw gap("Slave已有真实链接，未链接目标不能暗清现场关系");
-                requireActor(tile.getWorldObj(), actor);
+                GregTechActors.require(tile.getWorldObj(), actor);
                 LinkTarget target = target(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, value);
                 NBTTagCompound copy = new NBTTagCompound(); copy.setString("type", "craftingInputProxy"); copy.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
                 if (target != null) {
@@ -203,10 +192,9 @@ final class GregTechCraftingInputCodec {
                     // 此compound仅作原生复制API参数；不load/write Slave NBT来伪造链接。
                     copy.setTag("master", position);
                 }
-                source.live(definition, meta); requireActor(tile.getWorldObj(), actor);
                 if (!Boolean.TRUE.equals(call(paste, meta, actor, copy))) throw gap("Slave正常复制配置未受理");
                 if (target != null) {
-                    target.verify(tile.getWorldObj()); requireActor(tile.getWorldObj(), actor);
+                    target.verify(tile.getWorldObj());
                     if (call(link, meta, target.position[0], target.position[1], target.position[2]) != target.master)
                         throw gap("Slave正常链接入口未返回唯一当前Master");
                     target.verify(tile.getWorldObj());
@@ -226,15 +214,10 @@ final class GregTechCraftingInputCodec {
             tile.markDirty(); if (!value.equals(source.configuration(definition, meta))) throw gap("ME合成输入normal配置完整读回不符");
         }
     }
-    private static Field bool(Class<?> type, String name, String owner) throws ReflectiveOperationException, IOException { Field field = type.getField(name); check(field, owner, boolean.class, false, false); return field; }
-    private static void check(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
-        int modifiers = field.getModifiers(); if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers) != isStatic || Modifier.isFinal(modifiers) != isFinal) throw gap("ME合成输入公开字段ABI不符：" + field.getName());
-    }
-    static Method mapped(Class<?> type, String name, String srg, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        try { return owned(type, name, owner, result, parameters); } catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, parameters); }
-    }
-    static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, parameters); if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) throw gap("ME合成输入公开方法ABI不符：" + name); return method;
+    private static Field bool(Class<?> type, String name, String owner) throws ReflectiveOperationException, IOException {
+        Field field = field(type, name, owner, boolean.class);
+        if (Modifier.isFinal(field.getModifiers())) throw gap("ME合成输入配置字段不可写：" + name);
+        return field;
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

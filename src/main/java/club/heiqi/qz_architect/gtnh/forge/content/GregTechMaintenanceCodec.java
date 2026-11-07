@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,25 +26,15 @@ final class GregTechMaintenanceCodec {
     static final String MAINTENANCE = "gregtech.api.metatileentity.implementations.MTEHatchMaintenance",
         MAGIC = "gregtech.api.metatileentity.implementations.MTEMagicalMaintenanceHatch",
         CREATIVE = "tectech.thing.metaTileEntity.hatch.MTEHatchCreativeMaintenance",
-        HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
+        HATCH = "gregtech.api.metatileentity.implementations.MTEHatch",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity",
-        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
-        TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity",
-        ALIGNMENT = "com.gtnewhorizon.structurelib.alignment.IAlignment", LIMITS = "com.gtnewhorizon.structurelib.alignment.IAlignmentLimits",
+        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity",
+        ALIGNMENT = "com.gtnewhorizon.structurelib.alignment.IAlignment",
         EXTENDED = "com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing";
+
     private static final GregTechAlignmentProfile ALIGNMENT_PROFILE = new GregTechAlignmentProfile();
     private GregTechMaintenanceCodec() {}
     static String type(int id) { return id == 90 || id == 111 ? MAINTENANCE : id == 15753 ? MAGIC : id == 15497 ? CREATIVE : null; }
-    private static Method minecraftMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        // 反射字符串不受reobf改写；只在MCP名称不存在时查同方法SRG名，最近owner和完整签名仍严格固定。
-        try { return method(type, mcp, owner, result, args); }
-        catch (NoSuchMethodException developmentNameUnavailable) { return method(type, srg, owner, result, args); }
-    }
-    static Field field(Class<?> type, String name, String owner, Class<?> result, boolean isFinal) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != isFinal) throw gap("维护公开字段声明变化：" + name);
-        return field;
-    }
     static SemanticValue sourcePose(NBTTagCompound source) throws IOException {
         if (!source.hasKey("mFacing", 2) || source.getShort("mFacing") < 0 || source.getShort("mFacing") > 5
             || !source.hasKey("mRotation", 1) || source.getByte("mRotation") < 0 || source.getByte("mRotation") > 3
@@ -63,8 +52,8 @@ final class GregTechMaintenanceCodec {
             if (id < 0 || !type.getName().equals(type(id))) throw gap("维护原型不属于四个已核注册");
             registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechMaintenanceProfile.machine(id), "维护");
             tierValue = GregTechMaintenanceProfile.tier(id); slots = GregTechMaintenanceProfile.slots(id);
-            tier = field(type, "mTier", TIERED, byte.class, true); automatic = field(type, "mAuto", MAINTENANCE, boolean.class, false);
-            inventory = field(type, "mInventory", COMMON, ItemStack[].class, true);
+            tier = field(type, "mTier", TIERED, byte.class); automatic = field(type, "mAuto", MAINTENANCE, boolean.class);
+            inventory = field(type, "mInventory", COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             layout(prototype);
         }
@@ -91,21 +80,10 @@ final class GregTechMaintenanceCodec {
         final Method relativeForward, relativeUp, relativeRight; final Map<SemanticValue, NativePose> poses;
         final Item product; final int productId, metadata; final String productName;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
-            this.source = source; Class<?> type = source.type; Class<?> ancestor = type;
-            String[] chain = source.id == 90 || source.id == 111 ? new String[] {MAINTENANCE, HATCH, TANK, TIERED, META, COMMON}
-                : new String[] {type.getName(), MAINTENANCE, HATCH, TANK, TIERED, META, COMMON};
-            for (String owner : chain) { if (ancestor != nativeClass(owner)) throw gap("维护exact父链变化：" + owner); ancestor = ancestor.getSuperclass(); }
-            String persistenceOwner = source.id == 15753 ? MAGIC : MAINTENANCE;
-            method(type, "saveNBTData", persistenceOwner, void.class, NBTTagCompound.class); method(type, "loadNBTData", persistenceOwner, void.class, NBTTagCompound.class);
-            method(type, "newMetaEntity", type.getName(), nativeClass(META), nativeClass(TILE));
-            method(type, "initDefaultModes", MAINTENANCE, void.class, NBTTagCompound.class);
-            method(type, "isValidSlot", MAINTENANCE, boolean.class, int.class);
-            minecraftMethod(type, "isItemValidForSlot", "func_94041_b", MAINTENANCE, boolean.class, int.class, ItemStack.class);
-            method(type, "isItemValidForPhantomSlot", META, boolean.class, int.class, ItemStack.class);
-            method(type, "IsAutoMaintenanceInput", MAINTENANCE, boolean.class, ItemStack.class);
-            method(type, "getSlotLimit", MTE, int.class, int.class);
+            this.source = source; Class<?> type = source.type;
+
             stackLimit = method(type, "getStackSizeLimit", MTE, int.class, int.class, ItemStack.class);
-            if (!Integer.valueOf(64).equals(call(minecraftMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class), source.prototype))) throw gap("维护普通库存限堆不再为64");
+            if (!Integer.valueOf(64).equals(call(mapped(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class), source.prototype))) throw gap("维护普通库存限堆不再为64");
             getter = GregTechInventoryAbi.get(type, COMMON); setter = GregTechInventoryAbi.set(type, META);
             carrier = GregTechMetaFacts.carrier(type);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
@@ -113,7 +91,7 @@ final class GregTechMaintenanceCodec {
                 if (!Boolean.FALSE.equals(call(method(type, key, HATCH, boolean.class), source.prototype))) throw gap("维护继承罐出现未声明填排能力");
             Class<?> alignment = nativeClass(ALIGNMENT), extended = nativeClass(EXTENDED);
             getAlignment = method(type, "getAlignment", ALIGNMENT, alignment); getExtended = method(type, "getExtendedFacing", MAINTENANCE, extended);
-            method(type, "setExtendedFacing", MAINTENANCE, void.class, extended); method(type, "getAlignmentLimits", MAINTENANCE, nativeClass(LIMITS));
+
             checkedSet = method(type, "checkedSetExtendedFacing", ALIGNMENT, boolean.class, extended); allowed = method(type, "isNewExtendedFacingValid", ALIGNMENT, boolean.class, extended);
             if (!Boolean.TRUE.equals(call(method(type, "isRotationChangeAllowed", MAINTENANCE, boolean.class), source.prototype))
                 || !Boolean.FALSE.equals(call(method(type, "isFlipChangeAllowed", MAINTENANCE, boolean.class), source.prototype))) throw gap("维护原生旋转或无flip边界变化");

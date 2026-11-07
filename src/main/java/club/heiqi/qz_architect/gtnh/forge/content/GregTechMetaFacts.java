@@ -33,14 +33,9 @@ final class GregTechMetaFacts {
         Class<?> type = prototype.getClass();
         if (type != nativeClass(nativeType)) throw gap(label + "来源classSpace不符");
         Method name = method(type, "getMetaName", COMMON, String.class);
-        Field registry = nativeClass(GT).getField("METATILEENTITIES");
-        int flags = registry.getModifiers();
-        Object registered = read(registry, null);
-        if (!GT.equals(registry.getDeclaringClass().getName()) || !java.lang.reflect.Modifier.isPublic(flags)
-            || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags)
-            || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")
-            || !(registered instanceof Object[])) throw gap(label + "注册表声明变化");
-        Object[] table = (Object[]) registered;
+        Field registry = staticField(nativeClass(GT), "METATILEENTITIES", GT, nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;"));
+        Object[] table = (Object[]) read(registry, null);
+        if (table == null) throw gap(label + "注册表尚未发布");
         if (nativeId < 0 || nativeId >= table.length || table[nativeId] != prototype || !canonical.equals(call(name, prototype)))
             throw gap(label + "不属于已核注册成品");
         return new Registry(registry, table, prototype, name, nativeId, canonical);

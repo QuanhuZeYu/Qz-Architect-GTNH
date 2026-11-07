@@ -106,7 +106,7 @@ public final class GregTechLockerBinding implements GregTechMetaBindings.Binding
         String invalid = GregTechLockerProfile.inventoryProblem(inventory); if (!invalid.isEmpty()) throw GregTechLockerCodec.gap(invalid);
         for (SemanticValue entry : SemanticFields.get(inventory, "items").list()) {
             int slot = SemanticFields.integer(entry, "slot", -1); ItemStack stack = ForgeInventoryCodec.stack(SemanticFields.get(entry, "item"));
-            if (!GregTechLockerCodec.armor(stack, slot, GregTechLockerCodec.player(world, actor))) throw GregTechLockerCodec.gap("盔甲柜目标物品不属于请求玩家的正常穿戴槽");
+            if (!GregTechLockerCodec.armor(stack, slot, GregTechActors.find(world, actor))) throw GregTechLockerCodec.gap("盔甲柜目标物品不属于请求玩家的正常穿戴槽");
         }
     }
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return localInventory(definition, state, tile, meta, null); }
@@ -123,7 +123,7 @@ public final class GregTechLockerBinding implements GregTechMetaBindings.Binding
             }
             private void slot(int slot) { if (slot < 0 || slot >= GregTechLockerProfile.SLOTS) throw new IndexOutOfBoundsException("盔甲柜槽号越界"); }
             private EntityPlayerMP player() {
-                try { return GregTechLockerCodec.player(tile.getWorldObj(), actor); }
+                try { return GregTechActors.find(tile.getWorldObj(), actor); }
                 catch (IOException unavailable) { throw new IllegalStateException("盔甲柜库存请求玩家不可用", unavailable); }
             }
             public int size() { return slots().length; }

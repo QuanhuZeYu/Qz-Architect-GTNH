@@ -5,12 +5,10 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -20,8 +18,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 三款 Data Access 的原型、ABI 与本地布局事实；不读取配方、active 或 timeout。 */
 final class GregTechDataAccessCodec {
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
-    private static final String HATCH = ROOT + "implementations.MTEHatch", TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
-    private static final String INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+    private static final String TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
+
     private GregTechDataAccessCodec() {}
 
     static void sourceResources(NBTTagCompound source) throws IOException {
@@ -51,42 +49,23 @@ final class GregTechDataAccessCodec {
 
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
-            ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechDataAccessBinding.TYPE, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechDataAccessCodec.class.getClassLoader()))
-                    throw gap("Data Access 父链或 classSpace 变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("Data Access 缺少本地库存接口");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, true);
+            tier = field(type, "mTier", TIERED, byte.class);
             tierValue = tier.getByte(prototype);
             id = tierValue == 4 ? 145 : tierValue == 6 ? 146 : tierValue == 8 ? 147 : -1;
             if (id < 0) throw gap("Data Access 原型不属已核三款注册");
             canonical = id == 145 ? "hatch.dataaccess" : id == 146 ? "hatch.dataaccess.adv" : "hatch.dataaccess.auto";
             placedSlots = tierValue == 4 ? 4 : 16;
             registry = GregTechMetaFacts.registry(prototype, GregTechDataAccessBinding.TYPE, id, canonical, "Data Access");
-            fluid = type.getField("mFluid"); field(fluid, TANK, FluidStack.class, false);
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
-            GregTechInventoryAbi.set(type, META);
-            inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechDataAccessBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            inventoryMethod(type, "getInventoryStackLimit", "func_70297_j_", GregTechDataAccessBinding.TYPE, int.class);
-            owned(type, "getStackSizeLimit", INTERFACE, int.class, int.class, ItemStack.class);
-            owned(type, "getSlotLimit", INTERFACE, int.class, int.class);
-            owned(type, "onContentsChanged", GregTechDataAccessBinding.TYPE, void.class, int.class);
-            owned(type, "saveNBTData", HATCH, void.class, NBTTagCompound.class); owned(type, "loadNBTData", HATCH, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            owned(type, "newMetaEntity", GregTechDataAccessBinding.TYPE, Class.forName(META, false, loader), tile);
-            owned(type, "isValidSlot", GregTechDataAccessBinding.TYPE, boolean.class, int.class);
-            owned(type, "isFacingValid", GregTechDataAccessBinding.TYPE, boolean.class, ForgeDirection.class);
-            // allowPut/Pull 属于自动化；合法 GUI acceptance 使用 isItemValidForSlot，不受 active 门禁。
-            owned(type, "allowPutStack", GregTechDataAccessBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
-            owned(type, "allowPullStack", GregTechDataAccessBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
+
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null || stack.getItem() == null
                 || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("Data Access 成品身份变化");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
@@ -127,21 +106,6 @@ final class GregTechDataAccessCodec {
                 return "Data Access 正式库存须采用 newMetaEntity 的本地槽布局";
             return targetResources(state);
         }
-    }
-    private static void field(Field value, String owner, Class<?> type, boolean immutable) throws IOException {
-        int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags)
-            || Modifier.isFinal(flags) != immutable) throw gap("Data Access 原字段声明变化：" + value.getName());
-    }
-    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, arguments); }
-        catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(name, arguments); int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("Data Access 公开 ABI 最近声明变化：" + name);
-        return value;
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

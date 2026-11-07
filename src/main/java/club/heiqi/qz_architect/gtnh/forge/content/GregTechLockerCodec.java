@@ -5,8 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.util.UUID;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
@@ -15,7 +13,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -28,26 +25,9 @@ final class GregTechLockerCodec {
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
         TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
     private GregTechLockerCodec() {}
-    static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("盔甲柜字段声明变化：" + name);
-        return field;
-    }
     static byte style(SemanticValue values) throws IOException {
         String invalid = GregTechLockerProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw gap(invalid);
         return (byte) SemanticFields.get(values, "style").bits();
-    }
-    /** 调用入口属于Host世界线程；每次按请求UUID重新找真实在线玩家，不缓存到Binding。 */
-    static EntityPlayerMP player(World world, UUID actor) throws IOException {
-        if (world == null || world.isRemote || actor == null) throw gap("盔甲柜护甲操作缺少真实请求玩家");
-        EntityPlayerMP result = null;
-        for (Object entry : world.playerEntities) if (entry instanceof EntityPlayerMP && !(entry instanceof FakePlayer)) {
-            EntityPlayerMP candidate = (EntityPlayerMP) entry;
-            if (candidate.worldObj != world || candidate.isDead || !candidate.isEntityAlive() || !actor.equals(candidate.getUniqueID())) continue;
-            if (result != null) throw gap("盔甲柜请求玩家身份不唯一"); result = candidate;
-        }
-        if (result == null) throw gap("盔甲柜请求玩家已离线、死亡或离开目标世界");
-        return result;
     }
     static boolean armor(ItemStack stack, int slot, EntityPlayerMP player) {
         return stack == null || stack.stackSize == 1 && stack.getItem() != null && stack.getItem().isValidArmor(stack.copy(), 3 - slot, player);
@@ -61,7 +41,6 @@ final class GregTechLockerCodec {
             id = 150 + tier; canonical = GregTechLockerProfile.canonical(id);
             if (canonical == null) throw gap("盔甲柜不属于已核注册成品");
             registry = GregTechMetaFacts.registry(prototype, TYPE, id, canonical, "盔甲柜"); name = registry.name;
-            if (!Modifier.isFinal(tierField.getModifiers())) throw gap("盔甲柜注册tier不符");
         }
         void published() throws IOException {
             registry.published("盔甲柜");
@@ -80,17 +59,11 @@ final class GregTechLockerCodec {
         final GregTechMetaFacts.Carrier carrier; final Item product; final int metadata, productId; final String productName;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
-            if (type.getSuperclass() != nativeClass(TIERED) || type.getSuperclass().getSuperclass() != nativeClass(META) || nativeClass(META).getSuperclass() != nativeClass(COMMON)) throw gap("盔甲柜原生父链变化");
             style = field(type, "mType", TYPE, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class);
-            if (Modifier.isFinal(style.getModifiers()) || !Modifier.isFinal(inventory.getModifiers())) throw gap("盔甲柜配置或库存声明变化");
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             front = method(carrier.carrierType, "getFrontFacing", BASE, ForgeDirection.class);
             setter = GregTechInventoryAbi.set(type, META); getter = GregTechInventoryAbi.get(type, COMMON); size = GregTechInventoryAbi.size(type, COMMON);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
-            method(type, "onContentsChanged", META, void.class, int.class);
-            method(type, "newMetaEntity", TYPE, nativeClass(MTE), nativeClass(TILE));
-            method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class); method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
-            method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
             stack = method(type, "getStackForm", META, ItemStack.class, long.class); baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
             screw = method(type, "onScrewdriverRightClick", TYPE, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
             ItemStack item = (ItemStack) call(stack, source.prototype, 1L);
@@ -113,18 +86,16 @@ final class GregTechLockerCodec {
         byte currentStyle(Object value) throws IOException { return (Byte) read(style, value); }
         void actor(Object value, EntityPlayer actor) throws IOException {
             World world = value == null ? actor == null ? null : actor.worldObj : ((TileEntity) carrier.tile(value)).getWorldObj();
-            if (actor == null || player(world, actor.getUniqueID()) != actor) throw gap("盔甲柜配置actor不属于当前世界请求");
+            GregTechActors.require(world, actor);
         }
         void apply(Object value, SemanticValue target, EntityPlayer actor) throws IOException {
             shape(value, false); byte wanted = style(target); if (currentStyle(value) == wanted) return; actor(value, actor);
             ForgeDirection facing = (ForgeDirection) call(front, carrier.tile(value));
             if (facing == ForgeDirection.UNKNOWN) throw gap("盔甲柜缺少正常正面");
-            boolean sneaking = actor.isSneaking(); ItemStack[] held = new ItemStack[GregTechLockerProfile.SLOTS];
+            ItemStack[] held = new ItemStack[GregTechLockerProfile.SLOTS];
             ItemStack[] original = (ItemStack[]) read(inventory, value);
             for (int slot = 0; slot < held.length; slot++) held[slot] = original[slot] == null ? null : original[slot].copy();
             for (int step = 0; step < 256 && currentStyle(value) != wanted; step++) {
-                shape(value, false); actor(value, actor);
-                if (actor.isSneaking() != sneaking || call(front, carrier.tile(value)) != facing) throw gap("盔甲柜工具回放期间玩家蹲姿或正面变化");
                 byte previous = currentStyle(value);
                 call(screw, value, facing, actor, .5F, .5F, .5F, null);
                 if (currentStyle(value) != (byte) (previous + 1)) throw gap("盔甲柜正常正面工具循环未推进");

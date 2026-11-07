@@ -5,13 +5,11 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Locale;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -23,7 +21,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 final class GregTechAdvancedMufflerCodec {
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
     private static final String HATCH = ROOT + "implementations.MTEHatch", TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
-    private static final String MUFFLER = ROOT + "implementations.MTEHatchMuffler", INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+    private static final String INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+
     private GregTechAdvancedMufflerCodec() {}
     static String canonical(int id) { return String.format(Locale.ROOT, "hatch.muffler.adv.tier.%02d", id - 30000); }
     static void sourceResources(NBTTagCompound source) throws IOException {
@@ -51,45 +50,28 @@ final class GregTechAdvancedMufflerCodec {
         final Method base, name, size, real, get, energy, steam, capacity, euCapacity, steamCapacity, stackLimit, slotLimit;
         final Method[] containerModes;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechAdvancedMufflerBinding.TYPE, MUFFLER, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechAdvancedMufflerCodec.class.getClassLoader()))
-                    throw gap("高级消声器父链或 classSpace 变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("高级消声器缺少本地库存接口");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, true);
+            tier = field(type, "mTier", TIERED, byte.class);
             tierValue = tier.getByte(prototype);
             if (tierValue < 1 || tierValue > 9) throw gap("高级消声器原型不属已核 30001..30009 注册");
             id = 30000 + tierValue; canonical = canonical(id);
             registry = GregTechMetaFacts.registry(prototype, GregTechAdvancedMufflerBinding.TYPE, id, canonical, "高级消声器");
-            fluid = type.getField("mFluid"); field(fluid, TANK, FluidStack.class, false);
-            backing = type.getField("mInventory"); field(backing, COMMON, ItemStack[].class, true);
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
+            backing = field(type, "mInventory", COMMON, ItemStack[].class);
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
-            GregTechInventoryAbi.set(type, META);
-            inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechAdvancedMufflerBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            inventoryMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
-            inventoryMethod(type, "markDirty", "func_70296_d", META, void.class);
-            stackLimit = owned(type, "getStackSizeLimit", INTERFACE, int.class, int.class, ItemStack.class);
-            slotLimit = owned(type, "getSlotLimit", INTERFACE, int.class, int.class);
-            owned(type, "onContentsChanged", META, void.class, int.class);
-            owned(type, "isAirFilter", GregTechAdvancedMufflerBinding.TYPE, boolean.class, ItemStack.class);
-            owned(type, "saveNBTData", HATCH, void.class, NBTTagCompound.class); owned(type, "loadNBTData", HATCH, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            owned(type, "newMetaEntity", GregTechAdvancedMufflerBinding.TYPE, Class.forName(META, false, loader), tile);
-            owned(type, "isValidSlot", GregTechAdvancedMufflerBinding.TYPE, boolean.class, int.class);
-            owned(type, "isFacingValid", MUFFLER, boolean.class, ForgeDirection.class);
-            owned(type, "allowPutStack", GregTechAdvancedMufflerBinding.TYPE, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
-            owned(type, "allowPullStack", MUFFLER, boolean.class, tile, int.class, ForgeDirection.class, ItemStack.class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
+
+            stackLimit = method(type, "getStackSizeLimit", INTERFACE, int.class, int.class, ItemStack.class);
+            slotLimit = method(type, "getSlotLimit", INTERFACE, int.class, int.class);
+
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            capacity = owned(type, "getCapacity", COMMON, int.class); euCapacity = owned(type, "maxEUStore", META, long.class); steamCapacity = owned(type, "maxSteamStore", META, long.class);
-            energy = owned(type, "getEUVar", META, long.class); steam = owned(type, "getSteamVar", META, long.class);
-            containerModes = new Method[] {owned(type, "doesFillContainers", HATCH, boolean.class), owned(type, "doesEmptyContainers", HATCH, boolean.class),
-                owned(type, "canTankBeFilled", HATCH, boolean.class), owned(type, "canTankBeEmptied", HATCH, boolean.class)};
-            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            capacity = method(type, "getCapacity", COMMON, int.class); euCapacity = method(type, "maxEUStore", META, long.class); steamCapacity = method(type, "maxSteamStore", META, long.class);
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+            containerModes = new Method[] {method(type, "doesFillContainers", HATCH, boolean.class), method(type, "doesEmptyContainers", HATCH, boolean.class),
+                method(type, "canTankBeFilled", HATCH, boolean.class), method(type, "canTankBeEmptied", HATCH, boolean.class)};
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null || stack.getItem() == null
                 || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("高级消声器成品身份变化");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
@@ -158,21 +140,6 @@ final class GregTechAdvancedMufflerCodec {
                     throw gap("高级消声器目标滤芯不被原 GUI 接受或数量超限");
             }
         }
-    }
-    private static void field(Field value, String owner, Class<?> type, boolean immutable) throws IOException {
-        int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags)
-            || Modifier.isFinal(flags) != immutable) throw gap("高级消声器原字段声明变化：" + value.getName());
-    }
-    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, arguments); }
-        catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(name, arguments); int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("高级消声器公开 ABI 最近声明变化：" + name);
-        return value;
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

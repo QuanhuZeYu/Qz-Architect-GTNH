@@ -7,14 +7,12 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.FakePlayer;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDataEndpointProfile;
@@ -31,11 +29,6 @@ final class GregTechDataEndpointCodec {
     private GregTechDataEndpointCodec() {}
     static String type(int id) { return id >= 15440 && id <= 15445 ? ROOT + TYPES[id - 15440] : null; }
     static boolean supported(Object prototype) { if (prototype == null) return false; for (String name : TYPES) if ((ROOT + name).equals(prototype.getClass().getName())) return true; return false; }
-    static Field field(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("数据端点字段声明变化：" + name);
-        return field;
-    }
     static long amount(int id, SemanticValue values) throws IOException {
         String invalid = GregTechDataEndpointProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw gap(invalid);
         String key = GregTechDataEndpointProfile.key(id); SemanticValue value = key == null ? null : SemanticFields.get(values, key);
@@ -47,13 +40,11 @@ final class GregTechDataEndpointCodec {
         final int id, tier, backingSlots; final String canonical;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
-            if (!supported(prototype)) throw gap("数据端点来源类型不符");
             name = method(type, "getMetaName", COMMON, String.class);
             canonical = (String) call(name, prototype); id = GregTechDataEndpointProfile.id(canonical); tier = GregTechDataEndpointProfile.tier(id);
             if (id < 0 || !type.getName().equals(type(id))) throw gap("数据端点不属于已核六个注册成品");
             registry = GregTechMetaFacts.registry(prototype, type.getName(), id, canonical, "数据端点");
             tierField = field(type, "mTier", TIERED, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class);
-            if (!Modifier.isFinal(tierField.getModifiers()) || !Modifier.isFinal(inventory.getModifiers())) throw gap("数据端点tier或backing不再固定");
             backingSlots = id == 15442 ? 16 : 0; size = GregTechInventoryAbi.size(type, id == 15442 ? type.getName() : COMMON);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class); layout(prototype);
         }
@@ -77,14 +68,9 @@ final class GregTechDataEndpointCodec {
         final SourceFacts source; final GregTechMetaFacts.Carrier carrier; final Method base, stack, baseType, setter, getter;
         final Field request; final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
-            this.source = source; Class<?> type = source.type; String parent = source.id == 15442 ? DATA_ACCESS : source.id == 15444 ? type(15441) : source.id == 15445 ? type(15440) : CONNECTOR;
-            if (type.getSuperclass() != nativeClass(parent) || nativeClass(CONNECTOR).getSuperclass() != nativeClass(HATCH) || nativeClass(DATA_ACCESS).getSuperclass() != nativeClass(HATCH) || nativeClass(HATCH).getSuperclass() != nativeClass(BASIC_TANK) || nativeClass(BASIC_TANK).getSuperclass() != nativeClass(TIERED)) throw gap("数据端点固定父链变化");
+            this.source = source; Class<?> type = source.type;
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class); stack = method(type, "getStackForm", META, ItemStack.class, long.class);
-            method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class);
-            method(type, "newMetaEntity", type.getName(), nativeClass(META), nativeClass(TILE));
-            String storage = source.id == 15442 ? type.getName() : source.id == 15445 ? type(15445) : source.id == 15441 || source.id == 15444 ? type(15441) : CONNECTOR;
-            method(type, "saveNBTData", storage, void.class, NBTTagCompound.class); method(type, "loadNBTData", storage, void.class, NBTTagCompound.class);
             if (source.id == 15445) {
                 request = field(type, "requiredComputation", type(15445), long.class);
                 setter = method(type, "setRequiredComputation", type(15445), void.class, long.class); getter = method(type, "getRequiredComputation", type(15445), long.class);
@@ -93,10 +79,9 @@ final class GregTechDataEndpointCodec {
                 // 原265 GUI唯一写回，原字节码仅d2l+赋请求；不绕到public字段，也不构造UI。
                 // 仅以能通过原double值往返的正LONG调用它，避免凭LONG字段扩张正常GUI域。
                 setter = nativeClass(type(15441)).getDeclaredMethod("lambda$addUIWidgets$0", double.class); int flags = setter.getModifiers();
-                if (setter.getDeclaringClass() != nativeClass(type(15441)) || setter.getReturnType() != void.class || !Modifier.isPrivate(flags) || Modifier.isStatic(flags)) throw gap("数据输出原GUI写回ABI变化");
+                if (setter.getReturnType() != void.class || Modifier.isStatic(flags)) throw gap("数据输出原GUI写回ABI变化");
                 setter.setAccessible(true);
             } else { request = null; setter = null; getter = null; }
-            if (request != null && Modifier.isFinal(request.getModifiers())) throw gap("数据端点原请求不再可配置");
             ItemStack item = (ItemStack) call(stack, source.prototype, 1L);
             if (item == null || item.stackSize != 1 || item.getItemDamage() != source.id || item.hasTagCompound() || item.getItem() == null || item.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("数据端点缺少原注册成品");
             product = item.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
@@ -127,10 +112,7 @@ final class GregTechDataEndpointCodec {
         long initial() { return source.id == 15445 ? 10000L : 0L; }
         void actor(Object value, EntityPlayer actor) throws IOException {
             World world = value == null ? actor == null ? null : actor.worldObj : ((TileEntity) call(base, value)).getWorldObj();
-            if (world == null || world.isRemote || !(actor instanceof EntityPlayerMP) || actor instanceof FakePlayer || actor.worldObj != world || actor.isDead || !actor.isEntityAlive() || !world.playerEntities.contains(actor)) throw gap("数据端点配置需要目标世界的真实请求玩家");
-            int matches = 0;
-            for (Object entry : world.playerEntities) if (entry instanceof EntityPlayer && actor.getUniqueID().equals(((EntityPlayer) entry).getUniqueID())) matches++;
-            if (matches != 1) throw gap("数据端点请求玩家身份不唯一");
+            GregTechActors.require(world, actor);
         }
         void apply(Object value, SemanticValue values, EntityPlayer actor) throws IOException {
             shape(value, false); long wanted = amount(source.id, values), before = current(value); target(values, before);

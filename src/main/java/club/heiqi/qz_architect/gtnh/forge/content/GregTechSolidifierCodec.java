@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,8 +24,9 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 final class GregTechSolidifierCodec {
     static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
-    private static final String HATCH = ROOT + "implementations.MTEHatch", TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
+    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock";
     private static final String HANDLER = "com.cleanroommc.modularui.utils.item.ItemStackHandler";
+
     private GregTechSolidifierCodec() {}
 
     static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
@@ -99,46 +99,32 @@ final class GregTechSolidifierCodec {
         final Method name, size, real, get, base, setMold, matching, handlerGet;
         final List<Mold> choices;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechSolidifierBinding.TYPE, INPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechSolidifierCodec.class.getClassLoader()))
-                    throw gap("凝固仓父链或 classSpace 变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("凝固仓缺少本地 IInventory");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tier = field(type, "mTier", TIERED, byte.class);
             tierValue = tier.getByte(prototype); id = GregTechSolidifierProfile.nativeId(tierValue);
             if (id < 0) throw gap("凝固仓原型不属已核四款注册");
             canonical = GregTechSolidifierProfile.machine(tierValue); placedSlots = GregTechSolidifierProfile.slots(tierValue);
             registry = GregTechMetaFacts.registry(prototype, GregTechSolidifierBinding.TYPE, id, canonical, "凝固仓");
-            Field moldSlot = type.getField("moldSlot"), circuitSlot = type.getField("circuitSlot");
-            field(moldSlot, GregTechSolidifierBinding.TYPE, int.class, true, true); field(circuitSlot, GregTechSolidifierBinding.TYPE, int.class, true, true);
+            Field moldSlot = staticField(type, "moldSlot", GregTechSolidifierBinding.TYPE, int.class), circuitSlot = staticField(type, "circuitSlot", GregTechSolidifierBinding.TYPE, int.class);
+
             if (moldSlot.getInt(null) != 2 || circuitSlot.getInt(null) != 3) throw gap("凝固仓 phantom/配置槽号变化");
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false); get = GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
-            inventoryMethod(type, "isItemValidForSlot", "func_94041_b", GregTechSolidifierBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            inventoryMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
-            owned(type, "isValidSlot", GregTechSolidifierBinding.TYPE, boolean.class, false, int.class);
-            owned(type, "getCircuitSlot", GregTechSolidifierBinding.TYPE, int.class, false);
-            owned(type, "allowSelectCircuit", GregTechSolidifierBinding.TYPE, boolean.class, false);
-            owned(type, "getInputSlot", TANK, int.class, false); owned(type, "getOutputSlot", TANK, int.class, false);
-            owned(type, "saveNBTData", INPUT, void.class, false, NBTTagCompound.class); owned(type, "loadNBTData", INPUT, void.class, false, NBTTagCompound.class);
-            owned(type, "initDefaultModes", INPUT, void.class, false, NBTTagCompound.class);
-            Class<?> tile = Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader);
-            owned(type, "newMetaEntity", GregTechSolidifierBinding.TYPE, Class.forName(META, false, loader), false, tile);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
+
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
-            ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            ItemStack body = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (body == null || body.stackSize != 1 || body.getItemDamage() != id || body.getTagCompound() != null || body.getItem() == null
                 || body.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("凝固仓成品身份变化");
             product = body.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
             if (productName == null) throw gap("凝固仓成品缺少命名注册身份");
-            setMold = owned(type, "setMold", GregTechSolidifierBinding.TYPE, void.class, false, ItemStack.class);
-            matching = owned(type, "findMatchingMold", GregTechSolidifierBinding.TYPE, ItemStack.class, true, ItemStack.class);
-            molds = type.getField("solidifierMolds"); field(molds, GregTechSolidifierBinding.TYPE, ArrayList.class, true, true);
+            setMold = method(type, "setMold", GregTechSolidifierBinding.TYPE, void.class, ItemStack.class);
+            matching = staticMethod(type, "findMatchingMold", GregTechSolidifierBinding.TYPE, ItemStack.class, ItemStack.class);
+            molds = staticField(type, "solidifierMolds", GregTechSolidifierBinding.TYPE, ArrayList.class);
             Class<?> handlerType = Class.forName(HANDLER, false, loader);
-            handler = type.getField("inventoryHandler"); field(handler, META, handlerType, false, true);
-            handlerGet = owned(handlerType, "getStackInSlot", HANDLER, ItemStack.class, false, int.class);
+            handler = field(type, "inventoryHandler", META, handlerType);
+            handlerGet = method(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
             List<Mold> frozen = new ArrayList<>();
             for (Object value : (ArrayList<?>) molds.get(null)) {
                 if (!(value instanceof ItemStack) || ((ItemStack) value).stackSize != 1) throw gap("凝固仓原生选择器包含非单件模板");
@@ -205,21 +191,6 @@ final class GregTechSolidifierCodec {
             for (int slot = 0; slot < after.length; slot++) if (slot != 2 && !ItemStack.areItemStacksEqual(retained[slot], after[slot]))
                 throw new IOException("凝固仓 setMold 改变其它真实库存或电路配置");
         }
-    }
-    private static void field(Field value, String owner, Class<?> type, boolean global, boolean immutable) throws IOException {
-        int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getType() != type || !Modifier.isPublic(flags)
-            || Modifier.isStatic(flags) != global || Modifier.isFinal(flags) != immutable) throw gap("凝固仓字段最近声明变化：" + value.getName());
-    }
-    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, false, arguments); }
-        catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, false, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, boolean global, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(name, arguments); int flags = value.getModifiers();
-        if (!value.getDeclaringClass().getName().equals(owner) || value.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) != global)
-            throw gap("凝固仓公开 ABI 最近声明变化：" + name);
-        return value;
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

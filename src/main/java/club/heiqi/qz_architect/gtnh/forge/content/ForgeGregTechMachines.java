@@ -555,11 +555,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     private static EntityPlayer configurationActor(World world, java.util.UUID actor) throws IOException {
         if (actor == null) return null;
-        if (world != null) for (Object candidate : world.playerEntities) if (candidate instanceof net.minecraft.entity.player.EntityPlayerMP) {
-            EntityPlayer player = (EntityPlayer) candidate;
-            if (actor.equals(player.getUniqueID()) && player.worldObj == world && !player.isDead) return player;
-        }
-        throw new ForgeBlockContent.HostEncodingGap("GT配置的真实操作者已失效");
+        return GregTechActors.find(world, actor);
     }
 
     private static void configure(TileEntity tile, SemanticValue state, Definition definition) throws ReflectiveOperationException, IOException { configure(tile, state, definition, null); }

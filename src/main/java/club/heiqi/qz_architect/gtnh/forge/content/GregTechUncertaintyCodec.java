@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -20,17 +19,13 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 三个精确Uncertainty的来源、零资源形状与正常配置ABI分别固定。 */
 final class GregTechUncertaintyCodec {
     static final String TYPE = "tectech.thing.metaTileEntity.hatch.MTEHatchUncertainty", CREATIVE = "tectech.thing.metaTileEntity.hatch.MTEHatchCreativeUncertainty";
-    private static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
+    private static final String TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
         TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+
     private static final String[] RUNTIME = {"mSel", "mMode", "mStatus", "mMat"};
     private GregTechUncertaintyCodec() {}
     static boolean supported(Object prototype) { return prototype != null && (TYPE.equals(prototype.getClass().getName()) || CREATIVE.equals(prototype.getClass().getName())); }
-    private static Field field(Class<?> type, String name, String owner, Class<?> result, boolean fixed) throws ReflectiveOperationException, IOException {
-        Field field = type.getField(name); int flags = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags) || Modifier.isFinal(flags) != fixed) throw gap("Uncertainty字段声明变化：" + name);
-        return field;
-    }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final Field tier, inventory, fluid;
@@ -39,15 +34,12 @@ final class GregTechUncertaintyCodec {
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
             if (!supported(prototype)) throw gap("Uncertainty来源类型不符");
-            Class<?> ancestor = type;
-            String[] parents = CREATIVE.equals(type.getName()) ? new String[] {CREATIVE, TYPE, HATCH, TANK, TIERED, META, COMMON} : new String[] {TYPE, HATCH, TANK, TIERED, META, COMMON};
-            for (String owner : parents) { if (ancestor != nativeClass(owner)) throw gap("Uncertainty精确父链变化：" + owner); ancestor = ancestor.getSuperclass(); }
             name = method(type, "getMetaName", COMMON, String.class);
             canonical = (String) call(name, prototype); id = GregTechUncertaintyProfile.id(canonical); expectedTier = GregTechUncertaintyProfile.tier(id);
             if (id < 0 || !(id == 15510 ? CREATIVE : TYPE).equals(type.getName())) throw gap("Uncertainty不属于已核三个成品");
             registry = GregTechMetaFacts.registry(prototype, type.getName(), id, canonical, "Uncertainty");
             size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
-            tier = field(type, "mTier", TIERED, byte.class, true); inventory = field(type, "mInventory", COMMON, ItemStack[].class, true); fluid = field(type, "mFluid", TANK, FluidStack.class, false);
+            tier = field(type, "mTier", TIERED, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class); fluid = field(type, "mFluid", TANK, FluidStack.class);
             getter = method(type, "isShowingValues", TYPE, boolean.class);
             carrier = GregTechMetaFacts.carrier(type);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class); metadata = ((Byte) call(baseType, prototype)).intValue();
@@ -97,8 +89,8 @@ final class GregTechUncertaintyCodec {
             this.source = source; Class<?> type = source.type;
             setter = method(type, "setShowValues", TYPE, void.class, boolean.class);
             create = method(type, "newMetaEntity", type.getName(), nativeClass(MTE), nativeClass(TILE));
-            save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class); method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
-            method(type, "initDefaultModes", COMMON, void.class, NBTTagCompound.class); stack = method(type, "getStackForm", META, ItemStack.class, long.class);
+            save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
+            stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             ItemStack item = (ItemStack) call(stack, source.prototype, 1L);
             if (item == null || item.stackSize != 1 || item.getItemDamage() != source.id || item.hasTagCompound() || item.getItem() == null || item.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("Uncertainty原注册成品身份变化");
             product = item.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);

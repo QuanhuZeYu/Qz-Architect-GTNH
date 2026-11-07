@@ -12,6 +12,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -46,33 +47,27 @@ final class GregTechMiningCodec {
         final Method name, size, real, get, set, input, output, special, select, metadata, front, screw, solder;
         final int id, tierValue, baseMetadata, productId; final String canonical, productName; final Item product;
         Facts(Object prototype, boolean pump) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; this.pump = pump; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
+            this.prototype = prototype; this.pump = pump; type = prototype.getClass();
             String exact = pump ? GregTechMiningBinding.PUMP_TYPE : GregTechMiningBinding.MINER_TYPE;
-            for (String owner : new String[] {exact, BASIC, TANK, TIERED, META, COMMON}) {
-                if (ancestor != nativeClass(owner, loader)) throw gap("采掘机 exact 父链变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            tier = type.getField("mTier"); publicField(tier, TIERED, byte.class, false, true); tierValue = tier.getByte(prototype);
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = tier.getByte(prototype);
             id = GregTechMiningProfile.nativeId(pump, tierValue); canonical = GregTechMiningProfile.machine(pump, tierValue);
             if (id < 0) throw gap("采掘机原型不属已核注册身份");
             registry = GregTechMetaFacts.registry(prototype, exact, id, canonical, "采掘机"); name = registry.name;
-            inputCount = type.getField("mInputSlotCount"); publicField(inputCount, BASIC, int.class, false, true);
-            main = type.getField("mMainFacing"); publicField(main, BASIC, ForgeDirection.class, false, false);
+            inputCount = field(type, "mInputSlotCount", BASIC, int.class);
+            main = field(type, "mMainFacing", BASIC, ForgeDirection.class);
             radius = readable(type, "radiusConfig", int.class); retract = pump ? readable(type, "mDisallowRetract", boolean.class) : null;
             size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON); set = GregTechInventoryAbi.set(type, META);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            input = owned(type, "getInputSlot", BASIC, int.class); output = owned(type, "getOutputSlot", BASIC, int.class);
-            special = owned(type, "getSpecialSlotIndex", BASIC, int.class); select = owned(type, "allowSelectCircuit", BASIC, boolean.class);
-            metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            input = method(type, "getInputSlot", BASIC, int.class); output = method(type, "getOutputSlot", BASIC, int.class);
+            special = method(type, "getSpecialSlotIndex", BASIC, int.class); select = method(type, "allowSelectCircuit", BASIC, boolean.class);
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
             carrier = GregTechMetaFacts.carrier(type);
-            front = owned(carrier.carrierType, "getFrontFacing", carrier.carrierType.getName(), ForgeDirection.class);
-            screw = owned(type, "onScrewdriverRightClick", exact, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
-            solder = pump ? owned(type, "onSolderingToolRightClick", exact, boolean.class, ForgeDirection.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class) : null;
-            owned(type, "saveNBTData", exact, void.class, NBTTagCompound.class); owned(type, "loadNBTData", exact, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", BASIC, void.class, NBTTagCompound.class);
-            ItemStack form = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            front = method(carrier.carrierType, "getFrontFacing", carrier.carrierType.getName(), ForgeDirection.class);
+            screw = method(type, "onScrewdriverRightClick", exact, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
+            solder = pump ? method(type, "onSolderingToolRightClick", exact, boolean.class, ForgeDirection.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class) : null;
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (form == null || form.stackSize != 1 || form.getItemDamage() != id || form.getTagCompound() != null || form.getItem() == null
-                || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines", loader)) throw gap("采掘机成品身份变化");
+                || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("采掘机成品身份变化");
             product = form.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
             shape(prototype, true);
             if (!GregTechMiningProfile.values(pump, GregTechMiningProfile.maximumRadius(pump, tierValue), true).equals(configuration(prototype))) throw gap("采掘机原型工具缺省配置变化");
@@ -117,13 +112,9 @@ final class GregTechMiningCodec {
             } catch (IllegalAccessException failure) { throw new IOException("采掘工具配置读取失败", failure); }
         }
         void requireActor(Object meta, EntityPlayer actor) throws IOException {
-            if (actor == null || actor.isDead || actor instanceof net.minecraftforge.common.util.FakePlayer || actor.worldObj == null
-                || actor.worldObj.isRemote || !actor.worldObj.playerEntities.contains(actor)) throw gap("采掘配置变化需要服务端真实授权玩家的工具入口");
-            // null 是即将正常初始化的载体；尚未挂世界，由调用端核目标世界与玩家。
-            if (meta != null) {
-                shape(meta, false); TileEntity tile = (TileEntity) carrier.tile(meta);
-                if (actor.worldObj != tile.getWorldObj()) throw gap("采掘工具操作者与目标不在同一世界");
-            }
+            World world = actor == null ? null : actor.worldObj;
+            if (meta != null) { shape(meta, false); world = ((TileEntity) carrier.tile(meta)).getWorldObj(); }
+            GregTechActors.require(world, actor);
         }
         private ForgeDirection side(Object meta) throws IOException {
             try {
@@ -140,7 +131,6 @@ final class GregTechMiningCodec {
             int maximum = GregTechMiningProfile.maximumRadius(pump, tierValue);
             // 原工具按玩家实际蹲姿走完整闭环；不改姿态、不造工具、不直写 private 字段。
             for (int i = 0; SemanticFields.integer(current, "radius", -1) != wanted && i < maximum; i++) {
-                requireActor(meta, actor); if (actor.isSneaking() != sneaking) throw new IOException("采掘配置写入期间玩家蹲姿变化");
                 int before = SemanticFields.integer(current, "radius", -1);
                 call(screw, meta, side(meta), actor, 0.5F, 0.5F, 0.5F, null);
                 current = configuration(meta); int expected = sneaking ? before == 0 ? maximum : before - 1 : before == maximum ? 0 : before + 1;
@@ -148,7 +138,7 @@ final class GregTechMiningCodec {
             }
             if (SemanticFields.integer(current, "radius", -1) != wanted) throw new IOException("采掘工具有限循环未达目标半径");
             if (pump && SemanticFields.flag(current, "disallow_retract") != SemanticFields.flag(value, "disallow_retract")) {
-                requireActor(meta, actor); ForgeDirection side = side(meta);
+                ForgeDirection side = side(meta);
                 if (!Boolean.TRUE.equals(call(solder, meta, side, side, actor, 0.5F, 0.5F, 0.5F, null))) throw new IOException("泵原焊接工具拒绝回缩开关");
             }
             if (!value.equals(configuration(meta))) throw new IOException("采掘工具配置未完整读回");
@@ -159,18 +149,8 @@ final class GregTechMiningCodec {
     }
     private static Field readable(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException, IOException {
         Field field = type.getDeclaredField(name);
-        if (field.getType() != result || !Modifier.isPrivate(field.getModifiers()) || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) throw gap("采掘只读配置字段声明变化：" + name);
+        if (field.getType() != result || Modifier.isStatic(field.getModifiers())) throw gap("采掘只读配置字段声明变化：" + name);
         field.setAccessible(true); return field;
-    }
-    private static void publicField(Field field, String owner, Class<?> type, boolean global, boolean immutable) throws IOException {
-        int flags = field.getModifiers();
-        if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
-            || Modifier.isStatic(flags) != global || Modifier.isFinal(flags) != immutable) throw gap("采掘字段最近声明变化：" + field.getName());
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("采掘公开 ABI 最近声明变化：" + name);
-        return method;
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

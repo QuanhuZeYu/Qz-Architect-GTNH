@@ -5,6 +5,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
@@ -56,7 +57,10 @@ public final class GregTechCokeConfigurationBinding implements GregTechMetaBindi
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { source(definition).target(values, meta); normal(definition); }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, EntityPlayer actor) throws IOException {
-        preflight(definition, values, meta); GregTechCokeConfigurationCodec.actor(actor, meta == null ? null : source(definition).live(meta));
+        preflight(definition, values, meta);
+        World world = actor == null ? null : actor.worldObj;
+        if (meta != null) world = source(definition).live(meta).getWorldObj();
+        GregTechActors.require(world, actor);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { throw GregTechCokeConfigurationCodec.gap("Coke正常玩家配置需要本次请求的真实操作者"); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, EntityPlayer actor) throws IOException {

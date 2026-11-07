@@ -5,19 +5,18 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGtppBusProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** exact原型、来源布局与normal操作分别固定；原recipe/context不进入能力准入。 */
 final class GregTechGtppBusCodec {
-    static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInputBus", OUTPUT = "gregtech.api.metatileentity.implementations.MTEHatchOutputBus";
-    static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank",
+    static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInputBus";
+    static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
+
     private GregTechGtppBusCodec() {}
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final int id, tierValue, slots, metadata; final GregTechMetaFacts.Registry registry; final Field tier;
@@ -25,20 +24,16 @@ final class GregTechGtppBusCodec {
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!GregTechGtppBusBinding.supported(prototype)) throw gap("GT++总线不是四个已核exact类");
-            boolean input = GregTechGtppBusBinding.inputType(type.getName()); Class<?> parent = type;
-            for (String owner : new String[] {type.getName(), input ? INPUT : OUTPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (parent != nativeClass(owner, loader)) throw gap("GT++总线exact父链变化：" + owner); parent = parent.getSuperclass();
-            }
-            name = owned(type, "getMetaName", COMMON, String.class);
+            name = method(type, "getMetaName", COMMON, String.class);
             id = GregTechGtppBusProfile.nativeId((String) call(name, prototype));
             if (id < 0 || !type.getName().equals(GregTechGtppBusBinding.type(id))) throw gap("GT++总线注册ID与exact类不符");
             registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechGtppBusProfile.machine(id), "GT++总线");
             tierValue = GregTechGtppBusProfile.tier(id); slots = GregTechGtppBusProfile.inventorySlots(id);
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
-            size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            ItemStack stack = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            tier = field(type, "mTier", TIERED, byte.class);
+            size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            field(type, "mInventory", COMMON, ItemStack[].class);
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null || stack.getItem() == null
                 || stack.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines", loader)) throw gap("GT++总线成品身份不符");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
@@ -64,26 +59,17 @@ final class GregTechGtppBusCodec {
     static final class OperationFacts {
         final SourceFacts source;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
-            this.source = source; Class<?> type = source.type; boolean input = GregTechGtppBusProfile.input(source.id); String parent = input ? INPUT : OUTPUT;
-            owned(type, "saveNBTData", parent, void.class, NBTTagCompound.class); owned(type, "loadNBTData", parent, void.class, NBTTagCompound.class);
-            GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META);
+            this.source = source; Class<?> type = source.type; boolean input = GregTechGtppBusProfile.input(source.id);
+
             if (input) {
-                for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"}) field(type.getField(key), INPUT, boolean.class, false, false);
-                owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
-                if (!Boolean.TRUE.equals(call(owned(type, "allowSelectCircuit", INPUT, boolean.class), source.prototype))
-                    || !Integer.valueOf(GregTechGtppBusProfile.circuitSlot(source.id)).equals(call(owned(type, "getCircuitSlot", type.getName(), int.class), source.prototype))) throw gap("GT++输入总线phantom布局变化");
-            } else {
-                owned(type, "getLockedItem", OUTPUT, ItemStack.class); owned(type, "setLockedItem", OUTPUT, void.class, ItemStack.class); owned(type, "clearLock", OUTPUT, void.class);
+                for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"}) field(type, key, INPUT, boolean.class);
+
+                if (!Boolean.TRUE.equals(call(method(type, "allowSelectCircuit", INPUT, boolean.class), source.prototype))
+                    || !Integer.valueOf(GregTechGtppBusProfile.circuitSlot(source.id)).equals(call(method(type, "getCircuitSlot", type.getName(), int.class), source.prototype))) throw gap("GT++输入总线phantom布局变化");
             }
             for (String method : new String[] {"doesFillContainers", "doesEmptyContainers", "canTankBeFilled", "canTankBeEmptied"})
-                if (!Boolean.FALSE.equals(call(owned(type, method, HATCH, boolean.class), source.prototype))) throw gap("GT++总线出现未声明本地容器或罐能力");
+                if (!Boolean.FALSE.equals(call(method(type, method, HATCH, boolean.class), source.prototype))) throw gap("GT++总线出现未声明本地容器或罐能力");
         }
-    }
-    static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... args) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, args); if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers())) throw gap("GT++公开方法声明变化：" + name); return method;
-    }
-    static void field(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
-        int flags = field.getModifiers(); if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(flags) || Modifier.isStatic(flags) != isStatic || Modifier.isFinal(flags) != isFinal) throw gap("GT++公开字段声明变化：" + field.getName());
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

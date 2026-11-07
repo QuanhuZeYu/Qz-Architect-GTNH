@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -20,15 +19,15 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChiselBusProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
 /** 来源 handler 形状与操作 ABI 分开；目标物品复用 Host 完整 typed item 编码。 */
 final class GregTechChiselBusCodec {
     static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInputBus";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
-    private static final String HATCH = ROOT + "implementations.MTEHatch", TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
+    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock";
     private static final String HANDLER = "com.cleanroommc.modularui.utils.item.ItemStackHandler", LIMITED = "com.cleanroommc.modularui.utils.item.LimitingItemStackHandler";
+
     private GregTechChiselBusCodec() {}
 
     static SemanticValue capture(NBTTagCompound source, int slots) throws IOException {
@@ -80,12 +79,7 @@ final class GregTechChiselBusCodec {
 
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
-            Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechChiselBusBinding.TYPE, INPUT, HATCH, TANK, TIERED, META, COMMON}) {
-                if (ancestor != nativeClass(owner, loader)) throw gap("ChiselBus exact 父链变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, true); tierValue = tier.getByte(prototype);
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = tier.getByte(prototype);
             canonical = GregTechChiselBusProfile.machine(tierValue); id = GregTechChiselBusProfile.nativeId(tierValue);
             placedSlots = GregTechChiselBusProfile.inventorySlots(tierValue); targetSlots = GregTechChiselBusProfile.targetSlots(tierValue);
             if (id < 0) throw gap("ChiselBus 只接受已核 LV/MV/HV 三型");
@@ -93,32 +87,28 @@ final class GregTechChiselBusCodec {
             prototypeSlots = (tierValue + 1) * (tierValue + 1) + 1;
             registry = GregTechMetaFacts.registry(prototype, GregTechChiselBusBinding.TYPE, id, canonical, "ChiselBus");
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
-            select = owned(type, "allowSelectCircuit", GregTechChiselBusBinding.TYPE, boolean.class);
-            owned(type, "isValidSlot", GregTechChiselBusBinding.TYPE, boolean.class, int.class);
-            owned(type, "saveNBTData", GregTechChiselBusBinding.TYPE, void.class, NBTTagCompound.class);
-            owned(type, "loadNBTData", GregTechChiselBusBinding.TYPE, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
-            for (String flag : new String[] {"disableSort", "disableFilter", "disableLimited"}) field(type.getField(flag), INPUT, boolean.class, false);
-            Method nativeSlots = staticOwned(type, "getSlots", int.class, int.class);
-            Method nativeGhosts = staticOwned(type, "getGhostTargetCount", int.class, int.class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            select = method(type, "allowSelectCircuit", GregTechChiselBusBinding.TYPE, boolean.class);
+
+            for (String flag : new String[] {"disableSort", "disableFilter", "disableLimited"}) field(type, flag, INPUT, boolean.class);
+            Method nativeSlots = staticMethod(type, "getSlots", type.getName(), int.class, int.class);
+            Method nativeGhosts = staticMethod(type, "getGhostTargetCount", type.getName(), int.class, int.class);
             if ((Integer) call(nativeSlots, null, tierValue) != placedSlots || (Integer) call(nativeGhosts, null, tierValue) != targetSlots)
                 throw gap("ChiselBus 原生槽规格变化");
-            Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader);
-            owned(type, "newMetaEntity", GregTechChiselBusBinding.TYPE, nativeClass(META, loader), tile);
+
             carrier = GregTechMetaFacts.carrier(type);
-            metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
             Class<?> declaredHandler = nativeClass(HANDLER, loader); handlerType = nativeClass(LIMITED, loader);
             if (handlerType.getSuperclass() != declaredHandler) throw gap("ChiselBus handler 父链变化");
-            ghosts = type.getField("ghostTargets"); field(ghosts, GregTechChiselBusBinding.TYPE, declaredHandler, true);
-            ghostSize = owned(handlerType, "getSlots", HANDLER, int.class);
-            ghostGet = owned(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
-            ghostSet = owned(handlerType, "setStackInSlot", HANDLER, void.class, int.class, ItemStack.class);
-            ghostLimit = owned(handlerType, "getSlotLimit", LIMITED, int.class, int.class);
-            ghostValid = owned(handlerType, "isItemValid", HANDLER, boolean.class, int.class, ItemStack.class);
-            serialize = owned(handlerType, "serializeNBT", HANDLER, NBTTagCompound.class);
-            owned(handlerType, "deserializeNBT", HANDLER, void.class, NBTTagCompound.class);
-            ItemStack form = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            ghosts = field(type, "ghostTargets", GregTechChiselBusBinding.TYPE, declaredHandler);
+            ghostSize = method(handlerType, "getSlots", HANDLER, int.class);
+            ghostGet = method(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
+            ghostSet = method(handlerType, "setStackInSlot", HANDLER, void.class, int.class, ItemStack.class);
+            ghostLimit = method(handlerType, "getSlotLimit", LIMITED, int.class, int.class);
+            ghostValid = method(handlerType, "isItemValid", HANDLER, boolean.class, int.class, ItemStack.class);
+            serialize = method(handlerType, "serializeNBT", HANDLER, NBTTagCompound.class);
+
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (form == null || form.stackSize != 1 || form.getItemDamage() != id || form.getTagCompound() != null
                 || form.getItem() == null || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines", loader)) throw gap("ChiselBus 成品身份变化");
             product = form.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
@@ -189,23 +179,6 @@ final class GregTechChiselBusCodec {
             for (int slot = 0; slot < targets.length; slot++) call(ghostSet, handler, slot, targets[slot] == null ? null : targets[slot].copy());
             if (!value.equals(configuration(meta)) || !encode(targets).equals(call(serialize, handler))) throw new IOException("ChiselBus 目标 setter 写后完整读回不符");
         }
-    }
-    private static void field(Field field, String owner, Class<?> type, boolean immutable) throws IOException {
-        int flags = field.getModifiers();
-        if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
-            || Modifier.isStatic(flags) || Modifier.isFinal(flags) != immutable) throw gap("ChiselBus public 字段最近声明变化：" + field.getName());
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("ChiselBus public 方法最近声明变化：" + name);
-        return method;
-    }
-    private static Method staticOwned(Class<?> type, String name, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments);
-        if (method.getDeclaringClass() != type || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || !Modifier.isStatic(method.getModifiers()))
-            throw gap("ChiselBus static 方法最近声明变化：" + name);
-        return method;
     }
     static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

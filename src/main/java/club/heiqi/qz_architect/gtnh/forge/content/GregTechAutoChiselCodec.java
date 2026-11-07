@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -19,16 +18,16 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
 /** 来源模板 decoder 独立于操作 Facts；Inventory 的其余真实槽交 Host。 */
 final class GregTechAutoChiselCodec {
     static final String ROOT = "gregtech.api.metatileentity.", BASIC = ROOT + "implementations.MTEBasicMachine";
     private static final String COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
-    private static final String TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock";
+    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock";
     private static final String HANDLER = "com.cleanroommc.modularui.utils.item.ItemStackHandler";
     private static final String GUI_HANDLER = "gregtech.common.gui.modularui.util.MTEItemStackHandler";
+
     private GregTechAutoChiselCodec() {}
 
     static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
@@ -85,43 +84,31 @@ final class GregTechAutoChiselCodec {
         final int id, tierValue, baseMetadata, productId; final String canonical, productName; final Item product;
         final Map<String, Item> items;
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechAutoChiselBinding.TYPE, BASIC, TANK, TIERED, META, COMMON}) {
-                if (ancestor != nativeClass(owner, loader)) throw gap("AutoChisel exact 父链变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("AutoChisel 缺少普通本地 IInventory");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tier = field(type, "mTier", TIERED, byte.class);
             tierValue = tier.getByte(prototype); id = GregTechAutoChiselProfile.nativeId(tierValue); canonical = GregTechAutoChiselProfile.machine(tierValue);
             if (id < 0) throw gap("AutoChisel 原型不属已核 LV/MV/HV 三款注册");
             registry = GregTechMetaFacts.registry(prototype, GregTechAutoChiselBinding.TYPE, id, canonical, "AutoChisel");
-            inputCount = type.getField("mInputSlotCount"); field(inputCount, BASIC, int.class, false, true);
+            inputCount = field(type, "mInputSlotCount", BASIC, int.class);
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
             set = GregTechInventoryAbi.set(type, META);
-            special = owned(type, "getSpecialSlotIndex", BASIC, int.class); input = owned(type, "getInputSlot", BASIC, int.class);
-            output = owned(type, "getOutputSlot", BASIC, int.class); select = owned(type, "allowSelectCircuit", BASIC, boolean.class);
-            phantom = owned(type, "isItemValidForPhantomSlot", GregTechAutoChiselBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            valid = owned(type, "isValidSlot", GregTechAutoChiselBinding.TYPE, boolean.class, int.class);
-            owned(type, "getSlotLimit", GregTechAutoChiselBinding.TYPE, int.class, int.class);
-            inventoryMethod(type, "isItemValidForSlot", "func_94041_b", COMMON, boolean.class, int.class, ItemStack.class);
-            inventoryMethod(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
-            inventoryMethod(type, "markDirty", "func_70296_d", META, void.class);
-            owned(type, "onContentsChanged", META, void.class, int.class);
-            owned(type, "saveNBTData", BASIC, void.class, NBTTagCompound.class); owned(type, "loadNBTData", BASIC, void.class, NBTTagCompound.class);
-            owned(type, "initDefaultModes", BASIC, void.class, NBTTagCompound.class);
-            Class<?> tile = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity", loader);
-            owned(type, "newMetaEntity", GregTechAutoChiselBinding.TYPE, nativeClass(META, loader), tile);
+            special = method(type, "getSpecialSlotIndex", BASIC, int.class); input = method(type, "getInputSlot", BASIC, int.class);
+            output = method(type, "getOutputSlot", BASIC, int.class); select = method(type, "allowSelectCircuit", BASIC, boolean.class);
+            phantom = method(type, "isItemValidForPhantomSlot", GregTechAutoChiselBinding.TYPE, boolean.class, int.class, ItemStack.class);
+            valid = method(type, "isValidSlot", GregTechAutoChiselBinding.TYPE, boolean.class, int.class);
+
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
             Class<?> declared = nativeClass(HANDLER, loader); handlerType = nativeClass(GUI_HANDLER, loader);
             if (handlerType.getSuperclass() != declared) throw gap("AutoChisel GUI handler 父链变化");
-            handler = type.getField("inventoryHandler"); field(handler, META, declared, false, true);
-            handlerSize = owned(handlerType, "getSlots", HANDLER, int.class); handlerGet = owned(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
-            handlerSet = owned(handlerType, "setStackInSlot", HANDLER, void.class, int.class, ItemStack.class);
-            handlerLimit = owned(handlerType, "getSlotLimit", GUI_HANDLER, int.class, int.class);
-            handlerValid = owned(handlerType, "isItemValid", GUI_HANDLER, boolean.class, int.class, ItemStack.class);
-            ItemStack form = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            handler = field(type, "inventoryHandler", META, declared);
+            handlerSize = method(handlerType, "getSlots", HANDLER, int.class); handlerGet = method(handlerType, "getStackInSlot", HANDLER, ItemStack.class, int.class);
+            handlerSet = method(handlerType, "setStackInSlot", HANDLER, void.class, int.class, ItemStack.class);
+            handlerLimit = method(handlerType, "getSlotLimit", GUI_HANDLER, int.class, int.class);
+            handlerValid = method(handlerType, "isItemValid", GUI_HANDLER, boolean.class, int.class, ItemStack.class);
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (form == null || form.stackSize != 1 || form.getItemDamage() != id || form.getTagCompound() != null
                 || form.getItem() == null || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines", loader)) throw gap("AutoChisel 成品身份变化");
             product = form.getItem(); productId = Item.getIdFromItem(product); productName = (String) Item.itemRegistry.getNameForObject(product);
@@ -194,21 +181,6 @@ final class GregTechAutoChiselCodec {
             for (int slot = 0; slot < after.length; slot++) if (slot != 3 && !ItemStack.areItemStacksEqual(retained[slot], after[slot]))
                 throw new IOException("AutoChisel 模板 setter 改变其它真实槽");
         }
-    }
-    private static void field(Field field, String owner, Class<?> type, boolean global, boolean immutable) throws IOException {
-        int flags = field.getModifiers();
-        if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(flags)
-            || Modifier.isStatic(flags) != global || Modifier.isFinal(flags) != immutable) throw gap("AutoChisel 字段最近声明变化：" + field.getName());
-    }
-    private static Method inventoryMethod(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, arguments); }
-        catch (NoSuchMethodException missing) { return owned(type, srg, owner, result, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int flags = method.getModifiers();
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("AutoChisel 公开 ABI 最近声明变化：" + name);
-        return method;
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

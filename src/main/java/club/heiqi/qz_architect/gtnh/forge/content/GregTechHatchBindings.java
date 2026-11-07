@@ -315,14 +315,14 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Muffler注册表ABI不符");
             tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Muffler tier ABI不符");
             fluid=mutable(type,"mFluid",TANK,net.minecraftforge.fluids.FluidStack.class);
-            name=owned(type,"getMetaName",COMMON,String.class);realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);
+            name=method(type,"getMetaName",COMMON,String.class);realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);
             GregTechInventoryAbi.size(type,COMMON);GregTechInventoryAbi.get(type,COMMON);GregTechInventoryAbi.set(type,META); // setter最近声明者是Meta，不能按底层数组猜Common。
-            capacity=owned(type,"getCapacity",COMMON,int.class);euCapacity=owned(type,"maxEUStore",META,long.class);steamCapacity=owned(type,"maxSteamStore",META,long.class);
-            energy=owned(type,"getEUVar",META,long.class);steam=owned(type,"getSteamVar",META,long.class);
-            containerModes=new Method[]{owned(type,"doesFillContainers",HATCH,boolean.class),owned(type,"doesEmptyContainers",HATCH,boolean.class),owned(type,"canTankBeFilled",HATCH,boolean.class),owned(type,"canTankBeEmptied",HATCH,boolean.class)};
-            base=owned(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
+            capacity=method(type,"getCapacity",COMMON,int.class);euCapacity=method(type,"maxEUStore",META,long.class);steamCapacity=method(type,"maxSteamStore",META,long.class);
+            energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
+            containerModes=new Method[]{method(type,"doesFillContainers",HATCH,boolean.class),method(type,"doesEmptyContainers",HATCH,boolean.class),method(type,"canTankBeFilled",HATCH,boolean.class),method(type,"canTankBeEmptied",HATCH,boolean.class)};
+            base=method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
             baseType=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,type.getClassLoader());
-            baseMeta=owned(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=owned(baseType,"getMetaTileID",baseType.getName(),int.class);
+            baseMeta=method(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=method(baseType,"getMetaTileID",baseType.getName(),int.class);
             itemName=itemKey.identity;Object nativeItem=Item.itemRegistry.getObject(itemName);
             if(!(nativeItem instanceof Item)||nativeItem.getClass()!=Class.forName("gregtech.common.blocks.ItemMachines",false,type.getClassLoader())||itemKey.damage!=id)throw gap("Muffler成品不是本次发布ItemMachines/id");
             item=(Item)nativeItem;itemId=Item.getIdFromItem(item);shape(prototype);
@@ -386,15 +386,15 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()
                 ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Humongous原注册表ABI变化");
             tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Humongous tier公开ABI变化");
-            realInventory=owned(type,"getRealInventory",COMMON,ItemStack[].class);name=owned(type,"getMetaName",COMMON,String.class);
+            realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);name=method(type,"getMetaName",COMMON,String.class);
             GregTechInventoryAbi.size(type,COMMON);
-            for(String method:new String[]{"getInputSlot","getOutputSlot","getStackDisplaySlot"})owned(type,method,TANK,int.class);
-            owned(type,"isValidSlot",TANK,boolean.class,int.class);
+            for(String method:new String[]{"getInputSlot","getOutputSlot","getStackDisplaySlot"})method(type,method,TANK,int.class);
+            method(type,"isValidSlot",TANK,boolean.class,int.class);
             if(!Integer.valueOf(0).equals(call(type.getMethod("getInputSlot"),prototype))||!Integer.valueOf(1).equals(call(type.getMethod("getOutputSlot"),prototype))||!Integer.valueOf(2).equals(call(type.getMethod("getStackDisplaySlot"),prototype)))throw gap("Humongous原输入/输出/显示槽变化");
-            Method empty=owned(type,"doesEmptyContainers",INPUT,boolean.class),fill=owned(type,"doesFillContainers",HATCH,boolean.class);
+            Method empty=method(type,"doesEmptyContainers",INPUT,boolean.class),fill=method(type,"doesFillContainers",HATCH,boolean.class);
             if(!Boolean.TRUE.equals(call(empty,prototype))||!Boolean.FALSE.equals(call(fill,prototype)))throw gap("Humongous原容器倒空/填充行为变化");
             Class<?> list=Class.forName("gregtech.api.enums.ItemList",false,type.getClassLoader());Object value=list.getField("Display_Fluid").get(null);
-            display=(Item)call(owned(list,"getItem",list.getName(),Item.class),value);
+            display=(Item)call(method(list,"getItem",list.getName(),Item.class),value);
             if(display==null)throw gap("Humongous原流体显示物品未发布");
             displayId=Item.getIdFromItem(display);displayName=(String)Item.itemRegistry.getNameForObject(display);
             if(!display.getClass().getName().equals("gregtech.common.items.ItemFluidDisplay")||displayName==null)throw gap("Humongous原流体显示物品注册事实不可用");
@@ -462,48 +462,12 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             this.type = type;
             String name = type.getName(), owner = energyType(name) || MUFFLER.equals(name) ? name : GregTechDroneBinding.DOWNLINK.equals(name) ? GregTechDroneBinding.DOWNLINK : inputType(name) ? INPUT : fluidType(name) ? OUTPUT : OUTPUT_BUS;
             if (!name.equals(owner) && !HUMONGOUS.equals(name) && !GregTechMultiInputBinding.TYPE.equals(name) && !GregTechSolidifierBinding.TYPE.equals(name) && !GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) && !GregTechGtppBusBinding.outputType(name) && !GregTechAirIntakeBinding.supportedType(name)) throw gap("GT仓只接受已核精确输入/输出类，未知派生保留缺口");
-            Class<?> root = type;
-            String[] ancestors = GregTechAirIntakeBinding.supportedType(name) ? GregTechAirIntakeCodec.ancestors(name) : GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name) || GregTechGtppBusBinding.outputType(name) ? new String[]{name,OUTPUT_BUS,HATCH,TANK,TIERED,META,COMMON} : GregTechMultiInputBinding.TYPE.equals(name) || GregTechSolidifierBinding.TYPE.equals(name) ? new String[] {name,INPUT,HATCH,TANK,TIERED,META,COMMON} : HUMONGOUS.equals(name) ? new String[] {HUMONGOUS, INPUT, HATCH, TANK, TIERED, META, COMMON} : owner.equals(GregTechDroneBinding.DOWNLINK)
-                ? new String[] {owner, "gregtech.api.metatileentity.implementations.MTEHatchMaintenance", HATCH, TANK, TIERED, META, COMMON}
-                : owner.equals(DYNAMO_MULTI) ? new String[] {owner, DYNAMO, HATCH, TANK, TIERED, META, COMMON}
-                : new String[] {owner, HATCH, TANK, TIERED, META, COMMON};
-            for (String ancestor : ancestors) {
-                if (root == null || !ancestor.equals(root.getName())) throw gap("GT仓持久继承闭包已变化：" + ancestor);
-                root = root.getSuperclass();
-            }
-            String persistenceOwner = GregTechAirIntakeBinding.supportedType(name) ? GregTechAirIntakeCodec.GENERATOR : GregTechCompressedInputBinding.OUTPUT_TYPE.equals(name)||GregTechMultiInputBinding.TYPE.equals(name)?name:energyType(name) || MUFFLER.equals(name) ? HATCH : owner;
-            owned(type,"saveNBTData",persistenceOwner,void.class,NBTTagCompound.class);
-            owned(type,"loadNBTData",persistenceOwner,void.class,NBTTagCompound.class);
-            if (HUMONGOUS.equals(name)) {
-                owned(type,"getCapacity",HUMONGOUS,int.class);
-                owned(type,"isFluidInputAllowed",INPUT,boolean.class,net.minecraftforge.fluids.FluidStack.class);
-                owned(type,"canTankBeFilled",INPUT,boolean.class);owned(type,"canTankBeEmptied",INPUT,boolean.class);
-                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
-            }
-            if(MUFFLER.equals(name)) {
-                owned(type,"isValidSlot",MUFFLER,boolean.class,int.class);
-                owned(type,"isFacingValid",MUFFLER,boolean.class,Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader()));
-                owned(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
-                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
-            }
-            if (energyType(name)) {
-                owned(type,"isValidSlot",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,int.class);
-                Class<?> direction = Class.forName("net.minecraftforge.common.util.ForgeDirection",false,type.getClassLoader());
-                owned(type,"isFacingValid",owner.equals(DYNAMO_MULTI) ? DYNAMO : owner,boolean.class,direction);
-                owned(type,"getCasingTexture",HATCH,Class.forName("gregtech.api.interfaces.ITexture",false,type.getClassLoader()));
-            }
-            Class<?> hatch = Class.forName(HATCH, false, type.getClassLoader());
-            requireOwner(hatch.getMethod("saveNBTData", NBTTagCompound.class), HATCH);
-            requireOwner(hatch.getMethod("loadNBTData", NBTTagCompound.class), HATCH);
             if (kind == Kind.INPUT) {
                 Class<?> recipeType = Class.forName("gregtech.api.recipe.RecipeMap", false, type.getClassLoader());
-                containsFluid = owned(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);
+                containsFluid = method(recipeType, "containsInput", recipeType.getName(), boolean.class, net.minecraftforge.fluids.FluidStack.class);
                 disableFilter = mutable(type, "disableFilter", INPUT, boolean.class);
                 recipeMap = mutable(type, "mRecipeMap", INPUT, recipeType);
-                recipeName = recipeType.getField("unlocalizedName");
-                if (recipeName.getDeclaringClass() != recipeType || recipeName.getType() != String.class
-                    || Modifier.isStatic(recipeName.getModifiers()) || !Modifier.isFinal(recipeName.getModifiers())) throw gap("GT配方表命名字段ABI已变化");
-                owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
+                recipeName = field(recipeType, "unlocalizedName", recipeType.getName(), String.class);
                 Field registry = recipeType.getField("ALL_RECIPE_MAPS");
                 if (registry.getDeclaringClass() != recipeType || !Modifier.isStatic(registry.getModifiers())
                     || !Map.class.isAssignableFrom(registry.getType())) throw gap("GT命名配方表注册ABI已变化");
@@ -520,10 +484,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             } else { containsFluid = null; disableFilter = null; recipeMap = null; recipeName = null; recipes = Collections.emptyMap(); }
             if (kind == Kind.FLUID) {
                 Class<?> fluidType = Class.forName("net.minecraftforge.fluids.Fluid", false, type.getClassLoader());
-                getMode = owned(type, "getMode", OUTPUT, byte.class); setMode = owned(type, "setMode", OUTPUT, void.class, byte.class);
-                getFluid = owned(type, "getLockedFluid", OUTPUT, fluidType); setFluid = owned(type, "setLockedFluid", OUTPUT, void.class, fluidType);
-                requireOwner(type.getMethod("lockFluid", boolean.class), OUTPUT);
-                requireOwner(type.getMethod("isFluidLocked"), OUTPUT);
+                getMode = method(type, "getMode", OUTPUT, byte.class); setMode = method(type, "setMode", OUTPUT, void.class, byte.class);
+                getFluid = method(type, "getLockedFluid", OUTPUT, fluidType); setFluid = method(type, "setLockedFluid", OUTPUT, void.class, fluidType);
                 fluidName = fluidType.getMethod("getName");
                 Class<?> registry = Class.forName("net.minecraftforge.fluids.FluidRegistry", false, type.getClassLoader());
                 Map<?, ?> current = (Map<?, ?>) call(registry.getMethod("getRegisteredFluids"), null);
@@ -539,9 +501,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 fluids = Collections.emptyMap();
             }
             if (kind == Kind.ITEM) {
-                getItem = owned(type, "getLockedItem", OUTPUT_BUS, ItemStack.class);
-                setItem = owned(type, "setLockedItem", OUTPUT_BUS, void.class, ItemStack.class);
-                requireOwner(type.getMethod("clearLock"), OUTPUT_BUS);
+                getItem = method(type, "getLockedItem", OUTPUT_BUS, ItemStack.class);
+                setItem = method(type, "setLockedItem", OUTPUT_BUS, void.class, ItemStack.class);
                 Map<String, Item> names = new HashMap<>(); Map<Item, Integer> ids = new IdentityHashMap<>();
                 for (Object value : Item.itemRegistry) {
                     if (!(value instanceof Item)) continue;
@@ -622,15 +583,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != valueType
             || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) throw gap("GT仓公开配置字段ABI已变化：" + name);
         return field;
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> returns, Class<?>... parameters)
-        throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, parameters); requireOwner(method, owner);
-        if (method.getReturnType() != returns) throw gap("GT仓公开方法返回类型已变化：" + name);
-        return method;
-    }
-    private static void requireOwner(Method method, String owner) throws IOException {
-        if (!method.getDeclaringClass().getName().equals(owner)) throw gap("GT仓公开方法声明者未准入：" + method.getName());
     }
     private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

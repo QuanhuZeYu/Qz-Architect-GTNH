@@ -3,7 +3,6 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
-import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -14,39 +13,30 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
-import net.minecraftforge.common.util.FakePlayer;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 标准236的两个配置角色只消费共同纯语义；来源事实不依赖正常写入ABI。 */
 final class GregTechCokeConfigurationCodec {
     static final String TYPE = "gregtech.common.tileentities.machines.multi.MTECokeOven", CANONICAL = "multimachine.cokeoven";
     static final String ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase", META = "gregtech.api.metatileentity.MetaTileEntity",
-        COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
+        BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
         ALIGNMENT = "com.gtnewhorizon.structurelib.alignment.IAlignment", EXTENDED = "com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing";
-    static final String[] CONFIG = {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess", "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents"};
     private static final GregTechAlignmentProfile ALIGN = new GregTechAlignmentProfile();
     private static final GregTechMultiblockProfile MODES = new GregTechMultiblockProfile();
     private GregTechCokeConfigurationCodec() {}
     static boolean supported(Object prototype) { return prototype != null && prototype.getClass().getName().equals(TYPE); }
     static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
-    private static Method method(Class<?> type, String owner, String name, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException, IOException {
-        Method value = type.getMethod(name, parameters);
-        if (value.getDeclaringClass() != nativeClass(owner) || value.getReturnType() != result || !Modifier.isPublic(value.getModifiers()) || Modifier.isStatic(value.getModifiers())) throw gap("Coke配置公开ABI声明变化：" + name);
-        return value;
-    }
     static SemanticValue modes(boolean locked) {
         return SemanticValue.properties(SemanticValue.property("input_separation", SemanticValue.bool(false)), SemanticValue.property("batch", SemanticValue.bool(false)),
             SemanticValue.property("recipe_lock", SemanticValue.text(locked ? "next_recipe" : "disabled")), SemanticValue.property("voiding", SemanticValue.text("all")),
@@ -58,36 +48,29 @@ final class GregTechCokeConfigurationCodec {
         if (!values.equals(modes("next_recipe".equals(SemanticFields.text(values, "recipe_lock"))))) throw gap("Coke只有正常螺丝刀可切换配方锁，其余共享模式须为原构造默认");
     }
     static final class SourceFacts {
-        final Object prototype, registry;
-        final Field table;
-        final Class<?> type, carrier;
+        final Object prototype;
+        final GregTechMetaFacts.Registry registry;
+        final GregTechMetaFacts.Carrier carrier;
+        final Class<?> type;
         final int metadata;
-        final Method name, base, meta, id, baseMetadata, stack, front;
+        final Method baseMetadata, stack, front;
         final AlignmentFacts alignment;
         final ModeFacts modes;
         SourceFacts(Object prototype, boolean alignmentRole) throws ReflectiveOperationException, IOException {
             if (!supported(prototype)) throw gap("Coke配置不是标准236原型");
-            this.prototype = prototype; type = prototype.getClass(); carrier = nativeClass(BASE);
-            if (type != nativeClass(TYPE)) throw gap("Coke配置ClassLoader变化");
-            String[] chain = {ENHANCED, "gregtech.api.metatileentity.implementations.MTETooltipMultiBlockBase", MULTI, META, COMMON};
-            Class<?> parent = type; for (String expected : chain) { parent = parent.getSuperclass(); if (parent != nativeClass(expected)) throw gap("Coke配置父链变化"); }
-            Class<?> imeta = nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity"), igt = nativeClass("gregtech.api.interfaces.tileentity.IGregTechTileEntity");
-            table = nativeClass("gregtech.api.GregTechAPI").getField("METATILEENTITIES"); int flags = table.getModifiers();
-            if (table.getDeclaringClass() != nativeClass("gregtech.api.GregTechAPI") || table.getType() != Array.newInstance(imeta, 0).getClass() || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("Coke配置注册表声明变化");
-            registry = table.get(null);
-            name = method(type, COMMON, "getMetaName", String.class); base = method(type, META, "getBaseMetaTileEntity", igt);
-            baseMetadata = method(type, TYPE, "getTileEntityBaseType", byte.class); metadata = ((Number) call(baseMetadata, prototype)).intValue();
+            this.prototype = prototype; type = prototype.getClass();
+            registry = GregTechMetaFacts.registry(prototype, TYPE, 236, CANONICAL, "Coke配置");
+            carrier = GregTechMetaFacts.carrier(type);
+            baseMetadata = method(type, "getTileEntityBaseType", TYPE, byte.class); metadata = ((Number) call(baseMetadata, prototype)).intValue();
             if (metadata < 0 || metadata > 15) throw gap("Coke配置普通方块载体metadata越界");
-            meta = method(carrier, BASE, "getMetaTileEntity", imeta); id = method(carrier, BASE, "getMetaTileID", int.class);
-            front = method(carrier, BASE, "getFrontFacing", ForgeDirection.class); stack = method(type, META, "getStackForm", ItemStack.class, long.class);
+            front = method(carrier.carrierType, "getFrontFacing", BASE, ForgeDirection.class); stack = method(type, "getStackForm", META, ItemStack.class, long.class);
             published(); alignment = alignmentRole ? new AlignmentFacts(this) : null; modes = alignmentRole ? null : new ModeFacts(this);
         }
         void layout(Object value) throws IOException {
-            if (value == null || value.getClass() != type || !CANONICAL.equals(call(name, value)) || ((Number) call(baseMetadata, value)).intValue() != metadata) throw gap("Coke配置本体身份或普通载体变化");
+            if (value == null || value.getClass() != type || !CANONICAL.equals(call(registry.name, value)) || ((Number) call(baseMetadata, value)).intValue() != metadata) throw gap("Coke配置本体身份或普通载体变化");
         }
         void published() throws IOException {
-            try { if (table.get(null) != registry || registry == null || Array.getLength(registry) <= 236 || Array.get(registry, 236) != prototype) throw gap("Coke配置固定注册代际变化"); }
-            catch (IllegalAccessException failure) { throw new IOException("Coke配置注册表不可读", failure); }
+            registry.published("Coke配置");
             layout(prototype);
             ItemStack product = (ItemStack) call(stack, prototype, 1L);
             if (product == null || product.stackSize != 1 || product.getItem() == null || !product.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")
@@ -99,12 +82,8 @@ final class GregTechCokeConfigurationCodec {
                 || definition.pipe || definition.circuitSlot != -1 || definition.profiles.binding(profile) != binding) throw gap("Coke配置不属于本用途固定236角色");
         }
         TileEntity live(Object value) throws IOException {
-            published(); layout(value); Object current = call(base, value);
-            if (current == null || current.getClass() != carrier || !(current instanceof TileEntity)) throw gap("Coke配置缺少正常BaseMetaTileEntity载体");
-            TileEntity tile = (TileEntity) current;
-            if (call(meta, tile) != value || ((Number) call(id, tile)).intValue() != 236 || tile.getWorldObj() == null || tile.getWorldObj().isRemote || tile.isInvalid()
-                || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || tile.getBlockMetadata() != metadata) throw gap("Coke配置实时世界、本体或注册ID变化");
-            return tile;
+            published(); layout(value); carrier.live(value, 236, metadata, false, "Coke配置");
+            return (TileEntity) carrier.tile(value);
         }
         SemanticValue capture(NBTTagCompound raw) throws IOException { published(); return alignment != null ? alignment.capture(raw) : modes.capture(raw); }
         SemanticValue current(Object value) throws IOException { live(value); return alignment != null ? alignment.current(value) : modes.current(value); }
@@ -126,15 +105,15 @@ final class GregTechCokeConfigurationCodec {
         final NativePose initial;
         AlignmentFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; extended = nativeClass(EXTENDED); Class<?> alignment = nativeClass(ALIGNMENT), limits = nativeClass("com.gtnewhorizon.structurelib.alignment.IAlignmentLimits");
-            get = method(source.type, ENHANCED, "getExtendedFacing", extended); provider = method(source.type, ALIGNMENT, "getAlignment", alignment);
-            allowed = method(source.type, ALIGNMENT, "isNewExtendedFacingValid", boolean.class, extended);
-            method(source.type, TYPE, "getAlignmentLimits", limits);
+            get = method(source.type, "getExtendedFacing", ENHANCED, extended); provider = method(source.type, "getAlignment", ALIGNMENT, alignment);
+            allowed = method(source.type, "isNewExtendedFacingValid", ALIGNMENT, boolean.class, extended);
+            method(source.type, "getAlignmentLimits", TYPE, limits);
             Method initialLimits = nativeClass(ENHANCED).getDeclaredMethod("getInitialAlignmentLimits");
             if (initialLimits.getReturnType() != limits || !Modifier.isProtected(initialLimits.getModifiers()) || Modifier.isStatic(initialLimits.getModifiers())) throw gap("Coke初始alignment limits声明变化");
-            Method forward = method(extended, EXTENDED, "getRelativeForwardInWorld", ForgeDirection.class), up = method(extended, EXTENDED, "getRelativeUpInWorld", ForgeDirection.class);
+            Method forward = method(extended, "getRelativeForwardInWorld", EXTENDED, ForgeDirection.class), up = method(extended, "getRelativeUpInWorld", EXTENDED, ForgeDirection.class);
             Class<?> rotations = nativeClass("com.gtnewhorizon.structurelib.alignment.enumerable.Rotation"), flips = nativeClass("com.gtnewhorizon.structurelib.alignment.enumerable.Flip");
-            Method rotation = method(extended, EXTENDED, "getRotation", rotations), flip = method(extended, EXTENDED, "getFlip", flips);
-            Method ri = method(rotations, rotations.getName(), "getIndex", int.class), fi = method(flips, flips.getName(), "getIndex", int.class);
+            Method rotation = method(extended, "getRotation", EXTENDED, rotations), flip = method(extended, "getFlip", EXTENDED, flips);
+            Method ri = method(rotations, "getIndex", rotations.getName(), int.class), fi = method(flips, "getIndex", flips.getName(), int.class);
             Object[] all = extended.getEnumConstants(); if (all == null || all.length != 96 || call(provider, source.prototype) != source.prototype) throw gap("Coke原生姿态枚举或provider变化");
             Map<Object, NativePose> nativeMap = new LinkedHashMap<>(); Map<SemanticValue, NativePose> canonicalMap = new HashMap<>(); Set<SemanticValue> physical = new HashSet<>();
             for (Object value : all) {
@@ -163,7 +142,7 @@ final class GregTechCokeConfigurationCodec {
         }
         SemanticValue current(Object value) throws IOException {
             if (call(provider, value) != value) throw gap("Coke现场alignment provider变化"); NativePose pose = natives.get(call(get, value));
-            if (pose == null || call(source.front, call(source.base, value)) != pose.forward || !Boolean.TRUE.equals(call(allowed, value, pose.value))) throw gap("Coke现场正面或合法完整姿态不符");
+            if (pose == null || call(source.front, source.carrier.tile(value)) != pose.forward || !Boolean.TRUE.equals(call(allowed, value, pose.value))) throw gap("Coke现场正面或合法完整姿态不符");
             return pose.pose;
         }
         NativePose target(SemanticValue values, Object value) throws IOException {
@@ -177,10 +156,10 @@ final class GregTechCokeConfigurationCodec {
         final Field modeName;
         ModeFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             Map<String, Method> entries = new HashMap<>(); Class<?> voiding = nativeClass("gregtech.api.enums.VoidingMode");
-            for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "isAlwaysMaxParallel", "makesPowerfailEvents", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, method(source.type, MULTI, name, boolean.class));
-            for (String name : new String[] {"getPowerPanelMaxParallel", "getMaxParallelRecipes"}) entries.put(name, method(source.type, MULTI, name, int.class));
-            entries.put("getVoidingMode", method(source.type, MULTI, "getVoidingMode", voiding)); modeName = voiding.getField("name"); int flags = modeName.getModifiers();
-            if (modeName.getDeclaringClass() != voiding || modeName.getType() != String.class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags)) throw gap("Coke命名voiding模式声明变化");
+            for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "isAlwaysMaxParallel", "makesPowerfailEvents", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, method(source.type, name, MULTI, boolean.class));
+            for (String name : new String[] {"getPowerPanelMaxParallel", "getMaxParallelRecipes"}) entries.put(name, method(source.type, name, MULTI, int.class));
+            entries.put("getVoidingMode", method(source.type, "getVoidingMode", MULTI, voiding)); modeName = field(voiding, "name", voiding.getName(), String.class);
+            if (!Modifier.isFinal(modeName.getModifiers())) throw gap("Coke命名voiding模式声明变化");
             reads = Collections.unmodifiableMap(entries); features(source.prototype); current(source.prototype);
         }
         Object read(String name, Object value) throws IOException { return call(reads.get(name), value); }
@@ -209,42 +188,35 @@ final class GregTechCokeConfigurationCodec {
             return modes(raw.getBoolean("mLockedToSingleRecipe"));
         }
     }
-    static void actor(EntityPlayer actor, TileEntity tile) throws IOException {
-        // UUID已由施工请求解析；这里重核仍是该世界当前真实在线实例，不缓存玩家或世界。
-        if (!(actor instanceof EntityPlayerMP) || actor instanceof FakePlayer || actor.isDead || actor.getUniqueID() == null || actor.worldObj == null || actor.worldObj.isRemote
-            || tile != null && actor.worldObj != tile.getWorldObj()) throw gap("Coke正常工具配置缺少同世界真实在线操作者");
-        Object found = null; for (Object candidate : actor.worldObj.playerEntities) if (candidate instanceof EntityPlayer && actor.getUniqueID().equals(((EntityPlayer) candidate).getUniqueID())) { if (found != null) throw gap("Coke操作者UUID实例不唯一"); found = candidate; }
-        if (found != actor) throw gap("Coke请求操作者已离线或替换");
-    }
     static final class OperationFacts {
         final SourceFacts source; final Method setFront, checkedSet, setRecipe;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source;
             if (source.alignment != null) {
-                setFront = method(source.carrier, BASE, "setFrontFacing", void.class, ForgeDirection.class);
-                checkedSet = method(source.type, ALIGNMENT, "checkedSetExtendedFacing", boolean.class, source.alignment.extended);
-                method(source.type, ENHANCED, "setExtendedFacing", void.class, source.alignment.extended); method(source.type, ENHANCED, "onFacingChange", void.class);
-                method(source.type, MULTI, "onMachineBlockUpdate", void.class); method(source.type, META, "shouldTriggerBlockUpdate", boolean.class); setRecipe = null;
+                setFront = method(source.carrier.carrierType, "setFrontFacing", BASE, void.class, ForgeDirection.class);
+                checkedSet = method(source.type, "checkedSetExtendedFacing", ALIGNMENT, boolean.class, source.alignment.extended);
+                method(source.type, "setExtendedFacing", ENHANCED, void.class, source.alignment.extended); method(source.type, "onFacingChange", ENHANCED, void.class);
+                method(source.type, "onMachineBlockUpdate", MULTI, void.class); method(source.type, "shouldTriggerBlockUpdate", META, boolean.class); setRecipe = null;
             } else {
-                setRecipe = method(source.type, MULTI, "setRecipeLocking", void.class, boolean.class);
-                method(source.type, MULTI, "onScrewdriverRightClick", void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
+                setRecipe = method(source.type, "setRecipeLocking", MULTI, void.class, boolean.class);
+                method(source.type, "onScrewdriverRightClick", MULTI, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
                 setFront = checkedSet = null;
             }
         }
         void apply(Object value, SemanticValue target, EntityPlayer player) throws IOException {
-            TileEntity tile = source.live(value); actor(player, tile); source.target(target, value);
+            TileEntity tile = source.live(value); GregTechActors.require(tile.getWorldObj(), player); source.target(target, value);
             if (source.alignment != null) {
                 NativePose desired = source.alignment.target(target, value);
                 if (!target.equals(source.alignment.current(value))) {
-                    call(setFront, tile, desired.forward); actor(player, source.live(value));
+                    call(setFront, tile, desired.forward); GregTechActors.require(source.live(value).getWorldObj(), player);
                     // onFacingChange先修正方向，最后仍由当前limits裁决完整姿态；回读按物理等价，不强求raw别名。
                     source.alignment.target(target, value);
                     if (!Boolean.TRUE.equals(call(checkedSet, value, desired.value))) throw gap("Coke正常checked姿态配置未受理");
                 }
             } else if (!target.equals(source.modes.current(value))) {
-                actor(player, source.live(value)); call(setRecipe, value, "next_recipe".equals(SemanticFields.text(target, "recipe_lock")));
+                GregTechActors.require(source.live(value).getWorldObj(), player); call(setRecipe, value, "next_recipe".equals(SemanticFields.text(target, "recipe_lock")));
             }
-            actor(player, source.live(value)); if (!target.equals(source.current(value))) throw gap("Coke正常配置完整物理/玩家模式读回不符"); tile.markDirty();
+            GregTechActors.require(source.live(value).getWorldObj(), player); if (!target.equals(source.current(value))) throw gap("Coke正常配置完整物理/玩家模式读回不符"); tile.markDirty();
         }
         void writeNew(NBTTagCompound tag) {
             if (source.alignment != null) {

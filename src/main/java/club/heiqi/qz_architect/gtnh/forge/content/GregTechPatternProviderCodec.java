@@ -5,14 +5,11 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPatternProviderProfile;
@@ -26,6 +23,7 @@ final class GregTechPatternProviderCodec {
     private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", META = "gregtech.api.metatileentity.MetaTileEntity";
     private static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInputBus";
+
     private GregTechPatternProviderCodec() {}
 
     static final class Facts {
@@ -42,49 +40,31 @@ final class GregTechPatternProviderCodec {
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
             ClassLoader loader = type.getClassLoader();
-            Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechPatternProviderBinding.TYPE, INPUT, "gregtech.api.metatileentity.implementations.MTEHatch",
-                "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechPatternProviderCodec.class.getClassLoader()))
-                    throw gap("样板供应仓exact父链/classSpace不符：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
-            tierField = type.getField("mTier");
-            if (tierField.getType() != byte.class || !tierField.getDeclaringClass().getName().equals(TIERED)
-                || !Modifier.isFinal(tierField.getModifiers()) || Modifier.isStatic(tierField.getModifiers())) throw gap("样板供应仓tier声明不符");
+            tierField = field(type, "mTier", TIERED, byte.class);
             tier = tierField.getByte(prototype); slots = GregTechPatternProviderProfile.slots(tier); id = GregTechPatternProviderProfile.nativeId(tier);
             canonical = GregTechPatternProviderProfile.machine(tier);
             if (slots < 0 || canonical == null) throw gap("样板供应仓只支持IV..UHV五型");
             registry = GregTechMetaFacts.registry(prototype, GregTechPatternProviderBinding.TYPE, id, canonical, "样板供应仓");
             name = registry.name;
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON); set = GregTechInventoryAbi.set(type, META);
             limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", GregTechPatternProviderBinding.TYPE, int.class);
             valid = mapped(type, "isItemValidForSlot", "func_94041_b", GregTechPatternProviderBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            circuit = owned(type, "getCircuitSlot", GregTechPatternProviderBinding.TYPE, int.class);
-            select = owned(type, "allowSelectCircuit", GregTechPatternProviderBinding.TYPE, boolean.class);
-            owned(type, "isValidPattern", GregTechPatternProviderBinding.TYPE, boolean.class, ItemStack.class);
-            owned(type, "isValidSlot", INPUT, boolean.class, int.class);
-            owned(type, "initDefaultModes", INPUT, void.class, NBTTagCompound.class);
-            owned(type, "saveNBTData", INPUT, void.class, NBTTagCompound.class);
-            owned(type, "loadNBTData", INPUT, void.class, NBTTagCompound.class);
-            owned(type, "onScrewdriverRightClick", GregTechPatternProviderBinding.TYPE, void.class, ForgeDirection.class,
-                EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
-            Method nativeSlots = type.getMethod("getSlots", int.class);
-            if (nativeSlots.getDeclaringClass() != type || nativeSlots.getReturnType() != int.class || !Modifier.isStatic(nativeSlots.getModifiers())
-                || (Integer) call(nativeSlots, null, tier) != slots) throw gap("样板供应仓原生getSlots规格变化");
-            sort = type.getField("disableSort");
-            if (sort.getType() != boolean.class || !sort.getDeclaringClass().getName().equals(INPUT) || Modifier.isStatic(sort.getModifiers())
-                || Modifier.isFinal(sort.getModifiers())) throw gap("样板供应仓固定排序字段ABI不符");
+            circuit = method(type, "getCircuitSlot", GregTechPatternProviderBinding.TYPE, int.class);
+            select = method(type, "allowSelectCircuit", GregTechPatternProviderBinding.TYPE, boolean.class);
+
+            Method nativeSlots = staticMethod(type, "getSlots", type.getName(), int.class, int.class);
+            if ((Integer) call(nativeSlots, null, tier) != slots) throw gap("样板供应仓原生getSlots规格变化");
+            sort = field(type, "disableSort", INPUT, boolean.class);
             carrier = GregTechMetaFacts.carrier(type);
-            baseMetadata = owned(type, "getTileEntityBaseType", TIERED, byte.class); metadata = (Byte) call(baseMetadata, prototype);
+            baseMetadata = method(type, "getTileEntityBaseType", TIERED, byte.class); metadata = (Byte) call(baseMetadata, prototype);
             patternType = Class.forName("appeng.items.misc.ItemEncodedPattern", false, loader);
             if (!Item.class.isAssignableFrom(patternType) || patternType != Class.forName(patternType.getName(), false, GregTechPatternProviderCodec.class.getClassLoader()))
                 throw gap("样板供应仓编码样板classSpace不符");
             Class<?> details = Class.forName("appeng.api.networking.crafting.ICraftingPatternDetails", false, loader);
-            pattern = owned(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
-            craftable = owned(details, "isCraftable", details.getName(), boolean.class);
-            ItemStack form = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            pattern = method(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
+            craftable = method(details, "isCraftable", details.getName(), boolean.class);
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (form == null || form.stackSize != 1 || form.getItemDamage() != id || form.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader))
                 throw gap("样板供应仓成品引用与exact ID不符");
             machineItem = form.getItem(); itemId = Item.getIdFromItem(machineItem); itemName = (String) Item.itemRegistry.getNameForObject(machineItem);
@@ -177,16 +157,6 @@ final class GregTechPatternProviderCodec {
                 }
             };
         }
-    }
-    private static Method mapped(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, arguments); }
-        catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments) throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments);
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result || !Modifier.isPublic(method.getModifiers()) || Modifier.isStatic(method.getModifiers()))
-            throw gap("样板供应仓原生ABI最近声明不符：" + name);
-        return method;
     }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

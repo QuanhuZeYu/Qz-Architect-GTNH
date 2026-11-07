@@ -5,7 +5,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -15,14 +14,13 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 来源解码独立于操作 ABI；现场读回也独立于 setter 可用性。 */
 final class GregTechJukeboxCodec {
     static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
     private static final String ROOT = "gregtech.api.metatileentity.", META = ROOT + "MetaTileEntity", COMMON = ROOT + "CommonMetaTileEntity";
-    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock", TANK = ROOT + "implementations.MTEBasicTank";
-    private static final String INTERFACE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
+    private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock";
+
     private GregTechJukeboxCodec() {}
 
     static int sourceTier(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
@@ -51,41 +49,35 @@ final class GregTechJukeboxCodec {
         final Method name, size, real, loop, shuffle, playback, p2p, listening, distance;
         final int id, tierValue, metadata, itemId; final String canonical, itemName; final Item item;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> ancestor = type;
-            for (String owner : new String[] {GregTechJukeboxBinding.TYPE, BASIC, TANK, TIERED, META, COMMON}) {
-                if (ancestor != Class.forName(owner, false, loader) || ancestor != Class.forName(owner, false, GregTechJukeboxCodec.class.getClassLoader()))
-                    throw gap("唱片机父链或 classSpace 变化：" + owner);
-                ancestor = ancestor.getSuperclass();
-            }
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("唱片机缺少本地 IInventory");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
+            tier = field(type, "mTier", TIERED, byte.class);
             tierValue = tier.getByte(prototype); id = GregTechJukeboxProfile.nativeId(tierValue); canonical = GregTechJukeboxProfile.machine(tierValue);
             if (id < 0) throw gap("唱片机原型不属已核五款注册");
             registry = GregTechMetaFacts.registry(prototype, GregTechJukeboxBinding.TYPE, id, canonical, "唱片机");
-            inputs = type.getField("mInputSlotCount"); field(inputs, BASIC, int.class, false, true);
-            field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
-            field(type.getField("INPUT_SLOTS"), GregTechJukeboxBinding.TYPE, int.class, true, true);
-            if (type.getField("INPUT_SLOTS").getInt(null) != 21) throw gap("唱片机输入槽常量变化");
+            inputs = field(type, "mInputSlotCount", BASIC, int.class);
+            field(type, "mInventory", COMMON, ItemStack[].class);
+            if (staticField(type, "INPUT_SLOTS", GregTechJukeboxBinding.TYPE, int.class).getInt(null) != 21) throw gap("唱片机输入槽常量变化");
             name = registry.name;
-            size = GregTechInventoryAbi.size(type, COMMON); real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false);
-            GregTechInventoryAbi.get(type, COMMON);
+            size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+
             carrier = GregTechMetaFacts.carrier(type);
-            owned(type, "saveNBTData", GregTechJukeboxBinding.TYPE, void.class, false, NBTTagCompound.class);
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
-            ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
+
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            ItemStack body = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (body == null || body.stackSize != 1 || body.getItemDamage() != id || body.getTagCompound() != null || body.getItem() == null
                 || body.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("唱片机原成品身份变化");
             item = body.getItem(); itemId = Item.getIdFromItem(item); itemName = (String) Item.itemRegistry.getNameForObject(item);
             if (itemName == null) throw gap("唱片机成品缺少命名注册身份");
-            loop = owned(type, "isLoopMode", GregTechJukeboxBinding.TYPE, boolean.class, false);
-            shuffle = owned(type, "isShuffleMode", GregTechJukeboxBinding.TYPE, boolean.class, false);
-            playback = owned(type, "getPlaybackBlockRange", GregTechJukeboxBinding.TYPE, double.class, false);
-            p2p = owned(type, "getP2PBlockRange", GregTechJukeboxBinding.TYPE, double.class, false);
+            loop = method(type, "isLoopMode", GregTechJukeboxBinding.TYPE, boolean.class);
+            shuffle = method(type, "isShuffleMode", GregTechJukeboxBinding.TYPE, boolean.class);
+            playback = method(type, "getPlaybackBlockRange", GregTechJukeboxBinding.TYPE, double.class);
+            p2p = method(type, "getP2PBlockRange", GregTechJukeboxBinding.TYPE, double.class);
             Class<?> balance = Class.forName(GregTechJukeboxBinding.TYPE + "$BalanceMath", false, loader);
-            maximumTier = balance.getField("MAX_TIER"); field(maximumTier, balance.getName(), int.class, true, false);
-            vanillaVolume = balance.getField("VANILLA_JUKEBOX_RANGE"); field(vanillaVolume, balance.getName(), double.class, true, false);
-            listening = owned(balance, "listeningVolume", balance.getName(), double.class, true, int.class);
-            distance = owned(balance, "volumeToAttenuationDistance", balance.getName(), double.class, true, double.class);
+            maximumTier = staticField(balance, "MAX_TIER", balance.getName(), int.class);
+            vanillaVolume = staticField(balance, "VANILLA_JUKEBOX_RANGE", balance.getName(), double.class);
+            listening = staticMethod(balance, "listeningVolume", balance.getName(), double.class, int.class);
+            distance = staticMethod(balance, "volumeToAttenuationDistance", balance.getName(), double.class, double.class);
             shape(prototype); registered();
         }
         void registered() throws IOException {
@@ -135,16 +127,11 @@ final class GregTechJukeboxCodec {
     static final class Facts {
         final Method loop, shuffle, playback, p2p;
         Facts(Class<?> type) throws ReflectiveOperationException, IOException {
-            GregTechInventoryAbi.set(type, META);
-            owned(type, "loadNBTData", GregTechJukeboxBinding.TYPE, void.class, false, NBTTagCompound.class);
-            owned(type, "initDefaultModes", BASIC, void.class, false, NBTTagCompound.class);
-            ClassLoader loader = type.getClassLoader();
-            owned(type, "newMetaEntity", GregTechJukeboxBinding.TYPE, Class.forName(INTERFACE, false, loader), false,
-                Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
-            loop = owned(type, "setLoopMode", GregTechJukeboxBinding.TYPE, void.class, false, boolean.class);
-            shuffle = owned(type, "setShuffleMode", GregTechJukeboxBinding.TYPE, void.class, false, boolean.class);
-            playback = owned(type, "setPlaybackBlockRange", GregTechJukeboxBinding.TYPE, void.class, false, double.class);
-            p2p = owned(type, "setP2PBlockRange", GregTechJukeboxBinding.TYPE, void.class, false, double.class);
+
+            loop = method(type, "setLoopMode", GregTechJukeboxBinding.TYPE, void.class, boolean.class);
+            shuffle = method(type, "setShuffleMode", GregTechJukeboxBinding.TYPE, void.class, boolean.class);
+            playback = method(type, "setPlaybackBlockRange", GregTechJukeboxBinding.TYPE, void.class, double.class);
+            p2p = method(type, "setP2PBlockRange", GregTechJukeboxBinding.TYPE, void.class, double.class);
         }
         void apply(SourceFacts source, ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException {
             TileEntity tile = source.live(definition, meta);
@@ -156,18 +143,6 @@ final class GregTechJukeboxCodec {
             } finally { tile.markDirty(); }
             if (!value.equals(source.configuration(definition, meta))) throw gap("唱片机正常配置入口完整读回不符");
         }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> returns, boolean isStatic, Class<?>... arguments)
-        throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments);
-        if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != returns || !Modifier.isPublic(method.getModifiers())
-            || Modifier.isStatic(method.getModifiers()) != isStatic) throw gap("唱片机公开方法 ABI 不符：" + name);
-        return method;
-    }
-    private static void field(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
-        int modifiers = field.getModifiers();
-        if (!field.getDeclaringClass().getName().equals(owner) || field.getType() != type || !Modifier.isPublic(modifiers)
-            || Modifier.isStatic(modifiers) != isStatic || Modifier.isFinal(modifiers) != isFinal) throw gap("唱片机公开字段 ABI 不符：" + field.getName());
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

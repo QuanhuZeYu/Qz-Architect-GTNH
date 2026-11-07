@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -16,14 +15,14 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 来源三根独立解码；normal 配置和升级操作分别冻结在所属原型 Facts。 */
 final class GregTechIndustrialApiaryCodec {
     static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity",
-        TIERED = ROOT + "implementations.MTETieredMachineBlock", TANK = ROOT + "implementations.MTEBasicTank",
+        TIERED = ROOT + "implementations.MTETieredMachineBlock",
         UPGRADE = "gregtech.api.util.GTApiaryUpgrade", MODIFIER = "gregtech.api.util.GTApiaryModifier";
+
     private GregTechIndustrialApiaryCodec() {}
     static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
         if (definition == null || definition.prototype() != prototype || !GregTechIndustrialApiaryBinding.supported(prototype)
@@ -44,31 +43,26 @@ final class GregTechIndustrialApiaryCodec {
         final Field tier, inputCount; final Method name, size, real, speed, locked, autoQueen;
         final Item item; final int itemId, metadata; final String itemName;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader(); Class<?> current = type;
-            for (String owner : new String[] {GregTechIndustrialApiaryBinding.TYPE, BASIC, TANK, TIERED, META, COMMON}) {
-                if (current == null || current != Class.forName(owner, false, loader)
-                    || current != Class.forName(owner, false, GregTechIndustrialApiaryCodec.class.getClassLoader())) throw gap("工业蜂房父链或classSpace变化：" + owner);
-                current = current.getSuperclass();
-            }
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("工业蜂房缺少真实IInventory");
             registry = GregTechMetaFacts.registry(prototype, GregTechIndustrialApiaryBinding.TYPE,
                 GregTechIndustrialApiaryProfile.META_ID, GregTechIndustrialApiaryProfile.MACHINE, "工业蜂房");
-            tier = type.getField("mTier"); field(tier, TIERED, byte.class, false, true);
-            inputCount = type.getField("mInputSlotCount"); field(inputCount, BASIC, int.class, false, true);
-            field(type.getField("mInventory"), COMMON, ItemStack[].class, false, true);
+            tier = field(type, "mTier", TIERED, byte.class);
+            inputCount = field(type, "mInputSlotCount", BASIC, int.class);
+            field(type, "mInventory", COMMON, ItemStack[].class);
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = owned(type, "getRealInventory", COMMON, ItemStack[].class, false); GregTechInventoryAbi.get(type, COMMON);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             carrier = GregTechMetaFacts.carrier(type);
-            owned(type, "saveNBTData", GregTechIndustrialApiaryBinding.TYPE, void.class, false, NBTTagCompound.class);
-            metadata = ((Byte) call(owned(type, "getTileEntityBaseType", TIERED, byte.class, false), prototype)).intValue();
-            ItemStack body = (ItemStack) call(owned(type, "getStackForm", META, ItemStack.class, false, long.class), prototype, 1L);
+
+            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            ItemStack body = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (body == null || body.stackSize != 1 || body.getItemDamage() != GregTechIndustrialApiaryProfile.META_ID || body.getTagCompound() != null
                 || body.getItem() == null || body.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("工业蜂房成品身份变化");
             item = body.getItem(); itemId = Item.getIdFromItem(item); itemName = (String) Item.itemRegistry.getNameForObject(item);
             if (itemName == null) throw gap("工业蜂房成品缺少命名身份");
-            speed = owned(type, "getSpeed", GregTechIndustrialApiaryBinding.TYPE, int.class, false);
-            locked = owned(type, "isLockedSpeed", GregTechIndustrialApiaryBinding.TYPE, boolean.class, false);
-            autoQueen = owned(type, "isAutoQueen", GregTechIndustrialApiaryBinding.TYPE, boolean.class, false);
+            speed = method(type, "getSpeed", GregTechIndustrialApiaryBinding.TYPE, int.class);
+            locked = method(type, "isLockedSpeed", GregTechIndustrialApiaryBinding.TYPE, boolean.class);
+            autoQueen = method(type, "isAutoQueen", GregTechIndustrialApiaryBinding.TYPE, boolean.class);
             shape(prototype); registered();
         }
         void registered() throws IOException {
@@ -112,28 +106,25 @@ final class GregTechIndustrialApiaryCodec {
         final Constructor<?> modifier; final Field derivedMax, derivedAutomation; final Object nativeUpgradeItem; final Field upgradeItem;
         Facts(Class<?> type) throws ReflectiveOperationException, IOException {
             ClassLoader loader = type.getClassLoader();
-            GregTechInventoryAbi.set(type, GregTechIndustrialApiaryBinding.TYPE);
-            ownedAlias(type, "isItemValidForSlot", "func_94041_b", GregTechIndustrialApiaryBinding.TYPE, boolean.class, int.class, ItemStack.class);
-            owned(type, "initDefaultModes", BASIC, void.class, false, NBTTagCompound.class);
-            owned(type, "loadNBTData", GregTechIndustrialApiaryBinding.TYPE, void.class, false, NBTTagCompound.class);
-            speed = owned(type, "setSpeed", GregTechIndustrialApiaryBinding.TYPE, void.class, false, int.class);
-            locked = owned(type, "setLockedSpeed", GregTechIndustrialApiaryBinding.TYPE, void.class, false, boolean.class);
-            autoQueen = owned(type, "setAutoQueen", GregTechIndustrialApiaryBinding.TYPE, void.class, false, boolean.class);
-            update = owned(type, "updateModifiers", GregTechIndustrialApiaryBinding.TYPE, void.class, false);
-            maxSpeed = owned(type, "getMaxSpeed", GregTechIndustrialApiaryBinding.TYPE, int.class, false);
-            automated = owned(type, "isAutomated", GregTechIndustrialApiaryBinding.TYPE, boolean.class, false);
-            limit = owned(type, "getStackSizeLimit", GregTechIndustrialApiaryBinding.TYPE, int.class, false, int.class, ItemStack.class);
+
+            speed = method(type, "setSpeed", GregTechIndustrialApiaryBinding.TYPE, void.class, int.class);
+            locked = method(type, "setLockedSpeed", GregTechIndustrialApiaryBinding.TYPE, void.class, boolean.class);
+            autoQueen = method(type, "setAutoQueen", GregTechIndustrialApiaryBinding.TYPE, void.class, boolean.class);
+            update = method(type, "updateModifiers", GregTechIndustrialApiaryBinding.TYPE, void.class);
+            maxSpeed = method(type, "getMaxSpeed", GregTechIndustrialApiaryBinding.TYPE, int.class);
+            automated = method(type, "isAutomated", GregTechIndustrialApiaryBinding.TYPE, boolean.class);
+            limit = method(type, "getStackSizeLimit", GregTechIndustrialApiaryBinding.TYPE, int.class, int.class, ItemStack.class);
             Class<?> upgrades = Class.forName(UPGRADE, false, loader), mods = Class.forName(MODIFIER, false, loader);
             if (!upgrades.isEnum()) throw gap("工业蜂房升级不属已核enum");
             Class<?> itemType = Class.forName("gregtech.common.items.MetaGeneratedItem03", false, loader);
-            upgradeItem = itemType.getField("INSTANCE"); field(upgradeItem, itemType.getName(), itemType, true, false);
+            upgradeItem = staticField(itemType, "INSTANCE", itemType.getName(), itemType);
             nativeUpgradeItem = upgradeItem.get(null);
-            isUpgrade = owned(upgrades, "isUpgrade", UPGRADE, boolean.class, true, ItemStack.class);
-            upgrade = owned(upgrades, "getUpgrade", UPGRADE, upgrades, true, ItemStack.class);
-            compatible = owned(upgrades, "isAllowedToWorkWith", UPGRADE, boolean.class, false, ItemStack.class);
-            applyModifiers = owned(upgrades, "applyModifiers", UPGRADE, void.class, false, mods, ItemStack.class);
-            modifier = mods.getConstructor(); derivedMax = mods.getField("maxSpeed"); field(derivedMax, MODIFIER, int.class, false, false);
-            derivedAutomation = mods.getField("isAutomated"); field(derivedAutomation, MODIFIER, boolean.class, false, false);
+            isUpgrade = staticMethod(upgrades, "isUpgrade", UPGRADE, boolean.class, ItemStack.class);
+            upgrade = staticMethod(upgrades, "getUpgrade", UPGRADE, upgrades, ItemStack.class);
+            compatible = method(upgrades, "isAllowedToWorkWith", UPGRADE, boolean.class, ItemStack.class);
+            applyModifiers = method(upgrades, "applyModifiers", UPGRADE, void.class, mods, ItemStack.class);
+            modifier = mods.getConstructor(); derivedMax = field(mods, "maxSpeed", MODIFIER, int.class);
+            derivedAutomation = field(mods, "isAutomated", MODIFIER, boolean.class);
         }
         int normalMaximum(SourceFacts source, Object meta) throws IOException {
             ItemStack[] inventory = source.shape(meta); Object mods;
@@ -182,22 +173,6 @@ final class GregTechIndustrialApiaryCodec {
             tile.markDirty();
             if (!value.equals(source.configuration(definition, meta))) throw gap("工业蜂房正常配置完整读回不符");
         }
-    }
-    private static Method ownedAlias(Class<?> type, String mcp, String srg, String owner, Class<?> result, Class<?>... arguments)
-        throws ReflectiveOperationException, IOException {
-        try { return owned(type, mcp, owner, result, false, arguments); }
-        catch (NoSuchMethodException unavailable) { return owned(type, srg, owner, result, false, arguments); }
-    }
-    private static Method owned(Class<?> type, String name, String owner, Class<?> returns, boolean isStatic, Class<?>... arguments)
-        throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments); int modifiers = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != returns || !Modifier.isPublic(modifiers)
-            || Modifier.isStatic(modifiers) != isStatic) throw gap("工业蜂房公开方法ABI不符：" + name); return method;
-    }
-    private static void field(Field field, String owner, Class<?> type, boolean isStatic, boolean isFinal) throws IOException {
-        int modifiers = field.getModifiers();
-        if (!owner.equals(field.getDeclaringClass().getName()) || field.getType() != type || !Modifier.isPublic(modifiers)
-            || Modifier.isStatic(modifiers) != isStatic || Modifier.isFinal(modifiers) != isFinal) throw gap("工业蜂房公开字段ABI不符：" + field.getName());
     }
     static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }
 }

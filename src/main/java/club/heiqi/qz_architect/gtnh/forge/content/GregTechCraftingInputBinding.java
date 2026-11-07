@@ -57,7 +57,7 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
         SemanticValue value = GregTechMetaProfiles.values(state, GregTechCraftingInputProfile.SLAVE_ID);
         binding.preflight(definition, value, null);
         if (!SemanticFields.flag(value, "linked")) return;
-        GregTechCraftingInputCodec.requireActor(world, actor);
+        GregTechActors.require(world, actor);
         binding.operations(definition).target(world, x, y, z, value);
     }
     private static GregTechCraftingInputBinding slaveBinding(ForgeGregTechMachines.Definition definition) {
@@ -117,7 +117,7 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, value, meta);
-        if (slave && meta != null) GregTechCraftingInputCodec.requireActor(source(definition).live(definition, meta).getWorldObj(), actor);
+        if (slave && meta != null) GregTechActors.require(source(definition).live(definition, meta).getWorldObj(), actor);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { apply(definition, value, meta, null); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException { preflight(definition, value, meta); operations(definition).apply(definition, meta, value, actor); }
