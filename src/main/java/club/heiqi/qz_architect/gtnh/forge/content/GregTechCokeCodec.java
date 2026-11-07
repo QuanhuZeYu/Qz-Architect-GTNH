@@ -29,7 +29,6 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 来源只识别本地backing/存量；配方和正常写入口只服务新的付料差量。 */
 final class GregTechCokeCodec {
     static final String COKE = "gregtech.common.tileentities.machines.multi.MTECokeOven", HATCH = "gregtech.api.metatileentity.implementations.MTEHatchCokeOven",
-        MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase", ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         HATCH_BASE = "gregtech.api.metatileentity.implementations.MTEHatch", TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity", BASE = "gregtech.api.metatileentity.BaseMetaTileEntity",
         TILE = "gregtech.api.interfaces.tileentity.IGregTechTileEntity", MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
@@ -44,8 +43,6 @@ final class GregTechCokeCodec {
             this.prototype = prototype; type = prototype.getClass(); controller = COKE.equals(type.getName()); id = controller ? 236 : 237; slots = controller ? 2 : 0;
             canonical = controller ? GregTechCokeProfile.CONTROLLER : GregTechCokeProfile.HATCH; root = controller ? "fluid" : "mFluid";
             if (!GregTechCokeBinding.supported(prototype) || type != nativeClass(type.getName())) throw gap("焦炉exact classSpace变化");
-            String[] chain = controller ? new String[] {COKE, ENHANCED, MULTI, META, COMMON} : new String[] {HATCH, HATCH_BASE, TANK, TIERED, META, COMMON};
-            Class<?> ancestor = type; for (String owner : chain) { if (ancestor != nativeClass(owner)) throw gap("焦炉exact父链变化：" + owner); ancestor = ancestor.getSuperclass(); }
             Class<?> api = nativeClass("gregtech.api.GregTechAPI"); registry = api.getField("METATILEENTITIES"); int flags = registry.getModifiers();
             if (registry.getDeclaringClass() != api || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || !Modifier.isStatic(flags) || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")) throw gap("焦炉注册表声明变化");
             table = (Object[]) read(registry, null); inventory = type.getField("mInventory"); flags = inventory.getModifiers();
