@@ -82,6 +82,7 @@ public final class GregTechMetaBindings {
     static {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBuckProfile.ID, new GregTechBuckBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOwnerDetectorProfile.ID, new GregTechOwnerDetectorBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID, new GregTechHiAmpBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID, new GregTechDiodeBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID, new GregTechAutoChiselBinding());

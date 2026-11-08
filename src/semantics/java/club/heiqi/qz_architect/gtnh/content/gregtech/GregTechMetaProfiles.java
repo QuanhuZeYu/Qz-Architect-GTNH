@@ -38,7 +38,7 @@ public final class GregTechMetaProfiles {
     }
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
-    private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS, GregTechDiodeProfile.ID, GregTechHiAmpProfile.ID, GregTechBuckProfile.ID,
+    private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS, GregTechDiodeProfile.ID, GregTechHiAmpProfile.ID, GregTechBuckProfile.ID, GregTechOwnerDetectorProfile.ID,
         GregTechVoidProfile.ID, GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechChiselBusProfile.ID, GregTechSolidifierProfile.ID, GregTechAdvancedMufflerProfile.ID, GregTechFluidPipeProfile.ID, GregTechAutoChiselProfile.ID, GregTechJukeboxProfile.ID, GregTechMiningProfile.MINER_ID, GregTechMiningProfile.PUMP_ID, GregTechIndustrialApiaryProfile.ID, GregTechGtppCableProfile.ID, GregTechCraftingInputProfile.MASTER_ID, GregTechCraftingInputProfile.SLAVE_ID, GregTechLockerProfile.ID, GregTechGtppBusProfile.ID, GregTechTieredTankProfile.ID, GregTechLockedFluidHatchProfile.ID, GregTechExtrusionProfile.ID, GregTechNameRemoverProfile.ID, GregTechWorldAcceleratorProfile.ID, GregTechMonsterRepellentProfile.ID, GregTechChargingProfile.ID, GregTechDataEndpointProfile.ID, GregTechMaintenanceProfile.ID, GregTechAirIntakeProfile.ID, GregTechRackProfile.ID, GregTechObjectHolderProfile.ID, GregTechUncertaintyProfile.ID, GregTechCokeProfile.ID, GregTechBrickedBlastFurnaceProfile.ID, GregTechLensProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechMultiInputProfile.ID, GregTechCompressedInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
     static {
@@ -46,6 +46,7 @@ public final class GregTechMetaProfiles {
         REGISTRY.register(GregTechDiodeProfile.ID, "qz:gregtech", null, GregTechDiodeProfile.INSTANCE);
         REGISTRY.register(GregTechHiAmpProfile.ID, "qz:gregtech", null, GregTechHiAmpProfile.INSTANCE);
         REGISTRY.register(GregTechBuckProfile.ID, "qz:gregtech", null, GregTechBuckProfile.INSTANCE);
+        REGISTRY.register(GregTechOwnerDetectorProfile.ID, "qz:gregtech", null, GregTechOwnerDetectorProfile.INSTANCE);
         REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
         REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
         REGISTRY.register(GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentProfile());
@@ -161,6 +162,7 @@ public final class GregTechMetaProfiles {
         state = GregTechFluidPipeProfile.normalize(state, snapshot);
         state = GregTechHatchObservation.normalize(state, snapshot);
         state = GregTechRecipeContext.normalize(state, snapshot);
+        state = GregTechOwnerDetectorProfile.normalizeObservation(state, snapshot);
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
         if (legacy == null) return normalizeValues(GregTechAlignmentProfile.normalize(state), snapshot);
         SemanticValue profiles = SemanticFields.get(state, "profiles");
@@ -204,6 +206,7 @@ public final class GregTechMetaProfiles {
         if (!observedProblem.isEmpty()) return observedProblem;
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (GregTechBuckProfile.nativeId(SemanticFields.text(state, "machine")) >= 0 && values(state, GregTechBuckProfile.ID) == null) return "Buck缺完整正式四字段profile";
+        if (GregTechOwnerDetectorProfile.MACHINE.equals(SemanticFields.text(state, "machine")) && values(state, GregTechOwnerDetectorProfile.ID) == null) return "玩家检测器缺完整模式profile";
         if (profiles == null) return "";
         if (profiles.type != SemanticValue.Type.PROPERTIES) return "GT配置profiles不是compound";
         for (String id : profiles.propertyValues().keySet()) {
