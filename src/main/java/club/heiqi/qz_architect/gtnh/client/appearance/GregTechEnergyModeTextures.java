@@ -4,7 +4,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -66,7 +65,7 @@ final class GregTechEnergyModeTextures {
         final boolean transformer;
         final long revision;
         final Object[][][] textures;
-        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
             this.revision = revision;
             Class<?> type = prototype.getClass(); transformer = !BUFFER.equals(type.getName());
@@ -89,20 +88,16 @@ final class GregTechEnergyModeTextures {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265能源模式材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
+            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("能源模式材质行/色/面越界");
             if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待能源模式重编译");
-            int key = (row * 17 + color) * 6 + side;
-            List<GregTechMachineTextures.Layer> result = layers.get(key);
-            if (result == null) {
-                // 原静态图标和容器交共同Layer解释，保留RGB/overlay/glow/底面U；不调用原材质方法。
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                if (result.isEmpty()) throw gap("能源模式原材质行没有可见层");
-                if (revision != GregTechMachineResources.revision()) throw gap("能源模式材质准备期间资源变化");
-                layers.put(key, result);
-            }
-            return result;
+            return layers.layers(row, color, side);
+        }
+        private void requireLayers(List<GregTechMachineTextures.Layer> result) {
+            if (result.isEmpty()) throw gap("能源模式原材质行没有可见层");
+            if (revision != GregTechMachineResources.revision()) throw gap("能源模式材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

@@ -18,7 +18,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 来源事实与normal操作ABI分别固定；已知语义不依AE样板解析器是否可用。 */
 final class GregTechCraftingInputCodec {

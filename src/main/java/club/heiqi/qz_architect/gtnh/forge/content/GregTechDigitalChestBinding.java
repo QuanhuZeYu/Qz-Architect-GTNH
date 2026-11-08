@@ -12,7 +12,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 数字箱配置、资源与库存投影共属同一固定binding，配置失败不抹掉独立实物报价。 */
 public final class GregTechDigitalChestBinding implements GregTechMetaBindings.Binding {

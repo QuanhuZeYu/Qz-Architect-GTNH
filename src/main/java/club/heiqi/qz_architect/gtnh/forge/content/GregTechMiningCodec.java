@@ -18,7 +18,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 来源配置不依赖工具 ABI；固定 Facts 的 private 字段仅用于读回，写入始终经过原工具回调。 */
 final class GregTechMiningCodec {

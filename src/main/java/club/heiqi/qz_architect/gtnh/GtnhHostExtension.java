@@ -4,8 +4,6 @@ import java.io.IOException;
 import net.minecraft.block.Block;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import club.heiqi.qz_architect.core.capture.CaptureRequest;
 import club.heiqi.qz_architect.core.content.ContentRecord;

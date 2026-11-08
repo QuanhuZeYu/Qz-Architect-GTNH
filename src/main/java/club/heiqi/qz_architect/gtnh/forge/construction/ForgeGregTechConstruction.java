@@ -5,7 +5,6 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +15,6 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -128,7 +126,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         List<Material> required = machines.materials(action.target.interpretation);
-        if (!sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");
+        if (!GregTechConstructionSite.sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");
         net.minecraft.item.ItemStack stack = machine.stack();
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
@@ -224,16 +222,6 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         }
         String mismatch = GregTechMetaResources.mismatch(target, observed);
         return mismatch.isEmpty() ? "" : "GT生存资源与目标不符，尚无供给或迁移能力：" + mismatch;
-    }
-
-    private static boolean sameMaterials(List<Material> first, List<Material> second) {
-        if (first.size() != second.size()) return false;
-        for (int i = 0; i < first.size(); i++) {
-            Material a = first.get(i), b = second.get(i);
-            if (!a.identity.equals(b.identity) || a.damage != b.damage || a.count != b.count
-                || !java.util.Arrays.equals(a.data(), b.data())) return false;
-        }
-        return true;
     }
 
     private static Outcome unchanged(String reason) {

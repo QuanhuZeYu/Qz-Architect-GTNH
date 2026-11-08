@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import net.minecraft.entity.player.EntityPlayer;
@@ -63,7 +62,7 @@ public final class GregTechCraftingInputConstruction {
             if (!remainder(action.target.interpretation.comparisonState()).equals(remainder(before.comparisonState()))) return unchanged("ME合成输入其它正式配置已变化");
             beforeResource = GregTechCraftingInputProfile.resource(before.state);
             used = GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(action.state), beforeResource));
-            if (!same(used, action.materials)) return unchanged("ME合成输入共同预扣与完整key正差不符");
+            if (!GregTechConstructionSite.sameMaterials(used, action.materials)) return unchanged("ME合成输入共同预扣与完整key正差不符");
             meta = resources.meta(tile); resources.prepare(meta, action.state, beforeResource);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor) || !beforeResource.equals(resources.observe(meta))) return unchanged("ME合成输入原生资格检查后现场或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap | IllegalArgumentException | ArithmeticException unavailable) { return unchanged(unavailable.getMessage()); }
@@ -76,7 +75,7 @@ public final class GregTechCraftingInputConstruction {
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)) return unknown("ME合成输入写后现场或授权变化", null);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !remainder(action.target.interpretation.comparisonState()).equals(remainder(after.comparisonState())) || !cfg(action.state).equals(cfg(after.state)) || !GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(action.state), GregTechCraftingInputProfile.resource(after.state)).isEmpty()) return unknown("ME合成输入配置与完整样板资源未读回", null);
-            if (!same(used, GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(after.state), beforeResource)))) return unknown("ME合成输入实际样板增量与预扣不符", null);
+            if (!GregTechConstructionSite.sameMaterials(used, GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(after.state), beforeResource)))) return unknown("ME合成输入实际样板增量与预扣不符", null);
             return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), "ME合成输入正常配置与样板正差已确认");
         } catch (IOException | ReflectiveOperationException | RuntimeException failure) { return unknown("ME合成输入写入已开始，保留预扣与现场", ForgeGregTechMachines.cause(failure)); }
     }
@@ -88,7 +87,6 @@ public final class GregTechCraftingInputConstruction {
         if (profiles != null) { profiles = SemanticFields.without(profiles, GregTechCraftingInputProfile.MASTER_ID); state = profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles); }
         return state;
     }
-    private static boolean same(List<Material> a, List<Material> b) { if (a.size() != b.size()) return false; for (int at = 0; at < a.size(); at++) { Material x = a.get(at), y = b.get(at); if (!x.identity.equals(y.identity) || x.damage != y.damage || x.count != y.count || !Arrays.equals(x.data(), y.data())) return false; } return true; }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
     private static Outcome unknown(String reason, Throwable failure) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }

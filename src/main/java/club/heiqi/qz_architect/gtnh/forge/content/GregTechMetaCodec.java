@@ -4,11 +4,9 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
-import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 
 /** 创造复原从正式目标编码 common 字段，不回填未经解释的六侧来源状态。 */
 public final class GregTechMetaCodec {

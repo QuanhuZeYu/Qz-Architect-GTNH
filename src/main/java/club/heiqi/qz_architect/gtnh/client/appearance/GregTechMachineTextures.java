@@ -3,9 +3,11 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -217,6 +219,28 @@ final class GregTechMachineTextures {
         return new VanillaBlockAppearance.Unavailable("GT机器材质：" + message);
     }
 
+    /** 只接收所属族已校验并复制的矩阵；准入与代次检查仍由所属族负责。 */
+    static final class LayerMatrix {
+        private final Object[][][] textures;
+        private final Map<Integer, List<Layer>> layers = new HashMap<>();
+        private final Consumer<List<Layer>> beforeCache;
+        LayerMatrix(Object[][][] textures) { this(textures, null); }
+        LayerMatrix(Object[][][] textures, Consumer<List<Layer>> beforeCache) {
+            this.textures = textures; this.beforeCache = beforeCache;
+        }
+        List<Layer> layers(int row, int color, int side) {
+            int key = (row * 17 + color) * 6 + side;
+            List<Layer> result = layers.get(key);
+            if (result == null) {
+                result = GregTechMachineTextures.layers(textures[row][color], side);
+                // 所属族先确认可见性与资源后验；失败的解层结果不进入缓存。
+                if (beforeCache != null) beforeCache.accept(result);
+                layers.put(key, result);
+            }
+            return result;
+        }
+    }
+
     static final class Layer {
         private final IIcon icon;
         private final int rgb;
@@ -229,7 +253,9 @@ final class GregTechMachineTextures {
         int rgb() { return rgb; }
         /** GT发光层使用明度1与最高亮度；宿主关闭固定光照及lightmap，直接回放此顶点颜色。 */
         float shade(int actualNormal) { return emissive ? 1F : VanillaGhostGeometry.shade(actualNormal); }
-        void append(AppearanceMesh.Builder output, int side) {
+        void append(AppearanceMesh.Builder output, int side) { append(output, side, icon); }
+        void appendMirroredU(AppearanceMesh.Builder output, int side) { append(output, side, new MirroredIcon(icon)); }
+        private void append(AppearanceMesh.Builder output, int side, IIcon icon) {
             float[] color = VanillaGhostGeometry.color(rgb);
             float shade = shade(side);
             if (uv != null) {

@@ -20,7 +20,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
 /** 265标准仓室只组合精确持久闭包；复杂GT类型保持Object，反射与命名能力在probe时冻结。 */

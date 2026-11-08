@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
-import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;

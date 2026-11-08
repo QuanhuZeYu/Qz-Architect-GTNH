@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -56,7 +55,7 @@ final class GregTechChargingTextures {
     private static final class Model {
         final long revision;
         final Object[][][] textures;
-        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        final GregTechMachineTextures.LayerMatrix layers;
 
         Model(Object prototype, int tier, long revision) {
             this.revision = revision;
@@ -79,18 +78,13 @@ final class GregTechChargingTextures {
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 throw gap("原型材质ABI不可用：" + unavailable.getClass().getSimpleName());
             }
+            layers = new GregTechMachineTextures.LayerMatrix(textures);
         }
 
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row > 1 || color < 0 || color > 16 || side < 0 || side > 5) throw gap("材质行、染色或面越界");
             if (revision != GregTechMachineResources.revision()) throw gap("资源代次变化，等待电池设备重编译");
-            int key = (row * 17 + color) * 6 + side;
-            List<GregTechMachineTextures.Layer> result = layers.get(key);
-            if (result == null) {
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                layers.put(key, result);
-            }
-            return result;
+            return layers.layers(row, color, side);
         }
     }
 

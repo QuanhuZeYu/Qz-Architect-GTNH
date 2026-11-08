@@ -94,31 +94,12 @@ public final class GregTechEffectSemantics implements ContentSemanticsProvider {
         fields.put("lifecycle", SemanticValue.Type.TEXT);
         fields.put("controller_role", SemanticValue.Type.TEXT);
         fields.put("block_entity", SemanticValue.Type.BOOLEAN);
-        if (LASER.equals(identity)) {
-            rgb(fields, "beam_");
-            fields.put("beam_active", SemanticValue.Type.BOOLEAN);
-            fields.put("beam_parallel", SemanticValue.Type.BOOLEAN);
-            for (String axis : Arrays.asList("x", "y", "z")) fields.put("rotation_axis_" + axis, SemanticValue.Type.DOUBLE);
-            fields.put("rotation_degrees", SemanticValue.Type.DOUBLE);
-        } else if (WORMHOLE.equals(identity)) {
+        if (WORMHOLE.equals(identity)) {
             fields.put("destination_dimension", SemanticValue.Type.TEXT);
             fields.put("destination_abbreviation", SemanticValue.Type.TEXT);
-            fields.put("radius", SemanticValue.Type.DOUBLE);
-        } else if (BLACKHOLE.equals(identity)) {
-            fields.put("stability", SemanticValue.Type.FLOAT);
-            fields.put("growing", SemanticValue.Type.BOOLEAN);
-            fields.put("scale_start_world_tick", SemanticValue.Type.LONG);
-            rgb(fields, "beam_");
-            fields.put("beam_active", SemanticValue.Type.BOOLEAN);
-        } else if (NANOFORGE.equals(identity)) {
-            fields.put("running", SemanticValue.Type.BOOLEAN);
-            fields.put("animation_seconds", SemanticValue.Type.FLOAT);
-            rgb(fields, "core_");
         }
+        for (GregTechEffectState.Field field : GregTechEffectState.fields(identity)) fields.put(field.name, field.type);
         return Collections.unmodifiableMap(fields);
-    }
-    private static void rgb(Map<String, SemanticValue.Type> fields, String prefix) {
-        for (String color : Arrays.asList("red", "green", "blue")) fields.put(prefix + color, SemanticValue.Type.FLOAT);
     }
 
     public static double number(SemanticValue state, String key) {

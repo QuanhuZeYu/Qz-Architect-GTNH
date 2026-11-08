@@ -4,7 +4,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -67,7 +66,7 @@ final class GregTechBufferTextures {
         final Object[][][] textures;
         final boolean distributor;
         final long revision;
-        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
             this.revision = revision;
             Class<?> type = prototype.getClass();
@@ -93,20 +92,16 @@ final class GregTechBufferTextures {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265Buffer族外观ABI不可用：" + unavailable.getClass().getSimpleName()); }
+            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("材质行、染色或worldside越界");
             if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待Buffer族重编译");
-            int key = (row * 17 + color) * 6 + side;
-            List<GregTechMachineTextures.Layer> result = layers.get(key);
-            if (result == null) {
-                // 原tIcon和箭头Multi/Rendered资料交已有解码，glow、普通底面U、颜色和未知类型缺口均保留。
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                if (result.isEmpty()) throw gap("Buffer族原材质行没有可见层");
-                if (revision != GregTechMachineResources.revision()) throw gap("Buffer族材质准备期间资源变化");
-                layers.put(key, result);
-            }
-            return result;
+            return layers.layers(row, color, side);
+        }
+        private void requireLayers(List<GregTechMachineTextures.Layer> result) {
+            if (result.isEmpty()) throw gap("Buffer族原材质行没有可见层");
+            if (revision != GregTechMachineResources.revision()) throw gap("Buffer族材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

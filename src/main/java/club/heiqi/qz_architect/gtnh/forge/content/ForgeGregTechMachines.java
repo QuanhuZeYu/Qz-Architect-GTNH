@@ -2,15 +2,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
-import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSignText;
-import club.heiqi.qz_architect.platform.forge.content.ForgeBeaconEffects;
-import club.heiqi.qz_architect.platform.forge.content.ForgePlaceableEntityInput;
-import club.heiqi.qz_architect.platform.forge.content.ForgeVehicleInput;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
-import club.heiqi.qz_architect.platform.forge.construction.ForgeChestNames;
 
 
 import java.io.IOException;
@@ -21,7 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -30,7 +21,6 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;

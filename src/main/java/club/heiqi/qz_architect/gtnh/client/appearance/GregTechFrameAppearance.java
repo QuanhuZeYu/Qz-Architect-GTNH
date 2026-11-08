@@ -15,7 +15,6 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticFields;
-import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechFrameContent;

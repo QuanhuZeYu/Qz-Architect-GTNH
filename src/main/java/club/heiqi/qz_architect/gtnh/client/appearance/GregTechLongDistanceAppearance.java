@@ -4,7 +4,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -58,7 +57,7 @@ final class GregTechLongDistanceAppearance {
     private static final class Model {
         final Object[][][] textures;
         final long revision;
-        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
             this.revision = revision;
             try {
@@ -79,20 +78,16 @@ final class GregTechLongDistanceAppearance {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265长距离端点材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
+            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("长距离材质行/色/面越界");
             if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待长距离端点重编译");
-            int key = (row * 17 + color) * 6 + side;
-            List<GregTechMachineTextures.Layer> result = layers.get(key);
-            if (result == null) {
-                // 原前/后基础口层及两种侧面glow组合已在final矩阵中，交现Layer统一解释RGB/UV/pass与选项。
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                if (result.isEmpty()) throw gap("长距离端点原材质行不可见");
-                if (revision != GregTechMachineResources.revision()) throw gap("长距离端点材质准备期间资源变化");
-                layers.put(key, result);
-            }
-            return result;
+            return layers.layers(row, color, side);
+        }
+        private void requireLayers(List<GregTechMachineTextures.Layer> result) {
+            if (result.isEmpty()) throw gap("长距离端点原材质行不可见");
+            if (revision != GregTechMachineResources.revision()) throw gap("长距离端点材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

@@ -18,10 +18,10 @@ import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
 import club.heiqi.qz_architect.client.appearance.AppearanceTransforms;
 import club.heiqi.qz_architect.client.appearance.BlockAccess;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
-import club.heiqi.qz_architect.client.appearance.VanillaGhostGeometry;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
+import club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineTextures.Layer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOreSemantics;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent;
 
@@ -95,7 +95,11 @@ public final class GregTechOreAppearance {
         if (count > maximumFaces) throw new VanillaBlockAppearance.BudgetUnavailable("GT矿石真实图层超过当前共享面预算：需要" + count + "，可用" + maximumFaces);
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         for (int side = 0; side < visible.length; side++) if (visible[side])
-            for (Layer layer : layers) layer.append(output, side);
+            for (Layer layer : layers) {
+                // stone与矿粒的stdOrient底面始终反转U，独立于机器fixedBottom选项。
+                if (side == 0) layer.appendMirroredU(output, side);
+                else layer.append(output, side);
+            }
         AppearanceMesh mesh = output.build();
         requireRevision(revision);
         return mesh;
@@ -149,33 +153,4 @@ public final class GregTechOreAppearance {
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT矿石外观：" + reason); }
-
-    private static final class Layer {
-        final IIcon icon;
-        final int rgb;
-        final boolean emissive;
-        Layer(IIcon icon, int rgb, boolean emissive) { this.icon = icon; this.rgb = rgb; this.emissive = emissive; }
-        void append(AppearanceMesh.Builder output, int side) {
-            float[] color = VanillaGhostGeometry.color(rgb);
-            // 自有backend关闭GL_LIGHTING与lightmap，未衰减的顶点RGB直接表达原生全亮层。
-            float shade = emissive ? 1F : VanillaGhostGeometry.shade(side);
-            // stone与矿粒均由265 stdOrient材质给出：底面U=1-x，其余面沿共同cube约定。
-            VanillaGhostGeometry.boundedFace(output, side, side == 0 ? new BottomIcon(icon) : icon,
-                0, 0, 0, 0, 0, 0, 1, 1, 1, color[0] * shade, color[1] * shade, color[2] * shade);
-        }
-    }
-
-    private static final class BottomIcon implements IIcon {
-        private final IIcon source;
-        BottomIcon(IIcon source) { this.source = source; }
-        public int getIconWidth() { return source.getIconWidth(); }
-        public int getIconHeight() { return source.getIconHeight(); }
-        public float getMinU() { return source.getMaxU(); }
-        public float getMaxU() { return source.getMinU(); }
-        public float getMinV() { return source.getMinV(); }
-        public float getMaxV() { return source.getMaxV(); }
-        public float getInterpolatedU(double value) { return source.getInterpolatedU(16 - value); }
-        public float getInterpolatedV(double value) { return source.getInterpolatedV(value); }
-        public String getIconName() { return source.getIconName(); }
-    }
 }

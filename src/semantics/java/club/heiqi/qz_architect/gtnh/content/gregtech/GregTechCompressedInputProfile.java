@@ -1,6 +1,5 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;

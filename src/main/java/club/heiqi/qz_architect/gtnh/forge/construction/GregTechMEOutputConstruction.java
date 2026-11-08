@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -64,12 +63,12 @@ public final class GregTechMEOutputConstruction {
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !action.expected.state.equals(before.comparisonState())) return unchanged("ME输出cache expected现场已变化");
             ConstructionCapability.Plan checked = localPlan(store, new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
                 true, action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
-            if (checked == null || checked.action == null || !same(action.materials, checked.action.materials)) return unchanged("ME输出cache差量与共同预扣不符");
+            if (checked == null || checked.action == null || !GregTechConstructionSite.sameMaterials(action.materials, checked.action.materials)) return unchanged("ME输出cache差量与共同预扣不符");
             meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile); held = store.read(meta);
             store.preflightConfiguration(definition, action.state, meta);
             configure = !Objects.equals(configuration(store, action.state), configuration(store, before.state));
             session = store.prepare(meta, action.state);
-            if (!same(action.materials, session.materials()) || !valid(world, p, tile, meta, definition, actor, live)) return unchanged("ME输出cache写前材料/现场/授权变化");
+            if (!GregTechConstructionSite.sameMaterials(action.materials, session.materials()) || !valid(world, p, tile, meta, definition, actor, live)) return unchanged("ME输出cache写前材料/现场/授权变化");
         } catch (ReflectiveOperationException | IOException | RuntimeException failure) {
             return new ConstructionCapability.Outcome(ConstructionCapability.Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
                 "ME输出cache只读预检未发起写入", ForgeGregTechMachines.cause(failure));
@@ -84,9 +83,9 @@ public final class GregTechMEOutputConstruction {
             if (!valid(world, p, tile, meta, definition, actor, live)) return unknown("ME输出cache提交边界现场/授权变化", null);
             List<Material> used = session.write(); tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (!same(action.materials, used) || !valid(world, p, tile, meta, definition, actor, live) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
+            if (!GregTechConstructionSite.sameMaterials(action.materials, used) || !valid(world, p, tile, meta, definition, actor, live) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.comparisonState().equals(after.comparisonState())
-                || !same(action.materials, store.materials(store.resource(after.state), held))) return unknown("ME输出cache/drive/配置或实际完整key差量未完整读回", null);
+                || !GregTechConstructionSite.sameMaterials(action.materials, store.materials(store.resource(after.state), held))) return unknown("ME输出cache/drive/配置或实际完整key差量未完整读回", null);
             return new ConstructionCapability.Outcome(ConstructionCapability.Disposition.APPLIED, true, used, Collections.emptyList(), "ME输出cache完整key实际正差量已确认");
         } catch (ReflectiveOperationException | IOException | RuntimeException failure) { return unknown("ME输出cache首写后异常，保留全部预扣", ForgeGregTechMachines.cause(failure)); }
     }
@@ -109,12 +108,6 @@ public final class GregTechMEOutputConstruction {
         state = profiles == null || profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
         SemanticValue resources = SemanticFields.without(SemanticFields.get(state, "resources"), store.resourceKey());
         return SemanticFields.with(state, "resources", resources);
-    }
-    private static boolean same(List<Material> a, List<Material> b) {
-        if (a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) { Material x = a.get(i), y = b.get(i);
-            if (!x.identity.equals(y.identity) || x.damage != y.damage || x.count != y.count || !Arrays.equals(x.data(), y.data())) return false; }
-        return true;
     }
     private static ConstructionCapability.Plan unsupported(String problem) { return new ConstructionCapability.Plan(Result.of(Status.UNSUPPORTED, problem), null); }
     private static ConstructionCapability.Outcome unchanged(String problem) { return new ConstructionCapability.Outcome(ConstructionCapability.Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), problem); }

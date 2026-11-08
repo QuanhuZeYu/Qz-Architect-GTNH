@@ -28,20 +28,6 @@ public final class GregTechAutomationFilterProfiles {
         if(data!=null&&(data.type!=SemanticValue.Type.BYTES||data.bytes().length>MAX_TEMPLATE_BYTES))return "筛选模板完整data无效或超预算";
         return "";
     }
-    /** 催化剂名单只是原轮播缓存；它用vanilla BYTE Count，不能套Inventory的GT INT覆盖编码。 */
-    private static String cacheProblem(SemanticValue cache){
-        SemanticValue values=SemanticFields.get(cache,"values"),element=SemanticFields.get(cache,"element_type");
-        if(!only(cache,"qz:nbt_kind","element_type","values")||!"list".equals(SemanticFields.text(cache,"qz:nbt_kind"))
-            ||values==null||values.type!=SemanticValue.Type.LIST||element==null||element.type!=SemanticValue.Type.INT
-            ||element.bits()!=10&&(element.bits()!=0||!values.list().isEmpty()))return "配方筛选器filteredMachines缓存不是compound列表";
-        if(cache.memoryBytes()>MAX_CACHE_BYTES)return "配方筛选器filteredMachines缓存超过所属来源预算";
-        for(SemanticValue stack:values.list()){
-            SemanticValue item=SemanticFields.get(stack,"id"),damage=SemanticFields.get(stack,"Damage"),count=SemanticFields.get(stack,"Count");
-            if(stack.type!=SemanticValue.Type.PROPERTIES||item==null||item.type!=SemanticValue.Type.SHORT||damage==null||damage.type!=SemanticValue.Type.SHORT
-                ||count==null||count.type!=SemanticValue.Type.BYTE||count.bits()<0)return "配方筛选器轮播缓存需要正常vanilla物品根与非负BYTE Count";
-        }
-        return "";
-    }
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(keys)));}
     private static final class Fixed implements GregTechMetaProfiles.Profile {
         private final Kind kind;

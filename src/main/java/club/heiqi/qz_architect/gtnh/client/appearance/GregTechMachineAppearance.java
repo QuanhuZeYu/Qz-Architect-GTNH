@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -257,7 +256,7 @@ public final class GregTechMachineAppearance {
 
     private static final class Machine {
         final Object[][][] textures;
-        final Map<Integer, List<GregTechMachineTextures.Layer>> layers = new HashMap<>();
+        final GregTechMachineTextures.LayerMatrix layers;
         Machine(Object prototype) {
             if (!(prototype instanceof MTEBasicMachine)) throw gap("Definition原型不是MTEBasicMachine");
             Class<?> type = prototype.getClass();
@@ -282,15 +281,10 @@ public final class GregTechMachineAppearance {
                 for (int color = 0; color < 17; color++)
                     textures[row][color] = source[row][color] == null ? null : source[row][color].clone();
             }
+            layers = new GregTechMachineTextures.LayerMatrix(textures);
         }
         List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
-            int key = (row * 17 + color) * 6 + side;
-            List<GregTechMachineTextures.Layer> result = layers.get(key);
-            if (result == null) {
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                layers.put(key, result);
-            }
-            return result;
+            return layers.layers(row, color, side);
         }
         private static void require(Class<?> owner, String expected, String method) {
             if (!owner.getName().equals(expected)) throw gap(method + "由未知声明者覆写：" + owner.getName());

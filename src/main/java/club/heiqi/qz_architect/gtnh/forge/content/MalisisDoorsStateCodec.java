@@ -12,7 +12,6 @@ import java.util.Map;
 import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts;
 import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts.Definition;
 import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts.Family;
-import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsState;
 import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 

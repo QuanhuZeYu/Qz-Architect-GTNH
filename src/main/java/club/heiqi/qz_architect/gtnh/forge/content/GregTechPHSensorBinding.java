@@ -9,13 +9,11 @@ import net.minecraft.item.Item;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** pH叶保留Definition固定Facts及完整world/source/target/retained门禁，不降为其它传感器的最小交集。 */
 public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<GregTechPHSensorBinding.Facts> {

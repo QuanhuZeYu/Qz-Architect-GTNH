@@ -135,7 +135,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             if (!Objects.equals(SemanticFields.without(state, "covers"), SemanticFields.without(GregTechCoverState.normalize(action.target.interpretation.comparisonState()), "covers")))
                 return unchanged("机器主体或资源与目标不符，保留现场");
             List<Material> delta = additions(action.state, state, snapshot);
-            if (!sameMaterials(survival ? delta : Collections.emptyList(), action.materials)) return unchanged("盖板预扣材料与实际附件差量不符");
+            if (!GregTechConstructionSite.sameMaterials(survival ? delta : Collections.emptyList(), action.materials)) return unchanged("盖板预扣材料与实际附件差量不符");
             preflight(tile, action.state, snapshot);
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("盖板所属机器公开ABI失败", invalid); }
@@ -179,12 +179,6 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
     private static boolean ownerMatches(TileEntity tile, ForgeGregTechMachines.Definition machine, UUID actor) throws IOException {
         try { return ForgeGregTechConstruction.allowsAccess(tile, machine, actor); }
         catch (ReflectiveOperationException failure) { throw new IOException("GT盖板玩家归属不可读", ForgeGregTechMachines.cause(failure)); }
-    }
-    private static boolean sameMaterials(List<Material> a, List<Material> b) {
-        if (a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) if (!a.get(i).identity.equals(b.get(i).identity) || a.get(i).damage != b.get(i).damage
-            || a.get(i).count != b.get(i).count || !java.util.Arrays.equals(a.get(i).data(), b.get(i).data())) return false;
-        return true;
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }

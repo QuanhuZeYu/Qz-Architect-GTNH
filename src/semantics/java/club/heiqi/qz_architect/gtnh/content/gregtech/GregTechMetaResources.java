@@ -3,7 +3,6 @@ package club.heiqi.qz_architect.gtnh.content.gregtech;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ArrayList;
 import club.heiqi.qz_architect.core.content.ContentRegistry;

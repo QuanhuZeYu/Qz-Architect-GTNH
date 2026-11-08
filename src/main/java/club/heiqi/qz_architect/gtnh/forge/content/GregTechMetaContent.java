@@ -3,7 +3,6 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -21,7 +20,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;

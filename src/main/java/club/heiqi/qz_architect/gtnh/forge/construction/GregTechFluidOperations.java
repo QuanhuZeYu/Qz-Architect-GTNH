@@ -87,9 +87,9 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
                 action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
             // 零材料配置也使用INSTALL；本资源规划未认领时交还后继配置，不能将它误报为资源冲突。
             if (checked == null) return null;
-            if (checked.action == null || !sameMaterials(action.materials, checked.action.materials)) return unchanged(name + "现场正差与预扣不符", null);
+            if (checked.action == null || !GregTechConstructionSite.sameMaterials(action.materials, checked.action.materials)) return unchanged(name + "现场正差与预扣不符", null);
             meta = store.meta(tile); session = store.prepareFill(meta, action.state);
-            if (!sameMaterials(action.materials, session.materials())) return unchanged(name + "所属通道正差再次变化", null);
+            if (!GregTechConstructionSite.sameMaterials(action.materials, session.materials())) return unchanged(name + "所属通道正差再次变化", null);
             session.preflight();
         } catch (GregTechFluidStore.Uncertain mutation) { return unknown(name + " fill(false) 改变存量，保留预扣", mutation); }
         catch (ReflectiveOperationException | IOException | RuntimeException failure) { return unchanged(name + "只读预检未通过", ForgeGregTechMachines.cause(failure)); }
@@ -97,7 +97,7 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
         try {
             List<Material> used = session.write(authorized); tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (!sameMaterials(action.materials, used) || !authorized.getAsBoolean() || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
+            if (!GregTechConstructionSite.sameMaterials(action.materials, used) || !authorized.getAsBoolean() || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || after == null || !after.semanticComplete || !after.problem.isEmpty() || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown(name + "写后现场/完整语义/授权读回不符", null);
             return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), name + "原生 fill 已交付完整所属通道正差");
         } catch (GregTechFluidStore.Uncertain mutation) { return unknown(name + "原生执行结果不确定，保留全部预扣", mutation); }
@@ -131,14 +131,6 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
         if (resources == null) return state;
         resources = SemanticFields.without(resources, "fluids");
         return resources.propertyValues().isEmpty() ? SemanticFields.without(state, "resources") : SemanticFields.with(state, "resources", resources);
-    }
-    private static boolean sameMaterials(List<Material> first, List<Material> second) {
-        if (first.size() != second.size()) return false;
-        for (int i = 0; i < first.size(); i++) {
-            Material a = first.get(i), b = second.get(i);
-            if (!a.identity.equals(b.identity) || a.damage != b.damage || a.count != b.count || !Arrays.equals(a.data(), b.data())) return false;
-        }
-        return true;
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason, Throwable failure) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }

@@ -1,6 +1,5 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -36,22 +35,7 @@ public final class GregTechExtrusionProfile implements GregTechMetaProfiles.Prof
         return shapeProblem(SemanticFields.get(value, "shape"));
     }
     public static String shapeProblem(SemanticValue shape) {
-        if (shape == null || shape.type != SemanticValue.Type.PROPERTIES) return "挤压总线 shape 须为完整物品或空 compound";
-        if (shape.propertyValues().isEmpty()) return "";
-        if (shape.propertyValues().size() != 5 || !shape.propertyValues().keySet().containsAll(
-            Arrays.asList("identity", "count", "damage", "has_nbt", "properties"))) return "挤压总线模板缺少完整 typed 物品键";
-        String identity = SemanticFields.text(shape, "identity");
-        SemanticValue count = SemanticFields.get(shape, "count"), damage = SemanticFields.get(shape, "damage");
-        SemanticValue properties = SemanticFields.get(shape, "properties"), hasNbt = SemanticFields.get(shape, "has_nbt");
-        if (identity == null || !identity.matches("[a-z0-9_.-]+:[A-Za-z0-9_./-]+")) return "挤压总线模板缺少命名物品身份";
-        if (count == null || count.type != SemanticValue.Type.INT || count.bits() != 1) return "挤压总线模板须为原生选择器单件值";
-        if (damage == null || damage.type != SemanticValue.Type.INT || damage.bits() < 0 || damage.bits() > Short.MAX_VALUE) return "挤压总线模板 damage 须为非负 SHORT 域 INT";
-        if (properties == null || properties.type != SemanticValue.Type.PROPERTIES) return "挤压总线模板 properties 须为 compound";
-        for (String key : Arrays.asList("id", "Count", "Damage", "IntSlot"))
-            if (properties.propertyValues().containsKey(key)) return "挤压总线模板属性重复声明原生身份或槽号：" + key;
-        if (hasNbt == null || hasNbt.type != SemanticValue.Type.BOOLEAN
-            || (hasNbt.bits() != 0) != properties.propertyValues().containsKey("tag")) return "挤压总线模板标签存在性不符";
-        return "";
+        return GregTechSingleItemTemplate.problem(shape, "挤压总线", "shape");
     }
     @Override public String validate(SemanticValue value, SemanticValue state) {
         String problem = validate(value); if (!problem.isEmpty()) return problem;

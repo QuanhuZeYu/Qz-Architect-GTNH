@@ -60,13 +60,13 @@ public final class GregTechFrameConstruction implements ConstructionCapability {
         GregTechFrameContent.Binding binding; ItemStack stack; List<Material> exact;
         try { binding = adapter.binding(action.state); stack = adapter.stack(binding); exact = adapter.materials(action.target.interpretation); }
         catch (ForgeBlockContent.HostEncodingGap invalid) { return unchanged(invalid.getMessage()); }
-        if (!action.materials.isEmpty() && !sameMaterials(exact, action.materials)) return unchanged("GT框架预扣与真实主体及附件不符");
+        if (!action.materials.isEmpty() && !GregTechConstructionSite.sameMaterials(exact, action.materials)) return unchanged("GT框架预扣与真实主体及附件不符");
         Block before = world.getBlock(p[0], p[1], p[2]);
         int beforeMetadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity beforeTile = world.getTileEntity(p[0], p[1], p[2]);
         if (before == adapter.block() || beforeTile != null || !before.isReplaceable(world, p[0], p[1], p[2]))
             return unchanged("GT框架生存安装保留既有主体和附件");
-        if (!sameMaterials(exact, action.materials)) return unchanged("GT框架生存原生安装必须完整预扣主体与附件");
+        if (!GregTechConstructionSite.sameMaterials(exact, action.materials)) return unchanged("GT框架生存原生安装必须完整预扣主体与附件");
         if (!live.getAsBoolean()) return unchanged("GT框架写入前授权失效");
         boolean accepted = false;
         try {
@@ -97,14 +97,6 @@ public final class GregTechFrameConstruction implements ConstructionCapability {
             boolean unchanged = !accepted && before == world.getBlock(p[0], p[1], p[2]) && beforeMetadata == world.getBlockMetadata(p[0], p[1], p[2]) && beforeTile == world.getTileEntity(p[0], p[1], p[2]);
             return unchanged ? unchanged("GT框架写入前拒绝：" + failure.getMessage()) : unknown("GT框架原生受理或读回异常，保留预扣", failure);
         }
-    }
-    private static boolean sameMaterials(List<Material> left, List<Material> right) {
-        if (left.size() != right.size()) return false;
-        for (int i = 0; i < left.size(); i++) {
-            Material a = left.get(i), b = right.get(i);
-            if (!a.identity.equals(b.identity) || a.damage != b.damage || a.count != b.count || !java.util.Arrays.equals(a.data(), b.data())) return false;
-        }
-        return true;
     }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
     private static Outcome unknown(String reason, Throwable failure) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }

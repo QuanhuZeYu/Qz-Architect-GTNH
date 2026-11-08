@@ -1,6 +1,5 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -34,22 +33,7 @@ public final class GregTechSolidifierProfile implements GregTechMetaProfiles.Pro
         return moldProblem(SemanticFields.get(value, "mold"));
     }
     public static String moldProblem(SemanticValue mold) {
-        if (mold == null || mold.type != SemanticValue.Type.PROPERTIES) return "凝固仓 mold 须为完整物品或空 compound";
-        if (mold.propertyValues().isEmpty()) return "";
-        if (mold.propertyValues().size() != 5 || !mold.propertyValues().keySet().containsAll(
-            Arrays.asList("identity", "count", "damage", "has_nbt", "properties"))) return "凝固仓模板缺少完整 typed 物品键";
-        String identity = SemanticFields.text(mold, "identity");
-        SemanticValue count = SemanticFields.get(mold, "count"), damage = SemanticFields.get(mold, "damage");
-        SemanticValue properties = SemanticFields.get(mold, "properties"), hasNbt = SemanticFields.get(mold, "has_nbt");
-        if (identity == null || !identity.matches("[a-z0-9_.-]+:[A-Za-z0-9_./-]+")) return "凝固仓模板缺少命名物品身份";
-        if (count == null || count.type != SemanticValue.Type.INT || count.bits() != 1) return "凝固仓模板须为原生选择器单件值";
-        if (damage == null || damage.type != SemanticValue.Type.INT || damage.bits() < 0 || damage.bits() > Short.MAX_VALUE) return "凝固仓模板 damage 须为非负 SHORT 域 INT";
-        if (properties == null || properties.type != SemanticValue.Type.PROPERTIES) return "凝固仓模板 properties 须为 compound";
-        for (String key : Arrays.asList("id", "Count", "Damage", "IntSlot"))
-            if (properties.propertyValues().containsKey(key)) return "凝固仓模板属性重复声明原生身份或槽号：" + key;
-        if (hasNbt == null || hasNbt.type != SemanticValue.Type.BOOLEAN
-            || (hasNbt.bits() != 0) != properties.propertyValues().containsKey("tag")) return "凝固仓模板标签存在性不符";
-        return "";
+        return GregTechSingleItemTemplate.problem(mold, "凝固仓", "mold");
     }
     public static String inventoryProblem(SemanticValue inventory, int slots) {
         if (inventory == null) return "";

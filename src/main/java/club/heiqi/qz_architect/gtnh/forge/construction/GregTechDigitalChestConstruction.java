@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +22,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
-import club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalChestStore;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** bulk与0/1实槽在同一INSTALL内付费和确认；原tick守恒搬运不能生成第二个库存unit。 */
@@ -71,7 +69,7 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
             if(!remainder(action.target.interpretation.comparisonState(),true).equals(remainder(before.comparisonState(),true)))return unchanged("数字箱附件、主体或其它资源维度发生变化");
             beforeResource=GregTechDigitalChestProfile.resource(before.state);
             used=GregTechDigitalChestProfile.materials(GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(action.state),beforeResource));
-            if(!same(used,action.materials))return unchanged("数字箱完整key预扣与现场正差量不符");
+            if(!GregTechConstructionSite.sameMaterials(used,action.materials))return unchanged("数字箱完整key预扣与现场正差量不符");
             meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             definition.digitalChest.prepare(meta,action.state,beforeResource);
             if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!GregTechConstructionSite.owner(tile,actor))return unchanged("数字箱写前现场或授权变化");
@@ -88,7 +86,7 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
             Interpretation after=GregTechConstructionSite.observe(world,p,tile,action,content);
             if(after==null||!after.semanticComplete||!after.problem.isEmpty()||!action.target.interpretation.comparisonState().equals(after.comparisonState()))return unknown("数字箱配置或精确布局未完整读回",null);
             Map<SemanticValue,Long> actual=GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(after.state),beforeResource);
-            if(!same(used,GregTechDigitalChestProfile.materials(actual)))return unknown("数字箱实际多重集增量与共同预扣不符",null);
+            if(!GregTechConstructionSite.sameMaterials(used,GregTechDigitalChestProfile.materials(actual)))return unknown("数字箱实际多重集增量与共同预扣不符",null);
             return new Outcome(Disposition.APPLIED,true,used,Collections.emptyList(),"数字箱整体配置与布局资源已确认");
         }catch(IOException|ReflectiveOperationException|RuntimeException failure){return unknown("数字箱写入已发起，保留预扣与现场",ForgeGregTechMachines.cause(failure));}
     }
@@ -107,7 +105,6 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
         return state;
     }
     private static boolean equivalent(SemanticValue a,SemanticValue b){return remainder(a,false).equals(remainder(b,false))&&GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(a)).equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(b)));}
-    private static boolean same(List<Material>a,List<Material>b){if(a.size()!=b.size())return false;for(int at=0;at<a.size();at++){Material x=a.get(at),y=b.get(at);if(!x.identity.equals(y.identity)||x.damage!=y.damage||x.count!=y.count||!Arrays.equals(x.data(),y.data()))return false;}return true;}
     private static Plan unsupported(String reason){return new Plan(Result.of(Status.UNSUPPORTED,reason),null);}
     private static Outcome unchanged(String reason){return new Outcome(Disposition.UNCHANGED,false,Collections.emptyList(),Collections.emptyList(),reason);}
     private static Outcome unknown(String reason,Throwable failure){return new Outcome(Disposition.UNKNOWN,false,Collections.emptyList(),Collections.emptyList(),reason,failure);}
