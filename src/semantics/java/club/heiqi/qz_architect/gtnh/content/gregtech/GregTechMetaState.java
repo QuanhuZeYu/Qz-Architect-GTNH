@@ -159,14 +159,46 @@ public final class GregTechMetaState {
     }
 
     public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = normalize(state, profiles);
+        return new Checks(state, profiles, covers).commonProblem();
+    }
+
+    // 单次解释共用同一归一状态，按原校验顺序惰性取得所属能力结果。
+    static final class Checks {
+        final SemanticValue state;
+        private final club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles;
+        private final GregTechCoverProfiles.Snapshot covers;
+        private String coverProblem, profileProblem;
+
+        Checks(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+            this.state = normalize(state, profiles);
+            this.profiles = profiles;
+            this.covers = covers;
+        }
+
+        String coverProblem() {
+            if (coverProblem == null) coverProblem = GregTechCoverState.problem(state, covers);
+            return coverProblem;
+        }
+
+        String profileProblem() {
+            if (profileProblem == null) profileProblem = GregTechMetaProfiles.problem(state, profiles);
+            return profileProblem;
+        }
+
+        String commonProblem() {
+            return GregTechMetaState.commonProblem(this);
+        }
+    }
+
+    private static String commonProblem(Checks checks) {
+        SemanticValue state = checks.state;
         String machineProblem = machineConfigurationProblem(state);
         if (!machineProblem.isEmpty()) return machineProblem;
-        String coverProblem = GregTechCoverState.problem(state, covers);
+        String coverProblem = checks.coverProblem();
         if (!coverProblem.isEmpty()) return coverProblem;
-        String profileProblem = GregTechMetaProfiles.problem(state, profiles);
+        String profileProblem = checks.profileProblem();
         if (!profileProblem.isEmpty()) return profileProblem;
-        String resourceProblem = GregTechMetaResources.problem(state, profiles);
+        String resourceProblem = GregTechMetaResources.problem(state, checks.profiles);
         if (!resourceProblem.isEmpty()) return resourceProblem;
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) return gap;

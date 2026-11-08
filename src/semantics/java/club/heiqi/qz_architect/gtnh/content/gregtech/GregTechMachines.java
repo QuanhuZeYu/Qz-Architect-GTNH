@@ -20,8 +20,12 @@ public final class GregTechMachines {
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) { return problem(state, profiles, GregTechMetaSemantics.defaultCoverProfiles()); }
 
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = GregTechMetaState.normalize(state, profiles);
-        String common = GregTechMetaState.commonProblem(state, profiles, covers);
+        return problem(new GregTechMetaState.Checks(state, profiles, covers));
+    }
+
+    static String problem(GregTechMetaState.Checks checks) {
+        SemanticValue state = checks.state;
+        String common = checks.commonProblem();
         if (!common.isEmpty()) return common;
         for (String field : state.propertyValues().keySet())
             if (!CONFIGURATION.contains(field) && !Arrays.asList("machine", "inventory", "resources", "properties",

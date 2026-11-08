@@ -95,15 +95,16 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public Interpretation interpret(ContentRecord record) {
-        SemanticValue state = GregTechMetaState.normalize(record.value, profiles);
-        String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(state, profiles, covers) : problem(state, profiles, covers);
+        GregTechMetaState.Checks checks = new GregTechMetaState.Checks(record.value, profiles, covers);
+        SemanticValue state = checks.state;
+        String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(checks) : problem(checks);
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) problem = gap;
         String machine = SemanticFields.text(state, "machine");
         java.util.List<Material> materials = new java.util.ArrayList<>();
         if (machine != null) materials.add(new Material("gregtech:machine/" + machine, 0, 1));
         SemanticValue attachments = SemanticFields.get(state, "covers");
-        if (GregTechCoverState.problem(state, covers).isEmpty() && attachments != null)
+        if (checks.coverProblem().isEmpty() && attachments != null)
             for (SemanticValue cover : attachments.propertyValues().values()) {
                 SemanticValue item = SemanticFields.get(cover, "item");
                 materials.add(new Material(SemanticFields.text(item, "identity"), SemanticFields.integer(item, "damage", 0), 1));
@@ -117,16 +118,20 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         return new Interpretation(record.contract, state, true,
             materials,
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3}, Collections.emptyList(),
-            SemanticValue.properties(), gap == null && GregTechCoverState.problem(state, covers).isEmpty() && GregTechMetaProfiles.problem(state, profiles).isEmpty());
+            SemanticValue.properties(), gap == null && checks.coverProblem().isEmpty() && checks.profileProblem().isEmpty());
     }
 
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
-        state = GregTechMetaState.normalize(state, profiles);
+        return problem(new GregTechMetaState.Checks(state, profiles, covers));
+    }
+
+    private static String problem(GregTechMetaState.Checks checks) {
+        SemanticValue state = checks.state;
         String name = SemanticFields.text(state, "machine");
         if (name == null || name.isEmpty()) return "GT缺少命名MTE原型身份";
         for (String key : state.propertyValues().keySet())
             if (!Arrays.asList("machine", "family", "machine_input_disabled", "machine_output_disabled", "machine_muffled", "facing", "work_allowed", "color", "redstone_outputs", "strong_redstone", "connections", "connection_flags", "input_disabled", "inventory", "resources", "profiles", "covers", "properties", "block_entity", "semantic_complete", "semantic_gap", "source").contains(key)) return "GT含未声明的正式扩展配置：" + key;
-        String common = GregTechMetaState.commonProblem(state, profiles, covers);
+        String common = checks.commonProblem();
         if (!common.isEmpty()) return common;
         String family = SemanticFields.text(state, "family");
         if (!Arrays.asList("machine", "pipe", "fluid_pipe", "item_pipe", "cable", "frame").contains(family)) return "GT缺少明确MTE能力族";
