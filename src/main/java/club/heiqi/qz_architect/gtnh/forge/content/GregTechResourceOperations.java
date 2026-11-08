@@ -23,6 +23,8 @@ public interface GregTechResourceOperations {
     SemanticValue configurationState(Object meta, SemanticValue target) throws IOException;
     void preflightRewrite(Object meta, SemanticValue target) throws IOException;
     void preflightNew(SemanticValue target) throws IOException;
+    /** 只读证明本owner全部实物在旧主体、显式目标和未挂载候选间严格守恒；默认保留旧主体。 */
+    default boolean preservesReplacementResources(ForgeBlockContent.RestoreContext context) throws IOException { return false; }
     /** 在原生读取前持有此目标的局部资源回证；opaque token只交回同一个固定owner。 */
     Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException;
     void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException;

@@ -932,8 +932,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
     }
     /** 不以用户配置完整性判断物品是否存在，来源关系gap不能允许删除已消费成品。 */
-    private String nativeResourceContents(TileEntity tile) throws IOException { return nativeResourceContents(tile, true); }
-    private String nativeResourceContents(TileEntity tile, boolean checkEnergy) throws IOException {
+    private String nativeResourceContents(TileEntity tile) throws IOException { return nativeResourceContents(tile, true, null); }
+    private String nativeResourceContents(TileEntity tile, boolean checkEnergy, ForgeBlockContent.RestoreContext replacement) throws IOException {
         if (tile == null) return "";
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null) return "";
@@ -989,7 +989,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if(definition.distributorFacts!=null)definition.distributorFacts.read(meta);
             if(definition.regulatorFacts!=null)definition.regulatorFacts.nativeAvailable(meta);
         } catch(ReflectiveOperationException failure){throw new IOException("Buffer族移除前保留位检查失败",cause(failure));}
-        return definition.profiles.nativeResourceContents(definition, source);
+        return definition.profiles.nativeResourceContents(definition, source, replacement);
     }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
@@ -1003,10 +1003,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留现场待产物原资料，尚无迁移/返还能力：" + root);
             }
         }
-        String retained = nativeResourceContents(context.previous);
+        String retained = nativeResourceContents(context.previous, true, context);
         // 两阶段恢复会再次替换已带目标能源的主体；只允许同固定原型、正式声明且严格等量的守恒替换。
         if ((retained.equals("stored_energy") || retained.equals("stored_steam")) && sameRestoreEnergy(context))
-            retained = nativeResourceContents(context.previous, false); // 其它所属资源与待产物继续独立把关。
+            retained = nativeResourceContents(context.previous, false, context); // 其它所属资源与待产物继续独立把关。
         boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
             && definition(context.target.state).digitalChest != null;
         boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&definition(context.target.state).compressedInput!=null;

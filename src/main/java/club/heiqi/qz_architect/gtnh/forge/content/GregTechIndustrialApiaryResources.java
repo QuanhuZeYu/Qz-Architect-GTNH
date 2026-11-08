@@ -163,6 +163,24 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
     @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return SemanticFields.with(target, "resources", SemanticFields.with(SemanticFields.get(target, "resources"), GregTechIndustrialApiaryProfile.RESOURCE, observe(meta))); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { source.shape(meta); require(GregTechIndustrialApiaryProfile.resource(target)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { validateTarget(target); }
+    @Override public boolean preservesReplacementResources(ForgeBlockContent.RestoreContext context) throws IOException {
+        SemanticValue desired = GregTechIndustrialApiaryProfile.resource(context.target.state);
+        if (desired == null || !context.target.tileEntity || context.previous == null || context.replacement == null
+            || context.previous == context.replacement || context.previousBlock != context.targetBlock
+            || context.previousMetadata != definition.baseType || context.targetMetadata != definition.baseType
+            || context.replacement.getWorldObj() != null || context.replacement.isInvalid()) return false;
+        if (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(context.target.semanticIdentity)
+            || ForgeGregTechMachines.from(context.content).definition(context.target.state) != definition) return false;
+        source.definition(definition); validateTarget(context.target.state);
+        try {
+            if (!definition.matches(context.previous) || !definition.matches(context.replacement)) return false;
+        } catch (ReflectiveOperationException unavailable) { throw new IOException("工业蜂房守恒替换原型读取失败", ForgeGregTechMachines.cause(unavailable)); }
+        Object previous = meta(context.previous), replacement = meta(context.replacement);
+        if (source.live(definition, previous) != context.previous || source.carrier.tile(replacement) != context.replacement) return false;
+        // 两阶段原生load都带目标升级；阶段编号不能证明实物守恒，须逐槽比较完整物品根与数量。
+        // observe核验固定21槽形状并包含全部四槽，额外升级、数量或NBT变化均保留旧主体。
+        return desired.equals(observe(previous)) && desired.equals(observe(replacement));
+    }
     private static final class Token {
         final GregTechIndustrialApiaryBinding owner; final SemanticValue upgrades; final NBTTagCompound[] ordinary;
         Token(GregTechIndustrialApiaryBinding owner, SemanticValue upgrades, NBTTagCompound[] ordinary) { this.owner = owner; this.upgrades = upgrades; this.ordinary = ordinary; }

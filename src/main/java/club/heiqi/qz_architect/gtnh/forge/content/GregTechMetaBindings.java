@@ -421,11 +421,15 @@ public final class GregTechMetaBindings {
             physical.setTag("Inventory",output);
         }
         /** 资源捕获不依赖用户配置是否可解释，完整替换也不能漏过带孤立关系的原成品。 */
-        String nativeResourceContents(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+        String nativeResourceContents(ForgeGregTechMachines.Definition definition, NBTTagCompound source, ForgeBlockContent.RestoreContext replacement) throws IOException {
             for (Entry entry : entries) {
                 SemanticValue resources = entry.binding.captureResources(definition, source);
                 String problem = entry.profile.resourceProblem(resources); if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
-                if (!entry.profile.resourceMaterials(resources).isEmpty()) return entry.profile.resourceKeys().iterator().next();
+                if (entry.profile.resourceMaterials(resources).isEmpty()) continue;
+                GregTechResourceOperations owner = replacement == null ? null : entry.binding.resourceOperations(definition);
+                // 单个owner证明只放行自己的资源；后续owner仍须完整捕获、校验和保护。
+                if (owner != null && owner.preservesReplacementResources(replacement)) continue;
+                return entry.profile.resourceKeys().iterator().next();
             }
             return "";
         }
