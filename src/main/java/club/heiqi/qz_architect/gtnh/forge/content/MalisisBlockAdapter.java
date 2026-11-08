@@ -215,16 +215,9 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
 
 
     @Override public Interpretation observe(ForgeBlockContent content, String hostIdentity, int metadata, TileEntity tile, Interpretation target) throws IOException {
-        ForgeBlockContent.Adapter adapter = target == null || !hostIdentity.equals(target.identity) ? null : this;
-        boolean vanillaProjection = adapter instanceof MalisisBlockAdapter && ((MalisisBlockAdapter) adapter).projections != null;
+        boolean vanillaProjection = target != null && hostIdentity.equals(target.identity) && projections != null;
         NBTTagCompound data = null;
         String identity = vanillaProjection ? target.identity : content.semanticIdentity(hostIdentity);
-        if (tile != null && (hostIdentity.equals("minecraft:flower_pot") || hostIdentity.equals("minecraft:skull")
-            || hostIdentity.equals("minecraft:noteblock") || identity.equals("minecraft:beacon")
-            || club.heiqi.qz_architect.content.vanilla.VanillaSignText.sign(hostIdentity))) {
-            data = new NBTTagCompound();
-            tile.writeToNBT(data);
-        }
         Definition observed = vanillaProjection ? MalisisDoorsContracts.source(hostIdentity)
             : MalisisDoorsContracts.contract(identity);
         if (tile != null && observed != null
@@ -245,17 +238,11 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
                 throw new IOException("读取门配置失败：" + identity, error);
             }
         }
-        SemanticValue state = vanillaProjection ? adapter.observe(metadata, data)
+        SemanticValue state = vanillaProjection ? observe(metadata, data)
             : sourceInput.observeContent(identity, metadata, data);
-        if (club.heiqi.qz_architect.content.vanilla.VanillaChestNames.supports(identity)) {
-            String name = club.heiqi.qz_architect.platform.forge.construction.ForgeChestNames.name(tile);
-            state = SemanticFields.with(state, name == null ? "semantic_gap" : "name",
-                SemanticValue.text(name == null ? "现场箱体不是精确原版TileEntityChest" : name));
-        }
         boolean semanticTile = tile != null;
         if (vanillaProjection) {
-            MalisisBlockAdapter projected = (MalisisBlockAdapter) adapter;
-            if ((tile != null) != projected.hasInternalTile(metadata)) state = SemanticFields.with(
+            if ((tile != null) != hasInternalTile(metadata)) state = SemanticFields.with(
                 state, "semantic_gap", SemanticValue.text("替换宿主门的内部实体与成员角色不符"));
             // schema 只选所要求的配置字段；字段值始终由真实 descriptor 读取。
             semanticTile = target.tileEntity && tile != null;

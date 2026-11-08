@@ -83,9 +83,7 @@ final class MalisisDoorsDoorModels {
             // 底部实体绘制整扇 OBJ；摆动段累计角度归零，端态沿用固定 setup。
             if (top) return true;
             IIcon icon = c.icon(c.block, metadata, 2);
-            if (icon == null) return false;
             AppearanceMesh mesh = c.obj("malisisdoors:models/saloon_door.obj", "Plane", icon);
-            if (mesh == null) return false;
             if (reversed) setup = multiply(setup, rotate(180, 1, .5, .5, .5));
             c.transform(out, mesh, setup);
             return true;
@@ -119,7 +117,6 @@ final class MalisisDoorsDoorModels {
         // 门 renderer 按整图取样：侧面 clipped icon 已覆盖完整薄边，几何缩薄时保留该 UV 范围。
         for (int side = 0; side < 6; side++) {
             IIcon icon = c.icon(c.block, metadata, side);
-            if (icon == null) return null;
             sourceFace(c, mesh, new SnapshotIcon(icon), 0xFFFFFF, side, false, side < 2 ? 1 : 0, 0, 0, 0, 1, 1, 1);
         }
         AppearanceMesh.Builder result = AppearanceMesh.builder();
@@ -136,7 +133,6 @@ final class MalisisDoorsDoorModels {
         IIcon frameIcon = c.icon(frame, data.getInteger("frameMetadata"), 2);
         IIcon fillIcon = fill == Blocks.air ? null
             : c.icon(fill, data.getInteger(top ? "topMaterialMetadata" : "bottomMaterialMetadata"), 2);
-        if (frameIcon == null || (fill != Blocks.air && fillIcon == null)) return null;
         AppearanceMesh.Builder mesh = AppearanceMesh.builder();
         double minZ = .5D * (1 - .995D), maxZ = .5 + (WIDTH - .5) * .995D;
         int frameColor = color(c, frame), fillColor = color(c, fill);
@@ -228,7 +224,6 @@ final class MalisisDoorsDoorModels {
         AppearanceMesh.Builder mesh = AppearanceMesh.builder();
         for (int side = 0; side < 6; side++) {
             IIcon icon = c.icon(c.block, c.metadata, side);
-            if (icon == null) return false;
             sourceFace(c, mesh, icon, 0xFFFFFF, side, true, 0, 0, 0, 0, 1, sliding ? WIDTH / 2 : WIDTH, 1);
         }
         int dir = c.metadata & 3;
@@ -243,7 +238,6 @@ final class MalisisDoorsDoorModels {
 
     private static boolean fenceGate(MalisisDoorsModelContext c, AppearanceMesh.Builder out) {
         IIcon icon = c.icon(c.block, c.metadata, 0);
-        if (icon == null) return false;
         int dir = c.metadata & 3, x = x(c), y = y(c), z = z(c);
         boolean alongZ = dir == 1 || dir == 3, open = opened(c.data, c.metadata);
         int dx = alongZ ? 0 : 1, dz = alongZ ? 1 : 0;
@@ -292,10 +286,16 @@ final class MalisisDoorsDoorModels {
     }
 
     private static boolean gateMatches(MalisisDoorsModelContext c, int x, int y, int z) {
-        if (c.data != null && c.data.hasKey("doubleDoor") && !c.data.getBoolean("doubleDoor")) return false;
+        if (c.data.hasKey("doubleDoor") && !c.data.getBoolean("doubleDoor")) return false;
         if (c.access.getBlock(x, y, z) != c.block) return false;
         int other = c.access.getBlockMetadata(x, y, z);
-        return ((other & 1) == (c.metadata & 1)) && ((other & 4) == (c.metadata & 4));
+        return ((other & 1) == (c.metadata & 1)) && ((other & 4) == (c.metadata & 4))
+            && gateMovement(c.data).equals(gateMovement(c.access.fields(x, y, z)));
+    }
+
+    private static String gateMovement(NBTTagCompound data) {
+        String movement = data == null ? "" : data.getString("movement");
+        return movement.isEmpty() ? "fence_gate" : movement;
     }
 
     private static double[] gateMotion(int direction, boolean left, boolean open) {
@@ -325,7 +325,6 @@ final class MalisisDoorsDoorModels {
         AppearanceMesh.Builder mesh = AppearanceMesh.builder();
         for (int side = 0; side < 6; side++) {
             IIcon icon = c.icon(c.block, (c.metadata & 7) | (y == top ? 8 : 0), side);
-            if (icon == null) return false;
             AppearanceMesh.Builder face = AppearanceMesh.builder();
             sourceFace(c, face, icon, 0xFFFFFF, side, false, 0, 0, 0, 0, 1, 1, 1);
             c.transform(mesh, face.build(), new double[] { WIDTH, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0 });

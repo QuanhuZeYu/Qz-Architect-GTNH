@@ -154,10 +154,15 @@ public final class ForgeEtFuturumBoatHost {
         if (!seat(entity)) return false;
         try {
             Entity owner = (Entity) api().getBoat.invoke(entity);
-            return pair(owner, entity, hosts) && owner.addedToChunk && entity.addedToChunk
-                && owner.chunkCoordX == entity.chunkCoordX && owner.chunkCoordY == entity.chunkCoordY && owner.chunkCoordZ == entity.chunkCoordZ
-                && world.getEntityByID(owner.getEntityId()) == owner && world.getEntityByID(entity.getEntityId()) == entity;
+            return derivedSeat(owner, entity, world, hosts);
         } catch (ReflectiveOperationException failure) { throw new IOException("检查现场派生座位失败", failure); }
+    }
+
+    /** 已解析的owner与seat共用一次完整归属及现场验证，捕获保留指定owner的身份约束。 */
+    private static boolean derivedSeat(Entity owner, Entity entity, WorldServer world, ForgeVehicleHosts.Snapshot hosts) throws IOException {
+        return pair(owner, entity, hosts) && owner.addedToChunk && entity.addedToChunk
+            && owner.chunkCoordX == entity.chunkCoordX && owner.chunkCoordY == entity.chunkCoordY && owner.chunkCoordZ == entity.chunkCoordZ
+            && world.getEntityByID(owner.getEntityId()) == owner && world.getEntityByID(entity.getEntityId()) == entity;
     }
 
     private static boolean inside(Entity entity, CaptureRequest request) {
@@ -173,7 +178,7 @@ public final class ForgeEtFuturumBoatHost {
         catch (ReflectiveOperationException failure) { throw new IOException("读取来源双座船归属失败", failure); }
         if (!boat(owner)) return null;
         Entity child = child(owner);
-        if (!pair(owner, child) || !derivedSeat(child, world) || !inside(owner, request) || !inside(child, request)
+        if (!derivedSeat(owner, child, world, ForgeVehicleHosts.snapshot()) || !inside(owner, request) || !inside(child, request)
             || owner.chunkCoordX != chunk.xPosition || owner.chunkCoordZ != chunk.zPosition) return null;
         int visits = 0, seats = 0;
         for (java.util.List section : chunk.entityLists) for (Object value : section) {

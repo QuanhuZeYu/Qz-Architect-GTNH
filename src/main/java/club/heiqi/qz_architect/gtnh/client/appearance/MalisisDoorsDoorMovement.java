@@ -67,7 +67,6 @@ final class MalisisDoorsDoorMovement {
     }
 
     static double[] door(String id, boolean open, boolean reversed, boolean top) {
-        if (!supported(id)) throw new IllegalArgumentException("MalisisDoors movement: " + id);
         if (!open) return identity();
         double sign = reversed ? -1 : 1;
         switch (id) {

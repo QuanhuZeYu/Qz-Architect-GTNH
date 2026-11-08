@@ -255,10 +255,9 @@ public final class MalisisDoorsResources {
         String group = "default";
         int total = 0, vertexCount = 0;
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            for (String line; (line = reader.readLine()) != null;) {
+            for (String line; (line = readBoundedLine(reader, 8 * 1024 * 1024 - total)) != null;) {
                 if (!active.getAsBoolean()) throw new CancellationException();
-                total = Math.addExact(total, line.length());
-                if (total > 8 * 1024 * 1024) throw new IOException("OBJ 资源超过单模型内存预算");
+                total += line.length();
                 String text = line.trim();
                 if (text.isEmpty() || text.startsWith("#")) continue;
                 String[] words = text.split("\\s+");
@@ -316,6 +315,22 @@ public final class MalisisDoorsResources {
             result.put(entry.getKey(), values);
         }
         return result;
+    }
+
+    /** 按非换行字符计账，在追加前准入，避免完整超长行先占用内存。 */
+    private static String readBoundedLine(BufferedReader reader, int remaining) throws IOException {
+        StringBuilder line = new StringBuilder();
+        for (int character; (character = reader.read()) != -1;) {
+            if (character == '\n') return line.toString();
+            if (character == '\r') {
+                reader.mark(1);
+                if (reader.read() != '\n') reader.reset();
+                return line.toString();
+            }
+            if (line.length() == remaining) throw new IOException("OBJ 资源超过单模型内存预算");
+            line.append((char) character);
+        }
+        return line.length() == 0 ? null : line.toString();
     }
 
     private static List<float[]> triangles(float[][] polygon, BooleanSupplier active) throws IOException {

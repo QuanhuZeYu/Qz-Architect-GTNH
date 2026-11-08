@@ -93,7 +93,9 @@ public final class MalisisDoorsAppearance {
         String identity;
         int metadata;
         if (ContentRecord.ENTRY.equals(record.ref.partition)) {
-            identity = MalisisDoorsStateCodec.identity(record);
+            Definition definition = MalisisDoorsContracts.contract(record.contract);
+            if (definition == null) return null;
+            identity = definition.identity;
             metadata = MalisisDoorsStateCodec.metadata(record);
         } else {
             SemanticValue source = record.value;

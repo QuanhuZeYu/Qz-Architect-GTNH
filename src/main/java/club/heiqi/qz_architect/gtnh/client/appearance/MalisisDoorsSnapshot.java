@@ -1,7 +1,5 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
-import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
-
 import club.heiqi.qz_architect.client.appearance.AppearanceSnapshots;
 import club.heiqi.qz_architect.client.appearance.SourceAppearanceFields;
 
@@ -15,7 +13,7 @@ import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 /** 白名单保存 MalisisDoors 持久外观字段；库存、口令、声音与实时动画时钟由宿主管理。 */
 final class MalisisDoorsSnapshot {
 
-    private static final String[] FIELDS = { "id", "x", "y", "z", "state", "centered", "movement", "openingTime",
+    private static final String[] FIELDS = { "id", "x", "y", "z", "state", "centered", "movement", "openingTime", "doubleDoor",
         "frame", "topMaterial", "bottomMaterial", "frameMetadata", "topMaterialMetadata", "bottomMaterialMetadata",
         "block1", "block2", "metadata1", "metadata2", "BlockID", "BlockMetadata", "FrameType", "Powered", "Duration",
         "TransitionTimer", "VibratingTimer", "InTransition", "Vibrating", "copiedTileEntity", "type", "block",
