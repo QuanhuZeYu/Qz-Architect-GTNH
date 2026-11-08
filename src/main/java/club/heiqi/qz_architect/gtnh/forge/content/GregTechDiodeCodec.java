@@ -52,7 +52,8 @@ final class GregTechDiodeCodec {
                 if (!(stacks instanceof ItemStack[]) || ((ItemStack[]) stacks).length != 1 || ((ItemStack[]) stacks)[0] != null
                     || !Integer.valueOf(1).equals(call(size, meta)) || call(real, meta) != stacks) throw gap("二极管注册原型占位槽变化");
             } else layout.shape(meta, tier, "二极管");
-            carrier.present(meta, registry.id, metadata, meta == prototype, "二极管");
+            // 完整恢复的写前token会只读尚未绑定世界的replacement；正常工具和库存写入另核真实live现场。
+            carrier.present(meta, registry.id, metadata, true, "二极管");
         }
         void resources(NBTTagCompound raw) throws IOException {
             registry.published("二极管"); GregTechMetaFacts.zeroSteamNoFluid(raw, "二极管");
