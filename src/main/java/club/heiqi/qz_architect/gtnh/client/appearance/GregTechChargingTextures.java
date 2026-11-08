@@ -5,8 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
@@ -28,8 +26,7 @@ final class GregTechChargingTextures {
         BUFFER = GregTechChargingBinding.BUFFER,
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
-    private static final Map<ForgeGregTechMachines.Definition, Model> MODELS = new WeakHashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE;
+    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechChargingTextures::gap);
 
     private GregTechChargingTextures() {}
 
@@ -44,21 +41,15 @@ final class GregTechChargingTextures {
         final int tier;
         try { tier = GregTechChargingBinding.requireAppearance(definition); }
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
-        long revision = GregTechMachineResources.revision();
-        if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
-        Model model = MODELS.get(definition);
-        if (model == null) { model = new Model(definition.prototype(), tier, revision); MODELS.put(definition, model); }
-        Model fixed = model;
+        Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
         return side -> fixed.layers(side == facing ? 1 : 0, color + 1, side);
     }
 
     private static final class Model {
-        final long revision;
         final Object[][][] textures;
         final GregTechMachineTextures.LayerMatrix layers;
 
         Model(Object prototype, int tier, long revision) {
-            this.revision = revision;
             try {
                 Class<?> type = prototype.getClass();
                 Field field = verify(type);
@@ -78,12 +69,11 @@ final class GregTechChargingTextures {
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 throw gap("原型材质ABI不可用：" + unavailable.getClass().getSimpleName());
             }
-            layers = new GregTechMachineTextures.LayerMatrix(textures);
+            layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechChargingTextures::gap);
         }
 
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row > 1 || color < 0 || color > 16 || side < 0 || side > 5) throw gap("材质行、染色或面越界");
-            if (revision != GregTechMachineResources.revision()) throw gap("资源代次变化，等待电池设备重编译");
             return layers.layers(row, color, side);
         }
     }

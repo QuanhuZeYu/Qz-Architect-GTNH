@@ -70,7 +70,7 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
         List<Material> result = new ArrayList<>();
         for (Map.Entry<SemanticValue,Long> entry : totals.entrySet()) if (entry.getValue() > 0) {
             SemanticValue item = entry.getKey(); item(item);
-            result.add(new Material(SemanticFields.text(item,"identity"),SemanticFields.integer(item,"damage",-1),entry.getValue(),SemanticFields.get(item,"data")==null?null:SemanticFields.get(item,"data").bytes()));
+            result.add(GregTechItemResources.material(item, entry.getValue()));
         }
         return Collections.unmodifiableList(result);
     }

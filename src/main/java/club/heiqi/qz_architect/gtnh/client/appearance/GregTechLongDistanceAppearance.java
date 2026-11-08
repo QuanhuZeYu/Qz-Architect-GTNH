@@ -5,8 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
@@ -26,8 +24,7 @@ final class GregTechLongDistanceAppearance {
         NON_ELECTRIC = IMPLEMENTATIONS + "MTEBasicHullNonElectric", HULL = IMPLEMENTATIONS + "MTEBasicHull",
         TANK = IMPLEMENTATIONS + "MTEBasicTank", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
-    private static final Map<ForgeGregTechMachines.Definition, Model> MODELS = new WeakHashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE;
+    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechLongDistanceAppearance::gap);
     private GregTechLongDistanceAppearance() {}
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
@@ -38,11 +35,7 @@ final class GregTechLongDistanceAppearance {
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
         if (!matches(definition) || definition.pipe) throw gap("不是精确型号匹配的长距端点原型");
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("长距离端点缺少合法正式染色或六侧front");
-        long revision = GregTechMachineResources.revision();
-        if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
-        Model model = MODELS.get(definition);
-        if (model == null) { model = new Model(definition.prototype(), revision); MODELS.put(definition, model); }
-        Model fixed = model;
+        Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), revision));
         // 成品型号、扳手朝向与喷漆是玩家外观输入；固定原型tier和矩阵只读，不观察网络或运行计数器。
         return side -> fixed.layers(row(facing, side), color + 1, side);
     }
@@ -56,10 +49,8 @@ final class GregTechLongDistanceAppearance {
     }
     private static final class Model {
         final Object[][][] textures;
-        final long revision;
         final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
-            this.revision = revision;
             try {
                 Class<?> type = prototype.getClass();
                 Field texturesField = verify(type);
@@ -78,16 +69,14 @@ final class GregTechLongDistanceAppearance {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265长距离端点材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
-            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
+            layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechLongDistanceAppearance::gap, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("长距离材质行/色/面越界");
-            if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待长距离端点重编译");
             return layers.layers(row, color, side);
         }
         private void requireLayers(List<GregTechMachineTextures.Layer> result) {
             if (result.isEmpty()) throw gap("长距离端点原材质行不可见");
-            if (revision != GregTechMachineResources.revision()) throw gap("长距离端点材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

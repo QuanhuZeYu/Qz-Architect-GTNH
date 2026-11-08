@@ -47,20 +47,21 @@ final class GregTechHiAmpCodec {
             if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != registry.id
                 || !registry.canonical.equals(definition.nativeCanonical) || !layout.matchesDefinition(definition.baseType, definition.circuitSlot)) throw gap("高安培Transformer固定用途变化");
         }
-        void shape(Object value) throws IOException {
+        /** 同次校形返回已核配置；工具前后仍分别读取。 */
+        SemanticValue shape(Object value) throws IOException {
             registry.published("高安培Transformer");
             if (value == null || value.getClass() != type || !registry.canonical.equals(call(registry.name, value))) throw gap("高安培Transformer精确身份变化");
             layout.shape(value, tier, "高安培Transformer");
             // replacement写前token可以只读未入世界的载体；实际工具写入另核live与actor。
             carrier.present(value, registry.id, metadata, true, "高安培Transformer");
-            saved(value);
+            return saved(value);
         }
-        NBTTagCompound saved(Object value) throws IOException {
+        private SemanticValue saved(Object value) throws IOException {
             NBTTagCompound tag = new NBTTagCompound(); call(save, value, tag);
             if (!tag.func_150296_c().equals(Collections.singleton("mHalfMode"))) throw gap("高安培Transformer叶保存超出单根");
             SemanticValue actual = sourceValue(tag);
             if (!actual.equals(GregTechHiAmpProfile.values((Boolean) read(half, value)))) throw gap("高安培Transformer字段与原生保存不符");
-            return tag;
+            return actual;
         }
         void resources(NBTTagCompound raw) throws IOException {
             registry.published("高安培Transformer"); GregTechMetaFacts.zeroSteamNoFluid(raw, "高安培Transformer");
@@ -71,7 +72,7 @@ final class GregTechHiAmpCodec {
             if (slots != 0 || !raw.hasKey("Inventory", 9)) throw gap("高安培Transformer来源缺完整零槽Inventory");
             return sourceValue(raw);
         }
-        SemanticValue configuration(Object value) throws IOException { shape(value); return sourceValue(saved(value)); }
+        SemanticValue configuration(Object value) throws IOException { return shape(value); }
     }
     static final class OperationFacts {
         final SourceFacts source; final Method screw;

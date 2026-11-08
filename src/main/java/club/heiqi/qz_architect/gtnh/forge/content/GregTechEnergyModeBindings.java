@@ -38,6 +38,9 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype){
         return !probe(prototype)?null:kind==Kind.TRANSFORMER?new GregTechEnergyModeBindings(prototype):this;
     }
+    private TransformerSource energyFacts()throws IOException{
+        if(source==null)throw gap(sourceProblem);source.shape(source.prototype);return source;
+    }
     private TransformerSource source(ForgeGregTechMachines.Definition definition)throws IOException{
         if(source==null)throw gap(sourceProblem);source.definition(definition);
         if(definition.profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID)!=this)throw gap("普通Transformer缺少同用途固定binding");return source;
@@ -177,27 +180,27 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     }
     /** 只在机器发布边界固定ABI、原型与电压表；不调用无Base原型的动态port/amp getter。 */
     static final class Facts {
-        final Kind kind;final Class<?> type,baseType;final Object[] registry;final Object prototype;final int id,tierValue,backingSlots;final String canonical;
+        final Kind kind;final Class<?> type,baseType;final GregTechMetaFacts.Registry registry;final Object prototype;final int id,tierValue,backingSlots;final String canonical;
         final Method save,load,realInventory,base,meta,work,energy,steam,input,output,inputAmps,outputAmps,name,ownedCapacity;
-        final Field tier,registryField,voltageField;final long[] voltages;final long lowerVoltage,upperVoltage,capacityValue;
+        final Field tier,voltageField;final long[] voltages;final long lowerVoltage,upperVoltage,capacityValue;
         final TransformerSource transformerSource;final GregTechHiAmpCodec.SourceFacts hiAmpSource;final Method electric,steamPowered,enetInput,enetOutput,tankCapacity,steamCapacity;
         Facts(Object[] registry,int id,Object prototype,String canonical,Kind kind,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException{
-            this.kind=kind;this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();backingSlots=kind==Kind.GTPLUS?1:0;
-            transformerSource=kind==Kind.TRANSFORMER?new TransformerSource(prototype):null;
+            this.kind=kind;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();backingSlots=kind==Kind.GTPLUS?1:0;
+            GregTechMetaBindings.Binding transformer=kind==Kind.TRANSFORMER?profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID):null;
+            if(kind==Kind.TRANSFORMER&&!(transformer instanceof GregTechEnergyModeBindings))throw gap("普通Transformer模式缺固定binding");
+            transformerSource=transformer==null?null:((GregTechEnergyModeBindings)transformer).energyFacts();
             GregTechMetaBindings.Binding hiAmp=kind==Kind.HI_AMP?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID):null;
             if(kind==Kind.HI_AMP&&!(hiAmp instanceof GregTechHiAmpBinding))throw gap("高安培Transformer模式缺固定binding");
             hiAmpSource=hiAmp==null?null:((GregTechHiAmpBinding)hiAmp).energyFacts();
             if(hiAmpSource!=null&&(hiAmpSource.registry.table!=registry||hiAmpSource.registry.id!=id||hiAmpSource.prototype!=prototype||!hiAmpSource.registry.canonical.equals(canonical)))throw gap("高安培Transformer模式与来源不是同用途");
-            if(transformerSource!=null&&(transformerSource.id!=id||!transformerSource.canonical.equals(canonical)||transformerSource.registry.table!=registry))throw gap("普通Transformer固定注册事实不一致");
+            if(transformerSource!=null&&(transformerSource.prototype!=prototype||transformerSource.id!=id||!transformerSource.canonical.equals(canonical)||transformerSource.registry.table!=registry))throw gap("普通Transformer固定注册事实不一致");
             baseType=Class.forName(BASE,false,type.getClassLoader());
             String[] chain=kind==Kind.TRANSFORMER?new String[]{TRANSFORMER,TIERED,META,COMMON}:kind==Kind.WET?new String[]{WET,TRANSFORMER,TIERED,META,COMMON}:kind==Kind.HI_AMP?new String[]{GregTechHiAmpBinding.TYPE,TRANSFORMER,TIERED,META,COMMON}:new String[]{GTPLUS,TIERED,META,COMMON};Class<?> parent=type;
             for(String expected:chain){if(parent==null||parent!=Class.forName(expected,false,type.getClassLoader()))throw gap("能源模式原生父链变化："+expected);parent=parent.getSuperclass();}
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
-            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())
-                ||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("能源模式原生注册表ABI不符");
+            this.registry=GregTechMetaFacts.energyModeRegistry(prototype,registry,id,canonical);
             tier=type.getField("mTier");if(tier.getDeclaringClass()!=Class.forName(TIERED,false,type.getClassLoader())||tier.getType()!=byte.class||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("能源模式tier字段ABI不符");
             tierValue=tier.getByte(prototype);if(tierValue<0||tierValue>13)throw gap("能源模式tier超原范围");
-            name=method(type, "getMetaName", COMMON, String.class);save=method(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);load=method(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class);
+            name=this.registry.name;save=method(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class);load=method(type, "loadNBTData", type.getName(), void.class, NBTTagCompound.class);
             realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);
 
             base=method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
@@ -226,8 +229,8 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             shape(prototype);read(prototype);
         }
         void published()throws IOException{
-            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype
-                ||tier.getByte(prototype)!=tierValue||!canonical.equals(call(name,prototype))||voltageField.get(null)!=voltages
+            registry.published("能源模式");
+            try{if(tier.getByte(prototype)!=tierValue||voltageField.get(null)!=voltages
                 ||voltages[tierValue]!=lowerVoltage||voltages[tierValue+1]!=upperVoltage)throw gap("能源模式固定原型或公开电压事实变化");}
             catch(IllegalAccessException failure){throw new IOException("能源模式固定事实读取失败",failure);}
         }

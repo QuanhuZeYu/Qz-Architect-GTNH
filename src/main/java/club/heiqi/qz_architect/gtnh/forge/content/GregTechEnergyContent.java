@@ -136,7 +136,7 @@ public final class GregTechEnergyContent {
     /** 原生家族事实只在机器正式发布时构造；供给provider与配置重组不重读原型运行Amperes。 */
     private static final class FamilyFacts {
         final NativeKind kind;
-        final Object[] registry;
+        final GregTechMetaFacts.Registry registry;
         final Object prototype;
         final int nativeId,metadata,tierValue,slots,backingSlots,amperage;
         final boolean basic,steamPowered,physicalInventory;
@@ -147,9 +147,9 @@ public final class GregTechEnergyContent {
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage,steamCapacity;
         final Method meta,id,capacity,voltage,energy,steam,increase,increaseSteam,steamLimit,canAccess,name,powered,amperes,base,realInventory;
-        final Field registryField,tier,inventory,fluid,maxAmperes;
+        final Field tier,inventory,fluid,maxAmperes;
         FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException {
-            this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
+            this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
             if((kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
             GregTechMetaBindings.Binding diodeBinding=kind==NativeKind.DIODE_EU?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID):null;
@@ -161,15 +161,14 @@ public final class GregTechEnergyContent {
             if(buck!=null&&(buck.prototype!=prototype||buck.registry.table!=registry||buck.registry.id!=nativeId||buck.metadata!=metadata||!buck.registry.canonical.equals(canonical)))throw gap("Buck来源与Store不是同固定注册用途");
             basic=kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;steamPowered=kind==NativeKind.BASIC_STEAM;
             physicalInventory=basic||kind==NativeKind.CHARGING_EU;
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());
-            registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",type.getClassLoader()));
+            this.registry=GregTechMetaFacts.energyRegistry(prototype,registry,nativeId,canonical);
             tier=field(type,"mTier",ROOT+"implementations.MTETieredMachineBlock",byte.class);
-            tierValue=tier.getByte(prototype);name=method(type,"getMetaName",COMMON,String.class);
+            tierValue=tier.getByte(prototype);name=this.registry.name;
             // tier14只属于精确注册的Buffer和二极管成品，其他非basic家族保持原13级边界。
             boolean buffer=kind==NativeKind.CHARGING_EU&&GregTechChargingBinding.BUFFER.equals(type.getName())
                 &&GregTechChargingProfile.buffer(nativeId)&&GregTechChargingProfile.tier(nativeId)==tierValue
                 &&canonical.equals(GregTechChargingProfile.machine(nativeId));
-            if(tierValue<0||!basic&&tierValue>(buffer||diode!=null?14:13)||!canonical.equals(name.invoke(prototype)))throw gap("能源原生tier或canonical与发布事实不符");
+            if(tierValue<0||!basic&&tierValue>(buffer||diode!=null?14:13))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):diode!=null?GregTechDiodeCodec.HULL:type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
             String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:diode!=null?GregTechDiodeCodec.HULL:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
@@ -212,8 +211,8 @@ public final class GregTechEnergyContent {
             published();nativeShape(prototype);
         }
         void published()throws IOException,ReflectiveOperationException {
-            if(registryField.get(null)!=registry||nativeId<0||nativeId>=registry.length||registry[nativeId]!=prototype
-                ||tier.getByte(prototype)!=tierValue||!canonical.equals(name.invoke(prototype))
+            registry.published("EU");
+            if(tier.getByte(prototype)!=tierValue
                 ||((Number)capacity.invoke(prototype)).longValue()!=nominalCapacity||voltage!=null&&((Number)voltage.invoke(prototype)).longValue()!=portVoltage
                 ||(Boolean)powered.invoke(prototype)!=steamPowered||steamLimit!=null&&((Number)steamLimit.invoke(prototype)).longValue()!=steamCapacity)
                 throw gap("EU固定原型、注册引用或额定事实已变化");

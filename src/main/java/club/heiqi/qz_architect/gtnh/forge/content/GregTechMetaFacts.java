@@ -5,6 +5,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -29,7 +30,7 @@ final class GregTechMetaFacts {
             this.field = field; this.table = table; this.prototype = prototype; this.name = name; this.id = id; this.canonical = canonical;
         }
         void published(String label) throws IOException {
-            if (read(field, null) != table || table[id] != prototype) throw gap(label + "固定注册代次变化");
+            if (read(field, null) != table || id < 0 || id >= table.length || table[id] != prototype) throw gap(label + "固定注册代次变化");
             if (!canonical.equals(call(name, prototype))) throw gap(label + "命名目录变化");
         }
     }
@@ -37,13 +38,33 @@ final class GregTechMetaFacts {
         throws ReflectiveOperationException, IOException {
         Class<?> type = prototype.getClass();
         if (type != nativeClass(nativeType)) throw gap(label + "来源classSpace不符");
-        Method name = method(type, "getMetaName", COMMON, String.class);
         Field registry = staticField(nativeClass(GT), "METATILEENTITIES", GT, nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;"));
         Object[] table = (Object[]) read(registry, null);
         if (table == null) throw gap(label + "注册表尚未发布");
-        if (nativeId < 0 || nativeId >= table.length || table[nativeId] != prototype || !canonical.equals(call(name, prototype)))
-            throw gap(label + "不属于已核注册成品");
-        return new Registry(registry, table, prototype, name, nativeId, canonical);
+        return registry(prototype, registry, table, nativeId, canonical, label);
+    }
+
+    /** 能源族沿原型classSpace核精确数组类型；此入口保持原static规则，不额外要求final。 */
+    static Registry energyRegistry(Object prototype, Object[] table, int id, String canonical)
+        throws ReflectiveOperationException, IOException {
+        ClassLoader loader = prototype.getClass().getClassLoader(); Class<?> api = nativeClass(GT, loader);
+        Field registry = staticField(api, "METATILEENTITIES", GT, nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;", loader));
+        return registry(prototype, registry, table, id, canonical, "EU");
+    }
+    /** 模式族保留owner类身份与static final检查；数组成员仍按原ABI核名称。 */
+    static Registry energyModeRegistry(Object prototype, Object[] table, int id, String canonical)
+        throws ReflectiveOperationException, IOException {
+        Class<?> api = nativeClass(GT, prototype.getClass().getClassLoader()); Field registry = api.getField("METATILEENTITIES");
+        if (registry.getDeclaringClass() != api || !Modifier.isStatic(registry.getModifiers()) || !Modifier.isFinal(registry.getModifiers())
+            || !registry.getType().isArray() || !registry.getType().getComponentType().getName().equals(MTE)) throw gap("能源模式原生注册表ABI不符");
+        return registry(prototype, registry, table, id, canonical, "能源模式");
+    }
+    private static Registry registry(Object prototype, Field field, Object[] table, int id, String canonical, String label)
+        throws ReflectiveOperationException, IOException {
+        Method name = method(prototype.getClass(), "getMetaName", COMMON, String.class);
+        if (table == null || read(field, null) != table || id < 0 || id >= table.length || table[id] != prototype
+            || !canonical.equals(call(name, prototype))) throw gap(label + "固定原型或注册引用不符");
+        return new Registry(field, table, prototype, name, id, canonical);
     }
 
     /** MTE↔BaseMetaTileEntity 双向引用与mID；现场存活只在所属边界执行。 */

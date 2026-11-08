@@ -5,8 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
@@ -27,8 +25,7 @@ final class GregTechEnergyModeTextures {
         TRANSFORMER = IMPLEMENTATIONS + "MTETransformer", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
         BUFFER = "gtPlusPlus.xmod.gregtech.common.tileentities.storage.MTEEnergyBuffer",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
-    private static final Map<ForgeGregTechMachines.Definition, Model> MODELS = new WeakHashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE;
+    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechEnergyModeTextures::gap);
     private GregTechEnergyModeTextures() {}
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
@@ -46,11 +43,7 @@ final class GregTechEnergyModeTextures {
             if (!invalid.isEmpty()) throw gap(invalid);
         }
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("能源模式机器缺少合法正式染色或六侧front");
-        long revision = GregTechMachineResources.revision();
-        if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
-        Model model = MODELS.get(definition);
-        if (model == null) { model = new Model(definition.prototype(), revision); MODELS.put(definition, model); }
-        Model fixed = model;
+        Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), revision));
         boolean mode;
         if (fixed.transformer) {
             SemanticValue work = SemanticFields.get(state, "work_allowed");
@@ -69,11 +62,9 @@ final class GregTechEnergyModeTextures {
     }
     private static final class Model {
         final boolean transformer;
-        final long revision;
         final Object[][][] textures;
         final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
-            this.revision = revision;
             Class<?> type = prototype.getClass(); transformer = !BUFFER.equals(type.getName());
             try {
                 Field field = verify(type);
@@ -94,16 +85,14 @@ final class GregTechEnergyModeTextures {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265能源模式材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
-            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
+            layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechEnergyModeTextures::gap, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("能源模式材质行/色/面越界");
-            if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待能源模式重编译");
             return layers.layers(row, color, side);
         }
         private void requireLayers(List<GregTechMachineTextures.Layer> result) {
             if (result.isEmpty()) throw gap("能源模式原材质行没有可见层");
-            if (revision != GregTechMachineResources.revision()) throw gap("能源模式材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

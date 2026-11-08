@@ -48,27 +48,10 @@ public final class GregTechIndustrialApiaryProfile implements GregTechMetaProfil
         return result;
     }
     public static java.util.Map<SemanticValue, Long> delta(SemanticValue desired, SemanticValue before) {
-        java.util.Map<Integer, SemanticValue> wanted = entries(desired), held = entries(before);
-        java.util.Map<SemanticValue, Long> result = new java.util.LinkedHashMap<>();
-        for (java.util.Map.Entry<Integer, SemanticValue> old : held.entrySet()) {
-            SemanticValue target = wanted.get(old.getKey());
-            if (target != null && !SemanticFields.get(target, "item").equals(SemanticFields.get(old.getValue(), "item"))) throw new IllegalArgumentException("蜂房目标升级槽含其它完整物品，保留现场");
-        }
-        for (java.util.Map.Entry<Integer, SemanticValue> entry : wanted.entrySet()) {
-            SemanticValue item = SemanticFields.get(entry.getValue(), "item");
-            long missing = (long) SemanticFields.integer(entry.getValue(), "count", 0) - SemanticFields.integer(held.get(entry.getKey()), "count", 0);
-            if (missing > 0) result.put(item, Math.addExact(result.getOrDefault(item, 0L), missing));
-        }
-        return result;
+        return GregTechItemResources.slotDelta(entries(desired), entries(before), "蜂房目标升级槽含其它完整物品，保留现场");
     }
     public static java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> materials(java.util.Map<SemanticValue, Long> amounts) {
-        java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> result = new java.util.ArrayList<>();
-        for (java.util.Map.Entry<SemanticValue, Long> entry : amounts.entrySet()) {
-            SemanticValue data = SemanticFields.get(entry.getKey(), "data");
-            result.add(new club.heiqi.qz_architect.core.construction.ConstructionData.Material(SemanticFields.text(entry.getKey(), "identity"),
-                SemanticFields.integer(entry.getKey(), "damage", -1), entry.getValue(), data == null ? null : data.bytes()));
-        }
-        return result;
+        return GregTechItemResources.materials(amounts);
     }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }

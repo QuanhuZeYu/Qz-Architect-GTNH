@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -36,16 +35,8 @@ public final class GregTechSolidifierProfile implements GregTechMetaProfiles.Pro
         return GregTechSingleItemTemplate.problem(mold, "凝固仓", "mold");
     }
     public static String inventoryProblem(SemanticValue inventory, int slots) {
-        if (inventory == null) return "";
-        SemanticValue items = SemanticFields.get(inventory, "items");
-        if (inventory.type != SemanticValue.Type.PROPERTIES || SemanticFields.integer(inventory, "slots", -1) != slots
-            || items == null || items.type != SemanticValue.Type.LIST) return "凝固仓库存须保持正常放置 backing 槽数";
-        Set<Integer> seen = new HashSet<>();
-        for (SemanticValue entry : items.list()) {
-            int slot = SemanticFields.integer(entry, "slot", -1);
-            if (slot < 0 || slot > 1 || !seen.add(slot)) return "凝固仓真实物品仅由容器槽 0、1 承载；模具与电路归配置";
-        }
-        return "";
+        return GregTechInventoryLayout.problem(inventory, slots, slot -> slot >= 0 && slot <= 1,
+            "凝固仓库存须保持正常放置 backing 槽数", "凝固仓真实物品仅由容器槽 0、1 承载；模具与电路归配置");
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

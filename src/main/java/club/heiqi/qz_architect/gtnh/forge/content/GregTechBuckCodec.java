@@ -63,23 +63,25 @@ final class GregTechBuckCodec {
             published(); if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != registry.id
                 || !registry.canonical.equals(definition.nativeCanonical) || !layout.matchesDefinition(definition.baseType, definition.circuitSlot)) throw gap("Buck固定用途变化");
         }
-        void shape(Object value) throws IOException {
+        /** 同次校形返回已核配置；各操作阶段仍重新观察现场。 */
+        SemanticValue shape(Object value) throws IOException {
             published(); if (value == null || value.getClass() != type || !registry.canonical.equals(call(registry.name, value))) throw gap("Buck精确身份变化");
             layout.shape(value, tier, "Buck"); carrier.present(value, registry.id, metadata, true, "Buck");
-            checked(sourceValue(saved(value)), tier);
+            SemanticValue configuration = saved(value); checked(configuration, tier);
             // 265公式使用LONG移位；UMV/UXV容量超过INT，不能经进度条的int getter取值。
             if (!Long.valueOf(voltage << 4).equals(call(capacity, value)) || !Long.valueOf(voltage << 2).equals(call(minimum, value))
                 || !Long.valueOf(voltage).equals(call(input, value)) || !Long.valueOf(2).equals(call(inAmps, value))) throw gap("Buck固定电气公式变化");
             for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) if (!Boolean.TRUE.equals(call(facing, value, side))) throw gap("Buck六侧front资格变化");
+            return configuration;
         }
-        NBTTagCompound saved(Object value) throws IOException {
+        private SemanticValue saved(Object value) throws IOException {
             NBTTagCompound tag = new NBTTagCompound(); call(save, value, tag);
             if (!tag.func_150296_c().equals(new LinkedHashSet<>(Arrays.asList(ROOTS)))) throw gap("Buck叶save不再精确四根");
             SemanticValue configuration = sourceValue(tag);
             if (!configuration.equals(GregTechBuckProfile.values((Integer)call(raw,value), (Byte)call(level,value), (Boolean)call(using,value), (Integer)call(amps,value)))) throw gap("Buck公开getter与save不符");
-            return tag;
+            return configuration;
         }
-        SemanticValue configuration(Object value) throws IOException { shape(value); return sourceValue(saved(value)); }
+        SemanticValue configuration(Object value) throws IOException { return shape(value); }
         void resources(NBTTagCompound raw) throws IOException { published(); GregTechMetaFacts.zeroSteamNoFluid(raw,"Buck"); GregTechMetaFacts.emptyInventory(raw,"Buck库存不是列表","Buck零槽来源含库存"); }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             resources(raw); if (slots != 0 || !raw.hasKey("Inventory",9)) throw gap("Buck来源缺完整零槽Inventory");

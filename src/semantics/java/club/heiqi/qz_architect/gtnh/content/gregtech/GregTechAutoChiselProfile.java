@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -38,16 +37,8 @@ public final class GregTechAutoChiselProfile implements GregTechMetaProfiles.Pro
         return SemanticFields.get(properties, "IntSlot") == null ? "" : "AutoChisel 模板属性重复声明 IntSlot";
     }
     public static String inventoryProblem(SemanticValue inventory) {
-        if (inventory == null) return "";
-        SemanticValue items = SemanticFields.get(inventory, "items");
-        if (inventory.type != SemanticValue.Type.PROPERTIES || SemanticFields.integer(inventory, "slots", -1) != INVENTORY_SLOTS
-            || items == null || items.type != SemanticValue.Type.LIST) return "AutoChisel 真实库存须保持八槽 backing 投影";
-        Set<Integer> seen = new HashSet<>();
-        for (SemanticValue item : items.list()) {
-            int slot = SemanticFields.integer(item, "slot", -1);
-            if (!realSlot(slot) || !seen.add(slot)) return "AutoChisel 真实物品仅在充电槽1、输入5、输出6；special3 归零材料配置";
-        }
-        return "";
+        return GregTechInventoryLayout.problem(inventory, INVENTORY_SLOTS, GregTechAutoChiselProfile::realSlot,
+            "AutoChisel 真实库存须保持八槽 backing 投影", "AutoChisel 真实物品仅在充电槽1、输入5、输出6；special3 归零材料配置");
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
         // special 是 GUI 索引；完整物品 tag 随模板原样保留。

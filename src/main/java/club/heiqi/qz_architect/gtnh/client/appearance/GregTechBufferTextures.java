@@ -5,8 +5,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
@@ -28,8 +26,7 @@ final class GregTechBufferTextures {
         FILTER_BASE = IMPLEMENTATIONS + "MTEFilterBase", BUFFER = IMPLEMENTATIONS + "MTEBuffer", TIERED = IMPLEMENTATIONS + "MTETieredMachineBlock",
         COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private static final int OUTPUT = 0, RIGHT = 1, DOWN = 2, LEFT = 3, UP = 4, FRONT = 5;
-    private static final Map<ForgeGregTechMachines.Definition, Model> MODELS = new WeakHashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE;
+    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechBufferTextures::gap);
     private GregTechBufferTextures() {}
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
@@ -42,11 +39,7 @@ final class GregTechBufferTextures {
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
         if (!matches(definition) || definition.pipe) throw gap("不是已声明的精确Buffer族原型");
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("Buffer族需要合法正式染色和六侧front");
-        long revision = GregTechMachineResources.revision();
-        if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
-        Model model = MODELS.get(definition);
-        if (model == null) { model = new Model(definition.prototype(), revision); MODELS.put(definition, model); }
-        Model fixed = model;
+        Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), revision));
         return side -> fixed.layers(row(fixed.distributor, facing, side), color + 1, side);
     }
     /** Distributor独立两行；其余六族沿Buffer六行箭头，普通图集UV交共同Layer解释。 */
@@ -65,10 +58,8 @@ final class GregTechBufferTextures {
     private static final class Model {
         final Object[][][] textures;
         final boolean distributor;
-        final long revision;
         final GregTechMachineTextures.LayerMatrix layers;
         Model(Object prototype, long revision) {
-            this.revision = revision;
             Class<?> type = prototype.getClass();
             distributor = DISTRIBUTOR.equals(type.getName());
             try {
@@ -92,16 +83,14 @@ final class GregTechBufferTextures {
                     }
                 }
             } catch (ReflectiveOperationException | SecurityException unavailable) { throw gap("265Buffer族外观ABI不可用：" + unavailable.getClass().getSimpleName()); }
-            layers = new GregTechMachineTextures.LayerMatrix(textures, this::requireLayers);
+            layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechBufferTextures::gap, this::requireLayers);
         }
         synchronized List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             if (row < 0 || row >= textures.length || color < 0 || color >= 17 || side < 0 || side > 5) throw gap("材质行、染色或worldside越界");
-            if (revision != GregTechMachineResources.revision()) throw gap("图集或选项代次变化，等待Buffer族重编译");
             return layers.layers(row, color, side);
         }
         private void requireLayers(List<GregTechMachineTextures.Layer> result) {
             if (result.isEmpty()) throw gap("Buffer族原材质行没有可见层");
-            if (revision != GregTechMachineResources.revision()) throw gap("Buffer族材质准备期间资源变化");
         }
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {

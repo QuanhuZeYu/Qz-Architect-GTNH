@@ -52,15 +52,7 @@ public final class GregTechMiningProfile implements GregTechMetaProfiles.Profile
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static boolean realSlot(int slot) { return slot == 1 || slot >= 5 && slot <= 8; }
     public static String inventoryProblem(SemanticValue inventory) {
-        if (inventory == null) return "";
-        SemanticValue items = SemanticFields.get(inventory, "items");
-        if (inventory.type != SemanticValue.Type.PROPERTIES || SemanticFields.integer(inventory, "slots", -1) != INVENTORY_SLOTS || items == null || items.type != SemanticValue.Type.LIST)
-            return "基础采掘机须保持十槽普通库存布局";
-        Set<Integer> seen = new java.util.HashSet<>();
-        for (SemanticValue item : items.list()) {
-            int slot = SemanticFields.integer(item, "slot", -1);
-            if (!realSlot(slot) || !seen.add(slot)) return "基础采掘机仅正常真实槽1、5、6、7、8可装料；其它资料保 raw";
-        }
-        return "";
+        return GregTechInventoryLayout.problem(inventory, INVENTORY_SLOTS, GregTechMiningProfile::realSlot,
+            "基础采掘机须保持十槽普通库存布局", "基础采掘机仅正常真实槽1、5、6、7、8可装料；其它资料保 raw");
     }
 }

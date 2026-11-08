@@ -242,7 +242,7 @@ public final class GregTechMachineAppearance {
         }
         Machine result = snapshot.machines.get(definition);
         if (result == null) {
-            result = new Machine(definition.prototype());
+            result = new Machine(definition.prototype(), current);
             snapshot.machines.put(definition, result);
         }
         return result;
@@ -261,7 +261,7 @@ public final class GregTechMachineAppearance {
     private static final class Machine {
         final Object[][][] textures;
         final GregTechMachineTextures.LayerMatrix layers;
-        Machine(Object prototype) {
+        Machine(Object prototype, long resourceRevision) {
             if (!(prototype instanceof MTEBasicMachine)) throw gap("Definition原型不是MTEBasicMachine");
             Class<?> type = prototype.getClass();
             if (hasType(type, "gregtech.common.render.IMTERenderer")) throw gap(type.getName() + "声明自定义TESR几何");
@@ -285,7 +285,7 @@ public final class GregTechMachineAppearance {
                 for (int color = 0; color < 17; color++)
                     textures[row][color] = source[row][color] == null ? null : source[row][color].clone();
             }
-            layers = new GregTechMachineTextures.LayerMatrix(textures);
+            layers = new GregTechMachineTextures.LayerMatrix(textures, resourceRevision, GregTechMachineAppearance::gap);
         }
         List<GregTechMachineTextures.Layer> layers(int row, int color, int side) {
             return layers.layers(row, color, side);

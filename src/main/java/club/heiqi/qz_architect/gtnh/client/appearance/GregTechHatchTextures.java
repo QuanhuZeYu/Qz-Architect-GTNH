@@ -476,6 +476,25 @@ final class GregTechHatchTextures {
         return table[index];
     }
 
+    /** 已通过所属profile、Binding与图标资格的普通前口；固定背景源与普通图标UV保持各自语义。 */
+    static IntFunction<List<GregTechMachineTextures.Layer>> preparePort(GregTechHatchContext contexts, SemanticValue appearance,
+        int tier, int color, int facing, IIconContainer front, ForgeBlockContent source, long revision, String family) {
+        final int texture;
+        try { texture = contexts.textureId(appearance); }
+        catch (IOException unavailable) { throw new VanillaBlockAppearance.Unavailable(unavailable.getMessage()); }
+        if (revision != GregTechMachineResources.revision()) throw new VanillaBlockAppearance.Unavailable(family + "材质准备期间资源代次变化");
+        return side -> {
+            if (side < 0 || side > 5 || revision != GregTechMachineResources.revision())
+                throw new VanillaBlockAppearance.Unavailable(family + "资源代次或面已变化，等待重编译");
+            Object background = background(contexts, appearance, texture, tier, color, source);
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (layers.isEmpty()) throw new VanillaBlockAppearance.Unavailable(family + "背景不可见");
+            if (side == facing) layers.addAll(GregTechMachineTextures.iconLayers(front, side, 0xFFFFFF, false));
+            if (revision != GregTechMachineResources.revision()) throw new VanillaBlockAppearance.Unavailable(family + "材质准备期间资源代次变化");
+            return Collections.unmodifiableList(layers);
+        };
+    }
+
     /** 同包所属仓口复用固定背景解析，资源代次与Active owner校验由此入口统一维护。 */
     static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color, ForgeBlockContent source) {
         if (textureId != 0) {

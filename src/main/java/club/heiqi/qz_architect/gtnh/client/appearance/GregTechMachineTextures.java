@@ -8,6 +8,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import net.minecraft.block.Block;
 import net.minecraft.client.renderer.texture.TextureMap;
@@ -219,25 +220,36 @@ final class GregTechMachineTextures {
         return new VanillaBlockAppearance.Unavailable("GT机器材质：" + message);
     }
 
-    /** 只接收所属族已校验并复制的矩阵；准入与代次检查仍由所属族负责。 */
+    /** 族校验并复制矩阵；此处统一守住构建、读取及成功解层入缓存的资源代次。 */
     static final class LayerMatrix {
         private final Object[][][] textures;
         private final Map<Integer, List<Layer>> layers = new HashMap<>();
+        private final long resourceRevision;
+        private final Function<String, VanillaBlockAppearance.Unavailable> gap;
         private final Consumer<List<Layer>> beforeCache;
-        LayerMatrix(Object[][][] textures) { this(textures, null); }
-        LayerMatrix(Object[][][] textures, Consumer<List<Layer>> beforeCache) {
-            this.textures = textures; this.beforeCache = beforeCache;
+        LayerMatrix(Object[][][] textures, long resourceRevision, Function<String, VanillaBlockAppearance.Unavailable> gap) {
+            this(textures, resourceRevision, gap, null);
         }
-        List<Layer> layers(int row, int color, int side) {
+        LayerMatrix(Object[][][] textures, long resourceRevision, Function<String, VanillaBlockAppearance.Unavailable> gap,
+            Consumer<List<Layer>> beforeCache) {
+            this.textures = textures; this.resourceRevision = resourceRevision; this.gap = gap; this.beforeCache = beforeCache;
+            requireCurrent();
+        }
+        synchronized List<Layer> layers(int row, int color, int side) {
+            requireCurrent();
             int key = (row * 17 + color) * 6 + side;
             List<Layer> result = layers.get(key);
             if (result == null) {
                 result = GregTechMachineTextures.layers(textures[row][color], side);
-                // 所属族先确认可见性与资源后验；失败的解层结果不进入缓存。
+                // 可见性后验仍归所属族；异常或资源变更的结果均不进入缓存。
                 if (beforeCache != null) beforeCache.accept(result);
+                requireCurrent();
                 layers.put(key, result);
-            }
+            } else requireCurrent();
             return result;
+        }
+        private void requireCurrent() {
+            if (resourceRevision != GregTechMachineResources.revision()) throw gap.apply("资源代次变化，等待重编译");
         }
     }
 

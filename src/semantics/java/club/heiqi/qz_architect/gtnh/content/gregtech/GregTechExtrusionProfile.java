@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -44,17 +43,9 @@ public final class GregTechExtrusionProfile implements GregTechMetaProfiles.Prof
         return inventoryProblem(SemanticFields.get(state, "inventory"), tier);
     }
     public static String inventoryProblem(SemanticValue inventory, int tier) {
-        int slots = slots(tier), physical = ordinarySlots(tier);
-        if (inventory == null) return "";
-        SemanticValue items = SemanticFields.get(inventory, "items");
-        if (inventory.type != SemanticValue.Type.PROPERTIES || SemanticFields.integer(inventory, "slots", -1) != slots
-            || items == null || items.type != SemanticValue.Type.LIST) return "挤压总线库存须保持正常放置 backing 槽数";
-        Set<Integer> seen = new HashSet<>();
-        for (SemanticValue entry : items.list()) {
-            int slot = SemanticFields.integer(entry, "slot", -1);
-            if (slot < 0 || slot >= physical || !seen.add(slot)) return "挤压总线真实物品仅由普通格承载；shape 与电路归配置";
-        }
-        return "";
+        int physical = ordinarySlots(tier);
+        return GregTechInventoryLayout.problem(inventory, slots(tier), slot -> slot >= 0 && slot < physical,
+            "挤压总线库存须保持正常放置 backing 槽数", "挤压总线真实物品仅由普通格承载；shape 与电路归配置");
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }
