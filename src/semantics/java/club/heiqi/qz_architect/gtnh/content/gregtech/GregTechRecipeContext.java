@@ -104,14 +104,6 @@ public final class GregTechRecipeContext {
         state = normalize(state, snapshot);
         return current(state) != null && SemanticFields.get(state, "semantic_gap") == null && check(state, current(state), snapshot).isEmpty();
     }
-    static SemanticValue nativeSource(SemanticValue source) {
-        if (source == null || source.type != SemanticValue.Type.PROPERTIES) return source;
-        SemanticValue facts = SemanticFields.get(source, OBSERVATIONS);
-        if (SemanticFields.get(facts, ID) == null) return source;
-        facts = SemanticFields.without(facts, ID);
-        source = facts.propertyValues().isEmpty() ? SemanticFields.without(source, OBSERVATIONS) : SemanticFields.with(source, OBSERVATIONS, facts);
-        return source.propertyValues().isEmpty() ? null : source;
-    }
     private static SemanticValue gap(SemanticValue state, String problem) {
         String previous = SemanticFields.text(state, "semantic_gap");
         if (previous != null && previous.contains(problem)) return state;

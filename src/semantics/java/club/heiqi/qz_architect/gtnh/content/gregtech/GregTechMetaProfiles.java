@@ -230,12 +230,11 @@ public final class GregTechMetaProfiles {
         }
         return SemanticFields.with(state, "profiles", values);
     }
-    /** 只按本次固定快照及完整原来源判定owner，不把前一个profile删减后的树交给后一个profile校验。 */
+    /** 按本用途固定快照与合法正式配置认领来源字段，原来源树保持原文。 */
     static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
         SemanticValue source = SemanticFields.get(state, "properties"), profiles = SemanticFields.get(state, "profiles");
         if (source != null && source.type != SemanticValue.Type.PROPERTIES || GregTechRecipeContext.ambiguous(state)) return Collections.emptySet();
         Set<String> claimed = new LinkedHashSet<>(GregTechHatchObservation.claimedSourceFields(state, snapshot));
-        source = GregTechHatchObservation.nativeSource(source);
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return claimed;
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
@@ -268,7 +267,6 @@ public final class GregTechMetaProfiles {
         }
         public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return Collections.emptySet(); }
-        public String sourceProblem(SemanticValue source) { return ""; }
     }
     /** 旧五字段必须确为原背景别名；其它额外字段不能借迁移被删掉。 */
     static String inputBusProblem(SemanticValue value) {
@@ -300,17 +298,5 @@ public final class GregTechMetaProfiles {
         }
         public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return SOURCE; }
-        public String sourceProblem(SemanticValue source) {
-            if (source == null) return "";
-            if (source.type != SemanticValue.Type.PROPERTIES) return "输入总线来源不是compound";
-            for (String key : Arrays.asList("disableSort", "disableFilter", "disableLimited")) {
-                SemanticValue flag = SemanticFields.get(source, key);
-                if (flag != null && (flag.type != SemanticValue.Type.BYTE || flag.bits() < 0 || flag.bits() > 1)) return "输入总线来源布尔无效：" + key;
-            }
-            SemanticValue migration = SemanticFields.get(source, "migrationCircuitSlot");
-            if (migration == null || migration.type != SemanticValue.Type.BYTE || migration.bits() != 1) return "输入总线旧电路槽编码尚未迁移";
-            SemanticValue recipe = SemanticFields.get(source, "recipeMap");
-            return recipe == null || recipe.type == SemanticValue.Type.TEXT ? "" : "输入总线来源配方表不是TEXT";
-        }
     }
 }

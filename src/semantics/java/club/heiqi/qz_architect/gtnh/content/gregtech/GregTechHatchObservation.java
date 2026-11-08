@@ -52,7 +52,7 @@ final class GregTechHatchObservation {
         }
         for (SemanticValue declared : new SemanticValue[] {current(state), flat}) {
             if (declared == null) continue;
-            String invalid = check(declared, nativeSource(properties), snapshot);
+            String invalid = check(declared, snapshot);
             if (!invalid.isEmpty()) return gap(state, invalid);
         }
         SemanticValue value = observed(state);
@@ -61,7 +61,7 @@ final class GregTechHatchObservation {
             return emptyProfiles(state, profiles);
         }
         if (properties != null && properties.type != SemanticValue.Type.PROPERTIES) return gap(state, "GT仓背景来源属性不是compound");
-        String invalid = check(value, nativeSource(properties), snapshot);
+        String invalid = check(value, snapshot);
         if (!invalid.isEmpty()) return gap(state, invalid);
         if (flat != null) profiles = SemanticFields.without(profiles, ID);
         if (legacy != null) profiles = SemanticFields.with(profiles, GregTechMetaProfiles.INPUT_BUS, SemanticFields.without(bus, LEGACY_INPUT));
@@ -74,17 +74,7 @@ final class GregTechHatchObservation {
         if (profiles == null) return state;
         return profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
     }
-    /** 只有观测包装而没有原生字段时等同未携带来源，原生compound仍完整交给固定owner。 */
-    static SemanticValue nativeSource(SemanticValue properties) {
-        properties = GregTechRecipeContext.nativeSource(properties);
-        if (properties == null || properties.type != SemanticValue.Type.PROPERTIES) return properties;
-        SemanticValue facts = SemanticFields.get(properties, OBSERVATIONS);
-        if (SemanticFields.get(facts, ID) == null) return properties;
-        facts = SemanticFields.without(facts, ID);
-        properties = facts.propertyValues().isEmpty() ? SemanticFields.without(properties, OBSERVATIONS) : SemanticFields.with(properties, OBSERVATIONS, facts);
-        return properties.propertyValues().isEmpty() ? null : properties;
-    }
-    private static String check(SemanticValue value, SemanticValue source, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
+    private static String check(SemanticValue value, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
         GregTechMetaProfiles.Profile owner = snapshot.find(ID);
         if (owner == null) return "GT仓背景缺少所属观察能力：" + ID;
         String invalid = owner.validate(value);
@@ -95,7 +85,7 @@ final class GregTechHatchObservation {
         if (facts == null) return "";
         if (facts.type != SemanticValue.Type.PROPERTIES) return "GT仓背景观测不是命名compound";
         SemanticValue value = SemanticFields.get(facts, ID);
-        return value == null ? "" : check(value, nativeSource(properties), snapshot);
+        return value == null ? "" : check(value, snapshot);
     }
     static boolean hasObserved(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
         state = normalize(state, snapshot);

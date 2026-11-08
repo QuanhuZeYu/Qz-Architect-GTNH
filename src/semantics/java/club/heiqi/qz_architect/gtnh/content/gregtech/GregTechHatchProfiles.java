@@ -55,9 +55,6 @@ public final class GregTechHatchProfiles {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().size() == count
             && Arrays.asList(names).containsAll(value.propertyValues().keySet());
     }
-    private static String compound(SemanticValue source) {
-        return source == null || source.type == SemanticValue.Type.PROPERTIES ? "" : "GT仓来源属性不是compound";
-    }
     private abstract static class Fixed implements GregTechMetaProfiles.Profile {
         @Override public long maximumInterpretationBytes() { return 0; }
         private final Set<String> source;
