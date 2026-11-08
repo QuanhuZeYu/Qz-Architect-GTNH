@@ -47,6 +47,8 @@ public final class GregTechEntitySemantics implements ContentSemantics.Capabilit
         if (state.type != SemanticValue.Type.PROPERTIES) throw new IOException("GT实体正式状态需要properties");
         state = SemanticFields.with(SemanticFields.without(state, "source"), "pose", EntityPose.fromRecord(record.value));
         String problem = problem(record.contract, state);
+        // 单项拒绝随本次解释状态传给变换，避免坏字段再次解析后升级为来源故障。
+        if (!problem.isEmpty()) state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(problem));
         List<Material> materials = POWDER.equals(record.contract)
             ? Collections.singletonList(new Material("gregtech:gt.blockreinforced", 5, 1)) : Collections.emptyList();
         // 派生Drone不消耗独立实体物品；维护材料和控制器安装由其原有内容记录承担。
@@ -121,6 +123,8 @@ public final class GregTechEntitySemantics implements ContentSemantics.Capabilit
     }
 
     @Override public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state, SpatialTransform transform) throws IOException {
+        String problem = SemanticFields.text(state, "semantic_gap");
+        if (problem != null && !problem.isEmpty()) return state;
         SemanticValue next = SemanticFields.with(state, "pose", EntityPose.transform(SemanticFields.get(state, "pose"), transform));
         SemanticValue velocity = SemanticFields.get(state, "velocity");
         if (velocity != null) next = SemanticFields.with(next, "velocity", map(velocity, transform, false));

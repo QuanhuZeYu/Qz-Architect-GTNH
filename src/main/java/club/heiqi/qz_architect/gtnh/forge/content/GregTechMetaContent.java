@@ -26,7 +26,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
-import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
 /** loadComplete 命名原型快照与 world 字段投影；成品 mID 和 world metadata 分属不同编码。 */
@@ -198,7 +197,7 @@ public final class GregTechMetaContent {
         } catch (ForgeBlockContent.HostEncodingGap unavailable) {
             layoutProblem = unavailable.getMessage();
         }
-        SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, NbtSnapshot.encode(data))
+        SemanticValue state = definition.family.equals("basic") ? GregTechCapture.basicMachine(name, data)
             : SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)),
                 SemanticValue.property("family", SemanticValue.text(definition.family)));
         state = SemanticFields.with(state, "properties", ForgeSemanticNbt.project(boundedSource(definition, data)));

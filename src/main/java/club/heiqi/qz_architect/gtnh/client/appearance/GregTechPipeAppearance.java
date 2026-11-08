@@ -19,16 +19,13 @@ import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
-import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTECable;
 import gregtech.api.metatileentity.implementations.MTEFluidPipe;
 import gregtech.api.metatileentity.implementations.MTEItemPipe;
 import gregtech.api.render.ISBRWorldContext;
-import gregtech.api.render.TextureFactory;
 import club.heiqi.qz_architect.client.PreviewPart;
 import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
-import club.heiqi.qz_architect.client.appearance.AppearanceStates;
 import club.heiqi.qz_architect.client.appearance.BlockAccess;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
@@ -98,9 +95,11 @@ public final class GregTechPipeAppearance {
         try { definition = host.definition(state); }
         catch (IOException invalid) { throw gap(invalid.getMessage()); }
         Prototype prototype = new Prototype(definition);
-        BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
-        if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
-            || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
+        String identity = part.blockContent.installationIdentity(value);
+        Block block = Block.getBlockFromName(identity);
+        if (!ForgeGregTechMachines.HOST.equals(identity)
+            || block == null || !identity.equals(Block.blockRegistry.getNameForObject(block))
+            || !"gregtech.common.blocks.BlockMachines".equals(block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
         int connections = mask(state, "connections", true);
         SemanticValue flags = SemanticFields.get(state, "connection_flags");
@@ -134,7 +133,7 @@ public final class GregTechPipeAppearance {
         for (int side = 0; side < 6; side++) {
             // BaseMetaPipeEntity按world normal一次选材质；所有同normal的连接臂表面共享此选择。
             boolean connected = textureConnections == 0 || (textureConnections & (1 << side)) != 0;
-            body.add(GregTechMachineTextures.layers(prototype.textures(side, connected, color, disabled), side));
+            body.add(prototype.layers(side, connected, color, disabled));
         }
         List<GregTechPipeGeometry.Facet> geometry = GregTechPipeGeometry.describe(prototype.thickness, connections, coverMask);
         List<List<List<GregTechMachineTextures.Layer>>> coverLayers = new ArrayList<>(6);
@@ -283,41 +282,41 @@ public final class GregTechPipeAppearance {
             if (!expected.equals(method.getDeclaringClass().getName()))
                 throw gap(method.getName() + "由未知声明者覆写：" + method.getDeclaringClass().getName());
         }
-        Object[] textures(int side, boolean connected, int color, int disabled) {
-            List<ITexture> result = new ArrayList<>();
-            if (cable) cable(result, connected, color);
+        List<GregTechMachineTextures.Layer> layers(int side, boolean connected, int color, int disabled) {
+            List<GregTechMachineTextures.Layer> result = new ArrayList<>();
+            if (cable) cable(result, side, connected, color);
             else {
                 OrePrefixes prefix;
                 if (!connected) prefix = OrePrefixes.pipe;
                 else if (FLUID.equals(type) && channels >= 9) prefix = OrePrefixes.pipeNonuple;
                 else if (FLUID.equals(type) && channels >= 4) prefix = OrePrefixes.pipeQuadruple;
                 else prefix = endPrefix(thickness);
-                result.add(texture(materialIcon(prefix.getTextureIndex()), modulation(color, rgba)));
-                if (restrictive) result.add(TextureFactory.of(Textures.BlockIcons.PIPE_RESTRICTOR));
+                result.addAll(GregTechMachineTextures.iconLayers(materialIcon(prefix.getTextureIndex()), side, modulation(color, rgba), false));
+                if (restrictive) result.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.PIPE_RESTRICTOR, side, 0xFFFFFF, false));
                 if (FLUID.equals(type) && disabled != 0) {
                     int border = 0;
                     for (int index = 0; index < 4; index++)
                         if ((disabled & (1 << BORDER_SIDES[side][index])) != 0) border |= 1 << index;
                     IIconContainer icon = restrictor(border);
-                    if (icon != null) result.add(TextureFactory.of(icon));
+                    if (icon != null) result.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
                 }
             }
-            return result.toArray(new ITexture[0]);
+            return Collections.unmodifiableList(result);
         }
-        private void cable(List<ITexture> result, boolean connected, int color) {
+        private void cable(List<GregTechMachineTextures.Layer> result, int side, boolean connected, int color) {
             IIconContainer wire = cableIcon;
-            if (!insulated) result.add(texture(wire, modulation(color, rgba)));
+            if (!insulated) result.addAll(GregTechMachineTextures.iconLayers(wire, side, modulation(color, rgba), false));
             else if (!connected || thickness < .124F)
-                result.add(texture(Textures.BlockIcons.INSULATION_FULL, modulation(color, Dyes.CABLE_INSULATION.getRGBA())));
+                result.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.INSULATION_FULL, side, modulation(color, Dyes.CABLE_INSULATION.getRGBA()), false));
             else {
                 // 265绝缘电缆端面金属维持材料本色，仅绝缘层受染色替换。
-                result.add(texture(wire, rgba));
+                result.addAll(GregTechMachineTextures.iconLayers(wire, side, GregTechMachineTextures.rgb(rgba), false));
                 IIconContainer insulation = thickness < .374F ? Textures.BlockIcons.INSULATION_TINY
                     : thickness < .499F ? Textures.BlockIcons.INSULATION_SMALL
                     : thickness < .624F ? Textures.BlockIcons.INSULATION_MEDIUM
                     : thickness < .749F ? Textures.BlockIcons.INSULATION_MEDIUM_PLUS
                     : thickness < .874F ? Textures.BlockIcons.INSULATION_LARGE : Textures.BlockIcons.INSULATION_HUGE;
-                result.add(texture(insulation, modulation(color, Dyes.CABLE_INSULATION.getRGBA())));
+                result.addAll(GregTechMachineTextures.iconLayers(insulation, side, modulation(color, Dyes.CABLE_INSULATION.getRGBA()), false));
             }
         }
         private IIconContainer materialIcon(int index) {
@@ -327,8 +326,7 @@ public final class GregTechPipeAppearance {
         }
     }
 
-    private static ITexture texture(IIconContainer icon, short[] rgba) { return TextureFactory.of(icon, rgba.clone()); }
-    private static short[] modulation(int color, short[] source) { return Dyes.getModulation(color, source).clone(); }
+    private static int modulation(int color, short[] source) { return GregTechMachineTextures.rgb(Dyes.getModulation(color, source)); }
     private static OrePrefixes endPrefix(float thickness) {
         return thickness < .124F ? OrePrefixes.pipe : thickness < .374F ? OrePrefixes.pipeTiny
             : thickness < .499F ? OrePrefixes.pipeSmall : thickness < .749F ? OrePrefixes.pipeMedium

@@ -94,7 +94,10 @@ public final class GregTechRecipeContext {
         return legacy.find() ? legacy.group(1) : source;
     }
     public static String problem(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        state = normalize(state, snapshot);
+        return problemNormalized(normalize(state, snapshot), snapshot);
+    }
+    /** 内部校验复用所属用途已经迁移的配方观察。 */
+    static String problemNormalized(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) return gap;
         SemanticValue value = current(state);

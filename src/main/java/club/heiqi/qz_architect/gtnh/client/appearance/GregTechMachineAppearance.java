@@ -19,7 +19,6 @@ import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.PreviewPart;
 import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
-import club.heiqi.qz_architect.client.appearance.AppearanceStates;
 import club.heiqi.qz_architect.client.appearance.AppearanceTransforms;
 import club.heiqi.qz_architect.client.appearance.BlockAccess;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
@@ -156,9 +155,11 @@ public final class GregTechMachineAppearance {
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
         catch (ForgeBlockContent.HostEncodingGap error) { throw gap(error.getMessage()); }
-        BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
-        if (block == null || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block.block))
-            || !"gregtech.common.blocks.BlockMachines".equals(block.block.getClass().getName()))
+        String identity = part.blockContent.installationIdentity(value);
+        Block block = Block.getBlockFromName(identity);
+        if (!ForgeGregTechMachines.HOST.equals(identity)
+            || block == null || !identity.equals(Block.blockRegistry.getNameForObject(block))
+            || !"gregtech.common.blocks.BlockMachines".equals(block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
         if (!basic && GregTechChargingTextures.matches(definition))
             return new Prepared(host, state, GregTechChargingTextures.prepare(definition, color, direction(state, "facing")));

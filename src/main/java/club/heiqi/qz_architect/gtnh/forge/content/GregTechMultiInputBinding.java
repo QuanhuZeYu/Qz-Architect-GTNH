@@ -164,6 +164,7 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
     }
     public static final class Uncertain extends IOException {
         public Uncertain(String message){super(message);}
+        public Uncertain(String message,Throwable cause){super(message,cause);}
     }
     public static final class Session {
         private final Store owner;private final Object meta,raw,wrappers;private final Object[] fixed;private final SemanticValue state,before;private final int[] delta;
@@ -174,8 +175,20 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         public List<Material> materials()throws IOException{return materialDelta(fluidState(state),delta);}
         public void simulate()throws IOException {
             references();if(!before.equals(owner.read(meta)))throw gap("MultiInput四槽expected已变化");
-            for(int i=0;i<4;i++)if(delta[i]>0){FluidStack incoming=owner.desired(SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i)));incoming.amount=delta[i];int result=(Integer)call(owner.facts.wrapperFill,fixed[i],incoming,false);references();
-                if(!before.equals(owner.read(meta)))throw new Uncertain("MultiInput原fill(false)改变四槽，原生契约失效");if(result!=delta[i])throw gap("MultiInput逐槽模拟拒绝完整差量");}
+            for(int i=0;i<4;i++)if(delta[i]>0){FluidStack incoming=owner.desired(SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i)));incoming.amount=delta[i];int result;Throwable simulationFailure=null;
+                // 原模拟即使抛异常也须回证；只有引用及完整四槽均未变，才可沿用原拒绝回执。
+                try{result=(Integer)call(owner.facts.wrapperFill,fixed[i],incoming,false);}
+                catch(IOException|RuntimeException failure){simulationFailure=failure;throw failure;}
+                finally{
+                    boolean unchanged;
+                    try{references();unchanged=before.equals(owner.read(meta));}
+                    catch(IOException|RuntimeException failure){
+                        Uncertain uncertain=new Uncertain("MultiInput原fill(false)后无法确证引用及完整四槽未变",failure);
+                        if(simulationFailure!=null)uncertain.addSuppressed(simulationFailure);throw uncertain;
+                    }
+                    if(!unchanged)throw new Uncertain("MultiInput原fill(false)改变四槽，原生契约失效",simulationFailure);
+                }
+                if(result!=delta[i])throw gap("MultiInput逐槽模拟拒绝完整差量");}
         }
         /** 首次fill(true)后所有失败向上作为UNKNOWN；不回滚，不猜部分退款。 */
         public List<Material> write()throws IOException {

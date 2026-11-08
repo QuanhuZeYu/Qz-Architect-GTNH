@@ -7,10 +7,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Dyes;
-import gregtech.api.render.TextureFactory;
 import club.heiqi.qz_architect.client.PreviewPart;
 import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
-import club.heiqi.qz_architect.client.appearance.AppearanceStates;
 import club.heiqi.qz_architect.client.appearance.AppearanceTransforms;
 import club.heiqi.qz_architect.client.appearance.BlockAccess;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
@@ -67,22 +65,23 @@ public final class GregTechFrameAppearance {
             if (target == null || !target.semanticComplete || !target.problem.isEmpty()) throw gap("缺少完整共同正式状态");
             GregTechFrameContent adapter = GregTechFrameContent.from(part.blockContent);
             GregTechFrameContent.Binding binding = adapter.binding(target.state);
-            BlockAccess.State block = AppearanceStates.resolve(part.blockContent, cell.record);
-            if (block == null || block.block != adapter.block() || block.metadata != adapter.encode(target.state)) throw gap("实际宿主FrameBox编码不符");
+            Block block = adapter.block();
+            if (!part.blockContent.installationIdentity(target).equals(Block.blockRegistry.getNameForObject(block))
+                || part.blockContent.encode(target) < 0) throw gap("实际宿主FrameBox编码不符");
             int color = SemanticFields.flag(target.state, "block_entity") ? SemanticFields.integer(target.state, "color", -1) : -1;
             if (binding.icon() == null) throw gap("固定材料缺少frameGt图标容器");
-            Object texture = TextureFactory.of(binding.icon(), Dyes.getModulation(color, binding.rgba()));
+            int rgb = GregTechMachineTextures.rgb(Dyes.getModulation(color, binding.rgba()));
             GregTechCoverAppearance.Prepared covers = GregTechCoverAppearance.prepare(target.state, true, adapter.covers(), maximumFaces);
             @SuppressWarnings("unchecked") List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
             long count = covers.faceCount();
             for (int side = 0; side < 6; side++) {
                 // 隐藏面也解释完整材质，未知层不得因地形裁面而被当作支持。
-                faces[side] = GregTechMachineTextures.layers(new Object[] {texture}, side);
+                faces[side] = GregTechMachineTextures.iconLayers(binding.icon(), side, rgb, false);
                 if (!covers.replacesSide(side)) count = Math.addExact(count, faces[side].size());
             }
             if (maximumFaces < 0 || count > maximumFaces) throw new VanillaBlockAppearance.BudgetUnavailable("GT框架真实面层超出当前共享预算：需要" + count + "面");
             if (revision != GregTechMachineResources.revision()) throw gap("准备期间资源变化");
-            return new Prepared(block.block, faces, covers, revision);
+            return new Prepared(block, faces, covers, revision);
         } catch (IOException invalid) { throw gap(invalid.getMessage()); }
     }
     private static final class Prepared {

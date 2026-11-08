@@ -1,12 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
-import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
-
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
-
-
 
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -26,7 +20,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 public final class GregTechCapture {
 
     private static final String BASE = "gregtech.api.metatileentity.BaseMetaTileEntity";
-    private static final String BASIC = "gregtech.api.metatileentity.implementations.MTEBasicMachine";
     private static final String[] DIRECTIONS = { "down", "up", "north", "south", "west", "east" };
 
     private GregTechCapture() {}
@@ -52,60 +45,6 @@ public final class GregTechCapture {
         }
     }
 
-    /** 正式比较消费公开配置；持久快照仅校验未支持扩展与流体，不作为安装回放数据。 */
-    public static SemanticValue observeBasicMachine(TileEntity tile) throws IOException {
-        String name = basicMachineName(tile);
-        if (name == null) return null;
-        try {
-            Object meta = tile.getClass()
-                .getMethod("getMetaTileEntity")
-                .invoke(tile);
-            ArrayList<SemanticValue.Property> fields = new ArrayList<>();
-            fields.add(SemanticValue.property("machine", SemanticValue.text(name)));
-            liveDirection(fields, tile, "getFrontFacing", "facing");
-            Object main = meta.getClass().getField("mMainFacing").get(meta);
-            int mainDirection = main instanceof Enum ? ((Enum<?>) main).ordinal() : -1;
-            if (mainDirection >= 0 && mainDirection < DIRECTIONS.length)
-                fields.add(SemanticValue.property("main_facing", SemanticValue.text(DIRECTIONS[mainDirection])));
-            fields.add(SemanticValue.property("input_from_output_side", SemanticValue.bool(meta.getClass().getField("mAllowInputFromOutputSide").getBoolean(meta))));
-            liveBoolean(fields, tile, "isAllowedToWork", "work_allowed");
-            liveBoolean(fields, meta, "doesAutoOutput", "auto_output_items");
-            liveBoolean(fields, meta, "doesAutoOutputFluids", "auto_output_fluids");
-            fields.add(SemanticValue.property("fluids", SemanticValue.properties()));
-            fields.add(SemanticValue.property("block_entity", SemanticValue.bool(true)));
-            fields.add(SemanticValue.property(ForgeSourceInput.COMPLETE, SemanticValue.bool(true)));
-            return SemanticValue.properties(fields.toArray(new SemanticValue.Property[0]));
-        } catch (ReflectiveOperationException error) {
-            throw new IOException("读取GT配置失败", error);
-        }
-    }
-
-    private static void liveDirection(ArrayList<SemanticValue.Property> fields, Object source, String method,
-        String key) throws ReflectiveOperationException {
-        Object value;
-        try {
-            value = source.getClass()
-                .getMethod(method)
-                .invoke(source);
-        } catch (NoSuchMethodException missing) {
-            return;
-        }
-        int direction = value instanceof Number ? ((Number) value).intValue()
-            : value instanceof Enum ? ((Enum<?>) value).ordinal() : -1;
-        if (direction >= 0 && direction < DIRECTIONS.length)
-            fields.add(SemanticValue.property(key, SemanticValue.text(DIRECTIONS[direction])));
-    }
-
-    private static void liveBoolean(ArrayList<SemanticValue.Property> fields, Object source, String method, String key)
-        throws ReflectiveOperationException {
-        try {
-            Object value = source.getClass()
-                .getMethod(method)
-                .invoke(source);
-            if (value instanceof Boolean) fields.add(SemanticValue.property(key, SemanticValue.bool((Boolean) value)));
-        } catch (NoSuchMethodException missing) {/* 版本未公开该字段时交给宿主能力缺口，保持已观察事实。 */}
-    }
-
     private static boolean inherits(Class<?> type, String name) {
         for (Class<?> current = type; current != null; current = current.getSuperclass()) if (current.getName()
             .equals(name)) return true;
@@ -114,7 +53,12 @@ public final class GregTechCapture {
 
     public static SemanticValue basicMachine(String machineName, byte[] snapshot) throws IOException {
         if (machineName == null || snapshot == null) return null;
-        NBTTagCompound tag = NbtSnapshot.decode(snapshot);
+        return basicMachine(machineName, NbtSnapshot.decode(snapshot));
+    }
+
+    /** 仓内复用已解码来源，只读投影配置字段。 */
+    static SemanticValue basicMachine(String machineName, NBTTagCompound tag) {
+        if (machineName == null) return null;
         ArrayList<SemanticValue.Property> properties = new ArrayList<>();
         properties.add(SemanticValue.property("machine", SemanticValue.text(machineName)));
         direction(properties, tag, "mFacing", 2, "facing");

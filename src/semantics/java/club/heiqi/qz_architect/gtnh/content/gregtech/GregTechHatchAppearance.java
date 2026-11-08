@@ -23,7 +23,10 @@ public final class GregTechHatchAppearance {
         return GregTechHatchObservation.hasObserved(state, profiles);
     }
     public static String problem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
-        state = normalize(state, profiles);
+        return problemNormalized(normalize(state, profiles), profiles);
+    }
+    /** 内部校验复用所属用途已经迁移的观察状态。 */
+    static String problemNormalized(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         String gap = SemanticFields.text(state, "semantic_gap");
         return gap == null ? GregTechHatchObservation.problem(state, profiles) : gap;
     }

@@ -6,7 +6,7 @@ import java.util.List;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
-/** 普通单方块机以构造名、朝向和公开配置自足表达；库存独立施工，流体尚无安装工作。 */
+/** 普通单方块机以构造名、朝向和公开配置自足表达；库存、流体和能源沿所属资源能力施工。 */
 public final class GregTechMachines {
     public static final List<String> CONFIGURATION = Arrays.asList("facing", "main_facing", "work_allowed",
         "auto_output_items", "auto_output_fluids", "input_from_output_side", "filter_disabled", "multi_stack_disabled",

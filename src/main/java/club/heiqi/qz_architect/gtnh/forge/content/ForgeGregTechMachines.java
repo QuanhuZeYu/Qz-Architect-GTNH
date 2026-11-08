@@ -310,8 +310,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     /** typed标签骨架只在GT发布时由当前原生空载体生成；每格不重新发现类型/版本。 */
     private static final class NativeEncoding {
-        final Class<?> type,versionOwner;final java.lang.reflect.Field versionField;final String nativeId,problem;final int version;
-        private NativeEncoding(Class<?> type,Class<?> versionOwner,java.lang.reflect.Field versionField,String nativeId,int version,String problem){this.type=type;this.versionOwner=versionOwner;this.versionField=versionField;this.nativeId=nativeId;this.version=version;this.problem=problem;}
+        final String nativeId,problem;final int version;
+        private NativeEncoding(String nativeId,int version,String problem){this.nativeId=nativeId;this.version=version;this.problem=problem;}
         static NativeEncoding bind(boolean pipe,ClassLoader loader){
             try{
                 Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
@@ -324,10 +324,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
                 TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);
                 if(!saved.hasKey("id",8)||saved.getString("id").isEmpty())throw new IOException("GT原注册typed id缺失");
-                return new NativeEncoding(nativeType,mod,field,saved.getString("id"),version,"");
+                return new NativeEncoding(saved.getString("id"),version,"");
             }catch(ReflectiveOperationException|IOException|LinkageError unavailable){
                 org.apache.logging.log4j.LogManager.getLogger(ForgeGregTechMachines.class).warn("GT正式恢复编码骨架不可用："+(pipe?"pipe":"machine"),unavailable);
-                return new NativeEncoding(null,null,null,"",0,"GT正式恢复编码骨架不可用："+unavailable.getClass().getSimpleName());
+                return new NativeEncoding("",0,"GT正式恢复编码骨架不可用："+unavailable.getClass().getSimpleName());
             }
         }
         void require()throws IOException{if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);}

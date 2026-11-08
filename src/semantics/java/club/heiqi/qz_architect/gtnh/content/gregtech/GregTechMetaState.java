@@ -35,8 +35,9 @@ public final class GregTechMetaState {
         // 机器的瞬时红石输出由传感器、盖板和原生运行形成；旧记录也只还原玩家配置。
         boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(SemanticFields.text(state, "family"));
         if (machine) state = SemanticFields.without(state, "redstone_outputs");
-        java.util.Set<String> claimed = GregTechMetaProfiles.claimedSourceFields(state, profiles);
-        String conflict = commonOwnerProblem(state, claimed);
+        GregTechMetaProfiles.SourceClaims claims = GregTechMetaProfiles.claimedSourceFields(state, profiles);
+        java.util.Set<String> claimed = claims.fields;
+        String conflict = claims.problem.isEmpty() ? commonOwnerProblem(state, claimed) : claims.problem;
         if (!conflict.isEmpty()) {
             String previous = SemanticFields.text(state, "semantic_gap");
             if (previous == null || !previous.contains(conflict))
@@ -153,7 +154,7 @@ public final class GregTechMetaState {
             next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
-        next = GregTechMetaProfiles.transform(next, transform, profiles, state);
+        next = GregTechMetaProfiles.transformNormalized(next, transform, profiles, state);
         if (next == null || !GregTechCoverState.problem(next, covers).isEmpty()) return null;
         return GregTechCoverState.transform(next, transform, covers);
     }

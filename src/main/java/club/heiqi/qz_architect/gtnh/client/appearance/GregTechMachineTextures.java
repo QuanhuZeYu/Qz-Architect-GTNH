@@ -95,9 +95,14 @@ final class GregTechMachineTextures {
         IIconContainer container = (IIconContainer) rawContainer;
         Object rgba = field(texture, "mRGBa");
         if (!(rgba instanceof short[]) || ((short[]) rgba).length != 4) throw gap("GTRenderedTexture.mRGBa不是四通道");
-        short[] color = ((short[]) rgba).clone();
-        int rgb = (color[0] & 255) << 16 | (color[1] & 255) << 8 | color[2] & 255;
+        int rgb = rgb((short[]) rgba);
         rendered(container, side, output, rgb, Boolean.TRUE.equals(field(texture, "glow")), Boolean.TRUE.equals(field(texture, "useExtFacing")), pose);
+    }
+
+    /** GT材质仅以RGB调制基底；alpha继续由图集提供。 */
+    static int rgb(short[] rgba) {
+        if (rgba == null || rgba.length != 4) throw gap("图标颜色不是四通道");
+        return (rgba[0] & 255) << 16 | (rgba[1] & 255) << 8 | rgba[2] & 255;
     }
 
     /** 普通图标共用原Rendered资料解释，不构造纹理或把世界面强行转成extFacing。 */

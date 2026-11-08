@@ -195,9 +195,9 @@ public final class GregTechMetaProfiles {
     }
     /** 消费 MetaState 已归一的本用途状态，避免再次调用扩展归一能力。 */
     static String problemNormalized(SemanticValue state, ContentRegistry<Profile> snapshot) {
-        String observedProblem = GregTechHatchAppearance.problem(state, snapshot);
+        String observedProblem = GregTechHatchAppearance.problemNormalized(state, snapshot);
         if (!observedProblem.isEmpty()) return observedProblem;
-        observedProblem = GregTechRecipeContext.problem(state, snapshot);
+        observedProblem = GregTechRecipeContext.problemNormalized(state, snapshot);
         if (!observedProblem.isEmpty()) return observedProblem;
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null) return "";
@@ -215,7 +215,10 @@ public final class GregTechMetaProfiles {
         return transform(state, transform, snapshot, state);
     }
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<Profile> snapshot, SemanticValue sourceState) {
-        state = normalize(state, snapshot);
+        return transformNormalized(normalize(state, snapshot), transform, snapshot, sourceState);
+    }
+    /** MetaState 已归一共同状态，变换只消费原始上下文与当前正式输出。 */
+    static SemanticValue transformNormalized(SemanticValue state, SpatialTransform transform, ContentRegistry<Profile> snapshot, SemanticValue sourceState) {
         state = GregTechHatchObservation.transform(state, transform, snapshot, sourceState);
         if (state == null) return null;
         SemanticValue values = SemanticFields.get(state, "profiles");
@@ -231,19 +234,26 @@ public final class GregTechMetaProfiles {
         return SemanticFields.with(state, "profiles", values);
     }
     /** 按本用途固定快照与合法正式配置认领来源字段，原来源树保持原文。 */
-    static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
+    static SourceClaims claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
+        SourceClaims claimed = new SourceClaims();
         SemanticValue source = SemanticFields.get(state, "properties"), profiles = SemanticFields.get(state, "profiles");
-        if (source != null && source.type != SemanticValue.Type.PROPERTIES || GregTechRecipeContext.ambiguous(state)) return Collections.emptySet();
-        Set<String> claimed = new LinkedHashSet<>(GregTechHatchObservation.claimedSourceFields(state, snapshot));
+        if (source != null && source.type != SemanticValue.Type.PROPERTIES || GregTechRecipeContext.ambiguous(state)) return claimed;
+        claimed.fields.addAll(GregTechHatchObservation.claimedSourceFields(state, snapshot));
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return claimed;
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null || !profile.validate(SemanticFields.get(profiles, id)).isEmpty()) continue;
             for (String field : profile.sourceFields())
-                if (!claimed.add(field)) throw new IllegalStateException("GT profile来源字段重复认领：" + field);
+                if (!claimed.fields.add(field) && claimed.problem.isEmpty()) claimed.problem = "GT profile来源字段重复认领：" + field;
         }
         return claimed;
     }
+    /** 同一记录的配置组合可能冲突，作为单项缺口交付；注册表自身的不变量仍在注册时校验。 */
+    static final class SourceClaims {
+        final Set<String> fields = new LinkedHashSet<>();
+        String problem = "";
+    }
+
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
         observed = GregTechFluidPipeProfile.observation(observed, target);
         SemanticValue current = SemanticFields.get(observed, "profiles"), wanted = SemanticFields.get(target, "profiles");
