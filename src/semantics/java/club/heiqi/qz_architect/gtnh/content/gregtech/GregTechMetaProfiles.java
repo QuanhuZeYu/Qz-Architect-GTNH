@@ -234,11 +234,11 @@ public final class GregTechMetaProfiles {
         return SemanticFields.with(state, "profiles", values);
     }
     /** 按本用途固定快照与合法正式配置认领来源字段，原来源树保持原文。 */
-    static SourceClaims claimedSourceFields(SemanticValue state, ContentRegistry<Profile> snapshot) {
+    static SourceClaims claimedSourceFieldsNormalized(SemanticValue state, ContentRegistry<Profile> snapshot) {
         SourceClaims claimed = new SourceClaims();
         SemanticValue source = SemanticFields.get(state, "properties"), profiles = SemanticFields.get(state, "profiles");
         if (source != null && source.type != SemanticValue.Type.PROPERTIES || GregTechRecipeContext.ambiguous(state)) return claimed;
-        claimed.fields.addAll(GregTechHatchObservation.claimedSourceFields(state, snapshot));
+        claimed.fields.addAll(GregTechHatchObservation.claimedSourceFieldsNormalized(state, snapshot));
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return claimed;
         for (String id : profiles.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);

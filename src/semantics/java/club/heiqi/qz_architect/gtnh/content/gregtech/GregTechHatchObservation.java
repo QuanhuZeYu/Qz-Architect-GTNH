@@ -91,8 +91,10 @@ final class GregTechHatchObservation {
         state = normalize(state, snapshot);
         return current(state) != null && SemanticFields.get(state, "semantic_gap") == null && problem(state, snapshot).isEmpty();
     }
-    static Set<String> claimedSourceFields(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        return hasObserved(state, snapshot) ? snapshot.find(ID).sourceFields() : Collections.emptySet();
+    /** 上层已完成历史迁移；认领只核准正式观察，不再次重建来源树。 */
+    static Set<String> claimedSourceFieldsNormalized(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
+        return current(state) != null && SemanticFields.get(state, "semantic_gap") == null && problem(state, snapshot).isEmpty()
+            ? snapshot.find(ID).sourceFields() : Collections.emptySet();
     }
     static SemanticValue transform(SemanticValue state, SpatialTransform transform, ContentRegistry<GregTechMetaProfiles.Profile> snapshot, SemanticValue sourceState) {
         SemanticValue value = current(state);

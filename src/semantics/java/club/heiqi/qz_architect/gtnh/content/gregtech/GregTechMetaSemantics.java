@@ -16,11 +16,13 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     private static final GregTechCoverProfiles.Snapshot DEFAULT_COVERS = GregTechCoverProfiles.defaults();
     private final GregTechCoverProfiles.Snapshot covers;
     private final GregTechProfileBudget profileBudget;
+    private final GregTechMetaResources.Owners resourceOwners;
     private static volatile GregTechMetaSemantics published;
     private GregTechMetaSemantics(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
         this.profiles = profiles.snapshot();
         this.covers = covers;
         this.profileBudget = GregTechMetaProfiles.budget(this.profiles);
+        this.resourceOwners = new GregTechMetaResources.Owners(this.profiles);
         maximumInterpretationBytes();
     }
 
@@ -95,7 +97,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public Interpretation interpret(ContentRecord record) {
-        GregTechMetaState.Checks checks = new GregTechMetaState.Checks(record.value, profiles, covers);
+        GregTechMetaState.Checks checks = new GregTechMetaState.Checks(record.value, profiles, covers, resourceOwners);
         SemanticValue state = checks.state;
         String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(checks) : problem(checks);
         String gap = SemanticFields.text(state, "semantic_gap");
@@ -112,7 +114,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         try {
             materials.addAll(GregTechFluidMaterials.materialsNormalized(state));
             materials.addAll(GregTechEnergyMaterials.materialsNormalized(state));
-            materials.addAll(GregTechMetaResources.materialsNormalized(state, profiles));
+            materials.addAll(GregTechMetaResources.materialsNormalized(state, resourceOwners));
         }
         catch (java.io.IOException invalid) { if (problem.isEmpty()) problem = invalid.getMessage(); }
         return new Interpretation(record.contract, state, true,

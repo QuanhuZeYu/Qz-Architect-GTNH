@@ -35,7 +35,7 @@ public final class GregTechMetaState {
         // 机器的瞬时红石输出由传感器、盖板和原生运行形成；旧记录也只还原玩家配置。
         boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(SemanticFields.text(state, "family"));
         if (machine) state = SemanticFields.without(state, "redstone_outputs");
-        GregTechMetaProfiles.SourceClaims claims = GregTechMetaProfiles.claimedSourceFields(state, profiles);
+        GregTechMetaProfiles.SourceClaims claims = GregTechMetaProfiles.claimedSourceFieldsNormalized(state, profiles);
         java.util.Set<String> claimed = claims.fields;
         String conflict = claims.problem.isEmpty() ? commonOwnerProblem(state, claimed) : claims.problem;
         if (!conflict.isEmpty()) {
@@ -168,12 +168,18 @@ public final class GregTechMetaState {
         final SemanticValue state;
         private final club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles;
         private final GregTechCoverProfiles.Snapshot covers;
+        private final GregTechMetaResources.Owners resourceOwners;
         private String coverProblem, profileProblem;
 
         Checks(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+            this(state, profiles, covers, null);
+        }
+
+        Checks(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers, GregTechMetaResources.Owners resourceOwners) {
             this.state = normalize(state, profiles);
             this.profiles = profiles;
             this.covers = covers;
+            this.resourceOwners = resourceOwners;
         }
 
         String coverProblem() {
@@ -199,7 +205,7 @@ public final class GregTechMetaState {
         if (!coverProblem.isEmpty()) return coverProblem;
         String profileProblem = checks.profileProblem();
         if (!profileProblem.isEmpty()) return profileProblem;
-        String resourceProblem = GregTechMetaResources.problem(state, checks.profiles);
+        String resourceProblem = GregTechMetaResources.problem(state, checks.profiles, checks.resourceOwners);
         if (!resourceProblem.isEmpty()) return resourceProblem;
         String gap = SemanticFields.text(state, "semantic_gap");
         if (gap != null) return gap;

@@ -84,9 +84,15 @@ public final class GregTechMetaResources {
         return SemanticFields.value(tanks);
     }
 
-    private static Map<String, GregTechMetaProfiles.Profile> owners(ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
-        // 资源owner属于固定能力，不依赖配置捕获成功；关系或历史gap不抹掉成品报价。
-        return GregTechMetaProfiles.resourceOwners(profiles);
+    /** 资源声明随所属用途固定；关系或历史gap不抹掉成品报价。 */
+    static final class Owners {
+        final Map<String, GregTechMetaProfiles.Profile> byKey;
+        final java.util.Set<GregTechMetaProfiles.Profile> profiles;
+
+        Owners(ContentRegistry<GregTechMetaProfiles.Profile> registry) {
+            byKey = GregTechMetaProfiles.resourceOwners(registry);
+            profiles = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(byKey.values()));
+        }
     }
     public static SemanticValue owned(SemanticValue resources, GregTechMetaProfiles.Profile profile) {
         Map<String, SemanticValue> values = new TreeMap<>();
@@ -101,9 +107,13 @@ public final class GregTechMetaResources {
     }
     /** 解释器直接复用本用途的正式资源，公共入口负责历史字段迁移。 */
     static List<Material> materialsNormalized(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        return materialsNormalized(state, new Owners(profiles));
+    }
+
+    static List<Material> materialsNormalized(SemanticValue state, Owners owners) {
         List<Material> materials = new ArrayList<>();
         SemanticValue resources = SemanticFields.get(state, "resources");
-        for (GregTechMetaProfiles.Profile profile : new java.util.LinkedHashSet<>(owners(profiles).values())) {
+        for (GregTechMetaProfiles.Profile profile : owners.profiles) {
             SemanticValue values = owned(resources, profile);
             if (!values.propertyValues().isEmpty() && profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));
         }
@@ -130,13 +140,17 @@ public final class GregTechMetaResources {
 
     public static String problem(SemanticValue state) { return problem(state, GregTechMetaProfiles.defaults()); }
     public static String problem(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        return problem(state, profiles, null);
+    }
+
+    static String problem(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles, Owners fixedOwners) {
         SemanticValue resources = SemanticFields.get(state, "resources");
         if (resources == null) resources = SemanticValue.properties();
         if (resources.type != SemanticValue.Type.PROPERTIES) return "GT正式resources不是compound";
-        Map<String, GregTechMetaProfiles.Profile> owners = owners(profiles);
+        Owners owners = fixedOwners == null ? new Owners(profiles) : fixedOwners;
         for (String key : resources.propertyValues().keySet())
-            if (!KEYS.contains(key) && !owners.containsKey(key)) return "GT含未声明的正式资源：" + key;
-        for (GregTechMetaProfiles.Profile owner : new java.util.LinkedHashSet<>(owners.values())) {
+            if (!KEYS.contains(key) && !owners.byKey.containsKey(key)) return "GT含未声明的正式资源：" + key;
+        for (GregTechMetaProfiles.Profile owner : owners.profiles) {
             SemanticValue values = owned(resources, owner);
             if (values.propertyValues().isEmpty()) continue; // owner配置存在不等于本用途声明资源目标。
             String problem = owner.resourceProblem(values);
@@ -198,7 +212,7 @@ public final class GregTechMetaResources {
         }
         SemanticValue fluids = SemanticFields.get(resources, "fluids");
         if (fluids != null && fluids.type == SemanticValue.Type.PROPERTIES && !fluids.propertyValues().isEmpty()) return "fluids";
-        for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : owners(profiles).entrySet()) {
+        for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : GregTechMetaProfiles.resourceOwners(profiles).entrySet()) {
             SemanticValue values = owned(resources, entry.getValue());
             if (!values.propertyValues().isEmpty() && !entry.getValue().resourceMaterials(values).isEmpty()) return entry.getKey();
         }
