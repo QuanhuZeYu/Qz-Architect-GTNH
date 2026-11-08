@@ -81,6 +81,7 @@ public final class GregTechMetaBindings {
     private static final Set<String> IDS = new LinkedHashSet<>();
     static {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
+        REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID, "qz:gregtech", null, new GregTechDiodeBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID, "qz:gregtech", null, new GregTechAutoChiselBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID, "qz:gregtech", null, new GregTechJukeboxBinding()); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechJukeboxProfile.ID);
         REGISTRY.register(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID, "qz:gregtech", null, new GregTechMiningBinding(false)); IDS.add(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMiningProfile.MINER_ID);

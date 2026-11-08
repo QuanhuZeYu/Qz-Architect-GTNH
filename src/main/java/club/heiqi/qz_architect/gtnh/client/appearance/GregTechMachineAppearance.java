@@ -157,6 +157,8 @@ public final class GregTechMachineAppearance {
             || block == null || !identity.equals(Block.blockRegistry.getNameForObject(block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
+        if (!basic && GregTechDiodeTextures.matches(definition))
+            return new Prepared(host, state, GregTechDiodeTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechChargingTextures.matches(definition))
             return new Prepared(host, state, GregTechChargingTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechZeroSlotMachineTextures.matches(definition))
