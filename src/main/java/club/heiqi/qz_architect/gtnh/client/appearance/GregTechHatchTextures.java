@@ -545,10 +545,10 @@ final class GregTechHatchTextures {
             metaName = meInput || meOutput || dataPort || gtpp || lens ? type.getMethod("getMetaName") : null;
             autoPullAvailable = meInput ? type.getField("autoPullAvailable") : null;
             if (autoPullAvailable != null && (autoPullAvailable.getDeclaringClass() != type || autoPullAvailable.getType() != boolean.class
-                || !Modifier.isPublic(autoPullAvailable.getModifiers()) || !Modifier.isFinal(autoPullAvailable.getModifiers()) || Modifier.isStatic(autoPullAvailable.getModifiers())))
+                || !Modifier.isFinal(autoPullAvailable.getModifiers()) || Modifier.isStatic(autoPullAvailable.getModifiers())))
                 throw gap("ME输入仓自动拉取可用性不是本类final成品规格");
             if (metaName != null && (!COMMON.equals(metaName.getDeclaringClass().getName()) || metaName.getReturnType() != String.class
-                || !Modifier.isPublic(metaName.getModifiers()) || Modifier.isStatic(metaName.getModifiers()))) throw gap("仓室原canonical公开ABI不符");
+                || Modifier.isStatic(metaName.getModifiers()))) throw gap("仓室原canonical公开ABI不符");
             if (hasType(type, "gregtech.common.render.IMTERenderer")
                 || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("原型声明额外几何或对齐能力");
@@ -621,7 +621,7 @@ final class GregTechHatchTextures {
                 module.setAccessible(true);
             } else if (dataPort) {
                 module = Textures.BlockIcons.class.getDeclaredField(patternProvider ? "OVERLAY_HATCH_PATTERN_PROVIDER" : "OVERLAY_DATA_ACCESS");
-                if (module.getDeclaringClass() != Textures.BlockIcons.class || module.getType() != IIconContainer.class
+                if (module.getType() != IIconContainer.class
                     || !Modifier.isPublic(module.getModifiers()) || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
                     throw gap("数据仓原图标不属BlockIcons公开static final资料");
             } else if (advancedMuffler) {
@@ -633,7 +633,7 @@ final class GregTechHatchTextures {
             } else module = null;
             if (lensIndicator) {
                 lensGlow = type.getDeclaredField("textureFont_Glow");
-                if (lensGlow.getDeclaringClass() != type || lensGlow.getType() != IIconContainer.class
+                if (lensGlow.getType() != IIconContainer.class
                     || !Modifier.isStatic(lensGlow.getModifiers()) || !Modifier.isFinal(lensGlow.getModifiers()))
                     throw gap("透镜指示仓原发光图标不属自身static final资料");
                 lensGlow.setAccessible(true);
@@ -662,7 +662,7 @@ final class GregTechHatchTextures {
             } else if (meInput || meOutput || dataPort || gtpp || lens) {
                 textures = type.getField("mTextures");
                 if (!TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()
-                    || !Modifier.isPublic(textures.getModifiers()) || !Modifier.isFinal(textures.getModifiers()) || Modifier.isStatic(textures.getModifiers()))
+                    || !Modifier.isFinal(textures.getModifiers()) || Modifier.isStatic(textures.getModifiers()))
                     throw gap("ME仓、数据仓或GT++仓原final材质集ABI不符");
                 maxAmperes = null;
             } else { textures = null; maxAmperes = null; }
@@ -679,7 +679,7 @@ final class GregTechHatchTextures {
         }
         private static Field icon(Class<?> owner, String name, Class<?> type) throws ReflectiveOperationException {
             Field field = owner.getDeclaredField(name);
-            if (field.getDeclaringClass() != owner || field.getType() != type || !Modifier.isPublic(field.getModifiers())
+            if (field.getType() != type || !Modifier.isPublic(field.getModifiers())
                 || !Modifier.isStatic(field.getModifiers()) || !Modifier.isFinal(field.getModifiers()))
                 throw gap("仓室原图标不属已核owner的public static final资料：" + name);
             return field;
