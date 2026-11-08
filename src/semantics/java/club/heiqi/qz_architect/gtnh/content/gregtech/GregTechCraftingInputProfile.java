@@ -35,13 +35,14 @@ public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.
         java.util.Map<Integer, SemanticValue> result = new java.util.TreeMap<>(); if (value == null) return result;
         if (value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(Collections.singleton("items"))) throw new IllegalArgumentException("ME合成样板资源须只有items");
         SemanticValue items = SemanticFields.get(value, "items");
-        if (items == null || items.type != SemanticValue.Type.LIST || items.list().size() > PATTERNS) throw new IllegalArgumentException("ME合成样板至多36个真实槽");
+        if (items.type != SemanticValue.Type.LIST || items.list().size() > PATTERNS) throw new IllegalArgumentException("ME合成样板至多36个真实槽");
         int previous = -1;
         for (SemanticValue entry : items.list()) {
             int slot = SemanticFields.integer(entry, "slot", -1), count = SemanticFields.integer(entry, "count", -1);
             if (entry.type != SemanticValue.Type.PROPERTIES || !entry.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList("slot", "item", "count")))
-                || !patternSlot(slot) || slot <= previous || count < 1 || count != 1 || result.put(slot, entry) != null) throw new IllegalArgumentException("ME合成样板槽、数量或字段无效");
-            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item")); previous = slot;
+                || !patternSlot(slot) || slot <= previous || count != 1) throw new IllegalArgumentException("ME合成样板槽、数量或字段无效");
+            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item"));
+            result.put(slot, entry); previous = slot;
         }
         return result;
     }

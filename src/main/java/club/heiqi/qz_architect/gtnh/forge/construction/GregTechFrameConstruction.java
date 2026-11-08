@@ -64,26 +64,23 @@ public final class GregTechFrameConstruction implements ConstructionCapability {
         Block before = world.getBlock(p[0], p[1], p[2]);
         int beforeMetadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity beforeTile = world.getTileEntity(p[0], p[1], p[2]);
-        boolean existing = before == adapter.block();
-        if (existing || beforeTile != null || !before.isReplaceable(world, p[0], p[1], p[2]))
+        if (before == adapter.block() || beforeTile != null || !before.isReplaceable(world, p[0], p[1], p[2]))
             return unchanged("GT框架生存安装保留既有主体和附件");
         if (!sameMaterials(exact, action.materials)) return unchanged("GT框架生存原生安装必须完整预扣主体与附件");
         if (!live.getAsBoolean()) return unchanged("GT框架写入前授权失效");
         boolean accepted = false;
         try {
-            if (!existing) {
-                // ItemFrames.placeBlockAt继承已核ItemBlock，不扣库存；共同材料层拥有唯一结算。
-                boolean placed = adapter.placeNative(binding, stack, player, world, p);
-                if (!placed) {
-                    if (before == world.getBlock(p[0], p[1], p[2]) && beforeMetadata == world.getBlockMetadata(p[0], p[1], p[2]) && beforeTile == world.getTileEntity(p[0], p[1], p[2]))
-                        return unchanged("GT框架原生物品未受理且现场未变");
-                    return unknown("GT框架物品未完整受理且现场已变", null);
-                }
-                accepted = true;
+            // ItemFrames.placeBlockAt继承已核ItemBlock，不扣库存；共同材料层拥有唯一结算。
+            boolean placed = adapter.placeNative(binding, stack, player, world, p);
+            if (!placed) {
+                if (before == world.getBlock(p[0], p[1], p[2]) && beforeMetadata == world.getBlockMetadata(p[0], p[1], p[2]) && beforeTile == world.getTileEntity(p[0], p[1], p[2]))
+                    return unchanged("GT框架原生物品未受理且现场未变");
+                return unknown("GT框架物品未完整受理且现场已变", null);
             }
+            accepted = true;
             if (!live.getAsBoolean()) return unknown("GT框架受理后授权失效", null);
             if (world.getBlock(p[0], p[1], p[2]) != adapter.block()) return unknown("GT框架原生受理后主体丢失", null);
-            if (!existing && world.getBlockMetadata(p[0], p[1], p[2]) != binding.slot) return unknown("GT框架原生材料编码不符", null);
+            if (world.getBlockMetadata(p[0], p[1], p[2]) != binding.slot) return unknown("GT框架原生材料编码不符", null);
             if (SemanticFields.flag(action.state, "block_entity")) {
                 TileEntity base = adapter.spawnNative(binding, world, player, p);
                 if (!binding.machine.equals(adapter.machineName(base))) return unknown("GT框架原生升级构造不符", null);

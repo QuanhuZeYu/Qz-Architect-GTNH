@@ -53,13 +53,16 @@ public final class GregTechPadSemantics implements ContentSemanticsProvider {
         return state;
     }
     public static String problem(String identity, SemanticValue state) {
+        return problemNormalized(identity, defaults(state));
+    }
+    // 解释与公共校验入口共用一次默认值归一后的状态。
+    private static String problemNormalized(String identity, SemanticValue state) {
         if (!IDENTITY.equals(identity)) return "未声明的GT薄垫合同";
-        state = defaults(state);
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT薄垫缺少正式状态";
         SemanticValue variant = SemanticFields.get(state, "variant"), up = SemanticFields.get(state, "up");
         if (variant == null || variant.type != SemanticValue.Type.TEXT || !VARIANTS.contains(variant.text()))
             return "GT薄垫缺少已声明的命名种类";
-        if (up == null || up.type != SemanticValue.Type.TEXT
+        if (up.type != SemanticValue.Type.TEXT
             || !Arrays.asList("down", "up", "north", "south", "west", "east").contains(up.text()))
             return "GT薄垫固有上方缺少命名方向";
         for (Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
@@ -83,7 +86,7 @@ public final class GregTechPadSemantics implements ContentSemanticsProvider {
     }
     private static Interpretation resolve(ContentRecord record) throws IOException {
         SemanticValue state = defaults(record.value);
-        String problem = problem(record.contract, state), variant = SemanticFields.text(state, "variant");
+        String problem = problemNormalized(record.contract, state), variant = SemanticFields.text(state, "variant");
         return new Interpretation(record.contract, state, false,
             VARIANTS.contains(variant) ? Collections.singletonList(new Material(variant, 0, 1)) : Collections.emptyList(),
             Collections.emptyList(), null, null, false, problem, state, new int[] {1, 2, 3},

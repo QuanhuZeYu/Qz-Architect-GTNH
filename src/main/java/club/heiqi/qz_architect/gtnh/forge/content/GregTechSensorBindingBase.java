@@ -195,7 +195,7 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         private final Method[] containerModes;
         ZeroResources(Sensor sensor, Class<?> type) throws ReflectiveOperationException, IOException {
             this.sensor = sensor; fluid = type.getField("mFluid");
-            if (!fluid.getDeclaringClass().getName().equals(TANK) || fluid.getType() != FluidStack.class || !Modifier.isPublic(fluid.getModifiers())
+            if (!fluid.getDeclaringClass().getName().equals(TANK) || fluid.getType() != FluidStack.class
                 || Modifier.isStatic(fluid.getModifiers()) || Modifier.isFinal(fluid.getModifiers())) throw gap(sensor.label + "原流体字段声明变化");
             capacity = method(type, "getCapacity", COMMON, int.class); euCapacity = method(type, "maxEUStore", META, long.class);
             steamCapacity = method(type, "maxSteamStore", META, long.class); energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);

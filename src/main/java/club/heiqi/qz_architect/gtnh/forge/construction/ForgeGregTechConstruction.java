@@ -103,8 +103,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
                     && club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalChestStore.withoutOwnedResource(target.interpretation.comparisonState())
                         .equals(club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalChestStore.withoutOwnedResource(observed.comparisonState()));
             }
-            return observed.semanticComplete && observed.problem.isEmpty()
-                && GregTechMetaResources.mismatch(target.interpretation.state, observed.state).isEmpty()
+            return GregTechMetaResources.mismatch(target.interpretation.state, observed.state).isEmpty()
                 && target.interpretation.comparisonState().equals(observed.comparisonState());
         } catch (ForgeBlockContent.HostEncodingGap gap) {
             return false;
@@ -118,11 +117,9 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         Outcome local = GregTechCoverConstruction.executeLocal(world, p, action, content, machines.coverTable(), actor, true, live);
         if (local != null) return local;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean()) return unchanged("GT安装授权已失效");
-        EntityPlayer player = null;
-        for (Object candidate : world.playerEntities)
-            if (candidate instanceof EntityPlayer && actor.equals(((EntityPlayer) candidate).getUniqueID())) player = (EntityPlayer) candidate;
-        if (player == null || player.isDead || player.worldObj != world) return unchanged("GT安装玩家已失效");
-        ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
+        EntityPlayer player = GregTechConstructionSite.player(world, actor);
+        if (player == null) return unchanged("GT安装玩家已失效");
+        ForgeGregTechMachines.Definition machine = machines.definition(action.state);
         try {
             machine.profiles.preflightLocalInventory(machine, action.state, world, actor);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCraftingInputBinding.preflightPlacement(machine, action.state, world, p[0], p[1], p[2], player);

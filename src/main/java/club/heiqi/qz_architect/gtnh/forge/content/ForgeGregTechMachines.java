@@ -319,7 +319,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 Class<?> mod=Class.forName("gregtech.GTMod",false,loader);
                 if(mod!=Class.forName(mod.getName(),false,ForgeGregTechMachines.class.getClassLoader()))throw new IOException("GT版本字段classSpace不符");
                 java.lang.reflect.Field field=mod.getField("NBT_VERSION");int flags=field.getModifiers();
-                if(field.getDeclaringClass()!=mod||field.getType()!=int.class||!java.lang.reflect.Modifier.isPublic(flags)||!java.lang.reflect.Modifier.isStatic(flags)||!java.lang.reflect.Modifier.isFinal(flags))throw new IOException("GT当前NBT_VERSION原声明不符");
+                if(field.getDeclaringClass()!=mod||field.getType()!=int.class||!java.lang.reflect.Modifier.isStatic(flags)||!java.lang.reflect.Modifier.isFinal(flags))throw new IOException("GT当前NBT_VERSION原声明不符");
                 int version=field.getInt(null);if(version<=0)throw new IOException("GT当前NBT_VERSION不是正版本");
                 // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
                 TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);

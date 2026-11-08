@@ -2,7 +2,6 @@ package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.Arrays;
 import java.util.Map;
-import java.util.Objects;
 import java.util.TreeMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -54,7 +53,6 @@ public final class GregTechMetaResources {
     }
 
     /** 旧合同的宿主槽名和流体NBT字段在这里一次转换，后续只消费命名资源。 */
-    private static SemanticValue legacyFluids(SemanticValue fluids,String family){return legacyFluids(fluids,family,false);}
     private static SemanticValue legacyFluids(SemanticValue fluids, String family,boolean multi) {
         if (fluids.type != SemanticValue.Type.PROPERTIES) return fluids;
         Map<String, SemanticValue> tanks = new TreeMap<>();
@@ -120,7 +118,7 @@ public final class GregTechMetaResources {
         return java.util.Collections.unmodifiableList(materials);
     }
     public static String legacyFluidProblem(SemanticValue fluid) {
-        return fluidsProblem(legacyFluids(SemanticValue.properties(SemanticValue.property("input", fluid)), null));
+        return fluidsProblem(legacyFluids(SemanticValue.properties(SemanticValue.property("input", fluid)), null, false));
     }
 
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
@@ -197,7 +195,7 @@ public final class GregTechMetaResources {
         SemanticValue actual = SemanticFields.get(normalize(observed), "resources");
         for (String key : resources.propertyValues().keySet()) {
             SemanticValue desired = SemanticFields.get(resources, key);
-            if (desired != null && !Objects.equals(desired, SemanticFields.get(actual, key))) return key;
+            if (!desired.equals(SemanticFields.get(actual, key))) return key;
         }
         return "";
     }

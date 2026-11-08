@@ -44,9 +44,9 @@ final class GregTechCokeCodec {
             canonical = controller ? GregTechCokeProfile.CONTROLLER : GregTechCokeProfile.HATCH; root = controller ? "fluid" : "mFluid";
             if (!GregTechCokeBinding.supported(prototype) || type != nativeClass(type.getName())) throw gap("焦炉exact classSpace变化");
             Class<?> api = nativeClass("gregtech.api.GregTechAPI"); registry = api.getField("METATILEENTITIES"); int flags = registry.getModifiers();
-            if (registry.getDeclaringClass() != api || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || !Modifier.isStatic(flags) || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")) throw gap("焦炉注册表声明变化");
+            if (registry.getDeclaringClass() != api || !Modifier.isFinal(flags) || !Modifier.isStatic(flags) || registry.getType() != nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;")) throw gap("焦炉注册表声明变化");
             table = (Object[]) read(registry, null); inventory = type.getField("mInventory"); flags = inventory.getModifiers();
-            if (!inventory.getDeclaringClass().getName().equals(COMMON) || inventory.getType() != ItemStack[].class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags)) throw gap("焦炉真实backing声明变化");
+            if (!inventory.getDeclaringClass().getName().equals(COMMON) || inventory.getType() != ItemStack[].class || !Modifier.isFinal(flags) || Modifier.isStatic(flags)) throw gap("焦炉真实backing声明变化");
             name = method(type, "getMetaName", COMMON, String.class); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             save = method(type, "saveNBTData", type.getName(), void.class, NBTTagCompound.class); getter = method(type, "getFluid", controller ? COKE : TANK, FluidStack.class);
             tier = controller ? null : type.getField("mTier"); if (tier != null && (!tier.getDeclaringClass().getName().equals(TIERED) || tier.getType() != byte.class || !Modifier.isFinal(tier.getModifiers()) || Modifier.isStatic(tier.getModifiers()))) throw gap("焦炉仓固有tier声明变化");
@@ -107,7 +107,7 @@ final class GregTechCokeCodec {
             if (capacity != null && !Integer.valueOf(64000).equals(call(capacity, source.prototype))) throw gap("焦炉私有流体容量变化");
             if (source.controller) {
                 Class<?> maps = nativeClass("gregtech.api.recipe.RecipeMaps"), recipeMap = nativeClass("gregtech.api.recipe.RecipeMap"), recipe = nativeClass("gregtech.api.util.GTRecipe");
-                mapField = maps.getField("cokeOvenRecipes"); int flags = mapField.getModifiers(); if (mapField.getDeclaringClass() != maps || mapField.getType() != recipeMap || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("焦炉配方注册入口变化");
+                mapField = maps.getField("cokeOvenRecipes"); int flags = mapField.getModifiers(); if (mapField.getDeclaringClass() != maps || mapField.getType() != recipeMap || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("焦炉配方注册入口变化");
                 getMap = method(type, "getRecipeMap", COKE, recipeMap); allRecipes = method(recipeMap, "getAllRecipes", recipeMap.getName(), Collection.class); output = method(recipe, "getFluidOutput", recipe.getName(), FluidStack.class, int.class);
                 map = read(mapField, null); if (map == null || call(getMap, source.prototype) != map) throw gap("焦炉正常配方表不属于固定入口");
                 List<Output> allowed = new ArrayList<>(); for (Object entry : (Collection<?>) call(allRecipes, map)) { if (!recipe.isInstance(entry)) throw gap("焦炉配方表含非正常recipe"); FluidStack stack = (FluidStack) call(output, entry, 0); if (stack != null && stack.amount > 0) allowed.add(new Output(entry, stack.copy())); } outputs = Collections.unmodifiableList(allowed);

@@ -130,9 +130,6 @@ public final class GregTechMachineAppearance {
         // 附件只有六侧合计面数；隐藏侧保守计入预算，实际只追加可见侧。
         GregTechCoverAppearance.Prepared covers = GregTechCoverAppearance.prepare(prepared.state, false,
             prepared.host.coverTable(), maximumFaces - (int) count);
-        count += covers.faceCount();
-        if (count > maximumFaces)
-            throw new VanillaBlockAppearance.BudgetUnavailable("GT机器主体与盖板超过当前共享面预算；需要" + count + "面，可用" + maximumFaces + "面");
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         for (int side = 0; side < 6; side++) if (faces[side] != null) {
             if (!covers.replacesSide(side))

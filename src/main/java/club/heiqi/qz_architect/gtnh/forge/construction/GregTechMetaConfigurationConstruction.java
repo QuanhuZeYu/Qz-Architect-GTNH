@@ -112,7 +112,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (tile == null || player == null) return unchanged("GT配置对象或操作玩家已失效");
         Object originalMuffler=null;
         try {
-            if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !ownerMatches(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
+            if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
             Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
@@ -123,14 +123,14 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if(mufflerConfiguration(definition))originalMuffler=meta;
             preflight.check(definition, action.state, meta);
             if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unchanged("Muffler写前MTE实例已变化");
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !ownerMatches(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("GT配置对象公开身份ABI失败", ForgeGregTechMachines.cause(invalid)); }
         try {
             machines.configureBound(tile, action.state, player);
             if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler原位配置后MTE实例变化",null);
             world.markBlockForUpdate(p[0], p[1], p[2]);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !ownerMatches(tile, actor)
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken) return unknown("GT配置对象配置后现场或归属变化", null);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.identity.equals(after.identity)
@@ -213,9 +213,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         profiles = SemanticFields.without(profiles, CONFIGURATION_PROFILES);
         if (compressedConfiguration(definition)) profiles = SemanticFields.without(profiles, GregTechMetaProfiles.INPUT_BUS, GregTechMetaProfiles.CIRCUIT);
         return profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
-    }
-    private static boolean ownerMatches(TileEntity tile, UUID actor) throws ReflectiveOperationException {
-        return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }

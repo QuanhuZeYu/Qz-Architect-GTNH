@@ -62,8 +62,11 @@ public final class GregTechActiveCasingSemantics implements ContentSemanticsProv
         return fact != null && fact.type == SemanticValue.Type.BOOLEAN ? fact.bits() != 0 : null;
     }
     public static String problem(String identity, SemanticValue state) {
+        return problemNormalized(identity, defaults(identity, state));
+    }
+    // 解释与公共校验入口共用一次默认值归一后的状态。
+    private static String problemNormalized(String identity, SemanticValue state) {
         if (!IDENTITIES.contains(identity)) return "未声明的GT活跃机壳合同";
-        state = defaults(identity, state);
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT机壳缺少正式状态";
         String variant = SemanticFields.text(state, "variant");
         if (variant == null || !variant.matches("gregtech:[A-Za-z_][A-Za-z0-9_]*")) return "GT机壳缺少ItemList命名部件";
@@ -96,7 +99,7 @@ public final class GregTechActiveCasingSemantics implements ContentSemanticsProv
 
     @Override public Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = defaults(record.contract, record.value);
-        String invalid = problem(record.contract, state), variant = SemanticFields.text(state, "variant");
+        String invalid = problemNormalized(record.contract, state), variant = SemanticFields.text(state, "variant");
         return new Interpretation(record.contract, state, false,
             variant == null ? Collections.emptyList() : Collections.singletonList(new Material(record.contract + "/" + variant, 0, 1)),
             Collections.emptyList(), null, null, false, invalid, state, new int[] {1, 2, 3},

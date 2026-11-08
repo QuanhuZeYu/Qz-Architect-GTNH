@@ -130,7 +130,7 @@ final class GregTechCokeConfigurationCodec {
             }
             if (nativeMap.size() != 16 || physical.size() != 8 || canonicalMap.size() != 8 || !canonicalMap.keySet().equals(physical)) throw gap("Coke合法姿态或别名闭包变化");
             Field defaults = extended.getField("DEFAULT"); int flags = defaults.getModifiers();
-            if (defaults.getDeclaringClass() != extended || defaults.getType() != extended || !Modifier.isPublic(flags) || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("Coke原构造姿态DEFAULT声明变化");
+            if (defaults.getDeclaringClass() != extended || defaults.getType() != extended || !Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("Coke原构造姿态DEFAULT声明变化");
             initial = nativeMap.get(defaults.get(null)); if (initial == null || initial.rotation != 0 || initial.flip != 0) throw gap("Coke原构造缺省姿态不在正常无翻转域");
             natives = Collections.unmodifiableMap(nativeMap); canonical = Collections.unmodifiableMap(canonicalMap);
         }

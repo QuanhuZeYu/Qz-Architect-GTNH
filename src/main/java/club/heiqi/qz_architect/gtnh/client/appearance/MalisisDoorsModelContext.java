@@ -81,7 +81,7 @@ final class MalisisDoorsModelContext {
     }
 
     Block material(NBTTagCompound fields, String key) {
-        if (fields == null || !fields.hasKey(key)) return null;
+        if (!fields.hasKey(key)) return null;
         if (fields.hasKey(key, 8)) return Block.getBlockFromName(fields.getString(key));
         return Block.getBlockById(fields.getInteger(key));
     }

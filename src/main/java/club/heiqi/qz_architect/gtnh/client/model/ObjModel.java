@@ -16,7 +16,7 @@ import net.minecraft.util.ResourceLocation;
 public final class ObjModel {
     private static final int MAX_CHARS = 8 * 1024 * 1024, MAX_POINTS = 262144, MAX_FACES = 131072, MAX_POLYGON = 256;
     private final List<Face> faces;
-    private ObjModel(List<Face> faces) { this.faces = Collections.unmodifiableList(new ArrayList<>(faces)); }
+    private ObjModel(List<Face> faces) { this.faces = Collections.unmodifiableList(faces); }
     public int faceCount() { return faces.size(); }
     public String material(int face) { return faces.get(face).material; }
     public int vertices(int face) { return faces.get(face).points.length / 3; }
