@@ -133,28 +133,31 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     }
     private static String expectedClass(String identity) {
         if (identity.matches("gregtech:gt.block(?:metal|gem)[0-9]+")) return "gregtech.common.blocks.BlockMetal";
-        return identity.equals("gregtech:gt.blockglass1") ? "gregtech.common.blocks.BlockGlass1"
-            : identity.equals("gregtech:gt.blocktintedglass") ? "gregtech.common.blocks.BlockTintedIndustrialGlass"
-            : identity.equals("gregtech:gt.block.longdistancepipe") ? "gregtech.api.items.BlockLongDistancePipe"
-            : identity.equals("gregtech:gt.blockstones") ? "gregtech.common.blocks.BlockStones"
-            : identity.equals("gregtech:gt.blockgranites") ? "gregtech.common.blocks.BlockGranites"
-            : identity.equals("gregtech:gt.blockconcretes") ? "gregtech.common.blocks.BlockConcretes"
-            : identity.equals("gregtech:gt.blockreinforced") ? "gregtech.common.blocks.BlockReinforced"
-            : identity.equals("gregtech:gt.blockcasings8") ? "gregtech.common.blocks.BlockCasings8"
-            : identity.equals("gregtech:gt.blockcasings11") ? "gregtech.common.blocks.BlockCasings11"
-            : identity.equals("gregtech:gt.blockcasings13") ? "gregtech.common.blocks.BlockCasings13"
-            : identity.equals("gregtech:gt.blockcasings.bec") ? "gregtech.common.blocks.BlockCasingsBEC"
-            : identity.equals("gregtech:gt.blockcasings2") ? "gregtech.common.blocks.BlockCasings2"
-            : identity.equals("gregtech:gt.blockcasings3") ? "gregtech.common.blocks.BlockCasings3"
-            : identity.equals("gregtech:gt.blockcasings4") ? "gregtech.common.blocks.BlockCasings4"
-            : identity.equals("gregtech:gt.blockcasings9") ? "gregtech.common.blocks.BlockCasings9"
-            : identity.equals("gregtech:gt.blockcasings10") ? "gregtech.common.blocks.BlockCasings10"
-            : identity.equals("gregtech:gt.blockcasings12") ? "gregtech.common.blocks.BlockCasings12"
-            : identity.equals("gregtech:gt.blockcasings.cyclotron_coils") ? "gregtech.common.blocks.BlockCyclotronCoils"
-            : identity.equals("gregtech:gt.blockcasings6") ? "gregtech.common.blocks.BlockCasings6"
-            : identity.equals("gregtech:gt.blockcasings14") ? "gregtech.common.blocks.BlockCasings14"
-            : identity.equals("gregtech:gt.blockcasingsNH") ? "gregtech.common.blocks.BlockCasingsNH"
-            : identity.equals("gregtech:gt.blockfencemetal") ? "gregtech.common.blocks.BlockFenceMetal" : "";
+        switch (identity) {
+            case "gregtech:gt.blockglass1": return "gregtech.common.blocks.BlockGlass1";
+            case "gregtech:gt.blocktintedglass": return "gregtech.common.blocks.BlockTintedIndustrialGlass";
+            case "gregtech:gt.block.longdistancepipe": return "gregtech.api.items.BlockLongDistancePipe";
+            case "gregtech:gt.blockstones": return "gregtech.common.blocks.BlockStones";
+            case "gregtech:gt.blockgranites": return "gregtech.common.blocks.BlockGranites";
+            case "gregtech:gt.blockconcretes": return "gregtech.common.blocks.BlockConcretes";
+            case "gregtech:gt.blockreinforced": return "gregtech.common.blocks.BlockReinforced";
+            case "gregtech:gt.blockcasings8": return "gregtech.common.blocks.BlockCasings8";
+            case "gregtech:gt.blockcasings11": return "gregtech.common.blocks.BlockCasings11";
+            case "gregtech:gt.blockcasings13": return "gregtech.common.blocks.BlockCasings13";
+            case "gregtech:gt.blockcasings.bec": return "gregtech.common.blocks.BlockCasingsBEC";
+            case "gregtech:gt.blockcasings2": return "gregtech.common.blocks.BlockCasings2";
+            case "gregtech:gt.blockcasings3": return "gregtech.common.blocks.BlockCasings3";
+            case "gregtech:gt.blockcasings4": return "gregtech.common.blocks.BlockCasings4";
+            case "gregtech:gt.blockcasings9": return "gregtech.common.blocks.BlockCasings9";
+            case "gregtech:gt.blockcasings10": return "gregtech.common.blocks.BlockCasings10";
+            case "gregtech:gt.blockcasings12": return "gregtech.common.blocks.BlockCasings12";
+            case "gregtech:gt.blockcasings.cyclotron_coils": return "gregtech.common.blocks.BlockCyclotronCoils";
+            case "gregtech:gt.blockcasings6": return "gregtech.common.blocks.BlockCasings6";
+            case "gregtech:gt.blockcasings14": return "gregtech.common.blocks.BlockCasings14";
+            case "gregtech:gt.blockcasingsNH": return "gregtech.common.blocks.BlockCasingsNH";
+            case "gregtech:gt.blockfencemetal": return "gregtech.common.blocks.BlockFenceMetal";
+            default: return "";
+        }
     }
     /** 只发布现有表的canonical条目；读取不取锁，Catalog一次持有完整版本。 */
     public static NamedBlocks namedBlocks() { return namedBlocks; }
