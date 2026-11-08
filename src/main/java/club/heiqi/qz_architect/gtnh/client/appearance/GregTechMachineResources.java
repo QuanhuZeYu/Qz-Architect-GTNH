@@ -64,14 +64,19 @@ public final class GregTechMachineResources {
         }
     }
 
+    /** 周期发布负责发现选项变化；同代次材质读取复用发布值，独立首次查询仍建立事实。 */
     public static synchronized long revision() {
-        observeOptions();
+        ensureOptions();
         return revision;
     }
 
-    static synchronized boolean glowEnabled() { observeOptions(); return glow; }
-    static synchronized boolean fixedBottom() { observeOptions(); return fixedBottom; }
-    static synchronized boolean hatchIndicators() { observeOptions(); return hatchIndicators; }
+    static synchronized boolean glowEnabled() { ensureOptions(); return glow; }
+    static synchronized boolean fixedBottom() { ensureOptions(); return fixedBottom; }
+    static synchronized boolean hatchIndicators() { ensureOptions(); return hatchIndicators; }
+
+    private static void ensureOptions() {
+        if (!optionsKnown) observeOptions();
+    }
 
     static String contextProblem() {
         return "当前预览显示机器自身材质，机组额外覆盖层尚未捕获"
