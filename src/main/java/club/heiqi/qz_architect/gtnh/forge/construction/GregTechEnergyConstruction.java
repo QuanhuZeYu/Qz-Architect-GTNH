@@ -6,8 +6,6 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Block;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability;
@@ -91,9 +89,9 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
         try {
             definition = machines.definition(action.state);
             steam = definition.energyStore != null && definition.energyStore.steamPowered();
-            if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity) || tile == null || !definition.matches(tile) || !owner(tile, actor)
-                || player(world, actor) == null) return unchanged("能源所属机器或玩家已变化");
-            Interpretation before = observe(world, p, tile, action, content);
+            if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity) || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
+                || GregTechConstructionSite.player(world, actor) == null) return unchanged("能源所属机器或玩家已变化");
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("能源 expected现场已变化");
@@ -103,7 +101,7 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
             delta = Math.subtractExact(GregTechEnergyMaterials.amount(action.state, steam), GregTechEnergyMaterials.amount(before.comparisonState(), steam));
             if (steam) definition.energyStore.prepareSteam(tile, action.state, delta);
             else definition.energyStore.prepare(tile, action.state, delta);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor) || player(world, actor) == null)
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor) || GregTechConstructionSite.player(world, actor) == null)
                 return unchanged("能源写入前机器或授权变化");
         } catch (ReflectiveOperationException | IOException | RuntimeException failure) {
             return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
@@ -115,9 +113,9 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
         catch (IOException | RuntimeException failure) { return unknown("能源写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
         try {
             if (actualDelta > 0) { tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]); }
-            Interpretation after = observe(world, p, tile, action, content);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)
-                || player(world,actor) == null || world.getBlockMetadata(p[0],p[1],p[2]) != action.expected.sourceToken
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
+                || GregTechConstructionSite.player(world,actor) == null || world.getBlockMetadata(p[0],p[1],p[2]) != action.expected.sourceToken
                 || after == null || !action.target.interpretation.identity.equals(after.identity) || !after.semanticComplete || !after.problem.isEmpty()) return unknown("能源原生调用后现场、身份或授权变化", null);
             if (actualDelta == 0) {
                 // false只是未接纳；只有原身份及完整正式现场均不变，才允许共同层结算为未写入。
@@ -167,20 +165,6 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
     }
     private static boolean same(Material a, Material b) {
         return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
-    }
-    private static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException {
-        return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
-    }
-    private static EntityPlayer player(WorldServer world, UUID actor) {
-        for (Object candidate : world.playerEntities) if (candidate instanceof EntityPlayer) {
-            EntityPlayer value = (EntityPlayer) candidate;
-            if (!value.isDead && value.worldObj == world && actor.equals(value.getUniqueID())) return value;
-        }
-        return null;
-    }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
-        String host = (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2]));
-        return content.observeContent(host, world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation);
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }

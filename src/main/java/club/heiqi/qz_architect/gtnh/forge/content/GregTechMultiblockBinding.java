@@ -13,7 +13,6 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 已核控制器的标准配置；内容族沿固定Binding分派，运行资料交原生命周期。 */
 public final class GregTechMultiblockBinding implements GregTechMetaBindings.Binding {
@@ -36,11 +35,6 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) {
         return !root.startsWith("mOutputItem") && !root.startsWith("mOutputFluid");
-    }
-    private static SemanticValue sourceConfiguration(NBTTagCompound source) throws IOException {
-        NBTTagCompound declared = new NBTTagCompound();
-        for (String key : CONFIGURATION) if (source.hasKey(key)) declared.setTag(key, source.getTag(key).copy());
-        return ForgeSemanticNbt.project(declared);
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition.prototype());

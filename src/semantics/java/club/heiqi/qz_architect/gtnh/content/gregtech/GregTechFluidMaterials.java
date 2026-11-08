@@ -20,8 +20,13 @@ public final class GregTechFluidMaterials {
     private GregTechFluidMaterials() {}
 
     public static List<Material> materials(SemanticValue state) throws IOException {
+        return materialsNormalized(GregTechMetaResources.normalize(state));
+    }
+
+    /** 单次解释直接消费所属能力已经归一的正式资源。 */
+    static List<Material> materialsNormalized(SemanticValue state) throws IOException {
         List<Material> result = new ArrayList<>();
-        SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
+        SemanticValue fluids = SemanticFields.get(SemanticFields.get(state, "resources"), "fluids");
         String problem = GregTechMetaResources.fluidsProblem(fluids);
         if (!problem.isEmpty()) throw new IOException(problem);
         if (fluids != null) for (SemanticValue fluid : fluids.propertyValues().values()) {

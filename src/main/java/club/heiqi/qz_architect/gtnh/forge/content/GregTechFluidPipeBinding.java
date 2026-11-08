@@ -46,7 +46,7 @@ public final class GregTechFluidPipeBinding implements GregTechMetaBindings.Bind
     private static GregTechFluidPipeBinding binding(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechFluidPipeProfile.ID);
         if (!(binding instanceof GregTechFluidPipeBinding)) throw GregTechFluidPipeCodec.gap("流体管缺少固定 Binding");
-        GregTechFluidPipeBinding fixed = (GregTechFluidPipeBinding) binding; fixed.sourceIdentity(definition); return fixed;
+        return (GregTechFluidPipeBinding) binding;
     }
     public static GregTechFluidPipeCodec.Store store(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechFluidPipeBinding binding = binding(definition);
@@ -62,6 +62,7 @@ public final class GregTechFluidPipeBinding implements GregTechMetaBindings.Bind
     public static SemanticValue captureState(ForgeGregTechMachines.Definition definition, NBTTagCompound source, SemanticValue state) throws IOException {
         if (!supported(definition.prototype())) return state;
         GregTechFluidPipeBinding fixed = binding(definition);
+        fixed.sourceIdentity(definition);
         GregTechFluidPipeCodec.Decoded decoded = GregTechFluidPipeCodec.decode(source);
         state = GregTechFluidPipeCodec.withFluids(SemanticFields.without(state, "fluids"), decoded.fluids);
         String problem = decoded.problem;

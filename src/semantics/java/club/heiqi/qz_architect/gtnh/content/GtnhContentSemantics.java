@@ -54,7 +54,6 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
             @Override
             public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
                 SpatialTransform transform) throws IOException {
-                state = defaults(identity, state);
                 SemanticValue next = MalisisDoorsContracts.contract(identity) == null
                     ? club.heiqi.qz_architect.core.space.SpatialState.transform(state, transform)
                     : MalisisDoorsState.transform(identity, state, transform);
@@ -157,11 +156,8 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
             });
     }
 
-    /** 旧正式记录允许省略缺省字段；解释时显式化，保证目标与宿主观察共享比较语义。 */
-    private static SemanticValue defaults(String identity, SemanticValue state) { return state; }
-
     private static Interpretation resolve(ContentRecord record) throws IOException {
-        SemanticValue state = defaults(record.contract, record.value);
+        SemanticValue state = record.value;
         Definition definition = MalisisDoorsContracts.contract(record.contract);
         List<Material> materials = new ArrayList<>(), returned = new ArrayList<>();
         boolean dependent = false;

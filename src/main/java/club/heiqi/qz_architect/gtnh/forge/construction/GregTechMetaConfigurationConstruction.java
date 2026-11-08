@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
@@ -109,12 +108,12 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             || !Objects.equals(action.state, action.target.interpretation.state))
             return unchanged("GT配置对象目标解释不完整");
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
-        EntityPlayer player = player(world, actor);
+        EntityPlayer player = GregTechConstructionSite.player(world, actor);
         if (tile == null || player == null) return unchanged("GT配置对象或操作玩家已失效");
         Object originalMuffler=null;
         try {
             if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !ownerMatches(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
-            Interpretation before = observe(world, p, tile, action, content);
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("GT配置对象expected已变化");
@@ -133,7 +132,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             world.markBlockForUpdate(p[0], p[1], p[2]);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !ownerMatches(tile, actor)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken) return unknown("GT配置对象配置后现场或归属变化", null);
-            Interpretation after = observe(world, p, tile, action, content);
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.identity.equals(after.identity)
                 || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("GT配置对象正式配置读回不符", null);
             if(originalMuffler!=null){
@@ -217,17 +216,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean ownerMatches(TileEntity tile, UUID actor) throws ReflectiveOperationException {
         return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
-    }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
-        String host = (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2]));
-        return content.observeContent(host, world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation);
-    }
-    private static EntityPlayer player(WorldServer world, UUID actor) {
-        for (Object candidate : world.playerEntities) if (candidate instanceof EntityPlayer) {
-            EntityPlayer value = (EntityPlayer) candidate;
-            if (!value.isDead && value.worldObj == world && actor.equals(value.getUniqueID())) return value;
-        }
-        return null;
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }

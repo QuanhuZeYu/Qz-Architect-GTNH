@@ -53,7 +53,11 @@ public final class GregTechEnergyMaterials {
             SemanticValue.property("amount", SemanticValue.intValue(0))), millibuckets);
     }
     public static List<Material> materials(SemanticValue state) throws IOException {
-        SemanticValue resources = SemanticFields.get(GregTechMetaResources.normalize(state), "resources");
+        return materialsNormalized(GregTechMetaResources.normalize(state));
+    }
+    /** 单次解释直接消费所属能力已经归一的正式资源。 */
+    static List<Material> materialsNormalized(SemanticValue state) throws IOException {
+        SemanticValue resources = SemanticFields.get(state, "resources");
         long eu = amountValue(SemanticFields.get(resources, "stored_energy")),
             steam = amountValue(SemanticFields.get(resources, "stored_steam"));
         if (eu == 0 && steam == 0) return Collections.emptyList();

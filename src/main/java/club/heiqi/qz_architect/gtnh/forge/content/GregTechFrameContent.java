@@ -247,7 +247,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     }
     /** 完整替换沿新Host双接收者钩子裁决；同TE配置与生存附件仍沿原入口。 */
     @Override public void writeTag(ForgeBlockContent content, Interpretation target, NBTTagCompound tag, SpatialTransform transform, long x, long y, long z) throws IOException {
-        write(target.state, tag, true);
+        write(target.state, tag);
     }
     @Override public void clearProjected(NBTTagCompound tag, Interpretation target) {
         for (String key : new String[] {"mID", "mColor", "mWorks", "mConnections", "mStrongRedstone", "mRedstoneSided", "Inventory"}) tag.removeTag(key);
@@ -257,7 +257,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata) throws IOException {
         if (tile == null || table.abi == null || tile.getClass() != table.abi.baseType || metadata != encode(state)) throw gap("GT框架configure载体与目标不符");
         GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
-        write(state, fresh, true); return true;
+        write(state, fresh); return true;
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         if (metadata != encode(state)) throw gap("GT框架恢复前metadata不符");
@@ -270,7 +270,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         if (metadata != encode(state) || !expected.machine.equals(machineName(tile))) throw gap("GT框架读取后固定原型不符");
         GregTechCoverContent.afterRestore(this, tile, expected.prototype, state, metadata, covers, (GregTechCoverContent.RestoreToken) token);
     }
-    private void write(SemanticValue state, NBTTagCompound tag, boolean attachments) throws IOException {
+    private void write(SemanticValue state, NBTTagCompound tag) throws IOException {
         Binding binding = binding(state);
         if (!SemanticFields.flag(state, "block_entity")) throw gap("GT普通框架不写入TE资料");
         tag.setString("id", "BaseMetaPipeEntity"); tag.setInteger("mID", binding.id);
@@ -281,10 +281,8 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         byte[] outputs = new byte[6];
         for (int i = 0; i < 6; i++) outputs[i] = (byte) SemanticFields.integer(SemanticFields.get(state, "redstone_outputs"), GregTechMetaState.SIDES.get(i), 0);
         tag.setByteArray("mRedstoneSided", outputs); tag.setTag("Inventory", new NBTTagList());
-        if (attachments) {
-            NBTTagList restored = GregTechCoverContent.encodeForRestore(state, covers);
-            if (restored != null) tag.setTag("gt.covers", restored);
-        }
+        NBTTagList restored = GregTechCoverContent.encodeForRestore(state, covers);
+        if (restored != null) tag.setTag("gt.covers", restored);
     }
     public void configureNative(TileEntity base, SemanticValue state) throws IOException {
         Binding binding = binding(state);

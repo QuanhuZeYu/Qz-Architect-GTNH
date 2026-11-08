@@ -79,8 +79,8 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
         ForgeGregTechMachines.Definition definition = store.definition();
         try {
             if (ForgeGregTechMachines.from(content).definition(action.state) != definition || tile == null || !definition.matches(tile)
-                || !ForgeGregTechConstruction.allowsAccess(tile, definition, actor) || GregTechFluidConstruction.player(world, actor) == null) return unchanged(name + "固定原型或玩家变化", null);
-            Interpretation before = GregTechFluidConstruction.observe(world, p, tile, action, content);
+                || !ForgeGregTechConstruction.allowsAccess(tile, definition, actor) || GregTechConstructionSite.player(world, actor) == null) return unchanged(name + "固定原型或玩家变化", null);
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.identity.equals(before.identity)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged(name + " expected 已变化", null);
             Plan checked = plan(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken, true,
@@ -96,7 +96,7 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
         BooleanSupplier authorized = () -> current(world, p, tile, meta, definition, actor, live);
         try {
             List<Material> used = session.write(authorized); tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            Interpretation after = GregTechFluidConstruction.observe(world, p, tile, action, content);
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (!sameMaterials(action.materials, used) || !authorized.getAsBoolean() || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || after == null || !after.semanticComplete || !after.problem.isEmpty() || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown(name + "写后现场/完整语义/授权读回不符", null);
             return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), name + "原生 fill 已交付完整所属通道正差");
@@ -107,7 +107,7 @@ public abstract class GregTechFluidOperations<S extends GregTechFluidStore> impl
     }
     private boolean current(WorldServer world, int[] p, TileEntity tile, Object meta, ForgeGregTechMachines.Definition definition, UUID actor, BooleanSupplier live) {
         try { return live.getAsBoolean() && tile == world.getTileEntity(p[0], p[1], p[2]) && definition.matches(tile) && store.meta(tile) == meta
-            && ForgeGregTechConstruction.allowsAccess(tile, definition, actor) && GregTechFluidConstruction.player(world, actor) != null; }
+            && ForgeGregTechConstruction.allowsAccess(tile, definition, actor) && GregTechConstructionSite.player(world, actor) != null; }
         catch (ReflectiveOperationException | IOException | RuntimeException failure) { return false; }
     }
     @Override public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {

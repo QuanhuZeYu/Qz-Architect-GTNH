@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
@@ -56,9 +55,9 @@ public final class GregTechCraftingInputConstruction {
         ForgeGregTechMachines machines = ForgeGregTechMachines.from(content); TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         ForgeGregTechMachines.Definition definition; Object meta; SemanticValue beforeResource; List<Material> used; EntityPlayer player;
         try {
-            definition = machines.definition(action.state); player = player(world, actor);
-            if (GregTechCraftingInputResources.from(definition) == null || tile == null || !definition.matches(tile) || !owner(tile, actor) || player == null) return unchanged("ME合成输入原型、现场归属或玩家失效");
-            Interpretation before = observe(world, p, tile, action, content);
+            definition = machines.definition(action.state); player = GregTechConstructionSite.player(world, actor);
+            if (GregTechCraftingInputResources.from(definition) == null || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor) || player == null) return unchanged("ME合成输入原型、现场归属或玩家失效");
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.identity.equals(before.identity)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !action.expected.state.equals(before.comparisonState())) return unchanged("ME合成输入expected正式状态已变化");
             if (!remainder(action.target.interpretation.comparisonState()).equals(remainder(before.comparisonState()))) return unchanged("ME合成输入其它正式配置已变化");
@@ -66,7 +65,7 @@ public final class GregTechCraftingInputConstruction {
             used = GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(action.state), beforeResource));
             if (!same(used, action.materials)) return unchanged("ME合成输入共同预扣与完整key正差不符");
             meta = resources.meta(tile); resources.prepare(meta, action.state, beforeResource);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !owner(tile, actor) || !beforeResource.equals(resources.observe(meta))) return unchanged("ME合成输入原生资格检查后现场或授权变化");
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor) || !beforeResource.equals(resources.observe(meta))) return unchanged("ME合成输入原生资格检查后现场或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap | IllegalArgumentException | ArithmeticException unavailable) { return unchanged(unavailable.getMessage()); }
         catch (ReflectiveOperationException unavailable) { throw new IOException("ME合成输入只读身份检查失败", ForgeGregTechMachines.cause(unavailable)); }
         try {
@@ -74,8 +73,8 @@ public final class GregTechCraftingInputConstruction {
             resources.writePaid(meta, action.state);
             machines.configureBound(tile, resources.configurationState(meta, action.state), player);
             tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)) return unknown("ME合成输入写后现场或授权变化", null);
-            Interpretation after = observe(world, p, tile, action, content);
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)) return unknown("ME合成输入写后现场或授权变化", null);
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !remainder(action.target.interpretation.comparisonState()).equals(remainder(after.comparisonState())) || !cfg(action.state).equals(cfg(after.state)) || !GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(action.state), GregTechCraftingInputProfile.resource(after.state)).isEmpty()) return unknown("ME合成输入配置与完整样板资源未读回", null);
             if (!same(used, GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(GregTechCraftingInputProfile.resource(after.state), beforeResource)))) return unknown("ME合成输入实际样板增量与预扣不符", null);
             return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), "ME合成输入正常配置与样板正差已确认");
@@ -90,9 +89,6 @@ public final class GregTechCraftingInputConstruction {
         return state;
     }
     private static boolean same(List<Material> a, List<Material> b) { if (a.size() != b.size()) return false; for (int at = 0; at < a.size(); at++) { Material x = a.get(at), y = b.get(at); if (!x.identity.equals(y.identity) || x.damage != y.damage || x.count != y.count || !Arrays.equals(x.data(), y.data())) return false; } return true; }
-    private static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException { return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)); }
-    private static EntityPlayer player(WorldServer world, UUID actor) { for (Object raw : world.playerEntities) if (raw instanceof EntityPlayer) { EntityPlayer player = (EntityPlayer) raw; if (!player.isDead && player.worldObj == world && actor.equals(player.getUniqueID())) return player; } return null; }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException { return content.observeContent((String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])), world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation); }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
     private static Outcome unknown(String reason, Throwable failure) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }

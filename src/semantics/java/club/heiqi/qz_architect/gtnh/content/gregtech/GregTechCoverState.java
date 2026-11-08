@@ -89,7 +89,7 @@ public final class GregTechCoverState {
     }
     public static SemanticValue transform(SemanticValue state, SpatialTransform transform, GregTechCoverProfiles.Snapshot profiles) {
         state = normalize(state);
-        String problem = problem(state, profiles);
+        String problem = problemNormalized(state, profiles);
         if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers == null) return state;

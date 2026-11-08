@@ -64,24 +64,24 @@ final class GregTechMultiFluidConstruction {
         TileEntity tile=world.getTileEntity(p[0],p[1],p[2]);ForgeGregTechMachines machines=ForgeGregTechMachines.from(content);ForgeGregTechMachines.Definition definition;Object meta;GregTechMultiInputBinding.Session session;boolean configuration;
         try {
             definition=machines.definition(action.state);if(definition.multiInput==null)return null;
-            if(tile==null||!definition.matches(tile)||!GregTechFluidConstruction.owner(tile,actor)||GregTechFluidConstruction.player(world,actor)==null)return unchanged("MultiInput所属现场或玩家变化");
-            Interpretation before=GregTechFluidConstruction.observe(world,p,tile,action,content);
+            if(tile==null||!definition.matches(tile)||!GregTechConstructionSite.owner(tile,actor)||GregTechConstructionSite.player(world,actor)==null)return unchanged("MultiInput所属现场或玩家变化");
+            Interpretation before=GregTechConstructionSite.observe(world,p,tile,action,content);
             if(before==null||!before.semanticComplete||!before.problem.isEmpty()||!action.expected.identity.equals(before.identity)||world.getBlockMetadata(p[0],p[1],p[2])!=action.expected.sourceToken||!Objects.equals(action.expected.state,before.comparisonState()))return unchanged("MultiInput expected已变化");
             Plan checked=local(new Actual(action.target,before.identity,before.comparisonState(),action.expected.sourceToken,true,action.expected.solidSupport,Collections.emptyList(),false,before.problem),Mode.SURVIVAL,action.force,content);
             if(checked==null||checked.action==null||!sameMaterials(action.materials,checked.action.materials))return unchanged("MultiInput预扣与本次四槽差量不符");
             meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);definition.multiInput.preflightConfiguration(definition,action.state,meta);
             configuration=!Objects.equals(GregTechMetaProfiles.values(action.state,GregTechHatchProfiles.FLUID_INPUT_ID),GregTechMetaProfiles.values(before.state,GregTechHatchProfiles.FLUID_INPUT_ID));
             session=definition.multiInput.prepare(meta,action.state,!configuration);
-            if(!sameMaterials(action.materials,session.materials())||!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!GregTechFluidConstruction.owner(tile,actor))return unchanged("MultiInput写前授权/四槽材料变化");
+            if(!sameMaterials(action.materials,session.materials())||!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!GregTechConstructionSite.owner(tile,actor))return unchanged("MultiInput写前授权/四槽材料变化");
         }catch(GregTechMultiInputBinding.Uncertain mutation){return unknown("MultiInput模拟违反原生不变合同",mutation);}
         catch(ForgeBlockContent.HostEncodingGap unavailable){return unchanged(unavailable.getMessage());}
         catch(ReflectiveOperationException|IOException|RuntimeException invalid){return new Outcome(Disposition.UNCHANGED,false,Collections.emptyList(),Collections.emptyList(),"MultiInput只读预检未发起付费写入",ForgeGregTechMachines.cause(invalid));}
         try {
             if(configuration)machines.configureBound(tile,action.state);
-            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=meta||!GregTechFluidConstruction.owner(tile,actor)||GregTechFluidConstruction.player(world,actor)==null)return unknown("MultiInput配置/写边界现场变化",null);
+            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=meta||!GregTechConstructionSite.owner(tile,actor)||GregTechConstructionSite.player(world,actor)==null)return unknown("MultiInput配置/写边界现场变化",null);
             List<Material> used=session.write();tile.markDirty();world.markBlockForUpdate(p[0],p[1],p[2]);
-            Interpretation after=GregTechFluidConstruction.observe(world,p,tile,action,content);
-            if(!sameMaterials(action.materials,used)||!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=meta||!GregTechFluidConstruction.owner(tile,actor)||GregTechFluidConstruction.player(world,actor)==null||world.getBlockMetadata(p[0],p[1],p[2])!=action.expected.sourceToken||after==null||!after.semanticComplete||!after.problem.isEmpty()||!Objects.equals(action.target.interpretation.comparisonState(),after.comparisonState()))return unknown("MultiInput四槽/权限/完整正式读回不符",null);
+            Interpretation after=GregTechConstructionSite.observe(world,p,tile,action,content);
+            if(!sameMaterials(action.materials,used)||!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=meta||!GregTechConstructionSite.owner(tile,actor)||GregTechConstructionSite.player(world,actor)==null||world.getBlockMetadata(p[0],p[1],p[2])!=action.expected.sourceToken||after==null||!after.semanticComplete||!after.problem.isEmpty()||!Objects.equals(action.target.interpretation.comparisonState(),after.comparisonState()))return unknown("MultiInput四槽/权限/完整正式读回不符",null);
             return new Outcome(Disposition.APPLIED,true,used,Collections.emptyList(),"MultiInput四槽实际正差量已共同写入");
         }catch(ReflectiveOperationException|IOException|RuntimeException failure){return unknown("MultiInput写入已发起，保留全部预扣",ForgeGregTechMachines.cause(failure));}
     }

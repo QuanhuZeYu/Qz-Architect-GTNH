@@ -8,8 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability;
@@ -66,8 +64,8 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
         ForgeGregTechMachines.Definition definition;Object meta;SemanticValue beforeResource;List<Material> used;
         try{
             definition=machines.definition(action.state);
-            if(definition.digitalChest==null||tile==null||!definition.matches(tile)||!owner(tile,actor)||player(world,actor)==null)return unchanged("数字箱原型、归属或玩家失效");
-            Interpretation before=observe(world,p,tile,action,content);
+            if(definition.digitalChest==null||tile==null||!definition.matches(tile)||!GregTechConstructionSite.owner(tile,actor)||GregTechConstructionSite.player(world,actor)==null)return unchanged("数字箱原型、归属或玩家失效");
+            Interpretation before=GregTechConstructionSite.observe(world,p,tile,action,content);
             if(before==null||!before.semanticComplete||!before.problem.isEmpty()||!action.expected.identity.equals(before.identity)
                 ||world.getBlockMetadata(p[0],p[1],p[2])!=action.expected.sourceToken||!equivalent(action.expected.state,before.comparisonState()))return unchanged("数字箱expected整体资源或其它正式状态已变化");
             if(!remainder(action.target.interpretation.comparisonState(),true).equals(remainder(before.comparisonState(),true)))return unchanged("数字箱附件、主体或其它资源维度发生变化");
@@ -76,7 +74,7 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
             if(!same(used,action.materials))return unchanged("数字箱完整key预扣与现场正差量不符");
             meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             definition.digitalChest.prepare(meta,action.state,beforeResource);
-            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!owner(tile,actor))return unchanged("数字箱写前现场或授权变化");
+            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!GregTechConstructionSite.owner(tile,actor))return unchanged("数字箱写前现场或授权变化");
             if(!beforeResource.equals(definition.digitalChest.observe(meta)))return unchanged("数字箱原生资格回调后整体资源变化");
         }catch(ForgeBlockContent.HostEncodingGap unavailable){return unchanged(unavailable.getMessage());}
         catch(IllegalArgumentException|ArithmeticException conflict){return unchanged(conflict.getMessage());}
@@ -86,8 +84,8 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
             machines.configureBound(tile,definition.digitalChest.configurationState(meta,action.state));
             definition.digitalChest.write(meta,action.state,true);
             tile.markDirty();world.markBlockForUpdate(p[0],p[1],p[2]);
-            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||!owner(tile,actor))return unknown("数字箱写后现场或授权变化",null);
-            Interpretation after=observe(world,p,tile,action,content);
+            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||!GregTechConstructionSite.owner(tile,actor))return unknown("数字箱写后现场或授权变化",null);
+            Interpretation after=GregTechConstructionSite.observe(world,p,tile,action,content);
             if(after==null||!after.semanticComplete||!after.problem.isEmpty()||!action.target.interpretation.comparisonState().equals(after.comparisonState()))return unknown("数字箱配置或精确布局未完整读回",null);
             Map<SemanticValue,Long> actual=GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(after.state),beforeResource);
             if(!same(used,GregTechDigitalChestProfile.materials(actual)))return unknown("数字箱实际多重集增量与共同预扣不符",null);
@@ -110,9 +108,6 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
     }
     private static boolean equivalent(SemanticValue a,SemanticValue b){return remainder(a,false).equals(remainder(b,false))&&GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(a)).equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(b)));}
     private static boolean same(List<Material>a,List<Material>b){if(a.size()!=b.size())return false;for(int at=0;at<a.size();at++){Material x=a.get(at),y=b.get(at);if(!x.identity.equals(y.identity)||x.damage!=y.damage||x.count!=y.count||!Arrays.equals(x.data(),y.data()))return false;}return true;}
-    private static boolean owner(TileEntity tile,UUID actor)throws ReflectiveOperationException{return !(Boolean)tile.getClass().getMethod("privateAccess").invoke(tile)||actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));}
-    private static EntityPlayer player(WorldServer world,UUID actor){for(Object raw:world.playerEntities)if(raw instanceof EntityPlayer){EntityPlayer p=(EntityPlayer)raw;if(!p.isDead&&p.worldObj==world&&actor.equals(p.getUniqueID()))return p;}return null;}
-    private static Interpretation observe(WorldServer world,int[]p,TileEntity tile,Action action,ForgeBlockContent content)throws IOException{return content.observeContent((String)Block.blockRegistry.getNameForObject(world.getBlock(p[0],p[1],p[2])),world.getBlockMetadata(p[0],p[1],p[2]),tile,action.target.interpretation);}
     private static Plan unsupported(String reason){return new Plan(Result.of(Status.UNSUPPORTED,reason),null);}
     private static Outcome unchanged(String reason){return new Outcome(Disposition.UNCHANGED,false,Collections.emptyList(),Collections.emptyList(),reason);}
     private static Outcome unknown(String reason,Throwable failure){return new Outcome(Disposition.UNKNOWN,false,Collections.emptyList(),Collections.emptyList(),reason,failure);}

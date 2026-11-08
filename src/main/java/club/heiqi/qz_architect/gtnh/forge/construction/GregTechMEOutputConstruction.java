@@ -58,8 +58,8 @@ public final class GregTechMEOutputConstruction {
             || !action.identity.equals(action.expected.identity) || !action.identity.equals(action.target.interpretation.identity)) return unchanged("ME输出cache行动目标/授权不完整");
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]); Object meta; SemanticValue held; boolean configure; GregTechMEOutputStore.Session session;
         try {
-            if (tile == null || !definition.matches(tile) || !GregTechFluidConstruction.owner(tile, actor) || GregTechFluidConstruction.player(world, actor) == null) return unchanged("ME输出固定原型或归属已变化");
-            Interpretation before = GregTechFluidConstruction.observe(world, p, tile, action, content);
+            if (tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor) || GregTechConstructionSite.player(world, actor) == null) return unchanged("ME输出固定原型或归属已变化");
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !before.identity.equals(action.expected.identity)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !action.expected.state.equals(before.comparisonState())) return unchanged("ME输出cache expected现场已变化");
             ConstructionCapability.Plan checked = localPlan(store, new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
@@ -83,7 +83,7 @@ public final class GregTechMEOutputConstruction {
             }
             if (!valid(world, p, tile, meta, definition, actor, live)) return unknown("ME输出cache提交边界现场/授权变化", null);
             List<Material> used = session.write(); tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            Interpretation after = GregTechFluidConstruction.observe(world, p, tile, action, content);
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (!same(action.materials, used) || !valid(world, p, tile, meta, definition, actor, live) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.comparisonState().equals(after.comparisonState())
                 || !same(action.materials, store.materials(store.resource(after.state), held))) return unknown("ME输出cache/drive/配置或实际完整key差量未完整读回", null);
@@ -101,7 +101,7 @@ public final class GregTechMEOutputConstruction {
     }
     private static boolean valid(WorldServer world, int[] p, TileEntity tile, Object meta, ForgeGregTechMachines.Definition definition, UUID actor, BooleanSupplier live) throws ReflectiveOperationException {
         return live.getAsBoolean() && tile == world.getTileEntity(p[0], p[1], p[2]) && definition.matches(tile)
-            && tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == meta && GregTechFluidConstruction.owner(tile, actor) && GregTechFluidConstruction.player(world, actor) != null;
+            && tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == meta && GregTechConstructionSite.owner(tile, actor) && GregTechConstructionSite.player(world, actor) != null;
     }
     private static SemanticValue configuration(GregTechMEOutputStore store, SemanticValue state) { return GregTechMetaProfiles.values(state, store.configurationId()); }
     private static SemanticValue remainder(GregTechMEOutputStore store, SemanticValue state) {

@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
@@ -123,12 +122,12 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean()) return unchanged("盖板局部动作授权已失效");
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         if (!GregTechCoverContent.isCarrier(tile)) return unchanged("现场已失去GT盖板载体");
-        EntityPlayer player = player(world, actor);
+        EntityPlayer player = GregTechConstructionSite.player(world, actor);
         if (player == null) return unchanged("盖板操作玩家已失效");
         try {
             ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
             if (!machine.matches(tile) || !ownerMatches(tile, ForgeGregTechMachines.from(content).definition(action.state), actor)) return unchanged("机器身份或当前玩家归属不符");
-            Interpretation observed = observe(world, p, tile, action, content);
+            Interpretation observed = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (observed == null || !observed.semanticComplete || !observed.problem.isEmpty()
                 || !action.expected.identity.equals(observed.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, observed.comparisonState())) return unchanged("盖板现场已变化，未发起写入");
@@ -147,7 +146,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
                 || !ownerMatches(tile, ForgeGregTechMachines.from(content).definition(action.state), actor)) return unknown("盖板应用后现场或授权变化", null);
-            Interpretation after = observe(world, p, tile, action, content);
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty()
                 || !action.target.interpretation.identity.equals(after.identity)
                 || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("盖板应用后正式状态读回不符", null);
@@ -181,22 +180,11 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         try { return ForgeGregTechConstruction.allowsAccess(tile, machine, actor); }
         catch (ReflectiveOperationException failure) { throw new IOException("GT盖板玩家归属不可读", ForgeGregTechMachines.cause(failure)); }
     }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
-        String host = (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2]));
-        return content.observeContent(host, world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation);
-    }
     private static boolean sameMaterials(List<Material> a, List<Material> b) {
         if (a.size() != b.size()) return false;
         for (int i = 0; i < a.size(); i++) if (!a.get(i).identity.equals(b.get(i).identity) || a.get(i).damage != b.get(i).damage
             || a.get(i).count != b.get(i).count || !java.util.Arrays.equals(a.get(i).data(), b.get(i).data())) return false;
         return true;
-    }
-    private static EntityPlayer player(WorldServer world, UUID actor) {
-        for (Object raw : world.playerEntities) if (raw instanceof EntityPlayer) {
-            EntityPlayer value = (EntityPlayer) raw;
-            if (!value.isDead && value.worldObj == world && actor.equals(value.getUniqueID())) return value;
-        }
-        return null;
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }

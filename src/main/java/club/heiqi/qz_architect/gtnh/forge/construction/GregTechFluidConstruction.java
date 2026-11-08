@@ -6,8 +6,6 @@ import java.util.Collections;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Block;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability;
@@ -92,9 +90,9 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         boolean configuration;
         try {
             definition = machines.definition(action.state);
-            if (definition.fluidTank == null || tile == null || !definition.matches(tile) || !owner(tile, actor)
-                || player(world, actor) == null) return unchanged("流体资源所属机器或玩家已变化");
-            Interpretation before = observe(world, p, tile, action, content);
+            if (definition.fluidTank == null || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
+                || GregTechConstructionSite.player(world, actor) == null) return unchanged("流体资源所属机器或玩家已变化");
+            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("流体资源expected现场已变化");
@@ -110,7 +108,7 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
             // 配置一致时原fill(false)仍在只读边界；需要目标配置时延后到配置写入之后。
             if (!configuration) definition.fluidTank.prepare(meta, action.state, amount);
             if (definition.fluidTank.delta(meta, action.state) != amount || !live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !owner(tile, actor)) return unchanged("标准仓流体槽写入前差量或授权变化");
+                || !GregTechConstructionSite.owner(tile, actor)) return unchanged("标准仓流体槽写入前差量或授权变化");
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException | IOException | RuntimeException error) {
             return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
@@ -120,14 +118,14 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
             if (configuration) {
                 // 第一次配置写入即进入UNKNOWN边界；不临时改配再回滚伪装为只读预检。
                 machines.configureBound(tile, action.state);
-                if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor))
+                if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor))
                     return unknown("标准仓目标配置后现场或授权变化", null);
                 definition.fluidTank.prepare(meta, action.state, amount);
             }
             definition.fluidTank.write(meta, action.state, amount);
             tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            Interpretation after = observe(world, p, tile, action, content);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)
+            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
                 || after == null || !after.semanticComplete || !after.problem.isEmpty()
                 || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("标准仓流体槽写后现场或正式读回不符", null);
             return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "标准仓流体资源差量已写入");
@@ -176,20 +174,6 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
     }
     private static boolean same(Material a, Material b) {
         return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
-    }
-    static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException {
-        return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
-    }
-    static EntityPlayer player(WorldServer world, UUID actor) {
-        for (Object candidate : world.playerEntities) if (candidate instanceof EntityPlayer) {
-            EntityPlayer value = (EntityPlayer) candidate;
-            if (!value.isDead && value.worldObj == world && actor.equals(value.getUniqueID())) return value;
-        }
-        return null;
-    }
-    static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException {
-        String host = (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2]));
-        return content.observeContent(host, world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation);
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
