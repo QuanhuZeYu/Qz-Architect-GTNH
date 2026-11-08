@@ -62,13 +62,13 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         if(kind!=Kind.TRANSFORMER)return values;source(definition).shape(meta);return SemanticValue.properties();
     }
     private static Kind kind(Object prototype){
-        if(prototype==null)return null;String name=prototype.getClass().getName();return TRANSFORMER.equals(name)?Kind.TRANSFORMER:WET.equals(name)?Kind.WET:GTPLUS.equals(name)?Kind.GTPLUS:null;
+        if(prototype==null)return null;String name=prototype.getClass().getName();return GregTechHiAmpBinding.TYPE.equals(name)?Kind.HI_AMP:TRANSFORMER.equals(name)?Kind.TRANSFORMER:WET.equals(name)?Kind.WET:GTPLUS.equals(name)?Kind.GTPLUS:null;
     }
     public static boolean supported(Object prototype){return kind(prototype)!=null;}
     @Override public boolean probe(Object prototype){return kind(prototype)==kind;}
-    static Facts bind(Object[] registry,int id,Object prototype,String canonical){
+    static Facts bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){
         Kind kind=kind(prototype);if(kind==null)return null;
-        try{return new Facts(registry,id,prototype,canonical,kind);}catch(ReflectiveOperationException|IOException unavailable){
+        try{return new Facts(registry,id,prototype,canonical,kind,profiles);}catch(ReflectiveOperationException|IOException unavailable){
             // 只在发布边界记录原ABI拒绝原因，避免错误owner或布局被统一缺口隐藏；现场仍使用固定事实。
             org.apache.logging.log4j.LogManager.getLogger(GregTechEnergyModeBindings.class).warn("能源模式原生事实准入失败："+canonical+" #"+id,unavailable);
             return null;
@@ -76,6 +76,11 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     }
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         Kind kind=kind(definition.prototype());if(kind==null)return "";String id=GregTechEnergyModeProfiles.id(kind);
+        if(kind==Kind.HI_AMP){GregTechMetaBindings.Binding binding=definition.profiles.binding(id);
+            if(!(binding instanceof GregTechHiAmpBinding))return "高安培Transformer缺正式所属profile";
+            String invalid=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,id),state);if(!invalid.isEmpty())return invalid;
+            String unavailable=binding.localConfigurationProblem(definition,state);if(!unavailable.isEmpty())return unavailable;
+        }
         if(kind==Kind.TRANSFORMER){
             GregTechMetaBindings.Binding binding=definition.profiles.binding(id);
             if(!(binding instanceof GregTechEnergyModeBindings))return "普通Transformer缺少固定所属binding";
@@ -130,10 +135,10 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     @Override public void write(ForgeGregTechMachines.Definition definition,SemanticValue value,NBTTagCompound tag)throws IOException{
         preflight(definition,value,null);if(kind==Kind.GTPLUS)tag.removeTag("aStoredEU");writeOwn(kind,value,tag);
     }
-    private static GregTechMetaProfiles.Profile profile(Kind kind){return kind==Kind.TRANSFORMER?GregTechEnergyModeProfiles.TRANSFORMER:kind==Kind.WET?GregTechEnergyModeProfiles.WET:GregTechEnergyModeProfiles.BUFFER;}
+    private static GregTechMetaProfiles.Profile profile(Kind kind){return kind==Kind.HI_AMP?club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE:kind==Kind.TRANSFORMER?GregTechEnergyModeProfiles.TRANSFORMER:kind==Kind.WET?GregTechEnergyModeProfiles.WET:GregTechEnergyModeProfiles.BUFFER;}
     private static SemanticValue values(Kind kind,NBTTagCompound source){
         if(kind==Kind.TRANSFORMER)return SemanticValue.properties();
-        return SemanticValue.properties(SemanticValue.property(GregTechEnergyModeProfiles.valueField(kind),kind==Kind.WET?SemanticValue.bool(source.getBoolean("mHalfMode"))
+        return SemanticValue.properties(SemanticValue.property(GregTechEnergyModeProfiles.valueField(kind),kind==Kind.WET||kind==Kind.HI_AMP?SemanticValue.bool(source.getBoolean("mHalfMode"))
             :SemanticValue.intValue(source.hasKey("aCurrentOutputAmperage")?source.getByte("aCurrentOutputAmperage"):4)));
     }
     private static void writeOwn(Kind kind,SemanticValue value,NBTTagCompound tag){
@@ -175,13 +180,17 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         final Kind kind;final Class<?> type,baseType;final Object[] registry;final Object prototype;final int id,tierValue,backingSlots;final String canonical;
         final Method save,load,realInventory,base,meta,work,energy,steam,input,output,inputAmps,outputAmps,name,ownedCapacity;
         final Field tier,registryField,voltageField;final long[] voltages;final long lowerVoltage,upperVoltage,capacityValue;
-        final TransformerSource transformerSource;final Method electric,steamPowered,enetInput,enetOutput,tankCapacity,steamCapacity;
-        Facts(Object[] registry,int id,Object prototype,String canonical,Kind kind)throws ReflectiveOperationException,IOException{
+        final TransformerSource transformerSource;final GregTechHiAmpCodec.SourceFacts hiAmpSource;final Method electric,steamPowered,enetInput,enetOutput,tankCapacity,steamCapacity;
+        Facts(Object[] registry,int id,Object prototype,String canonical,Kind kind,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException{
             this.kind=kind;this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();backingSlots=kind==Kind.GTPLUS?1:0;
             transformerSource=kind==Kind.TRANSFORMER?new TransformerSource(prototype):null;
+            GregTechMetaBindings.Binding hiAmp=kind==Kind.HI_AMP?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID):null;
+            if(kind==Kind.HI_AMP&&!(hiAmp instanceof GregTechHiAmpBinding))throw gap("高安培Transformer模式缺固定binding");
+            hiAmpSource=hiAmp==null?null:((GregTechHiAmpBinding)hiAmp).energyFacts();
+            if(hiAmpSource!=null&&(hiAmpSource.registry.table!=registry||hiAmpSource.registry.id!=id||hiAmpSource.prototype!=prototype||!hiAmpSource.registry.canonical.equals(canonical)))throw gap("高安培Transformer模式与来源不是同用途");
             if(transformerSource!=null&&(transformerSource.id!=id||!transformerSource.canonical.equals(canonical)||transformerSource.registry.table!=registry))throw gap("普通Transformer固定注册事实不一致");
             baseType=Class.forName(BASE,false,type.getClassLoader());
-            String[] chain=kind==Kind.TRANSFORMER?new String[]{TRANSFORMER,TIERED,META,COMMON}:kind==Kind.WET?new String[]{WET,TRANSFORMER,TIERED,META,COMMON}:new String[]{GTPLUS,TIERED,META,COMMON};Class<?> parent=type;
+            String[] chain=kind==Kind.TRANSFORMER?new String[]{TRANSFORMER,TIERED,META,COMMON}:kind==Kind.WET?new String[]{WET,TRANSFORMER,TIERED,META,COMMON}:kind==Kind.HI_AMP?new String[]{GregTechHiAmpBinding.TYPE,TRANSFORMER,TIERED,META,COMMON}:new String[]{GTPLUS,TIERED,META,COMMON};Class<?> parent=type;
             for(String expected:chain){if(parent==null||parent!=Class.forName(expected,false,type.getClassLoader()))throw gap("能源模式原生父链变化："+expected);parent=parent.getSuperclass();}
             Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
             if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())
@@ -203,8 +212,8 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             lowerVoltage=voltages[tierValue];upperVoltage=voltages[tierValue+1];if(lowerVoltage<=0||upperVoltage<=0)throw gap("能源模式电压表存在非正LONG");
             ownedCapacity=method(type, "maxEUStore", type.getName(), long.class);capacityValue=(Long)call(ownedCapacity,prototype);
             long expected=kind==Kind.TRANSFORMER?Math.addExact(Math.max(512L,1L<<(tierValue+2)),Math.multiplyExact(upperVoltage,4L))
-                :kind==Kind.WET?Math.addExact(512L,Math.multiplyExact(upperVoltage,128L)):Math.multiplyExact(lowerVoltage,250000L);
-            if(kind==Kind.TRANSFORMER){
+                :kind==Kind.WET?Math.addExact(512L,Math.multiplyExact(upperVoltage,128L)):kind==Kind.HI_AMP?Math.multiplyExact(Math.addExact(512L,Math.multiplyExact(upperVoltage,2L)),8L):Math.multiplyExact(lowerVoltage,250000L);
+            if(kind==Kind.TRANSFORMER||kind==Kind.HI_AMP){
                 // 固定265原V表；tier13的上端为V14，不能按四倍外推。
                 long[] original={8L,32L,128L,512L,2048L,8192L,32768L,131072L,524288L,2097152L,8388608L,33554432L,134217728L,536870912L,2147483640L};
                 if(lowerVoltage!=original[tierValue]||upperVoltage!=original[tierValue+1])throw gap("普通Transformer原V表变化");
@@ -224,7 +233,8 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         }
         void shape(Object value)throws IOException{
             published();
-            if(transformerSource!=null){transformerSource.shape(value);
+            if(hiAmpSource!=null)hiAmpSource.shape(value);
+            if(transformerSource!=null||hiAmpSource!=null){if(transformerSource!=null)transformerSource.shape(value);
                 if(!Boolean.TRUE.equals(call(electric,value))||!Boolean.FALSE.equals(call(steamPowered,value))
                     ||!Boolean.TRUE.equals(call(enetInput,value))||!Boolean.TRUE.equals(call(enetOutput,value))
                     ||!Integer.valueOf(0).equals(call(tankCapacity,value))||!Long.valueOf(0).equals(call(steamCapacity,value))
@@ -245,13 +255,14 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             if(kind==Kind.TRANSFORMER?!tag.func_150296_c().isEmpty():!tag.func_150296_c().equals(Collections.singleton(GregTechEnergyModeProfiles.sourceField(kind))))throw gap("能源模式原save不再只包含所属单根配置");
             return tag;
         }
-        SemanticValue read(Object value)throws IOException{return values(kind,saved(value));}
+        SemanticValue read(Object value)throws IOException{return kind==Kind.HI_AMP?GregTechHiAmpCodec.sourceValue(saved(value)):values(kind,saved(value));}
         void verifyRuntime(Object value,SemanticValue expected,Boolean expectedWork)throws IOException{
             SemanticValue actual=read(value);if(expected!=null&&!expected.equals(actual))throw gap("能源模式原save读回不符");
             Object tile=call(base,value);if(tile==null||tile.getClass()!=baseType||call(meta,tile)!=value)throw gap("能源模式原载体/MTE引用不符");
             boolean allowed=(Boolean)call(work,tile);if(expectedWork!=null&&expectedWork.booleanValue()!=allowed)throw gap("能源模式共同work_allowed读回不符");
             long in,out;
             if(kind==Kind.WET){boolean half=SemanticFields.flag(actual,"half_mode");in=allowed?(half?10:20):(half?40:80);out=allowed?(half?32:64):(half?8:16);}
+            else if(kind==Kind.HI_AMP){boolean half=SemanticFields.flag(actual,"half_mode");in=allowed?(half?3:6):(half?12:24);out=allowed?(half?8:16):(half?2:4);}
             else if(kind==Kind.TRANSFORMER){in=allowed?2:5;out=allowed?4:1;}
             else{in=SemanticFields.integer(actual,"output_amps",4);out=in;}
             if((Long)call(input,value)!=(kind!=Kind.GTPLUS&&allowed?upperVoltage:lowerVoltage)

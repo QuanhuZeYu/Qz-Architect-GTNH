@@ -10,13 +10,13 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechEnergyModeProfiles {
     public static final String WET_ID="gregtech:wet_transformer", BUFFER_ID="gtplusplus:energy_buffer";
     public static final String TRANSFORMER_ID="gregtech:transformer";
-    public enum Kind { WET, GTPLUS, TRANSFORMER }
+    public enum Kind { WET, GTPLUS, TRANSFORMER, HI_AMP }
     public static final GregTechMetaProfiles.Profile WET=new Fixed(Kind.WET), BUFFER=new Fixed(Kind.GTPLUS), TRANSFORMER=new Fixed(Kind.TRANSFORMER);
     private GregTechEnergyModeProfiles() {}
-    public static String id(Kind kind){return kind==Kind.TRANSFORMER?TRANSFORMER_ID:kind==Kind.WET?WET_ID:BUFFER_ID;}
+    public static String id(Kind kind){return kind==Kind.HI_AMP?GregTechHiAmpProfile.ID:kind==Kind.TRANSFORMER?TRANSFORMER_ID:kind==Kind.WET?WET_ID:BUFFER_ID;}
     // 空marker没有原生根；调用者须先分支，禁止把null传入NBT。
-    public static String sourceField(Kind kind){return kind==Kind.TRANSFORMER?null:kind==Kind.WET?"mHalfMode":"aCurrentOutputAmperage";}
-    public static String valueField(Kind kind){return kind==Kind.TRANSFORMER?null:kind==Kind.WET?"half_mode":"output_amps";}
+    public static String sourceField(Kind kind){return kind==Kind.TRANSFORMER?null:kind==Kind.WET||kind==Kind.HI_AMP?"mHalfMode":"aCurrentOutputAmperage";}
+    public static String valueField(Kind kind){return kind==Kind.TRANSFORMER?null:kind==Kind.WET||kind==Kind.HI_AMP?"half_mode":"output_amps";}
     public static int transformerTier(int id){return id>=20&&id<=28?id-20:id>=11220&&id<=11224?id-11211:-1;}
     public static String transformerMachine(int tier){return tier<0||tier>13?null:"transformer.tier."+(tier<10?"0":"")+tier;}
     public static int transformerId(String machine){for(int tier=0;tier<14;tier++)if(transformerMachine(tier).equals(machine))return tier<9?20+tier:11211+tier;return -1;}

@@ -108,7 +108,7 @@ public final class GregTechEnergyContent {
         }
     }
 
-    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU }
+    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, HI_AMP_TRANSFORMER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU }
     private static NativeKind kind(Object prototype) {
         return prototype==null?null:kind(prototype.getClass().getName());
     }
@@ -118,6 +118,7 @@ public final class GregTechEnergyContent {
         if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
         if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name)||GregTechChargingBinding.BUFFER.equals(name))return NativeKind.CHARGING_EU;
         if(GregTechDiodeBinding.TYPE.equals(name))return NativeKind.DIODE_EU;
+        if(GregTechHiAmpBinding.TYPE.equals(name))return NativeKind.HI_AMP_TRANSFORMER;
         if(GregTechEnergyModeBindings.TRANSFORMER.equals(name))return NativeKind.TRANSFORMER;
         if(GregTechEnergyModeBindings.WET.equals(name))return NativeKind.WET_TRANSFORMER;
         if(GregTechEnergyModeBindings.GTPLUS.equals(name))return NativeKind.GTPLUS_BUFFER;
@@ -147,7 +148,7 @@ public final class GregTechEnergyContent {
         final Field registryField,tier,inventory,fluid,maxAmperes;
         FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException {
             this.registry=registry;this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
-            if((kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
+            if((kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
             GregTechMetaBindings.Binding diodeBinding=kind==NativeKind.DIODE_EU?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID):null;
             if(kind==NativeKind.DIODE_EU&&!(diodeBinding instanceof GregTechDiodeBinding))throw gap("二极管能源缺少同用途所属binding");
@@ -253,7 +254,7 @@ public final class GregTechEnergyContent {
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
         public boolean steamPowered(){return kind==NativeKind.BASIC_STEAM;}
         public boolean hatch(){return GregTechEnergyContent.hatch(kind);}
-        public boolean localConfiguration(){return hatch()||kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.ZERO_SLOT_EU||kind==NativeKind.CHARGING_EU||kind==NativeKind.DIODE_EU;}
+        public boolean localConfiguration(){return hatch()||kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER||kind==NativeKind.ZERO_SLOT_EU||kind==NativeKind.CHARGING_EU||kind==NativeKind.DIODE_EU;}
         public boolean preservesRawEnergy(){return true;}
         public boolean preservesRawSteam(){return steamPowered();}
         public boolean supports(String contract){return basic()

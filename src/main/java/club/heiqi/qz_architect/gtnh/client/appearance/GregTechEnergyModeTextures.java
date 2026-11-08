@@ -35,10 +35,16 @@ final class GregTechEnergyModeTextures {
         Object prototype = definition.prototype();
         return prototype != null && supported(prototype.getClass().getName());
     }
-    private static boolean supported(String type) { return TRANSFORMER.equals(type) || WET.equals(type) || BUFFER.equals(type); }
+    private static boolean supported(String type) { return TRANSFORMER.equals(type) || WET.equals(type) || BUFFER.equals(type) || club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.TYPE.equals(type); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, int color, int facing) {
-        if (!matches(definition) || definition.pipe) throw gap("不是精确普通/WetTransformer或GT++ EnergyBuffer原型");
+        if (!matches(definition) || definition.pipe) throw gap("不是精确已核能源模式原型");
+        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.supported(definition.prototype())) {
+            try { club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.requireAppearance(definition); }
+            catch (java.io.IOException unavailable) { throw gap(unavailable.getMessage()); }
+            String invalid = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE.validate(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID), state);
+            if (!invalid.isEmpty()) throw gap(invalid);
+        }
         if (color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("能源模式机器缺少合法正式染色或六侧front");
         long revision = GregTechMachineResources.revision();
         if (resourceRevision != revision) { MODELS.clear(); resourceRevision = revision; }
@@ -49,7 +55,7 @@ final class GregTechEnergyModeTextures {
         if (fixed.transformer) {
             SemanticValue work = SemanticFields.get(state, "work_allowed");
             if (work != null && work.type != SemanticValue.Type.BOOLEAN) throw gap("变压器工作许可不是正式BOOLEAN");
-            // Base读缺席mWorks为false再取反，工作许可缺省true；普通/Wet共用此行选择，Wet半模式与mActive不参与。
+            // Base读缺席mWorks为false再取反，工作许可缺省true；普通/Wet/HiAmp共用此行，半倍率与mActive不参与。
             mode = work == null || SemanticFields.flag(state, "work_allowed");
         } else {
             mode = false; // 新放置的空闲外观；原机随后决定活动状态。
@@ -102,7 +108,7 @@ final class GregTechEnergyModeTextures {
     }
     private static Field verify(Class<?> type) throws ReflectiveOperationException {
         if (!supported(type.getName())) throw gap("能源模式未知子类不在精确域");
-        boolean wet = WET.equals(type.getName());
+        boolean wet = WET.equals(type.getName()) || club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.TYPE.equals(type.getName());
         String[] ancestors = wet ? new String[] {TRANSFORMER, TIERED} : new String[] {TIERED};
         Class<?> ancestor = type.getSuperclass();
         for (String expected : ancestors) {

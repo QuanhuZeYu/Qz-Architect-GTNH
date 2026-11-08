@@ -375,7 +375,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.inputFacts = GregTechHatchBindings.bindInput(registry,id,prototype,nativeCanonical);
             this.tankFacts = GregTechFluidContent.bind(prototype,profiles,fluidFacts,inputFacts);
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
-            this.modeFacts = GregTechEnergyModeBindings.bind(registry,id,prototype,nativeCanonical);
+            this.modeFacts = GregTechEnergyModeBindings.bind(registry,id,prototype,nativeCanonical,profiles);
             this.energyStore = GregTechEnergyContent.bind(registry,id,baseType,prototype,nativeCanonical,modeFacts,profiles);
             this.chestFacts = GregTechDigitalChestStore.bind(prototype, profiles);
             this.digitalChest = chestFacts;
