@@ -21,7 +21,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
 /** 本仓宿主binding在loadComplete按实际类能力组合为不可变快照。 */
 public final class GregTechMetaBindings {
@@ -358,7 +357,6 @@ public final class GregTechMetaBindings {
         Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
             SemanticValue profiles = SemanticValue.properties(), resources = SemanticValue.properties();
             String gap = "";
-            SemanticValue projected = ForgeSemanticNbt.project(source);
             for (Entry entry : entries) {
                 // 成品资源先独立采集一次；配置关系或历史gap不能抹掉已经确认的实物所有权。
                 try {

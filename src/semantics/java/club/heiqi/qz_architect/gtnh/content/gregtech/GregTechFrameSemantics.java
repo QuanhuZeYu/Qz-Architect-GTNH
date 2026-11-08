@@ -35,7 +35,7 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
 
     @Override public Interpretation interpret(ContentRecord record) throws IOException {
         SemanticValue state = GregTechCoverState.normalize(record.value);
-        String problem = problem(state), material = SemanticFields.text(state, "material");
+        String problem = problem(state, true), material = SemanticFields.text(state, "material");
         // 纯语义给命名需求；完整盖板item仍在正式state，宿主materials负责物品根NBT编码。
         List<Material> demand = new ArrayList<>();
         if (material != null) demand.add(new Material("gregtech:frame/" + material, 0, 1));
@@ -51,7 +51,9 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
             ContentSemantics.components(record), SemanticValue.properties(), problem.isEmpty());
     }
 
-    public String problem(SemanticValue state) {
+    public String problem(SemanticValue state) { return problem(state, false); }
+
+    private String problem(SemanticValue state, boolean normalized) {
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT框架缺少正式状态";
         String material = SemanticFields.text(state, "material");
         if (material == null || !material.matches("gregtech:[A-Za-z_][A-Za-z0-9_]*")) return "GT框架缺少命名材料";
@@ -91,12 +93,12 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
             if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT框架红石强度无效：" + side;
         }
         if (SemanticFields.get(state, "covers") == null) return "GT框架缺少命名盖板观察";
-        return GregTechCoverState.problem(state, covers);
+        return normalized ? GregTechCoverState.problemNormalized(state, covers) : GregTechCoverState.problem(state, covers);
     }
 
     @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) throws IOException {
         state = GregTechCoverState.normalize(state);
-        String problem = problem(state);
+        String problem = problem(state, true);
         if (!problem.isEmpty()) return state;
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null || !SemanticFields.flag(state, "block_entity")) return next;
@@ -109,6 +111,6 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
         SemanticValue outputs = SemanticValue.properties();
         for (Map.Entry<String, SemanticValue> side : SemanticFields.get(state, "redstone_outputs").propertyValues().entrySet())
             outputs = SemanticFields.with(outputs, SpatialState.direction(side.getKey(), transform), side.getValue());
-        return GregTechCoverState.transform(SemanticFields.with(next, "redstone_outputs", outputs), transform, covers);
+        return GregTechCoverState.transformValidated(SemanticFields.with(next, "redstone_outputs", outputs), transform, covers);
     }
 }

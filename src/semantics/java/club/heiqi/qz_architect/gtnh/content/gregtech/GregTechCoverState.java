@@ -91,6 +91,10 @@ public final class GregTechCoverState {
         state = normalize(state);
         String problem = problemNormalized(state, profiles);
         if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
+        return transformValidated(state, transform, profiles);
+    }
+    /** 同一流程已完成归一和输入校验；扩展变换的输出仍在此回证。 */
+    static SemanticValue transformValidated(SemanticValue state, SpatialTransform transform, GregTechCoverProfiles.Snapshot profiles) {
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers == null) return state;
         SemanticValue result = SemanticValue.properties();

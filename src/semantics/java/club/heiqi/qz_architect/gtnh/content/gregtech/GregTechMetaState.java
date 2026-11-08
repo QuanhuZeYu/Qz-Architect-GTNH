@@ -155,8 +155,8 @@ public final class GregTechMetaState {
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
         next = GregTechMetaProfiles.transformNormalized(next, transform, profiles, state);
-        if (next == null || !GregTechCoverState.problem(next, covers).isEmpty()) return null;
-        return GregTechCoverState.transform(next, transform, covers);
+        if (next == null || !GregTechCoverState.problemNormalized(next, covers).isEmpty()) return null;
+        return GregTechCoverState.transformValidated(next, transform, covers);
     }
 
     public static String commonProblem(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {

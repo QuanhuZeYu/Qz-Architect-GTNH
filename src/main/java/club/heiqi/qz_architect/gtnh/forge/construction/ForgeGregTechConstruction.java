@@ -136,11 +136,10 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity oldTile = world.getTileEntity(p[0], p[1], p[2]);
-        SemanticValue resourceState = oldTile == null ? null
-            : ForgeGregTechMachines.from(content).observeBound(oldTile);
-        String resourceProblem = survivalResources(action.state, resourceState, true, machine);
-        if (!resourceProblem.isEmpty()) return unchanged(resourceProblem);
+        // 原位修改由前面的所属分支处理；新机安装只接管没有TE的可替换格位。
         if (oldTile != null || !before.isReplaceable(world, p[0], p[1], p[2])) return unchanged("GT安装保留不可替换现场");
+        String resourceProblem = survivalResources(action.state, null, true, machine);
+        if (!resourceProblem.isEmpty()) return unchanged(resourceProblem);
         if (!live.getAsBoolean()) return unchanged("GT写入前授权已失效");
         boolean accepted;
         try { accepted = machine.place(stack, player, world, p); }
