@@ -10,7 +10,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 固定用途目标投影；原记录及 raw 来源不变，Actual 使用原完整语义。 */
 final class GregTechInitialContents {
     private GregTechInitialContents() {}
-    static SemanticValue project(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles, InitialContents contents) {
+    static SemanticValue project(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechMetaResources.Owners resourceOwners, InitialContents contents) {
         state = GregTechMetaResources.normalize(state, profiles);
         SemanticValue resources = SemanticFields.get(state, "resources"), source = SemanticFields.get(state, "properties");
         Set<String> removed = new LinkedHashSet<>();
@@ -25,7 +25,8 @@ final class GregTechInitialContents {
             configurationInventory |= profile.configurationInventory();
             configuredOwners.add(profile);
         }
-        for (java.util.Map.Entry<String, GregTechMetaProfiles.Profile> owner : GregTechMetaProfiles.resourceOwners(profiles).entrySet()) {
+        // 复用本用途已冻结的 owner；逐格重新枚举会回调无关 profile 的 resourceKeys，超出按记录闭包。
+        for (java.util.Map.Entry<String, GregTechMetaProfiles.Profile> owner : resourceOwners.byKey.entrySet()) {
             if (owner.getValue().initialResource(owner.getKey(), contents)) continue;
             removed.add(owner.getKey());
             if (source != null && (SemanticFields.get(resources, owner.getKey()) != null || configuredOwners.contains(owner.getValue())))
