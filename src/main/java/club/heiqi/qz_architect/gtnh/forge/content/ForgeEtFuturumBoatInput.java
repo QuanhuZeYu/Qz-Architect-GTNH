@@ -43,8 +43,13 @@ public final class ForgeEtFuturumBoatInput implements VanillaEntityCapture.Capab
         NBTTagList pos = tag.getTagList("Pos", 6), motion = tag.getTagList("Motion", 6), rotation = tag.getTagList("Rotation", 5);
         if (pos.tagCount() != 3 || motion.tagCount() != 3 || rotation.tagCount() != 2
             || !Float.isFinite(rotation.func_150308_e(0)) || rotation.func_150308_e(1) % 360 != 0) return false;
-        for (int axis = 0; axis < 3; axis++)
-            if (!Double.isFinite(pos.func_150309_d(axis)) || motion.func_150309_d(axis) != 0) return false;
+        // 原生水平阻尼会永久留下非正规数尾数；仅接纳不能改变坐标的此类残余。
+        // 垂直速度仍须为零，现场捕获另核对原生包围盒也没有可表示的位移。
+        for (int axis = 0; axis < 3; axis++) {
+            double coordinate = pos.func_150309_d(axis), velocity = motion.func_150309_d(axis);
+            if (!Double.isFinite(coordinate) || !Double.isFinite(velocity)
+                || velocity != 0 && (axis == 1 || Math.abs(velocity) >= Double.MIN_NORMAL || coordinate + velocity != coordinate)) return false;
+        }
         return true;
     }
 

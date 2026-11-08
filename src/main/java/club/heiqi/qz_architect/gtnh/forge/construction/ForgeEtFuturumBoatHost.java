@@ -190,10 +190,20 @@ public final class ForgeEtFuturumBoatHost {
         }
         if (seats != 1) return null;
         NBTTagCompound raw = new NBTTagCompound(); owner.writeToNBT(raw);
-        if (!ForgeEtFuturumBoatInput.pair(raw)) return null;
+        if (!ForgeEtFuturumBoatInput.pair(raw) || !stationaryBounds(owner) || !stationaryBounds(child)) return null;
         NBTTagCompound seat = raw.getCompoundTag("Seat");
         return seat.getLong("UUIDMost") == child.getUniqueID().getMostSignificantBits()
             && seat.getLong("UUIDLeast") == child.getUniqueID().getLeastSignificantBits() ? owner : null;
+    }
+
+    /** 原生移动对包围盒两端直接相加；残余速度必须连几何边界也无法改变。 */
+    private static boolean stationaryBounds(Entity entity) {
+        return entity.boundingBox.minX + entity.motionX == entity.boundingBox.minX
+            && entity.boundingBox.maxX + entity.motionX == entity.boundingBox.maxX
+            && entity.boundingBox.minY + entity.motionY == entity.boundingBox.minY
+            && entity.boundingBox.maxY + entity.motionY == entity.boundingBox.maxY
+            && entity.boundingBox.minZ + entity.motionZ == entity.boundingBox.minZ
+            && entity.boundingBox.maxZ + entity.motionZ == entity.boundingBox.maxZ;
     }
 
     private static Outcome unknown(String problem) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), problem); }
