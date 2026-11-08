@@ -163,23 +163,77 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
     @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return SemanticFields.with(target, "resources", SemanticFields.with(SemanticFields.get(target, "resources"), GregTechIndustrialApiaryProfile.RESOURCE, observe(meta))); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { source.shape(meta); require(GregTechIndustrialApiaryProfile.resource(target)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { validateTarget(target); }
-    @Override public boolean preservesReplacementResources(ForgeBlockContent.RestoreContext context) throws IOException {
-        SemanticValue desired = GregTechIndustrialApiaryProfile.resource(context.target.state);
-        if (desired == null || !context.target.tileEntity || context.previous == null || context.replacement == null
+    @Override public void checkReplacementRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        if (context.previous == null) return;
+        Object previous = meta(context.previous);
+        source.live(definition, previous);
+        NBTTagCompound nativeState = new NBTTagCompound(); context.previous.writeToNBT(nativeState);
+        // 原机工作中拆除会返还usedQueen；停机后同根只是历史快照，不能据其存在阻断恢复。
+        if (nativeState.getBoolean("mActive") && nativeState.hasKey("usedQueen")) {
+            if (!nativeState.hasKey("usedQueen", 10)) throw GregTechIndustrialApiaryCodec.gap("工业蜂房工作蜂王根不是COMPOUND");
+            ItemStack queen = ItemStack.loadItemStackFromNBT(nativeState.getCompoundTag("usedQueen"));
+            if (queen == null || queen.stackSize <= 0) throw GregTechIndustrialApiaryCodec.gap("工业蜂房工作蜂王实物资料无效");
+            throw GregTechIndustrialApiaryCodec.gap("工业蜂房完整替换保留现场工作蜂王，尚无迁移/返还能力：usedQueen");
+        }
+        // 265把真实待产物保存为队列LIST；空升级和其它目标也不能销毁尚未承担的队列资料。
+        // 这里只判根形状与非空，不解释运行payload或猜测返还。
+        if (nativeState.hasKey("mOutputQueue")) {
+            if (!nativeState.hasKey("mOutputQueue", 9)) throw GregTechIndustrialApiaryCodec.gap("工业蜂房待产物队列根不是LIST");
+            if (((NBTTagList) nativeState.getTag("mOutputQueue")).tagCount() != 0) throw GregTechIndustrialApiaryCodec.gap("工业蜂房完整替换保留现场待产物原资料，尚无迁移/返还能力：mOutputQueue");
+        }
+        ItemStack[] held = source.shape(previous);
+        boolean occupied = false;
+        for (int slot = 0; slot < held.length; slot++)
+            if (!GregTechIndustrialApiaryProfile.upgradeSlot(slot) && held[slot] != null) { occupied = true; break; }
+        // 空普通库存没有待保留实物；非空时移除/换型须拒绝，同原型候选须完整保留原槽。
+        if (occupied && (!sameReplacementDefinition(context)
+            || !preservesOrdinaryInventory(previous, meta(context.replacement), context.target.state)))
+            throw GregTechIndustrialApiaryCodec.gap("工业蜂房完整替换保留现场普通库存，尚无迁移/返还能力：Inventory");
+    }
+    private boolean sameReplacementDefinition(ForgeBlockContent.RestoreContext context) throws IOException {
+        if (!context.target.tileEntity || context.previous == null || context.replacement == null
             || context.previous == context.replacement || context.previousBlock != context.targetBlock
             || context.previousMetadata != definition.baseType || context.targetMetadata != definition.baseType
             || context.replacement.getWorldObj() != null || context.replacement.isInvalid()) return false;
         if (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(context.target.semanticIdentity)
             || ForgeGregTechMachines.from(context.content).definition(context.target.state) != definition) return false;
-        source.definition(definition); validateTarget(context.target.state);
-        try {
-            if (!definition.matches(context.previous) || !definition.matches(context.replacement)) return false;
-        } catch (ReflectiveOperationException unavailable) { throw new IOException("工业蜂房守恒替换原型读取失败", ForgeGregTechMachines.cause(unavailable)); }
+        source.definition(definition);
+        try { return definition.matches(context.previous) && definition.matches(context.replacement); }
+        catch (ReflectiveOperationException unavailable) { throw new IOException("工业蜂房守恒替换原型读取失败", ForgeGregTechMachines.cause(unavailable)); }
+    }
+    @Override public boolean preservesReplacementResources(ForgeBlockContent.RestoreContext context) throws IOException {
+        SemanticValue desired = GregTechIndustrialApiaryProfile.resource(context.target.state);
+        if (desired == null || !sameReplacementDefinition(context)) return false;
+        validateTarget(context.target.state);
         Object previous = meta(context.previous), replacement = meta(context.replacement);
         if (source.live(definition, previous) != context.previous || source.carrier.tile(replacement) != context.replacement) return false;
         // 两阶段原生load都带目标升级；阶段编号不能证明实物守恒，须逐槽比较完整物品根与数量。
         // observe核验固定21槽形状并包含全部四槽，额外升级、数量或NBT变化均保留旧主体。
         return desired.equals(observe(previous)) && desired.equals(observe(replacement));
+    }
+    private boolean preservesOrdinaryInventory(Object previous, Object replacement, SemanticValue target) throws IOException {
+        ItemStack[] held = source.shape(previous), next = source.shape(replacement);
+        SemanticValue inventory = SemanticFields.get(target, "inventory");
+        ItemStack[] expected = inventory == null ? null : new ItemStack[held.length];
+        if (inventory != null) {
+            if (SemanticFields.integer(inventory, "slots", -1) != held.length) return false;
+            // 复用正式库存编码核验槽位、重复与完整物品资料；升级实物仍由本owner独立声明。
+            club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec.write(inventory, "IntSlot", true);
+            for (SemanticValue entry : SemanticFields.get(inventory, "items").list()) {
+                int slot = SemanticFields.integer(entry, "slot", -1);
+                if (GregTechIndustrialApiaryProfile.upgradeSlot(slot)) return false;
+                expected[slot] = club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec.stack(SemanticFields.get(entry, "item"));
+            }
+        }
+        // 升级守恒只能放行自身四槽；其它17槽同样不得随主体替换消失，显式目标须三方相等。
+        for (int slot = 0; slot < held.length; slot++) if (!GregTechIndustrialApiaryProfile.upgradeSlot(slot)) {
+            if (!sameStack(held[slot], next[slot]) || expected != null && !sameStack(held[slot], expected[slot])) return false;
+        }
+        return true;
+    }
+    private static boolean sameStack(ItemStack first, ItemStack second) {
+        if (first == null || second == null) return first == second;
+        return first.stackSize == second.stackSize && first.writeToNBT(new NBTTagCompound()).equals(second.writeToNBT(new NBTTagCompound()));
     }
     private static final class Token {
         final GregTechIndustrialApiaryBinding owner; final SemanticValue upgrades; final NBTTagCompound[] ordinary;

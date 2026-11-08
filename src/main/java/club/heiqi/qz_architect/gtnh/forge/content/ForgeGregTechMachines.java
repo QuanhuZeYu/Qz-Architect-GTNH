@@ -940,6 +940,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        // 升级等量不是整机无损证明：没有Store只代表尚未承担迁移，未知能源非零也须保留。
+        // 原生缺根按零；错误类型明确拒绝，避免getLong把不受支持的根资料当成零。
+        for (String root : new String[] {"mStoredEnergy", "mStoredSteam"})
+            if (source.hasKey(root) && !source.hasKey(root, 4)) throw new ForgeBlockContent.HostEncodingGap("GT移除前原始能源根不是LONG：" + root);
+        // 此保护不受已承担能源的复扫开关影响，EU与蒸汽分别按所属能力判断。
+        if ((definition.energyStore == null || !definition.energyStore.preservesRawEnergy())
+            && source.getLong("mStoredEnergy") != 0) return "stored_energy";
+        if ((definition.energyStore == null || !definition.energyStore.preservesRawSteam())
+            && source.getLong("mStoredSteam") != 0) return "stored_steam";
         if (checkEnergy && definition.energyStore != null && definition.energyStore.preservesRawEnergy()) {
             long eu = definition.energyStore.raw(tile);
             long steam = definition.energyStore.steamPowered() ? definition.energyStore.rawSteam(tile) : 0;
