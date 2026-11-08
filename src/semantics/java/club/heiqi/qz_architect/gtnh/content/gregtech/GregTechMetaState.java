@@ -176,12 +176,12 @@ public final class GregTechMetaState {
         }
 
         String coverProblem() {
-            if (coverProblem == null) coverProblem = GregTechCoverState.problem(state, covers);
+            if (coverProblem == null) coverProblem = GregTechCoverState.problemNormalized(state, covers);
             return coverProblem;
         }
 
         String profileProblem() {
-            if (profileProblem == null) profileProblem = GregTechMetaProfiles.problem(state, profiles);
+            if (profileProblem == null) profileProblem = GregTechMetaProfiles.problemNormalized(state, profiles);
             return profileProblem;
         }
 

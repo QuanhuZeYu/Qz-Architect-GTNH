@@ -35,7 +35,11 @@ public final class GregTechCoverState {
         return state;
     }
     public static String problem(SemanticValue state, GregTechCoverProfiles.Snapshot profiles) {
-        SemanticValue covers = SemanticFields.get(normalize(state), "covers");
+        return problemNormalized(normalize(state), profiles);
+    }
+    /** 消费所属流程已经归一的盖板状态。 */
+    static String problemNormalized(SemanticValue state, GregTechCoverProfiles.Snapshot profiles) {
+        SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers == null) {
             SemanticValue raw = SemanticFields.get(SemanticFields.get(state, "properties"), "gt.covers");
             if (raw != null && !emptySourceList(raw))

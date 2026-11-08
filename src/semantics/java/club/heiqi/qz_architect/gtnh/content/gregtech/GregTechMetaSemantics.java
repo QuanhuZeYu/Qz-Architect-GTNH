@@ -112,7 +112,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         try {
             materials.addAll(GregTechFluidMaterials.materials(state));
             materials.addAll(GregTechEnergyMaterials.materials(state));
-            materials.addAll(GregTechMetaResources.materials(state, profiles));
+            materials.addAll(GregTechMetaResources.materialsNormalized(state, profiles));
         }
         catch (java.io.IOException invalid) { if (problem.isEmpty()) problem = invalid.getMessage(); }
         return new Interpretation(record.contract, state, true,
@@ -140,7 +140,7 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
             if (!pipe && SemanticFields.get(state, key) != null) return "GT正式配置超出当前能力族：" + family + "/" + key;
         if (pipe && SemanticFields.get(state, "facing") != null) return "GT管线不支持主体朝向";
         for (String key : Arrays.asList("stored_energy", "stored_steam"))
-            if (pipe && GregTechMetaResources.resource(state, key) != null) return "GT正式资源超出当前能力族：" + family + "/" + key;
+            if (pipe && SemanticFields.get(SemanticFields.get(state, "resources"), key) != null) return "GT正式资源超出当前能力族：" + family + "/" + key;
         for (String key : Arrays.asList("input_disabled"))
             if (!family.equals("fluid_pipe") && SemanticFields.get(state, key) != null) return "GT正式配置需要流体管能力：" + key;
         SemanticValue connectionFlags = SemanticFields.get(state, "connection_flags");

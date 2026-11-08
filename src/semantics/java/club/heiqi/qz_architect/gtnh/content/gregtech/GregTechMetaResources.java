@@ -97,8 +97,12 @@ public final class GregTechMetaResources {
         return SemanticFields.value(values);
     }
     public static List<Material> materials(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
+        return materialsNormalized(normalize(state, profiles), profiles);
+    }
+    /** 解释器直接复用本用途的正式资源，公共入口负责历史字段迁移。 */
+    static List<Material> materialsNormalized(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         List<Material> materials = new ArrayList<>();
-        SemanticValue resources = SemanticFields.get(normalize(state, profiles), "resources");
+        SemanticValue resources = SemanticFields.get(state, "resources");
         for (GregTechMetaProfiles.Profile profile : new java.util.LinkedHashSet<>(owners(profiles).values())) {
             SemanticValue values = owned(resources, profile);
             if (!values.propertyValues().isEmpty() && profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));

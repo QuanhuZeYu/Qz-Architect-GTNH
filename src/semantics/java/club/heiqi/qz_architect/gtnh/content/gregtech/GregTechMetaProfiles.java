@@ -191,7 +191,10 @@ public final class GregTechMetaProfiles {
     }
 
     public static String problem(SemanticValue state, ContentRegistry<Profile> snapshot) {
-        state = normalize(state, snapshot);
+        return problemNormalized(normalize(state, snapshot), snapshot);
+    }
+    /** 消费 MetaState 已归一的本用途状态，避免再次调用扩展归一能力。 */
+    static String problemNormalized(SemanticValue state, ContentRegistry<Profile> snapshot) {
         String observedProblem = GregTechHatchAppearance.problem(state, snapshot);
         if (!observedProblem.isEmpty()) return observedProblem;
         observedProblem = GregTechRecipeContext.problem(state, snapshot);
