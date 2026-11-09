@@ -130,7 +130,7 @@ public final class GregTechGasTurbineFluidStore implements GregTechFluidStore {
                 if (!materials.isEmpty()) operations.requireFuel(meta, replacement);
                 unchanged(before);
                 if (!live.getAsBoolean()) throw GregTechGasTurbineCodec.gap("正常setter首写前授权变化");
-                // 原setter保存参数引用；只交付独立副本，绝不临时启机或直接写mFluid字段。
+                // 原setter保存独立副本；零量身份只在本次动作回证，原MTEBasicTank下一服务端preTick会清空，不承诺跨tick持有。
                 FluidStack delivered = replacement == null ? null : replacement.copy(); if (boundary != null) boundary.begin(); started = true;
                 Object returned = call(operations.set, meta, delivered);
                 if (returned != delivered || call(source.input, meta) != delivered) throw new Uncertain("燃气轮机原setter返回与持有引用不符");
