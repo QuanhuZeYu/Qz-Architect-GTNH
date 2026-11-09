@@ -41,7 +41,7 @@ final class GregTechAtmosphericReconditionerCodec {
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final int tierValue, metadata;
         final Field tier, inventory, saveRotor, optimalFlow, fluid, outputFluid;
-        final Method name, size, real, capacity, inputStart, outputStart, specialSlot, circuitSlot, slotLimit, baseType;
+        final Method name, size, real, capacity, inputStart, outputStart, specialSlot, circuitSlot, selectCircuit, slotLimit, baseType;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
             name = method(type, "getMetaName", GregTechMetaFacts.COMMON, String.class);
@@ -64,6 +64,7 @@ final class GregTechAtmosphericReconditionerCodec {
             outputStart = method(type, "getOutputSlot", BASIC, int.class);
             specialSlot = method(type, "getSpecialSlotIndex", BASIC, int.class);
             circuitSlot = method(type, "getCircuitSlot", BASIC, int.class);
+            selectCircuit = method(type, "allowSelectCircuit", BASIC, boolean.class);
             slotLimit = method(type, "getSlotLimit", TYPE, int.class, int.class);
             method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             shape(prototype);
@@ -71,7 +72,7 @@ final class GregTechAtmosphericReconditionerCodec {
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             registry.published(LABEL);
             if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != registry.id
-                || definition.baseType != metadata || definition.circuitSlot != 4 || !"basic".equals(definition.family)
+                || definition.baseType != metadata || definition.circuitSlot != -1 || !"basic".equals(definition.family)
                 || !registry.canonical.equals(definition.nativeCanonical)) throw gap("固定用途身份或Basic布局变化");
         }
         ItemStack[] shape(Object meta) throws IOException {
@@ -80,13 +81,14 @@ final class GregTechAtmosphericReconditionerCodec {
                 || !Byte.valueOf((byte) tierValue).equals(read(tier, meta)) || !Byte.valueOf((byte) metadata).equals(call(baseType, meta))
                 || !Integer.valueOf(9).equals(call(size, meta)) || !Integer.valueOf(0).equals(call(capacity, meta))
                 || !Integer.valueOf(5).equals(call(inputStart, meta)) || !Integer.valueOf(7).equals(call(outputStart, meta))
-                || !Integer.valueOf(3).equals(call(specialSlot, meta)) || !Integer.valueOf(4).equals(call(circuitSlot, meta)))
+                || !Integer.valueOf(3).equals(call(specialSlot, meta)) || !Integer.valueOf(4).equals(call(circuitSlot, meta))
+                || !Boolean.FALSE.equals(call(selectCircuit, meta)))
                 throw gap("原生类型、等级、零容量或九槽布局变化");
             Object backing = read(inventory, meta);
             if (!(backing instanceof ItemStack[]) || ((ItemStack[]) backing).length != 9 || call(real, meta) != backing)
                 throw gap("真实库存backing变化");
             ItemStack[] items = (ItemStack[]) backing;
-            if (items[0] != null || items[8] != null) throw gap("无效槽零或八存在未知实物，保留现场");
+            if (items[0] != null || items[4] != null || items[8] != null) throw gap("未开放槽零、四或八存在未知内容，保留现场");
             for (int slot : new int[] {1, 3, 5, 6, 7}) if (!Integer.valueOf(1).equals(call(slotLimit, meta, slot))
                 || items[slot] != null && items[slot].stackSize != 1) throw gap("附件槽须为单件实物");
             if (read(fluid, meta) != null || read(outputFluid, meta) != null) throw gap("零容量原机存在未知流体，保留现场");
@@ -105,7 +107,7 @@ final class GregTechAtmosphericReconditionerCodec {
                     NBTTagCompound entry = list.getCompoundTagAt(i);
                     if (!entry.hasKey("IntSlot", 3)) throw gap("原库存缺少INT槽号");
                     int slot = entry.getInteger("IntSlot");
-                    if (slot < 0 || slot >= 9 || seen[slot] || slot == 0 || slot == 8) throw gap("原库存槽号重复、越界或保留槽存在实物");
+                    if (slot < 0 || slot >= 9 || seen[slot] || slot == 0 || slot == 4 || slot == 8) throw gap("原库存槽号重复、越界或保留槽存在实物");
                     seen[slot] = true;
                     if (slot != 2 && slot != 4 && (!entry.hasKey("Count", 1) || entry.getByte("Count") != 1)) throw gap("实物槽须为单件物品");
                 }

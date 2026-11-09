@@ -1119,7 +1119,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
             if(!restoreConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
-            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,context.phase);return;
+            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,context.phase);
+            // 完整配置与资源回证后才收尾中间主体；外接或电池后续新充能仍由原资源门禁保留拒绝。
+            if(context.phase==0&&GregTechAtmosphericReconditionerBinding.supported(prepared.definition.prototype())
+                &&prepared.definition.energyStore!=null)prepared.definition.energyStore.finishIntermediateRestore(context.replacement);
+            return;
         }
         if (token instanceof ChestToken) { afterChest(context.replacement,context.target.state,context.targetMetadata,(ChestToken)token);return; }
         if (token instanceof DigitalToken) { afterDigital(context.replacement, context.target.state, context.targetMetadata, (DigitalToken) token); return; }

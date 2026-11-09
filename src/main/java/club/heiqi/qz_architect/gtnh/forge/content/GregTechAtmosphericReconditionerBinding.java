@@ -10,10 +10,10 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAtmosphericReconditionerProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 
-/** 净化器专用配置；九槽库存、EU、双朝向与电路均消费既有Basic固定能力。 */
+/** 净化器专用配置；九槽库存、EU和双朝向消费既有Basic能力，原机不开放配置电路。 */
 public final class GregTechAtmosphericReconditionerBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = GregTechAtmosphericReconditionerCodec.TYPE;
-    private static final Set<Integer> HIDDEN = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(0, 2, 8)));
+    private static final Set<Integer> HIDDEN = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(0, 2, 4, 8)));
     private final Object prototype;
     private final GregTechAtmosphericReconditionerCodec.SourceFacts source;
     private final GregTechAtmosphericReconditionerCodec.OperationFacts operations;

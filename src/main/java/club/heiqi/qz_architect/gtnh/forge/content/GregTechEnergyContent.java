@@ -154,7 +154,7 @@ public final class GregTechEnergyContent {
         final String canonical;
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage,steamCapacity;
-        final Method meta,id,capacity,voltage,energy,steam,increase,increaseSteam,steamLimit,canAccess,name,powered,amperes,base,realInventory;
+        final Method meta,id,capacity,voltage,energy,steam,increase,increaseSteam,decreaseEu,steamLimit,canAccess,name,powered,amperes,base,realInventory;
         final Field tier,inventory,fluid,maxAmperes;
         FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException {
             this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
@@ -199,6 +199,8 @@ public final class GregTechEnergyContent {
             meta=method(baseType,"getMetaTileEntity",BASE,nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity",type.getClassLoader()));
             id=method(baseType,"getMetaTileID",BASE,int.class);
             increase=method(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
+            decreaseEu=kind==NativeKind.BASIC_EU&&GregTechAtmosphericReconditionerBinding.TYPE.equals(type.getName())
+                ?method(baseType,"decreaseStoredEU",BASE,boolean.class,long.class,boolean.class):null;
             increaseSteam=steamPowered?method(baseType,"increaseStoredSteam",BASE,boolean.class,long.class,boolean.class):null;
             base=physicalInventory?method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader())):null;
             realInventory=physicalInventory?method(type,"getRealInventory",COMMON,ItemStack[].class):null;
@@ -307,6 +309,22 @@ public final class GregTechEnergyContent {
             try {long value=((Number)(steamMedium?facts.steam:facts.energy).invoke(facts.live(tile))).longValue();
                 if(value<0)throw gap("原生 raw 能源余额为负");return value;}
             catch(ReflectiveOperationException failure){throw new IOException("读取固定原生能源事实失败",ForgeGregTechMachines.cause(failure));}
+        }
+        /** 净化器待机仍耗EU；phase0中间主体不交付可消耗能源，phase1仍从原始目标tag交付正式EU。 */
+        void finishIntermediateRestore(TileEntity tile)throws IOException {
+            available();if(facts.decreaseEu==null)return;
+            try {
+                Object machine=facts.live(tile);
+                long held=((Number)facts.energy.invoke(machine)).longValue();
+                if(held<0)throw new IOException("净化器中间恢复raw EU为负");
+                if(held>0&&!Boolean.TRUE.equals(facts.decreaseEu.invoke(tile,held,false)))
+                    throw new IOException("净化器中间恢复原生EU扣除未受理");
+                Object current=facts.live(tile);
+                if(((Number)facts.energy.invoke(current)).longValue()!=0||((Number)facts.steam.invoke(current)).longValue()!=0)
+                    throw new IOException("净化器中间恢复原生EU/steam零存量回证不符");
+            } catch(ReflectiveOperationException failure) {
+                throw new IOException("净化器中间恢复原生EU扣除失败",ForgeGregTechMachines.cause(failure));
+            }
         }
         public void verifyRestored(TileEntity tile,SemanticValue state)throws IOException {
             require(state);if(GregTechMetaResources.resource(state,"stored_energy")!=null&&raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
