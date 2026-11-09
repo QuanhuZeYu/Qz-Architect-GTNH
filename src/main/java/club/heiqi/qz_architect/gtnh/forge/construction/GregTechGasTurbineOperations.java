@@ -80,6 +80,9 @@ public final class GregTechGasTurbineOperations extends GregTechFluidOperations<
             && !fluids(target.state).equals(fluids(actual.state));
     }
     @Override public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
+        // 联合补充只接管既有TE；新机同样持整份燃料+EU材料，须交普通机器安装器。
+        if (action.operation != Operation.INSTALL || action.expected == null) return null;
+        if (!action.expected.tileEntity) return super.execute(world,p,action,content,actor,live);
         boolean fuel=false, eu=false;
         for (Material m:action.materials) { fuel|=GregTechFluidMaterials.ID.equals(m.identity); eu|=GregTechEnergyMaterials.ID.equals(m.identity); }
         if (!fuel || !eu) return super.execute(world,p,action,content,actor,live);
