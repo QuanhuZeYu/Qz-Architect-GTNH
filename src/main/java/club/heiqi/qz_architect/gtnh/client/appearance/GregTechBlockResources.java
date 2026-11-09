@@ -1,34 +1,13 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
-import net.minecraftforge.client.event.TextureStitchEvent;
-import net.minecraftforge.common.MinecraftForge;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
-/** sprite 由 GT 在现有方块图集中注册；发布代次让共同外观缓存重编译当前 UV。 */
+/** 方块资源与机器资源共用原生 atlas 生命周期；兼容既有发布入口。 */
+@SideOnly(Side.CLIENT)
 public final class GregTechBlockResources {
-    private static final GregTechBlockResources EVENTS = new GregTechBlockResources();
-    private static boolean installed, pending;
-    private static long revision;
     private GregTechBlockResources() {}
-    public static synchronized void install() {
-        if (installed) return;
-        MinecraftForge.EVENT_BUS.register(EVENTS);
-        installed = true;
-    }
-    @SubscribeEvent
-    public void before(TextureStitchEvent.Pre event) {
-        if (event.map.getTextureType() != 0) return;
-        revision++;
-        pending = true;
-    }
-    @SubscribeEvent
-    public void after(TextureStitchEvent.Post event) {
-        if (event.map.getTextureType() == 0) pending = true;
-    }
-    public static void publish() {
-        if (!pending) return;
-        pending = false;
-        revision++;
-    }
-    public static long revision() { return revision; }
+    public static void install() { GregTechAtlasResources.install(); }
+    public static void publish() { GregTechAtlasResources.publish(); }
+    public static long revision() { return GregTechAtlasResources.token().revision; }
 }

@@ -32,6 +32,7 @@ public final class GregTechChargingBinding implements GregTechMetaBindings.Bindi
         String type = prototype.getClass().getName();
         return CHARGER.equals(type) || TURBO.equals(type) || BUFFER.equals(type);
     }
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechChargingBinding(prototype) : null; }
     private GregTechChargingCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -68,7 +69,7 @@ public final class GregTechChargingBinding implements GregTechMetaBindings.Bindi
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechChargingProfile.ID) == this;
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechChargingCodec.SourceFacts fixed = source(definition);
         if (meta == null) { fixed.shape(prototype); return fixed.slots; }

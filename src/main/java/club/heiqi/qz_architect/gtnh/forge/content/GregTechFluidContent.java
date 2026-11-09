@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fluids.Fluid;
@@ -158,7 +160,62 @@ public final class GregTechFluidContent {
         void nativeAvailable(Object meta) throws IOException;
     }
 
-    /** 与Definition共持不可变流体事实、公开单槽ABI和发布时容量；现场只重核原生可用性。 */
+    /** 发布期只固定原生身份、ABI、容量与布局；所属模块的用途资格在派生时核验。 */
+    static final class TankPublication {
+        private final NativeTankFacts nativeFacts;private final IOException problem;
+        TankPublication(NativeTankFacts nativeFacts,IOException problem){this.nativeFacts=nativeFacts;this.problem=problem;}
+        Tank withProfiles(GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids)throws IOException {
+            if(problem!=null)throw problem;
+            nativeFacts.published();
+            SingleTank next=profiles.singleTank();
+            if(nativeFacts.declaredSingleTank!=(next!=null)||next!=null
+                &&(!nativeFacts.profileId.equals(next.profileId())||!nativeFacts.capacityOwner.equals(next.capacityOwner())))
+                throw gap("单罐所属声明与固定发布事实不符");
+            if(!profiles.has(nativeFacts.profileId))throw gap("单罐缺少同用途正式配置："+nativeFacts.profileId);
+            Tank result=new Tank(nativeFacts,profiles,fluids,next);
+            result.nativeAvailable(nativeFacts.prototype);
+            return result;
+        }
+    }
+    private static final class NativeTankFacts {
+        final Object prototype;final Class<?> type;final Field fluid;final Method capacity,fill,set,separate,realInventory;
+        final boolean digital,declaredSingleTank;final int limit,prototypeSlots,prototypeBackingSlots;
+        final String profileId,capacityOwner;final GregTechHatchBindings.InputFacts inputFacts;
+        final GregTechMetaFacts.Registry registry;
+        NativeTankFacts(Object prototype,int id,String canonical,SingleTank declaration,GregTechHatchBindings.InputFacts inputFacts)throws ReflectiveOperationException,IOException {
+            this.prototype=prototype;this.type=prototype.getClass();this.inputFacts=inputFacts;
+            if(GregTechHatchBindings.humongous(prototype)&&inputFacts==null)throw gap("Humongous流体绑定缺少固定原型4/现场3事实");
+            digital=GregTechDigitalTankBinding.supported(prototype);declaredSingleTank=declaration!=null;
+            capacityOwner=declaration!=null?declaration.capacityOwner():digital?GregTechDigitalTankBinding.BASE:GregTechSolidifierBinding.supported(prototype)?GregTechHatchBindings.INPUT:type.getName();
+            profileId=declaration!=null?declaration.profileId():digital?GregTechDigitalTankProfile.ID:GregTechHatchBindings.inputPrototype(prototype)?GregTechHatchProfiles.FLUID_INPUT_ID:GregTechHatchProfiles.FLUID_OUTPUT_ID;
+            registry=GregTechMetaFacts.registry(prototype,type.getName(),id,canonical,"标准单罐");
+            fluid=field(type,"mFluid",TANK,FluidStack.class);
+            capacity=method(type,digital?"getRealCapacity":"getCapacity",capacityOwner,int.class);
+            set=method(type,"setFillableStack",digital?capacityOwner:TANK,FluidStack.class,FluidStack.class);
+            separate=method(type,"isDrainableStackSeparate",TANK,boolean.class);
+            fill=method(type,"fill",GregTechAirIntakeBinding.supported(prototype)?GregTechAirIntakeCodec.GENERATOR:digital?capacityOwner:TANK,int.class,FluidStack.class,boolean.class);
+            limit=((Number)call(capacity,prototype)).intValue();
+            if(limit<=0||inputFacts!=null&&limit!=2000000000)throw gap("标准仓发布容量不是所属固定正INT");
+            if(!(prototype instanceof net.minecraft.inventory.IInventory))throw gap("标准仓原型缺少公开库存布局");
+            prototypeSlots=((net.minecraft.inventory.IInventory)prototype).getSizeInventory();
+            realInventory=method(type,"getRealInventory",GregTechMetaFacts.COMMON,ItemStack[].class);
+            ItemStack[] backing=(ItemStack[])call(realInventory,prototype);if(backing==null)throw gap("标准仓原型缺少底层库存");
+            prototypeBackingSlots=backing.length;
+            published();
+        }
+        void nativeAvailable(Object value)throws IOException {
+            if(value==null||value.getClass()!=type||!Integer.valueOf(limit).equals(call(capacity,value))||!Boolean.FALSE.equals(call(separate,value)))
+                throw gap("标准仓原生类型、固定容量或单槽形状变化");
+            if(inputFacts!=null)inputFacts.shape(value);
+        }
+        void published()throws IOException {
+            registry.published("标准单罐");nativeAvailable(prototype);
+            ItemStack[] backing=(ItemStack[])call(realInventory,prototype);
+            if(((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=prototypeSlots||backing==null||backing.length!=prototypeBackingSlots)
+                throw gap("标准仓发布原型库存布局变化");
+        }
+    }
+    /** 每个用途只选择自己的所属模块及流体映射，复用原生发布事实。 */
     public static final class Tank {
         private final Class<?> type;
         private final Object prototype;
@@ -171,41 +228,15 @@ public final class GregTechFluidContent {
         private final GregTechMetaBindings.Snapshot profiles;
         private final GregTechFluidFacts facts;
         private final GregTechHatchBindings.InputFacts inputFacts;
-        private Tank(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts, GregTechHatchBindings.InputFacts inputFacts) throws ReflectiveOperationException, IOException {
-            this.prototype=prototype;this.type = prototype.getClass(); this.profiles = profiles; this.facts = facts; this.inputFacts=inputFacts;
-            boolean input=GregTechHatchBindings.inputPrototype(prototype);
-            if(GregTechHatchBindings.humongous(prototype)&&inputFacts==null)throw gap("Humongous流体绑定缺少固定原型4/现场3事实");
-            digital = GregTechDigitalTankBinding.supported(prototype);
-            singleTank = profiles.singleTank();
-            String owner = singleTank != null ? singleTank.capacityOwner() : digital ? GregTechDigitalTankBinding.BASE : GregTechSolidifierBinding.supported(prototype) ? GregTechHatchBindings.INPUT : type.getName();
-            profileId = singleTank != null ? singleTank.profileId() : digital ? GregTechDigitalTankProfile.ID : input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
-            fluid = field(type, "mFluid", TANK, FluidStack.class);
-            capacity = method(type, digital ? "getRealCapacity" : "getCapacity", owner, int.class);
-            set = method(type, "setFillableStack", digital ? owner : TANK, FluidStack.class, FluidStack.class);
-            Method separate = method(type, "isDrainableStackSeparate", TANK, boolean.class);
-            if ((Boolean) separate.invoke(prototype)) throw gap("标准仓出现未声明的多槽分离");
-            fill = method(type, "fill", GregTechAirIntakeBinding.supported(prototype) ? GregTechAirIntakeCodec.GENERATOR : digital ? owner : TANK, int.class, FluidStack.class, boolean.class);
-            limit = ((Number) capacity.invoke(prototype)).intValue();
-            if (limit <= 0 || inputFacts!=null && limit!=2000000000) throw gap("标准仓发布容量不是所属固定正INT");
-            if(inputFacts!=null)inputFacts.shape(prototype);
-            if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,prototype);
-            if (singleTank != null) singleTank.nativeAvailable(prototype);
-            if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, prototype);
-        }
-        private Tank(Tank previous,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
-            this.prototype=previous.prototype;this.type=previous.type;this.fluid=previous.fluid;this.capacity=previous.capacity;this.fill=previous.fill;this.set=previous.set;
-            this.digital=previous.digital;this.limit=previous.limit;this.profileId=previous.profileId;this.inputFacts=previous.inputFacts;this.profiles=profiles;this.facts=facts;
-            this.singleTank=profiles.singleTank();
-        }
-        Tank withProfiles(GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts) {
-            SingleTank next = profiles.singleTank();
-            if ((singleTank == null) != (next == null) || next != null
-                && (!profileId.equals(next.profileId()) || !singleTank.capacityOwner().equals(next.capacityOwner()))) return null;
-            return profiles.has(profileId)?new Tank(this,profiles,facts):null;
+        private final NativeTankFacts publication;
+        private Tank(NativeTankFacts publication,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts facts,SingleTank singleTank) {
+            this.publication=publication;this.prototype=publication.prototype;this.type=publication.type;this.fluid=publication.fluid;
+            this.capacity=publication.capacity;this.fill=publication.fill;this.set=publication.set;this.digital=publication.digital;
+            this.limit=publication.limit;this.profileId=publication.profileId;this.inputFacts=publication.inputFacts;
+            this.profiles=profiles;this.facts=facts;this.singleTank=singleTank;
         }
         private void nativeAvailable(Object meta)throws IOException {
-            if(meta==null||meta.getClass()!=type)throw gap("标准仓现场类与固定绑定不符");
-            if(inputFacts!=null)inputFacts.shape(meta);
+            publication.published();publication.nativeAvailable(meta);
             if(GregTechSolidifierBinding.supported(prototype))GregTechSolidifierBinding.nativeAvailable(profiles,prototype,meta);
             if (singleTank != null) singleTank.nativeAvailable(meta);
             if (GregTechAirIntakeBinding.supported(prototype)) GregTechAirIntakeBinding.nativeAvailable(profiles, prototype, meta);
@@ -280,9 +311,27 @@ public final class GregTechFluidContent {
             int amount = checkedDelta(meta, state, expectedDelta);
             if (amount == 0) return;
             FluidStack incoming = desired(input(state)); incoming.amount = amount;
+            NBTTagCompound before = simulationState(meta);
+            int accepted;
             try {
-                if (((Number) fill.invoke(meta, incoming, false)).intValue() != amount) throw gap("原生标准仓拒绝完整差量");
+                try { accepted = ((Number) fill.invoke(meta, incoming, false)).intValue(); }
+                finally {
+                    try {
+                        if (!before.equals(simulationState(meta))) throw new GregTechFluidStore.Uncertain("标准仓 fill(false) 改变了完整原载体状态");
+                    } catch (GregTechFluidStore.Uncertain mutation) { throw mutation; }
+                    catch (IOException | RuntimeException failure) { throw new GregTechFluidStore.Uncertain("标准仓 fill(false) 后无法证明载体未变", failure); }
+                }
             } catch (ReflectiveOperationException error) { throw new IOException("原生标准仓填充预检失败", ForgeGregTechMachines.cause(error)); }
+            if (accepted != amount) throw gap("原生标准仓拒绝完整差量");
+        }
+        /** 模拟沿正常载体保存核完整状态，连异常返回也必须证明未改变资源及其它持久资料。 */
+        private NBTTagCompound simulationState(Object meta) throws IOException {
+            try {
+                Object carrier = meta.getClass().getMethod("getBaseMetaTileEntity").invoke(meta);
+                if (!(carrier instanceof TileEntity) || carrier.getClass().getMethod("getMetaTileEntity").invoke(carrier) != meta)
+                    throw gap("标准仓模拟原载体引用变化");
+                NBTTagCompound tag = new NBTTagCompound(); ((TileEntity) carrier).writeToNBT(tag); return (NBTTagCompound) tag.copy();
+            } catch (ReflectiveOperationException failure) { throw new IOException("标准仓模拟完整载体保存失败", ForgeGregTechMachines.cause(failure)); }
         }
         public void write(Object meta, SemanticValue state, long expectedDelta) throws IOException {
             requireSurvival(state,meta);
@@ -352,15 +401,15 @@ public final class GregTechFluidContent {
         }
     }
 
-    static Tank bind(Object prototype, GregTechMetaBindings.Snapshot profiles, GregTechFluidFacts facts, GregTechHatchBindings.InputFacts inputFacts) {
-        if(GregTechMultiInputBinding.supported(prototype))return null; // 四槽不能借父单mFluid或单Tank作权威。
-        String type = prototype.getClass().getName();
-        SingleTank singleTank = profiles.singleTank();
-        String profile = singleTank != null ? singleTank.profileId() : GregTechDigitalTankBinding.supported(prototype) ? GregTechDigitalTankProfile.ID
-            : GregTechHatchBindings.inputPrototype(prototype) ? GregTechHatchProfiles.FLUID_INPUT_ID : (type.equals(OUTPUT) || type.equals(GregTechBwFluidHatchBinding.OUTPUT)) ? GregTechHatchProfiles.FLUID_OUTPUT_ID : null;
-        if (profile == null) return null;
-        try { return new Tank(prototype, profiles, facts,inputFacts); }
-        catch (ReflectiveOperationException | IOException unavailable) { return null; }
+    static TankPublication publish(Object prototype,int id,String canonical,GregTechMetaBindings.Snapshot profiles,GregTechHatchBindings.InputFacts inputFacts) {
+        if(GregTechMultiInputBinding.supported(prototype))return null; // 四槽保留自身唯一原生事实。
+        SingleTank declaration=profiles.tankDeclaration();String type=prototype.getClass().getName();
+        if(declaration==null&&!GregTechDigitalTankBinding.supported(prototype)&&!GregTechHatchBindings.inputPrototype(prototype)
+            &&!type.equals(OUTPUT)&&!type.equals(GregTechBwFluidHatchBinding.OUTPUT))return null;
+        try { return new TankPublication(new NativeTankFacts(prototype,id,canonical,declaration,inputFacts),null); }
+        catch(ReflectiveOperationException|IOException failure) {
+            return new TankPublication(null,new IOException("标准单罐原生发布事实不可用："+ForgeGregTechMachines.cause(failure),failure));
+        }
     }
     public static SemanticValue input(SemanticValue state) { return SemanticFields.get(GregTechMetaResources.resource(state, "fluids"), "input"); }
     public static long amount(SemanticValue state) { return SemanticFields.integer(input(state), "amount", 0); }

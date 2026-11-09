@@ -24,6 +24,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private final boolean centre;
     public GregTechMultiblockBinding() { this(false); }
     GregTechMultiblockBinding(boolean centre) { this.centre = centre; }
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public boolean requiredFor(Object prototype) {
+        return GregTechCokeConfigurationBinding.supported(prototype) || (centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype));
+    }
     @Override public boolean probe(Object prototype) {
         if (GregTechCokeConfigurationBinding.supported(prototype)) return true;
         if (!(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) return false;

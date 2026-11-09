@@ -9,6 +9,11 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 
 /** 固定流体资源所有者提供原生事实与有料写入；规划和结果归类由共同施工流程负责。 */
 public interface GregTechFluidStore {
+    /** 原生 NBT 编码归属独立于持液施工；管道继续使用所属 profile 编码。 */
+    default java.util.Set<String> builtinResourceKeys() { return java.util.Collections.emptySet(); }
+    default void writeTag(SemanticValue target, net.minecraft.nbt.NBTTagCompound tag, boolean existing) throws IOException {
+        throw new club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap("流体 owner 未提供声明的内建资源编码");
+    }
     ForgeGregTechMachines.Definition definition();
     Object meta(TileEntity tile) throws IOException;
     SemanticValue read(Object meta) throws IOException;

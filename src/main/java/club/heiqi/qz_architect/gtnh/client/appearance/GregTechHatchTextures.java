@@ -11,12 +11,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 import java.util.function.IntFunction;
 
 import net.minecraft.block.Block;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
@@ -25,7 +22,6 @@ import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.IBlockContainer;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -53,6 +49,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 /** MIT；标准Hatch的底纹与前面层只作为数据解释，完整cube和盖板仍由机器共同网格输出。 */
 @SideOnly(Side.CLIENT)
 final class GregTechHatchTextures {
+    private static final GregTechCubeAbi CUBE_ABI = new GregTechCubeAbi(GregTechHatchTextures::gap);
     private static final String ROOT = "gregtech.api.metatileentity.", HATCH = ROOT + "implementations.MTEHatch",
         INPUT = HATCH + "InputBus", COMPRESSED_INPUT = INPUT + "Compressed", FLUID_INPUT = HATCH + "Input", MULTI_INPUT = HATCH + "MultiInput", OUTPUT_BUS = HATCH + "OutputBus", COMPRESSED_OUTPUT = OUTPUT_BUS + "Compressed", OUTPUT = HATCH + "Output", GIANT_OUTPUT = "bartworks.common.tileentities.tiered.MTEGiantOutputHatch", VOID_FLUID = HATCH + "Void", VOID_ITEM = HATCH + "VoidBus",
         DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink", MAINTENANCE = HATCH + "Maintenance",
@@ -73,10 +70,9 @@ final class GregTechHatchTextures {
     private static final int INPUT_KIND = 0, ITEM_OUTPUT_KIND = 1, FLUID_OUTPUT_KIND = 2, FLUID_INPUT_KIND = 3, DOWNLINK_KIND = 4,
         ENERGY_KIND = 5, DYNAMO_KIND = 6, ENERGY_MULTI_KIND = 7, DYNAMO_MULTI_KIND = 8, MULTI_INPUT_KIND = 9, MUFFLER_KIND = 10, HEAT_SENSOR_KIND = 11, PH_SENSOR_KIND = 12, TOXIC_SENSOR_KIND = 13, NEUTRON_SENSOR_KIND = 14, ME_ITEM_KIND = 15, ME_FLUID_KIND = 16, ME_ITEM_OUTPUT_KIND = 17, ME_FLUID_OUTPUT_KIND = 18, DATA_ACCESS_KIND = 19, PATTERN_PROVIDER_KIND = 20,
         CHISEL_BUS_KIND = 21, SOLIDIFIER_KIND = 22, ADVANCED_MUFFLER_KIND = 23, VOID_FLUID_KIND = 24, VOID_ITEM_KIND = 25, LENS_INDICATOR_KIND = 26, DYNAMO_BUFFER_KIND = 27, LOCKED_FLUID_KIND = 28;
-    private static final Map<LayerKey, List<GregTechMachineTextures.Layer>> LAYERS = new HashMap<>();
-    private static final Map<ForgeGregTechMachines.Definition, Map<LayerKey, List<GregTechMachineTextures.Layer>>> ENERGY_LAYERS = new WeakHashMap<>();
+    private static final GregTechResourceModels.Cache<GregTechHatchContext, GregTechResourceModels.Cache<LayerKey, List<GregTechMachineTextures.Layer>>> LAYERS = GregTechResourceModels.weakKeys(GregTechHatchTextures::gap);
+    private static final GregTechResourceModels<GregTechResourceModels.Cache<GregTechHatchContext, GregTechResourceModels.Cache<LayerKey, List<GregTechMachineTextures.Layer>>>> ENERGY_LAYERS = new GregTechResourceModels<>(GregTechHatchTextures::gap);
     private static final Map<Class<?>, Abi> ABIS = new HashMap<>();
-    private static long resourceRevision = Long.MIN_VALUE, blockResourceRevision = Long.MIN_VALUE, blockTableRevision = Long.MIN_VALUE;
 
     private GregTechHatchTextures() {}
 
@@ -219,153 +215,149 @@ final class GregTechHatchTextures {
         final int textureId;
         try { textureId = contexts.textureId(appearance); }
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
-        long revision = GregTechMachineResources.revision(), blocks = GregTechBlockResources.revision();
-        if (revision != resourceRevision || blocks != blockResourceRevision || contexts.revision != blockTableRevision) {
-            LAYERS.clear(); ENERGY_LAYERS.clear(); resourceRevision = revision; blockResourceRevision = blocks; blockTableRevision = contexts.revision;
-        }
+        GregTechMachineResources.Token token = GregTechMachineResources.token();
         boolean indicators = energyKind < 0 && sensorKind < 0 && meKind < 0 && meOutputKind < 0 && dataPortKind < 0 && kind != LENS_INDICATOR_KIND && kind != MULTI_INPUT_KIND && kind != MUFFLER_KIND && kind != ADVANCED_MUFFLER_KIND && GregTechMachineResources.hatchIndicators();
         // 能源口层由原型final规格冻结；Definition身份隔离同tier的多安培原型，运行Amperes不参与。
         ForgeGregTechMachines.Definition energyDefinition = energyKind >= 0 ? definition : null;
-        return side -> layers(kind, tier, color, facing == side, side, indicators, revision, blocks, contexts, appearance, textureId, pose, module, energyDefinition, amperes, source);
+        return GregTechResourceModels.faces(token.revision, GregTechHatchTextures::gap, side ->
+            layers(kind, tier, color, facing == side, side, indicators, token, contexts, appearance, textureId, pose, module, energyDefinition, amperes, source));
     }
 
     private static synchronized List<GregTechMachineTextures.Layer> layers(int kind, int tier, int color, boolean front, int side,
-        boolean indicators, long revision, long blocks, GregTechHatchContext contexts, SemanticValue appearance, int textureId,
+        boolean indicators, GregTechMachineResources.Token token, GregTechHatchContext contexts, SemanticValue appearance, int textureId,
         GregTechMachineTextures.Pose pose, IIconContainer module, ForgeGregTechMachines.Definition energyDefinition, int amperes, ForgeBlockContent source) {
         if (side < 0 || side > 5) throw new IllegalArgumentException("Hatch材质面超出六侧");
-        if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
-            throw gap("资源代次已变化，等待重编译");
         int style = ((((kind * 15 + tier) * 17 + color + 1) * 6 + side) * 2 + (front ? 1 : 0)) * 2 + (indicators ? 1 : 0);
         long sourceRevision = GregTechActiveCasingSemantics.CASING.equals(SemanticFields.text(appearance, "identity")) ? source.revision() : 0;
         LayerKey key = new LayerKey(appearance, contexts.revision, style, pose == null ? null : pose.value, sourceRevision);
-        Map<LayerKey, List<GregTechMachineTextures.Layer>> cache = energyDefinition == null ? LAYERS
-            : ENERGY_LAYERS.computeIfAbsent(energyDefinition, ignored -> new HashMap<>());
-        Object background = background(contexts, appearance, textureId, tier, color, source);
-        List<GregTechMachineTextures.Layer> result = cache.get(key);
-        if (result != null) return result;
-        if (energyDefinition != null) {
-            // 已核本地能源口两态相同；仅正式front叠原能源图标，命名背景保持世界面原编码。
-            result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
-                : new Object[] {background}, side);
-            if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
-        } else if (kind == ADVANCED_MUFFLER_KIND) {
-            // 原两态均为高级排气静态图标；过滤器、污染与粒子归原机运行，APP背景保持共同闭包。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("高级Muffler机壳背景不可见");
-            if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == MUFFLER_KIND) {
-            // 原两态口层相同，只按正式front叠图标；污染、粒子和活动观察不进入外观选择。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("普通Muffler机壳背景不可见");
-            if (front) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_MUFFLER, side, 0xFFFFFF, false));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == ME_ITEM_KIND || kind == ME_FLUID_KIND) {
-            // 原inactive类型标志的规范静态外观；原active使用另一图标，AE活动不进入本叶，也不叠普通输入管口。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("ME输入仓机壳背景不可见");
-            if (front) {
-                IIconContainer icon = kind == ME_ITEM_KIND ? Textures.BlockIcons.OVERLAY_ME_INPUT_HATCH : Textures.BlockIcons.OVERLAY_ME_INPUT_FLUID_HATCH;
-                if (icon == null) throw gap("ME输入仓原静态前口图标未注册");
-                layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
+        GregTechResourceModels.Cache<GregTechHatchContext, GregTechResourceModels.Cache<LayerKey, List<GregTechMachineTextures.Layer>>> contextsCache = energyDefinition == null ? LAYERS
+            : ENERGY_LAYERS.get(energyDefinition, ignored -> GregTechResourceModels.weakKeys(GregTechHatchTextures::gap));
+        GregTechResourceModels.Cache<LayerKey, List<GregTechMachineTextures.Layer>> cache = contextsCache.get(contexts, token,
+            () -> GregTechResourceModels.keyed(GregTechHatchTextures::gap));
+        return cache.get(key, token, () -> {
+            Object background = background(contexts, appearance, textureId, tier, color, source);
+            List<GregTechMachineTextures.Layer> result;
+            if (energyDefinition != null) {
+                // 已核本地能源口两态相同；仅正式front叠原能源图标，命名背景保持世界面原编码。
+                result = GregTechMachineTextures.layers(front ? new Object[] {background, energyOverlay(kind, tier, amperes)}
+                    : new Object[] {background}, side);
+                if (result.isEmpty()) throw gap("能源仓机壳与口层不可见");
+            } else if (kind == ADVANCED_MUFFLER_KIND) {
+                // 原两态均为高级排气静态图标；过滤器、污染与粒子归原机运行，APP背景保持共同闭包。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("高级Muffler机壳背景不可见");
+                if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == MUFFLER_KIND) {
+                // 原两态口层相同，只按正式front叠图标；污染、粒子和活动观察不进入外观选择。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("普通Muffler机壳背景不可见");
+                if (front) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_MUFFLER, side, 0xFFFFFF, false));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == ME_ITEM_KIND || kind == ME_FLUID_KIND) {
+                // 原inactive类型标志的规范静态外观；原active使用另一图标，AE活动不进入本叶，也不叠普通输入管口。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("ME输入仓机壳背景不可见");
+                if (front) {
+                    IIconContainer icon = kind == ME_ITEM_KIND ? Textures.BlockIcons.OVERLAY_ME_INPUT_HATCH : Textures.BlockIcons.OVERLAY_ME_INPUT_FLUID_HATCH;
+                    if (icon == null) throw gap("ME输入仓原静态前口图标未注册");
+                    layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == ME_ITEM_OUTPUT_KIND || kind == ME_FLUID_OUTPUT_KIND) {
+                // 原inactive类型标志的规范静态外观；active另图标及AE活动不进入本叶，也不叠普通输出管口。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("ME输出仓机壳背景不可见");
+                if (front) {
+                    IIconContainer icon = kind == ME_ITEM_OUTPUT_KIND ? Textures.BlockIcons.OVERLAY_ME_HATCH : Textures.BlockIcons.OVERLAY_ME_FLUID_HATCH;
+                    if (icon == null) throw gap("ME输出仓原静态前口图标未注册");
+                    layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == VOID_FLUID_KIND || kind == VOID_ITEM_KIND) {
+                // 两类原生active/inactive均为背景加同一虚空标记，过滤模板与销毁过程不参与图层。
+                IIconContainer icon = kind == VOID_FLUID_KIND ? Textures.BlockIcons.FLUID_VOID_SIGN : Textures.BlockIcons.ITEM_VOID_SIGN;
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (front) layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == DATA_ACCESS_KIND || kind == PATTERN_PROVIDER_KIND) {
+                // 原两态仅同一静态图标；APP背景及正式front共用自有Layer，资料内容与运行活动不参与。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("数据仓机壳背景不可见");
+                if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == LENS_INDICATOR_KIND) {
+                // 正常物品放置的initDefaultModes将active设为true；运行isOn仅控制红石，不参与构造外观。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("透镜指示仓机壳背景不可见");
+                if (front) {
+                    layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_HATCH_PH_SENSOR_GLOW, side, 0xFFFFFF, true));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == HEAT_SENSOR_KIND || kind == PH_SENSOR_KIND || kind == TOXIC_SENSOR_KIND || kind == NEUTRON_SENSOR_KIND) {
+                // 原两态共有的静态前口层；active特有glow属于运行外观，本片段不读取active或传感器读数。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("传感器机壳背景不可见");
+                if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == MULTI_INPUT_KIND) {
+                // 原MultiInput两态只有2x2入口及颜色层，四液槽序号不参与空间变换或图层选择。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("MultiInput机壳背景不可见");
+                if (front) {
+                    IIconContainer[] colors = Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2_COLORS;
+                    if (colors == null || colors.length != 17 || colors[color + 1] == null || Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2 == null)
+                        throw gap("原MultiInput 2x2入口或17色图标容器缺失");
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2, side, 0xFFFFFF, false));
+                    layers.addAll(GregTechMachineTextures.iconLayers(colors[color + 1], side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == DOWNLINK_KIND) {
+                // 背景保持世界面原编码；只有moduleActive口层消费正式ExtendedFacing的UV。
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (layers.isEmpty()) throw gap("Downlink机壳背景不可见");
+                if (front) layers.addAll(GregTechMachineTextures.extendedIcon(module, side, pose));
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == LOCKED_FLUID_KIND) {
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (front) {
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_IN, side, 0xFFFFFF, false));
+                    if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.FLUID_STEAM_IN_SIGN, side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND || kind == CHISEL_BUS_KIND || kind == SOLIDIFIER_KIND) {
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (front) {
+                    if (Textures.BlockIcons.OVERLAY_PIPE_COLORS == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS.length != 17)
+                        throw gap("原生输入管口颜色表缺失");
+                    boolean fluid = kind == FLUID_INPUT_KIND || kind == SOLIDIFIER_KIND;
+                    if (Textures.BlockIcons.OVERLAY_PIPE_IN == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1] == null
+                        || indicators && (fluid ? Textures.BlockIcons.FLUID_IN_SIGN == null : Textures.BlockIcons.ITEM_IN_SIGN == null))
+                        throw gap("原生输入管口或指示图标容器缺失");
+                    // 直接解释原普通图标资料，等价于原白色/非glow/标准朝向包装，输入族共用且不构造ITexture。
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_IN, side, 0xFFFFFF, false));
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1], side, 0xFFFFFF, false));
+                    if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(fluid ? Textures.BlockIcons.FLUID_IN_SIGN
+                        : Textures.BlockIcons.ITEM_IN_SIGN, side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
+            } else {
+                List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+                if (front) {
+                    // 265两种输出仓active/inactive相同：背景、输出口、可选item/fluid标记；输出口无输入染色层。
+                    if (Textures.BlockIcons.OVERLAY_PIPE_OUT == null || indicators && (kind == ITEM_OUTPUT_KIND
+                        ? Textures.BlockIcons.ITEM_OUT_SIGN == null : Textures.BlockIcons.FLUID_OUT_SIGN == null))
+                        throw gap("原生输出管口或指示图标容器缺失");
+                    // 普通及压缩输出共用同一数据入口；白色、非glow、标准UV与原Factory包装保持一致。
+                    layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_OUT, side, 0xFFFFFF, false));
+                    if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(kind == ITEM_OUTPUT_KIND ? Textures.BlockIcons.ITEM_OUT_SIGN
+                        : Textures.BlockIcons.FLUID_OUT_SIGN, side, 0xFFFFFF, false));
+                }
+                result = Collections.unmodifiableList(layers);
             }
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == ME_ITEM_OUTPUT_KIND || kind == ME_FLUID_OUTPUT_KIND) {
-            // 原inactive类型标志的规范静态外观；active另图标及AE活动不进入本叶，也不叠普通输出管口。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("ME输出仓机壳背景不可见");
-            if (front) {
-                IIconContainer icon = kind == ME_ITEM_OUTPUT_KIND ? Textures.BlockIcons.OVERLAY_ME_HATCH : Textures.BlockIcons.OVERLAY_ME_FLUID_HATCH;
-                if (icon == null) throw gap("ME输出仓原静态前口图标未注册");
-                layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
-            }
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == VOID_FLUID_KIND || kind == VOID_ITEM_KIND) {
-            // 两类原生active/inactive均为背景加同一虚空标记，过滤模板与销毁过程不参与图层。
-            IIconContainer icon = kind == VOID_FLUID_KIND ? Textures.BlockIcons.FLUID_VOID_SIGN : Textures.BlockIcons.ITEM_VOID_SIGN;
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (front) layers.addAll(GregTechMachineTextures.iconLayers(icon, side, 0xFFFFFF, false));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == DATA_ACCESS_KIND || kind == PATTERN_PROVIDER_KIND) {
-            // 原两态仅同一静态图标；APP背景及正式front共用自有Layer，资料内容与运行活动不参与。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("数据仓机壳背景不可见");
-            if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == LENS_INDICATOR_KIND) {
-            // 正常物品放置的initDefaultModes将active设为true；运行isOn仅控制红石，不参与构造外观。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("透镜指示仓机壳背景不可见");
-            if (front) {
-                layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_HATCH_PH_SENSOR_GLOW, side, 0xFFFFFF, true));
-            }
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == HEAT_SENSOR_KIND || kind == PH_SENSOR_KIND || kind == TOXIC_SENSOR_KIND || kind == NEUTRON_SENSOR_KIND) {
-            // 原两态共有的静态前口层；active特有glow属于运行外观，本片段不读取active或传感器读数。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("传感器机壳背景不可见");
-            if (front) layers.addAll(GregTechMachineTextures.iconLayers(module, side, 0xFFFFFF, false));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == MULTI_INPUT_KIND) {
-            // 原MultiInput两态只有2x2入口及颜色层，四液槽序号不参与空间变换或图层选择。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("MultiInput机壳背景不可见");
-            if (front) {
-                IIconContainer[] colors = Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2_COLORS;
-                if (colors == null || colors.length != 17 || colors[color + 1] == null || Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2 == null)
-                    throw gap("原MultiInput 2x2入口或17色图标容器缺失");
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_INPUT_HATCH_2x2, side, 0xFFFFFF, false));
-                layers.addAll(GregTechMachineTextures.iconLayers(colors[color + 1], side, 0xFFFFFF, false));
-            }
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == DOWNLINK_KIND) {
-            // 背景保持世界面原编码；只有moduleActive口层消费正式ExtendedFacing的UV。
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("Downlink机壳背景不可见");
-            if (front) layers.addAll(GregTechMachineTextures.extendedIcon(module, side, pose));
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == LOCKED_FLUID_KIND) {
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (front) {
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_IN, side, 0xFFFFFF, false));
-                if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.FLUID_STEAM_IN_SIGN, side, 0xFFFFFF, false));
-            }
-            result = Collections.unmodifiableList(layers);
-        } else if (kind == INPUT_KIND || kind == FLUID_INPUT_KIND || kind == CHISEL_BUS_KIND || kind == SOLIDIFIER_KIND) {
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (front) {
-                if (Textures.BlockIcons.OVERLAY_PIPE_COLORS == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS.length != 17)
-                    throw gap("原生输入管口颜色表缺失");
-                boolean fluid = kind == FLUID_INPUT_KIND || kind == SOLIDIFIER_KIND;
-                if (Textures.BlockIcons.OVERLAY_PIPE_IN == null || Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1] == null
-                    || indicators && (fluid ? Textures.BlockIcons.FLUID_IN_SIGN == null : Textures.BlockIcons.ITEM_IN_SIGN == null))
-                    throw gap("原生输入管口或指示图标容器缺失");
-                // 直接解释原普通图标资料，等价于原白色/非glow/标准朝向包装，输入族共用且不构造ITexture。
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_IN, side, 0xFFFFFF, false));
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_COLORS[color + 1], side, 0xFFFFFF, false));
-                if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(fluid ? Textures.BlockIcons.FLUID_IN_SIGN
-                    : Textures.BlockIcons.ITEM_IN_SIGN, side, 0xFFFFFF, false));
-            }
-            result = Collections.unmodifiableList(layers);
-        } else {
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (front) {
-                // 265两种输出仓active/inactive相同：背景、输出口、可选item/fluid标记；输出口无输入染色层。
-                if (Textures.BlockIcons.OVERLAY_PIPE_OUT == null || indicators && (kind == ITEM_OUTPUT_KIND
-                    ? Textures.BlockIcons.ITEM_OUT_SIGN == null : Textures.BlockIcons.FLUID_OUT_SIGN == null))
-                    throw gap("原生输出管口或指示图标容器缺失");
-                // 普通及压缩输出共用同一数据入口；白色、非glow、标准UV与原Factory包装保持一致。
-                layers.addAll(GregTechMachineTextures.iconLayers(Textures.BlockIcons.OVERLAY_PIPE_OUT, side, 0xFFFFFF, false));
-                if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(kind == ITEM_OUTPUT_KIND ? Textures.BlockIcons.ITEM_OUT_SIGN
-                    : Textures.BlockIcons.FLUID_OUT_SIGN, side, 0xFFFFFF, false));
-            }
-            result = Collections.unmodifiableList(layers);
-        }
-        if (revision != GregTechMachineResources.revision() || blocks != GregTechBlockResources.revision())
-            throw gap("材质准备期间资源代次已变化");
-        cache.put(key, result);
-        return result;
+            return result;
+        });
     }
 
     private static void lens(ForgeGregTechMachines.Definition definition, SemanticValue state, boolean indicator) {
@@ -482,17 +474,13 @@ final class GregTechHatchTextures {
         final int texture;
         try { texture = contexts.textureId(appearance); }
         catch (IOException unavailable) { throw new VanillaBlockAppearance.Unavailable(unavailable.getMessage()); }
-        if (revision != GregTechMachineResources.revision()) throw new VanillaBlockAppearance.Unavailable(family + "材质准备期间资源代次变化");
-        return side -> {
-            if (side < 0 || side > 5 || revision != GregTechMachineResources.revision())
-                throw new VanillaBlockAppearance.Unavailable(family + "资源代次或面已变化，等待重编译");
+        return GregTechResourceModels.faces(revision, reason -> new VanillaBlockAppearance.Unavailable(family + reason), side -> {
             Object background = background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw new VanillaBlockAppearance.Unavailable(family + "背景不可见");
             if (side == facing) layers.addAll(GregTechMachineTextures.iconLayers(front, side, 0xFFFFFF, false));
-            if (revision != GregTechMachineResources.revision()) throw new VanillaBlockAppearance.Unavailable(family + "材质准备期间资源代次变化");
             return Collections.unmodifiableList(layers);
-        };
+        });
     }
 
     /** 同包所属仓口复用固定背景解析，资源代次与Active owner校验由此入口统一维护。 */
@@ -561,16 +549,11 @@ final class GregTechHatchTextures {
                 lensHousing = LENS_HOUSING.equals(type.getName()), lensIndicator = LENS_INDICATOR.equals(type.getName()),
                 lens = lensHousing || lensIndicator;
             int energyKind = energyKind(type.getName());
-            metaName = meInput || meOutput || dataPort || gtpp || lens ? type.getMethod("getMetaName") : null;
+            metaName = meInput || meOutput || dataPort || gtpp || lens ? CUBE_ABI.method(type, "getMetaName", COMMON, String.class) : null;
             autoPullAvailable = meInput ? type.getField("autoPullAvailable") : null;
             if (autoPullAvailable != null && (autoPullAvailable.getDeclaringClass() != type || autoPullAvailable.getType() != boolean.class
                 || !Modifier.isFinal(autoPullAvailable.getModifiers()) || Modifier.isStatic(autoPullAvailable.getModifiers())))
                 throw gap("ME输入仓自动拉取可用性不是本类final成品规格");
-            if (metaName != null && (!COMMON.equals(metaName.getDeclaringClass().getName()) || metaName.getReturnType() != String.class
-                || Modifier.isStatic(metaName.getModifiers()))) throw gap("仓室原canonical公开ABI不符");
-            if (hasType(type, "gregtech.common.render.IMTERenderer")
-                || !downlink && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
-                throw gap("原型声明额外几何或对齐能力");
             if (muffler || sensor) {
                 Class<?> ancestor = type.getSuperclass();
                 for (String expected : new String[] {HATCH, BASIC_TANK, TIERED, ROOT + "MetaTileEntity", COMMON}) {
@@ -627,7 +610,7 @@ final class GregTechHatchTextures {
             if (downlink) {
                 if (type.getSuperclass() == null || !MAINTENANCE.equals(type.getSuperclass().getName())
                     || type.getSuperclass().getSuperclass() == null || !HATCH.equals(type.getSuperclass().getSuperclass().getName())
-                    || !hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignment")) throw gap("Downlink精确Maintenance对齐继承闭包已变化");
+                    || !GregTechCubeAbi.hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignment")) throw gap("Downlink精确Maintenance对齐继承闭包已变化");
                 // 外观姿态消费正式rotation与facing；原生对齐读写接口归配置绑定。
                 module = type.getDeclaredField("moduleActive");
                 if (module.getType() != IIconContainer.class || !Modifier.isStatic(module.getModifiers()) || !Modifier.isFinal(module.getModifiers()))
@@ -685,16 +668,15 @@ final class GregTechHatchTextures {
                     throw gap("ME仓、数据仓或GT++仓原final材质集ABI不符");
                 maxAmperes = null;
             } else { textures = null; maxAmperes = null; }
-            require(type, "getTexture", HATCH, textureArray, IGregTechTileEntity.class, ForgeDirection.class,
+            CUBE_ABI.method(type, "getTexture", HATCH, textureArray, IGregTechTileEntity.class, ForgeDirection.class,
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
-            require(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
-            require(type, "getCasingTexture", HATCH, texture);
+            CUBE_ABI.method(type, "getTextureSet", HATCH, Array.newInstance(texture, 0, 0, 0).getClass(), textureArray);
+            CUBE_ABI.method(type, "getCasingTexture", HATCH, texture);
             String portOwner = multiInput ? MULTI_INPUT : compressedOutput ? OUTPUT_BUS : compressedInput || chisel || lensHousing || club.heiqi.qz_architect.gtnh.forge.content.GregTechExtrusionBinding.TYPE.equals(type.getName()) ? INPUT : humongous || solidifier || BW_COMPRESSED_INPUT.equals(type.getName()) ? FLUID_INPUT : GIANT_OUTPUT.equals(type.getName()) ? OUTPUT : type.getName();
-            require(type, "getTexturesActive", portOwner, textureArray, texture);
-            require(type, "getTexturesInactive", portOwner, textureArray, texture);
+            CUBE_ABI.method(type, "getTexturesActive", portOwner, textureArray, texture);
+            CUBE_ABI.method(type, "getTexturesInactive", portOwner, textureArray, texture);
             // 外观消费正式facing绘制六面，不调用原生放置朝向判定；其继承声明不构成材质门槛。
-            require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-            require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+            CUBE_ABI.geometry(type, downlink);
         }
         private static Field icon(Class<?> owner, String name, Class<?> type) throws ReflectiveOperationException {
             Field field = owner.getDeclaredField(name);
@@ -703,18 +685,7 @@ final class GregTechHatchTextures {
                 throw gap("仓室原图标不属已核owner的public static final资料：" + name);
             return field;
         }
-        private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters)
-            throws ReflectiveOperationException {
-            Method method = type.getMethod(name, parameters);
-            if (!method.getDeclaringClass().getName().equals(owner) || method.getReturnType() != result)
-                throw gap("材质方法声明或返回型不符：" + name);
-        }
-        private static boolean hasType(Class<?> type, String name) {
-            if (type == null) return false;
-            if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
-            for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-            return false;
-        }
+
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {

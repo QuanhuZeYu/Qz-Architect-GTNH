@@ -28,6 +28,7 @@ public final class GregTechMonsterRepellentBinding implements GregTechMetaBindin
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechMonsterRepellentBinding(prototype) : null; }
     private GregTechMonsterRepellentCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -63,7 +64,7 @@ public final class GregTechMonsterRepellentBinding implements GregTechMetaBindin
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechMonsterRepellentProfile.ID) == this;
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         source(definition).shape(meta == null ? prototype : meta); return 0;
     }

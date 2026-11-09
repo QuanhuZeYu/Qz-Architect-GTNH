@@ -23,6 +23,8 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
     public static boolean supported(Object prototype){return prototype!=null&&(prototype.getClass().getName().equals(CHEST)||prototype.getClass().getName().equals(SUPER)||GregTechDistributorBinding.supported(prototype)||GregTechRegulatorBinding.supported(prototype));}
     private static int slots(Object prototype){return GregTechRegulatorBinding.supported(prototype)?20:prototype.getClass().getName().equals(SUPER)?257:28;}
     private static int reserved(Object prototype){return GregTechRegulatorBinding.supported(prototype)?18:slots(prototype)-1;}
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return Collections.singleton(reserved(definition.prototype()));}
     static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){return null;}}

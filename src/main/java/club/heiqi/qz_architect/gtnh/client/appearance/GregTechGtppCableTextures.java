@@ -22,6 +22,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechGtppCableBinding;
 /** 只提供GT++原型的静态材质事实；自有PipeAppearance负责现有图层、几何和资源代次。 */
 @SideOnly(Side.CLIENT)
 final class GregTechGtppCableTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechGtppCableTextures::gap);
     private static final String TYPE = GregTechGtppCableBinding.TYPE, CABLE = GregTechGtppCableBinding.CABLE,
         PIPE = "gregtech.api.metatileentity.MetaPipeEntity";
     private GregTechGtppCableTextures() {}
@@ -56,18 +57,14 @@ final class GregTechGtppCableTextures {
         } catch (ReflectiveOperationException | IOException | LinkageError invalid) { throw gap("GT++ Cable固定材质事实不可用：" + invalid.getClass().getSimpleName()); }
     }
     private static void requireAbi(Class<?> actual) throws ReflectiveOperationException {
-        owner(actual.getMethod("renderInWorld", ISBRWorldContext.class), PIPE, boolean.class);
-        owner(actual.getMethod("getThickness"), PIPE, float.class);
-        owner(actual.getMethod("getCollisionThickness"), CABLE, float.class);
-        owner(actual.getMethod("renderInside", ForgeDirection.class), CABLE, boolean.class);
-        owner(actual.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, int.class, int.class, boolean.class, boolean.class), TYPE, ITexture[].class);
-        owner(actual.getMethod("getMaterial"), TYPE, IOreMaterial.class);
+        ABI.declaration(actual.getMethod("renderInWorld", ISBRWorldContext.class), PIPE, boolean.class);
+        ABI.declaration(actual.getMethod("getThickness"), PIPE, float.class);
+        ABI.declaration(actual.getMethod("getCollisionThickness"), CABLE, float.class);
+        ABI.declaration(actual.getMethod("renderInside", ForgeDirection.class), CABLE, boolean.class);
+        ABI.declaration(actual.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, int.class, int.class, boolean.class, boolean.class), TYPE, ITexture[].class);
+        ABI.declaration(actual.getMethod("getMaterial"), TYPE, IOreMaterial.class);
         Method implementation = actual.getDeclaredMethod("getTextureGTPP", int.class, boolean.class);
         if (implementation.getReturnType() != ITexture[].class || !Modifier.isPrivate(implementation.getModifiers()) || Modifier.isStatic(implementation.getModifiers())) throw gap("GT++ Cable原静态材质分支声明变化");
-    }
-    private static void owner(Method method, String expected, Class<?> result) {
-        int flags = method.getModifiers();
-        if (!expected.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("GT++ Cable材质ABI最近声明变化：" + method.getName());
     }
     static final class Facts {
         final float thickness;

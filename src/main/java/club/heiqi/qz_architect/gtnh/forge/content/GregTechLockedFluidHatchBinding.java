@@ -42,6 +42,7 @@ public final class GregTechLockedFluidHatchBinding implements GregTechMetaBindin
         source(definition); if (operations == null) throw GregTechLockedFluidHatchCodec.gap(operationProblem); return operations;
     }
     @Override public GregTechFluidContent.SingleTank singleTank() { return prototype == null ? null : this; }
+    @Override public GregTechFluidContent.SingleTank singleTankDeclaration(Object prototype) { return supported(prototype) ? this : null; }
     @Override public String profileId() { return GregTechLockedFluidHatchProfile.ID; }
     @Override public String capacityOwner() { return TYPE; }
     @Override public void nativeAvailable(Object meta) throws IOException {

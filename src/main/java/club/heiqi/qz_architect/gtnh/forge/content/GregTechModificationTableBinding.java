@@ -34,6 +34,7 @@ public final class GregTechModificationTableBinding implements GregTechMetaBindi
         operations = normal; operationProblem = failed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechModificationTableBinding(prototype) : null; }
     private GregTechModificationTableCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -67,7 +68,7 @@ public final class GregTechModificationTableBinding implements GregTechMetaBindi
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
         return supportsLocalConfiguration(definition) && GregTechMetaFacts.COMMON.equals(owner);
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechModificationTableCodec.SourceFacts fixed = source(definition); fixed.shape(meta == null ? prototype : meta);
         return GregTechModificationTableProfile.SLOTS;

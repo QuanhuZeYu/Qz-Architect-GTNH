@@ -38,88 +38,92 @@ public final class GregTechMetaProfiles {
     }
     private static final ContentRegistry<Profile> REGISTRY = new ContentRegistry<>("gregtech:configuration_semantics");
     private static final ContentRegistry<Profile> DEFAULTS;
-    private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>(Arrays.asList(CIRCUIT, INPUT_BUS, GregTechDiodeProfile.ID, GregTechHiAmpProfile.ID, GregTechBuckProfile.ID, GregTechOwnerDetectorProfile.ID,
-        GregTechVoidProfile.ID, GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID, GregTechLongDistanceProfile.ID, GregTechHeatSensorProfile.ID, GregTechPHSensorProfile.ID, GregTechToxicSensorProfile.ID, GregTechNeutronSensorProfile.ID, GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.FLUID_ID, GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.FLUID_ID, GregTechDataAccessProfile.ID, GregTechPatternProviderProfile.ID, GregTechChiselBusProfile.ID, GregTechSolidifierProfile.ID, GregTechAdvancedMufflerProfile.ID, GregTechFluidPipeProfile.ID, GregTechAutoChiselProfile.ID, GregTechJukeboxProfile.ID, GregTechMiningProfile.MINER_ID, GregTechMiningProfile.PUMP_ID, GregTechIndustrialApiaryProfile.ID, GregTechGtppCableProfile.ID, GregTechCraftingInputProfile.MASTER_ID, GregTechCraftingInputProfile.SLAVE_ID, GregTechLockerProfile.ID, GregTechGtppBusProfile.ID, GregTechTieredTankProfile.ID, GregTechLockedFluidHatchProfile.ID, GregTechExtrusionProfile.ID, GregTechNameRemoverProfile.ID, GregTechWorldAcceleratorProfile.ID, GregTechMonsterRepellentProfile.ID, GregTechMagLevPylonProfile.ID, GregTechMagicalAbsorberProfile.ID, GregTechNaquadahReactorProfile.ID, GregTechGasTurbineProfile.ID, GregTechModificationTableProfile.ID, GregTechAtmosphericReconditionerProfile.ID, GregTechChargingProfile.ID, GregTechDataEndpointProfile.ID, GregTechMaintenanceProfile.ID, GregTechAirIntakeProfile.ID, GregTechRackProfile.ID, GregTechObjectHolderProfile.ID, GregTechUncertaintyProfile.ID, GregTechCokeProfile.ID, GregTechBrickedBlastFurnaceProfile.ID, GregTechLensProfile.ID, GregTechHatchProfiles.APPEARANCE_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.FLUID_INPUT_ID, GregTechDigitalTankProfile.ID, GregTechDigitalChestProfile.ID, GregTechBufferProfile.ID, GregTechDistributorProfile.ID, GregTechRegulatorProfile.ID, GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.BUFFER_ID, GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechMultiInputProfile.ID, GregTechCompressedInputProfile.ID, GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.RECIPE_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID));
+    private static volatile Set<String> PROFILE_NAMES = new LinkedHashSet<>();
     static {
-        REGISTRY.register(GregTechVoidProfile.ID, "qz:gregtech", null, GregTechVoidProfile.INSTANCE);
-        REGISTRY.register(GregTechDiodeProfile.ID, "qz:gregtech", null, GregTechDiodeProfile.INSTANCE);
-        REGISTRY.register(GregTechHiAmpProfile.ID, "qz:gregtech", null, GregTechHiAmpProfile.INSTANCE);
-        REGISTRY.register(GregTechBuckProfile.ID, "qz:gregtech", null, GregTechBuckProfile.INSTANCE);
-        REGISTRY.register(GregTechOwnerDetectorProfile.ID, "qz:gregtech", null, GregTechOwnerDetectorProfile.INSTANCE);
-        REGISTRY.register(CIRCUIT, "qz:gregtech", null, new Circuit());
-        REGISTRY.register(INPUT_BUS, "qz:gregtech", null, new InputBus());
-        REGISTRY.register(GregTechAlignmentProfile.ID, "qz:gregtech", null, new GregTechAlignmentProfile());
-        REGISTRY.register(GregTechMultiblockProfile.ID, "qz:gregtech", null, new GregTechMultiblockProfile());
-        REGISTRY.register(GregTechLongDistanceProfile.ID, "qz:gregtech", null, GregTechLongDistanceProfile.INSTANCE);
-        REGISTRY.register(GregTechHeatSensorProfile.ID, "qz:gregtech", null, GregTechHeatSensorProfile.INSTANCE);
-        REGISTRY.register(GregTechPHSensorProfile.ID, "qz:gregtech", null, GregTechPHSensorProfile.INSTANCE);
-        REGISTRY.register(GregTechToxicSensorProfile.ID, "qz:gregtech", null, GregTechToxicSensorProfile.INSTANCE);
-        REGISTRY.register(GregTechNeutronSensorProfile.ID, "qz:gregtech", null, GregTechNeutronSensorProfile.INSTANCE);
-        REGISTRY.register(GregTechMEInputProfile.ITEM_ID, "qz:gregtech", null, GregTechMEInputProfile.ITEM);
-        REGISTRY.register(GregTechMEInputProfile.FLUID_ID, "qz:gregtech", null, GregTechMEInputProfile.FLUID);
-        REGISTRY.register(GregTechMEOutputProfile.ITEM_ID, "qz:gregtech", null, GregTechMEOutputProfile.ITEM);
-        REGISTRY.register(GregTechMEOutputProfile.FLUID_ID, "qz:gregtech", null, GregTechMEOutputProfile.FLUID);
-        REGISTRY.register(GregTechDataAccessProfile.ID, "qz:gregtech", null, GregTechDataAccessProfile.INSTANCE);
-        REGISTRY.register(GregTechDataEndpointProfile.ID, "qz:gregtech", null, GregTechDataEndpointProfile.INSTANCE);
-        REGISTRY.register(GregTechMaintenanceProfile.ID, "qz:gregtech", null, GregTechMaintenanceProfile.INSTANCE);
-        REGISTRY.register(GregTechPatternProviderProfile.ID, "qz:gregtech", null, GregTechPatternProviderProfile.INSTANCE);
-        REGISTRY.register(GregTechHatchProfiles.APPEARANCE_ID, "qz:gregtech", null, GregTechHatchProfiles.APPEARANCE);
-        REGISTRY.register(GregTechHatchProfiles.FLUID_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_OUTPUT);
-        REGISTRY.register(GregTechHatchProfiles.ITEM_OUTPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.ITEM_OUTPUT);
-        REGISTRY.register(GregTechHatchProfiles.FLUID_INPUT_ID, "qz:gregtech", null, GregTechHatchProfiles.FLUID_INPUT);
-        REGISTRY.register(GregTechBufferProfile.ID, "qz:gregtech", null, GregTechBufferProfile.INSTANCE);
-        REGISTRY.register(GregTechDistributorProfile.ID, "qz:gregtech", null, GregTechDistributorProfile.INSTANCE);
-        REGISTRY.register(GregTechRegulatorProfile.ID, "qz:gregtech", null, GregTechRegulatorProfile.INSTANCE);
-        REGISTRY.register(GregTechCompressedInputProfile.ID, "qz:gregtech", null, GregTechCompressedInputProfile.INSTANCE);
-        REGISTRY.register(GregTechMultiInputProfile.ID, "qz:gregtech", null, GregTechMultiInputProfile.INSTANCE);
-        REGISTRY.register(GregTechEnergyModeProfiles.WET_ID, "qz:gregtech", null, GregTechEnergyModeProfiles.WET);
-        REGISTRY.register(GregTechEnergyModeProfiles.BUFFER_ID, "qz:gregtech", null, GregTechEnergyModeProfiles.BUFFER);
-        REGISTRY.register(GregTechEnergyModeProfiles.TRANSFORMER_ID, "qz:gregtech", null, GregTechEnergyModeProfiles.TRANSFORMER);
-        REGISTRY.register(GregTechAutomationFilterProfiles.FILTER_ID, "qz:gregtech", null, GregTechAutomationFilterProfiles.FILTER);
-        REGISTRY.register(GregTechAutomationFilterProfiles.TYPE_ID, "qz:gregtech", null, GregTechAutomationFilterProfiles.TYPE);
-        REGISTRY.register(GregTechAutomationFilterProfiles.RECIPE_ID, "qz:gregtech", null, GregTechAutomationFilterProfiles.RECIPE);
-        REGISTRY.register(GregTechDigitalChestProfile.ID, "qz:gregtech", null, new GregTechDigitalChestProfile());
-        REGISTRY.register(GregTechDigitalTankProfile.ID, "qz:gregtech", null, new GregTechDigitalTankProfile());
-        REGISTRY.register(GregTechDroneProfiles.CENTRE_ID, "qz:gregtech", null, GregTechDroneProfiles.CENTRE);
-        REGISTRY.register(GregTechDroneProfiles.DOWNLINK_ID, "qz:gregtech", null, GregTechDroneProfiles.DOWNLINK);
-        REGISTRY.register(GregTechChiselBusProfile.ID, "qz:gregtech", null, GregTechChiselBusProfile.INSTANCE);
-        REGISTRY.register(GregTechSolidifierProfile.ID, "qz:gregtech", null, GregTechSolidifierProfile.INSTANCE);
-        REGISTRY.register(GregTechAdvancedMufflerProfile.ID, "qz:gregtech", null, GregTechAdvancedMufflerProfile.INSTANCE);
-        REGISTRY.register(GregTechFluidPipeProfile.ID, "qz:gregtech", null, GregTechFluidPipeProfile.INSTANCE);
-        REGISTRY.register(GregTechAutoChiselProfile.ID, "qz:gregtech", null, GregTechAutoChiselProfile.INSTANCE);
-        REGISTRY.register(GregTechJukeboxProfile.ID, "qz:gregtech", null, GregTechJukeboxProfile.INSTANCE);
-        REGISTRY.register(GregTechMiningProfile.MINER_ID, "qz:gregtech", null, GregTechMiningProfile.MINER);
-        REGISTRY.register(GregTechMiningProfile.PUMP_ID, "qz:gregtech", null, GregTechMiningProfile.PUMP);
-        REGISTRY.register(GregTechIndustrialApiaryProfile.ID, "qz:gregtech", null, GregTechIndustrialApiaryProfile.INSTANCE);
-        REGISTRY.register(GregTechGtppCableProfile.ID, "qz:gregtech", null, GregTechGtppCableProfile.INSTANCE);
-        REGISTRY.register(GregTechCraftingInputProfile.MASTER_ID, "qz:gregtech", null, GregTechCraftingInputProfile.MASTER);
-        REGISTRY.register(GregTechCraftingInputProfile.SLAVE_ID, "qz:gregtech", null, GregTechCraftingInputProfile.SLAVE);
-        REGISTRY.register(GregTechLockerProfile.ID, "qz:gregtech", null, GregTechLockerProfile.INSTANCE);
-        REGISTRY.register(GregTechGtppBusProfile.ID, "qz:gregtech", null, GregTechGtppBusProfile.INSTANCE);
-        REGISTRY.register(GregTechLockedFluidHatchProfile.ID, "qz:gregtech", null, GregTechLockedFluidHatchProfile.INSTANCE);
-        REGISTRY.register(GregTechTieredTankProfile.ID, "qz:gregtech", null, GregTechTieredTankProfile.INSTANCE);
-        REGISTRY.register(GregTechAirIntakeProfile.ID, "qz:gregtech", null, GregTechAirIntakeProfile.INSTANCE);
-        REGISTRY.register(GregTechRackProfile.ID, "qz:gregtech", null, GregTechRackProfile.INSTANCE);
-        REGISTRY.register(GregTechObjectHolderProfile.ID, "qz:gregtech", null, GregTechObjectHolderProfile.INSTANCE);
-        REGISTRY.register(GregTechUncertaintyProfile.ID, "qz:gregtech", null, GregTechUncertaintyProfile.INSTANCE);
-        REGISTRY.register(GregTechCokeProfile.ID, "qz:gregtech", null, GregTechCokeProfile.INSTANCE);
-        REGISTRY.register(GregTechBrickedBlastFurnaceProfile.ID, "qz:gregtech", null, GregTechBrickedBlastFurnaceProfile.INSTANCE);
-        REGISTRY.register(GregTechLensProfile.ID, "qz:gregtech", null, GregTechLensProfile.INSTANCE);
-        REGISTRY.register(GregTechExtrusionProfile.ID, "qz:gregtech", null, GregTechExtrusionProfile.INSTANCE);
-        REGISTRY.register(GregTechNameRemoverProfile.ID, "qz:gregtech", null, GregTechNameRemoverProfile.INSTANCE);
-        REGISTRY.register(GregTechWorldAcceleratorProfile.ID, "qz:gregtech", null, GregTechWorldAcceleratorProfile.INSTANCE);
-        REGISTRY.register(GregTechMonsterRepellentProfile.ID, "qz:gregtech", null, GregTechMonsterRepellentProfile.INSTANCE);
-        REGISTRY.register(GregTechMagLevPylonProfile.ID, "qz:gregtech", null, GregTechMagLevPylonProfile.INSTANCE);
-        REGISTRY.register(GregTechMagicalAbsorberProfile.ID, "qz:gregtech", null, GregTechMagicalAbsorberProfile.INSTANCE);
-        REGISTRY.register(GregTechNaquadahReactorProfile.ID, "qz:gregtech", null, GregTechNaquadahReactorProfile.INSTANCE);
-        REGISTRY.register(GregTechGasTurbineProfile.ID, "qz:gregtech", null, GregTechGasTurbineProfile.INSTANCE);
-        REGISTRY.register(GregTechModificationTableProfile.ID, "qz:gregtech", null, GregTechModificationTableProfile.INSTANCE);
-        REGISTRY.register(GregTechAtmosphericReconditionerProfile.ID, "qz:gregtech", null, GregTechAtmosphericReconditionerProfile.INSTANCE);
-        REGISTRY.register(GregTechChargingProfile.ID, "qz:gregtech", null, GregTechChargingProfile.INSTANCE);
+        builtin(GregTechVoidProfile.ID, GregTechVoidProfile.INSTANCE);
+        builtin(GregTechDiodeProfile.ID, GregTechDiodeProfile.INSTANCE);
+        builtin(GregTechHiAmpProfile.ID, GregTechHiAmpProfile.INSTANCE);
+        builtin(GregTechBuckProfile.ID, GregTechBuckProfile.INSTANCE);
+        builtin(GregTechOwnerDetectorProfile.ID, GregTechOwnerDetectorProfile.INSTANCE);
+        builtin(CIRCUIT, new Circuit());
+        builtin(INPUT_BUS, new InputBus());
+        builtin(GregTechAlignmentProfile.ID, new GregTechAlignmentProfile());
+        builtin(GregTechMultiblockProfile.ID, new GregTechMultiblockProfile());
+        builtin(GregTechLongDistanceProfile.ID, GregTechLongDistanceProfile.INSTANCE);
+        builtin(GregTechHeatSensorProfile.ID, GregTechHeatSensorProfile.INSTANCE);
+        builtin(GregTechPHSensorProfile.ID, GregTechPHSensorProfile.INSTANCE);
+        builtin(GregTechToxicSensorProfile.ID, GregTechToxicSensorProfile.INSTANCE);
+        builtin(GregTechNeutronSensorProfile.ID, GregTechNeutronSensorProfile.INSTANCE);
+        builtin(GregTechMEInputProfile.ITEM_ID, GregTechMEInputProfile.ITEM);
+        builtin(GregTechMEInputProfile.FLUID_ID, GregTechMEInputProfile.FLUID);
+        builtin(GregTechMEOutputProfile.ITEM_ID, GregTechMEOutputProfile.ITEM);
+        builtin(GregTechMEOutputProfile.FLUID_ID, GregTechMEOutputProfile.FLUID);
+        builtin(GregTechDataAccessProfile.ID, GregTechDataAccessProfile.INSTANCE);
+        builtin(GregTechDataEndpointProfile.ID, GregTechDataEndpointProfile.INSTANCE);
+        builtin(GregTechMaintenanceProfile.ID, GregTechMaintenanceProfile.INSTANCE);
+        builtin(GregTechPatternProviderProfile.ID, GregTechPatternProviderProfile.INSTANCE);
+        builtin(GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchProfiles.APPEARANCE);
+        builtin(GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.FLUID_OUTPUT);
+        builtin(GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT);
+        builtin(GregTechHatchProfiles.FLUID_INPUT_ID, GregTechHatchProfiles.FLUID_INPUT);
+        builtin(GregTechBufferProfile.ID, GregTechBufferProfile.INSTANCE);
+        builtin(GregTechDistributorProfile.ID, GregTechDistributorProfile.INSTANCE);
+        builtin(GregTechRegulatorProfile.ID, GregTechRegulatorProfile.INSTANCE);
+        builtin(GregTechCompressedInputProfile.ID, GregTechCompressedInputProfile.INSTANCE);
+        builtin(GregTechMultiInputProfile.ID, GregTechMultiInputProfile.INSTANCE);
+        builtin(GregTechEnergyModeProfiles.WET_ID, GregTechEnergyModeProfiles.WET);
+        builtin(GregTechEnergyModeProfiles.BUFFER_ID, GregTechEnergyModeProfiles.BUFFER);
+        builtin(GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechEnergyModeProfiles.TRANSFORMER);
+        builtin(GregTechAutomationFilterProfiles.FILTER_ID, GregTechAutomationFilterProfiles.FILTER);
+        builtin(GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.TYPE);
+        builtin(GregTechAutomationFilterProfiles.RECIPE_ID, GregTechAutomationFilterProfiles.RECIPE);
+        builtin(GregTechDigitalChestProfile.ID, new GregTechDigitalChestProfile());
+        builtin(GregTechDigitalTankProfile.ID, new GregTechDigitalTankProfile());
+        builtin(GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.CENTRE);
+        builtin(GregTechDroneProfiles.DOWNLINK_ID, GregTechDroneProfiles.DOWNLINK);
+        builtin(GregTechChiselBusProfile.ID, GregTechChiselBusProfile.INSTANCE);
+        builtin(GregTechSolidifierProfile.ID, GregTechSolidifierProfile.INSTANCE);
+        builtin(GregTechAdvancedMufflerProfile.ID, GregTechAdvancedMufflerProfile.INSTANCE);
+        builtin(GregTechFluidPipeProfile.ID, GregTechFluidPipeProfile.INSTANCE);
+        builtin(GregTechAutoChiselProfile.ID, GregTechAutoChiselProfile.INSTANCE);
+        builtin(GregTechJukeboxProfile.ID, GregTechJukeboxProfile.INSTANCE);
+        builtin(GregTechMiningProfile.MINER_ID, GregTechMiningProfile.MINER);
+        builtin(GregTechMiningProfile.PUMP_ID, GregTechMiningProfile.PUMP);
+        builtin(GregTechIndustrialApiaryProfile.ID, GregTechIndustrialApiaryProfile.INSTANCE);
+        builtin(GregTechGtppCableProfile.ID, GregTechGtppCableProfile.INSTANCE);
+        builtin(GregTechCraftingInputProfile.MASTER_ID, GregTechCraftingInputProfile.MASTER);
+        builtin(GregTechCraftingInputProfile.SLAVE_ID, GregTechCraftingInputProfile.SLAVE);
+        builtin(GregTechLockerProfile.ID, GregTechLockerProfile.INSTANCE);
+        builtin(GregTechGtppBusProfile.ID, GregTechGtppBusProfile.INSTANCE);
+        builtin(GregTechLockedFluidHatchProfile.ID, GregTechLockedFluidHatchProfile.INSTANCE);
+        builtin(GregTechTieredTankProfile.ID, GregTechTieredTankProfile.INSTANCE);
+        builtin(GregTechAirIntakeProfile.ID, GregTechAirIntakeProfile.INSTANCE);
+        builtin(GregTechRackProfile.ID, GregTechRackProfile.INSTANCE);
+        builtin(GregTechObjectHolderProfile.ID, GregTechObjectHolderProfile.INSTANCE);
+        builtin(GregTechUncertaintyProfile.ID, GregTechUncertaintyProfile.INSTANCE);
+        builtin(GregTechCokeProfile.ID, GregTechCokeProfile.INSTANCE);
+        builtin(GregTechBrickedBlastFurnaceProfile.ID, GregTechBrickedBlastFurnaceProfile.INSTANCE);
+        builtin(GregTechLensProfile.ID, GregTechLensProfile.INSTANCE);
+        builtin(GregTechExtrusionProfile.ID, GregTechExtrusionProfile.INSTANCE);
+        builtin(GregTechNameRemoverProfile.ID, GregTechNameRemoverProfile.INSTANCE);
+        builtin(GregTechWorldAcceleratorProfile.ID, GregTechWorldAcceleratorProfile.INSTANCE);
+        builtin(GregTechMonsterRepellentProfile.ID, GregTechMonsterRepellentProfile.INSTANCE);
+        builtin(GregTechMagLevPylonProfile.ID, GregTechMagLevPylonProfile.INSTANCE);
+        builtin(GregTechMagicalAbsorberProfile.ID, GregTechMagicalAbsorberProfile.INSTANCE);
+        builtin(GregTechNaquadahReactorProfile.ID, GregTechNaquadahReactorProfile.INSTANCE);
+        builtin(GregTechGasTurbineProfile.ID, GregTechGasTurbineProfile.INSTANCE);
+        builtin(GregTechModificationTableProfile.ID, GregTechModificationTableProfile.INSTANCE);
+        builtin(GregTechAtmosphericReconditionerProfile.ID, GregTechAtmosphericReconditionerProfile.INSTANCE);
+        builtin(GregTechChargingProfile.ID, GregTechChargingProfile.INSTANCE);
+        PROFILE_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(PROFILE_NAMES));
         DEFAULTS = REGISTRY.snapshot();
     }
     private GregTechMetaProfiles() {}
+    /** 内建条目与解释目录同源；预算和资源归属不再维护第二份型号清单。 */
+    private static void builtin(String id, Profile profile) {
+        REGISTRY.register(id, "qz:gregtech", null, profile);
+        PROFILE_NAMES.add(id);
+    }
     /** 纯注册只消费Core类锁，合法Provider装配期间也不会反向调用Forge。 */
     public static void register(String id, String provider, String replaces, Profile profile) {
         synchronized (club.heiqi.qz_architect.core.content.ContentSemantics.class) {
@@ -136,7 +140,10 @@ public final class GregTechMetaProfiles {
     }
     /** 历史便捷入口使用固定内建语义，正式消费者显式传入所属能力快照。 */
     public static ContentRegistry<Profile> defaults() { return DEFAULTS.snapshot(); }
-    public static ContentRegistry<Profile> snapshot() { return REGISTRY.snapshot(); }
+    /** 目录与注册表共用发布锁，禁止取得已含新条目、但尚未发布其目录的半轮快照。 */
+    public static ContentRegistry<Profile> snapshot() {
+        synchronized (club.heiqi.qz_architect.core.content.ContentSemantics.class) { return REGISTRY.snapshot(); }
+    }
     public static long revision() { return REGISTRY.revision(); }
 
     static GregTechProfileBudget budget(ContentRegistry<Profile> profiles) { return budget(profiles, PROFILE_NAMES); }

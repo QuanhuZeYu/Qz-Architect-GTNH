@@ -2,7 +2,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -27,6 +26,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 机架的静止前口；世界背景沿Hatch观察，自有Layer承接原注册图标。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechRackTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechRackTextures::gap);
     private static final String TYPE = "tectech.thing.metaTileEntity.hatch.MTEHatchRack", HATCH = "gregtech.api.metatileentity.implementations.MTEHatch",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechRackTextures() {}
@@ -52,16 +52,12 @@ public final class GregTechRackTextures {
     }
 
     private static void requireAbi(Class<?> type) throws ReflectiveOperationException {
-        owner(type.getMethod("getTextureSet", ITexture[].class), HATCH, ITexture[][][].class);
-        owner(type.getMethod("getTexturesInactive", ITexture.class), TYPE, ITexture[].class);
-        owner(type.getMethod("getTexturesActive", ITexture.class), TYPE, ITexture[].class);
-        owner(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
-        owner(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
-        owner(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
-    }
-    private static void owner(Method method, String expected, Class<?> result) {
-        int flags = method.getModifiers();
-        if (!expected.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("机架静态材质最近声明变化：" + method.getName());
+        ABI.declaration(type.getMethod("getTextureSet", ITexture[].class), HATCH, ITexture[][][].class);
+        ABI.declaration(type.getMethod("getTexturesInactive", ITexture.class), TYPE, ITexture[].class);
+        ABI.declaration(type.getMethod("getTexturesActive", ITexture.class), TYPE, ITexture[].class);
+        ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
+        ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
+        ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

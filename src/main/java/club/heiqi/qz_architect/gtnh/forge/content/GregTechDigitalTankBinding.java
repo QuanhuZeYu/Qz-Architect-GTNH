@@ -32,6 +32,11 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
     public static boolean supported(Object prototype) {
         return prototype != null && (SUPER.equals(prototype.getClass().getName()) || QUANTUM.equals(prototype.getClass().getName()));
     }
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public boolean requiredFor(Object prototype) { return supported(prototype); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        return definition.fluidTank == null ? "数字罐缺少固定单槽容量能力" : "";
+    }
     @Override public synchronized boolean probe(Object prototype) {
         if (!supported(prototype)) return false;
         Class<?> type = prototype.getClass();

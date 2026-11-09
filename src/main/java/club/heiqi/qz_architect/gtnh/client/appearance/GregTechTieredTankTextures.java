@@ -20,6 +20,7 @@ public final class GregTechTieredTankTextures {
     private GregTechTieredTankTextures() {}
     public static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechTieredTankProfile.tier(definition.id) >= 0 && GregTechTieredTankBinding.supported(definition.prototype()); }
     public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color, int facing, ForgeBlockContent source) {
+        final long revision = GregTechMachineResources.revision();
         if (!matches(definition) || color < -1 || color > 15 || !definition.profiles.has(GregTechTieredTankProfile.ID)
             || !GregTechTieredTankProfile.values(definition.id).equals(GregTechMetaProfiles.values(state, GregTechTieredTankProfile.ID))) throw gap("精确成品/固有等级/染色不符");
         int tier = GregTechTieredTankProfile.tier(definition.id); Object prototype = definition.prototype(); Class<?> type = prototype.getClass();
@@ -34,12 +35,12 @@ public final class GregTechTieredTankTextures {
         final Object background = casings[tier][color + 1];
         final IIconContainer top = Textures.BlockIcons.OVERLAY_TOP_FLUIDTANK, sideIcon = Textures.BlockIcons.OVERLAY_SIDE_FLUIDTANK;
         if (top == null || sideIcon == null) throw gap("原顶面或侧面图标未注册");
-        return side -> {
+        return GregTechResourceModels.faces(revision, GregTechTieredTankTextures::gap, side -> {
             if (side < 0 || side > 5) throw new IllegalArgumentException("TieredTank材质面超出六侧");
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳背景不可见");
             layers.addAll(GregTechMachineTextures.iconLayers(side == 1 ? top : sideIcon, side, 0xFFFFFF, false)); return Collections.unmodifiableList(layers);
-        };
+        });
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT++分级罐外观：" + reason); }
 }

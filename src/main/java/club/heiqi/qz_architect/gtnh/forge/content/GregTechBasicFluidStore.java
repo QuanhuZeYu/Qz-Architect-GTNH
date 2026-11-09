@@ -38,34 +38,41 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
         return declared == null ? null : declared.fluidCapacityOwner(type);
     }
     public static boolean supported(Object prototype) { return capacityOwner(prototype) != null; }
-    public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException {
-        this(definition, capacityOwner(definition.prototype()));
+    /** 机器发布时固定ABI与容量；用途视图只替换Definition/流体依赖。 */
+    static final class Publication {
+        final Class<?> type;final Method capacity,input,output,fill;
+        final GregTechMetaFacts.Carrier carrier;final GregTechMetaFacts.Registry registry;final int limit;
+        Publication(Object prototype,int id,String canonical)throws ReflectiveOperationException,IOException {
+            String owner=capacityOwner(prototype);if(owner==null)throw gap("Basic流体只接受已核双罐精确类型");
+            type=prototype.getClass();capacity=method(type,"getCapacity",owner,int.class);
+            input=method(type,"getFillableStack",TANK,FluidStack.class);output=method(type,"getDrainableStack",BASIC,FluidStack.class);
+            fill=method(type,"fill",TANK,int.class,FluidStack.class,boolean.class);carrier=GregTechMetaFacts.carrier(type);
+            registry=GregTechMetaFacts.registry(prototype,type.getName(),id,canonical,"Basic流体");
+            limit=(Integer)call(capacity,prototype);if(limit<0)throw gap("Basic原型流体容量无效");
+        }
+        GregTechBasicFluidStore withDefinition(ForgeGregTechMachines.Definition definition) { return new GregTechBasicFluidStore(this,definition); }
     }
-    private GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition, String capacityOwner) throws ReflectiveOperationException, IOException {
-        if (capacityOwner == null) throw gap("Basic流体只接受已核双罐精确类型");
-        this.definition = definition; facts = definition.fluidFacts(); type = definition.prototype().getClass();
-        capacity = method(type,"getCapacity",capacityOwner,int.class);
-        input = method(type,"getFillableStack",TANK,FluidStack.class);
-        output = method(type,"getDrainableStack",BASIC,FluidStack.class);
-        fill = method(type,"fill",TANK,int.class,FluidStack.class,boolean.class);
-        carrier = GregTechMetaFacts.carrier(type);
-        registry = GregTechMetaFacts.registry(definition.prototype(),type.getName(),definition.id,definition.nativeCanonical,"Basic流体");
-        limit = (Integer)call(capacity,definition.prototype());
-        if (limit < 0) throw gap("Basic原型流体容量无效");
-    }
-    public static GregTechBasicFluidStore bind(ForgeGregTechMachines.Definition definition) {
-        String capacityOwner = capacityOwner(definition.prototype());
-        if (capacityOwner == null) return null;
-        try { return new GregTechBasicFluidStore(definition, capacityOwner); }
-        catch (ReflectiveOperationException | IOException unavailable) {
-            org.apache.logging.log4j.LogManager.getLogger(GregTechBasicFluidStore.class).warn("Basic输入流体固定ABI缺口",unavailable); return null;
+    static Publication publish(Object prototype,int id,String canonical) {
+        if(!supported(prototype))return null;
+        try { return new Publication(prototype,id,canonical); }
+        catch(ReflectiveOperationException|IOException failure) {
+            org.apache.logging.log4j.LogManager.getLogger(GregTechBasicFluidStore.class).warn("Basic输入流体固定ABI缺口",failure);return null;
         }
     }
-    private GregTechBasicFluidStore(GregTechBasicFluidStore previous,ForgeGregTechMachines.Definition definition) {
-        this.definition=definition;facts=definition.fluidFacts();type=previous.type;capacity=previous.capacity;input=previous.input;output=previous.output;
-        fill=previous.fill;carrier=previous.carrier;registry=previous.registry;limit=previous.limit;
+    private final Publication publication;
+    public GregTechBasicFluidStore(ForgeGregTechMachines.Definition definition)throws ReflectiveOperationException,IOException {
+        this(new Publication(definition.prototype(),definition.id,definition.nativeCanonical),definition);
     }
-    public GregTechBasicFluidStore withDefinition(ForgeGregTechMachines.Definition definition) { return new GregTechBasicFluidStore(this,definition); }
+    private GregTechBasicFluidStore(Publication publication,ForgeGregTechMachines.Definition definition) {
+        this.publication=publication;this.definition=definition;this.facts=definition.fluidFacts();
+        type=publication.type;capacity=publication.capacity;input=publication.input;output=publication.output;fill=publication.fill;
+        carrier=publication.carrier;registry=publication.registry;limit=publication.limit;
+    }
+    public static GregTechBasicFluidStore bind(ForgeGregTechMachines.Definition definition) {
+        Publication publication=publish(definition.prototype(),definition.id,definition.nativeCanonical);
+        return publication==null?null:publication.withDefinition(definition);
+    }
+    public GregTechBasicFluidStore withDefinition(ForgeGregTechMachines.Definition definition) { return publication.withDefinition(definition); }
     public ForgeGregTechMachines.Definition definition() { return definition; }
     public Object meta(TileEntity tile) throws IOException {
         registry.published("Basic流体"); Object value=call(carrier.meta,tile);
@@ -114,6 +121,8 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
         SemanticValue before = SemanticFields.get(held,"input"), after = SemanticFields.get(wanted,"input");
         long old = SemanticFields.integer(before,"amount",0), next = SemanticFields.integer(after,"amount",0);
         if (next < old || before != null && (after == null || !Arrays.equals(GregTechFluidMaterials.data(before),GregTechFluidMaterials.data(after)))) throw gap("Basic输入不换液或倒退");
+        // 原fill(0)不能从空罐建立流体身份；报价阶段拒绝，避免零材料步骤在首写后才发现无法回证。
+        if (next == old && !Objects.equals(before, after)) throw gap("Basic原fill不能改变零增量输入流体身份");
         return next == old ? Collections.emptyList() : Collections.singletonList(GregTechFluidMaterials.material(after,next-old));
     }
     @Override public Session prepareFill(Object meta, SemanticValue target) throws IOException {
@@ -121,9 +130,10 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
     }
     /** 载体负责库存与储能，完整快照才能核实输入补液之外的状态保持。 */
     private NBTTagCompound saved(Object meta) throws IOException {
-        shape(meta); NBTTagCompound tag = new NBTTagCompound(); tile(meta).writeToNBT(tag); return tag;
+        shape(meta); NBTTagCompound tag = new NBTTagCompound(); tile(meta).writeToNBT(tag); return (NBTTagCompound) tag.copy();
     }
     /** 原生load需同时编码两罐；existing时不触碰配方待产物。 */
+    @Override public java.util.Set<String> builtinResourceKeys() { return java.util.Collections.singleton("fluids"); }
     public void writeTag(SemanticValue target,NBTTagCompound tag,boolean existing) throws IOException {
         require(target); tag.removeTag("mFluid"); tag.removeTag("mFluidOut"); if (!existing) tag.removeTag("mOutputFluid");
         for (String key : new String[]{"input","output"}) {

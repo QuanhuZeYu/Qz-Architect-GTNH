@@ -89,19 +89,7 @@ final class GregTechGasTurbineCodec {
         }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             shape(prototype); rawResources(raw);
-            if (slots != GregTechGasTurbineProfile.SLOTS || raw.hasKey("Inventory") && !raw.hasKey("Inventory", 9)) throw gap("来源库存须保持三槽原下标与原生列表");
-            net.minecraft.nbt.NBTTagList entries = raw.getTagList("Inventory", 10);
-            if (raw.hasKey("Inventory") && entries.tagCount() != ((net.minecraft.nbt.NBTTagList) raw.getTag("Inventory")).tagCount())
-                throw gap("来源库存列表成员不是compound");
-            boolean[] seen = new boolean[GregTechGasTurbineProfile.SLOTS];
-            for (int i = 0; i < entries.tagCount(); i++) {
-                NBTTagCompound entry = entries.getCompoundTagAt(i);
-                if (!entry.hasKey("IntSlot", 3)) throw gap("来源库存缺完整IntSlot");
-                int slot = entry.getInteger("IntSlot");
-                if (slot < 0 || slot >= seen.length || seen[slot]) throw gap("来源库存槽越界或重复");
-                seen[slot] = true;
-                if (slot == 2) throw gap("来源显示槽资料保留原文，不作为收费实物回放");
-            }
+            GregTechInventorySourceLayout.check(raw, slots, GregTechGasTurbineProfile.LAYOUT, false, LABEL);
             return SemanticValue.properties();
         }
         void rawResources(NBTTagCompound raw) throws IOException {

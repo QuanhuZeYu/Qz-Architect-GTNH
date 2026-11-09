@@ -24,11 +24,13 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 正常初装的维护前面；维修结果与vis不投射到目标。背景仍按世界面，extFacing只作用于原声明的口层。 */
 public final class GregTechMaintenanceTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechMaintenanceTextures::gap);
     private static final String MAINTENANCE = "gregtech.api.metatileentity.implementations.MTEHatchMaintenance",
         HATCH = "gregtech.api.metatileentity.implementations.MTEHatch";
     private GregTechMaintenanceTextures() {}
     public static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechMaintenanceProfile.tier(definition.id) >= 0 && GregTechMaintenanceBinding.supported(definition.prototype()); }
     public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color, int facing, ForgeBlockContent source) {
+        final long revision = GregTechMachineResources.revision();
         if (!matches(definition) || color < -1 || color > 15 || !definition.profiles.has(GregTechMaintenanceProfile.ID) || !definition.profiles.has(GregTechAlignmentProfile.ID)) throw gap("固定成品、所属配置或染色不符");
         String invalid = GregTechMaintenanceProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechMaintenanceProfile.ID), state);
         if (!invalid.isEmpty()) throw gap(invalid);
@@ -43,10 +45,11 @@ public final class GregTechMaintenanceTextures {
         final IIconContainer overlay, glow;
         try {
             String layerOwner = extended ? MAINTENANCE : type.getName();
-            if (!HATCH.equals(type.getMethod("getTexture", gregtech.api.interfaces.tileentity.IGregTechTileEntity.class,
-                net.minecraftforge.common.util.ForgeDirection.class, net.minecraftforge.common.util.ForgeDirection.class, int.class, boolean.class, boolean.class).getDeclaringClass().getName())
-                || !layerOwner.equals(type.getMethod("getTexturesActive", gregtech.api.interfaces.ITexture.class).getDeclaringClass().getName())
-                || !layerOwner.equals(type.getMethod("getTexturesInactive", gregtech.api.interfaces.ITexture.class).getDeclaringClass().getName())) throw gap("原生静止图层声明变化");
+            ABI.method(type, "getTexture", HATCH, gregtech.api.interfaces.ITexture[].class,
+                gregtech.api.interfaces.tileentity.IGregTechTileEntity.class, net.minecraftforge.common.util.ForgeDirection.class,
+                net.minecraftforge.common.util.ForgeDirection.class, int.class, boolean.class, boolean.class);
+            ABI.method(type, "getTexturesActive", layerOwner, gregtech.api.interfaces.ITexture[].class, gregtech.api.interfaces.ITexture.class);
+            ABI.method(type, "getTexturesInactive", layerOwner, gregtech.api.interfaces.ITexture[].class, gregtech.api.interfaces.ITexture.class);
             if (extended) {
                 overlay = definition.id == 111 ? Textures.BlockIcons.OVERLAY_AUTOMAINTENANCE_IDLE : Textures.BlockIcons.OVERLAY_MAINTENANCE;
                 glow = definition.id == 111 ? Textures.BlockIcons.OVERLAY_AUTOMAINTENANCE_IDLE_GLOW : null;
@@ -62,7 +65,7 @@ public final class GregTechMaintenanceTextures {
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         final boolean luminous = glow != null && GregTechMachineResources.glowEnabled();
-        return side -> {
+        return GregTechResourceModels.faces(revision, GregTechMaintenanceTextures::gap, side -> {
             if (side < 0 || side > 5) throw new IllegalArgumentException("维护材质面超出六侧");
             Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
@@ -76,7 +79,7 @@ public final class GregTechMaintenanceTextures {
                 } else layers.addAll(GregTechMachineTextures.iconLayers(overlay, side, 0xFFFFFF, false));
             }
             return Collections.unmodifiableList(layers);
-        };
+        });
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("维护仓外观：" + reason); }
 }

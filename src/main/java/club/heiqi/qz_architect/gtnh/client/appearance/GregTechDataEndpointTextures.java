@@ -2,7 +2,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +31,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 数据端点新放置静止前口。背景观察、图层和盖板网格均复用现有能力，不读取网络活动态。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechDataEndpointTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechDataEndpointTextures::gap);
     private static final String CONNECTOR = "tectech.thing.metaTileEntity.hatch.MTEHatchDataConnector",
         ITEMS_INPUT = "tectech.thing.metaTileEntity.hatch.MTEHatchDataItemsInput",
         HATCH = "gregtech.api.metatileentity.implementations.MTEHatch", TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
@@ -60,15 +60,15 @@ public final class GregTechDataEndpointTextures {
         final Object sideTexture = TextureFactory.of(sideIcon, Dyes.getModulation(color, Dyes.MACHINE_METAL.getRGBA()).clone());
         final Object connectorTexture = TextureFactory.of(connectorIcon);
         final long revision = GregTechMachineResources.revision();
-        return side -> {
-            if (side < 0 || side > 5 || revision != GregTechMachineResources.revision()) throw gap("数据端点资源代次或面已变化，等待重编译");
+        return GregTechResourceModels.faces(revision, GregTechDataEndpointTextures::gap, side -> {
+
             Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("数据端点背景不可见");
             if (side == facing) layers.addAll(GregTechMachineTextures.layers(new Object[] {sideTexture, connectorTexture}, side));
-            if (revision != GregTechMachineResources.revision()) throw gap("数据端点材质准备期间资源代次变化");
+
             return Collections.unmodifiableList(layers);
-        };
+        });
     }
     private static IIconContainer icon(Class<?> owner, String name) throws ReflectiveOperationException {
         Field field = owner.getDeclaredField(name); int flags = field.getModifiers();
@@ -78,16 +78,12 @@ public final class GregTechDataEndpointTextures {
     }
     private static void requireAbi(Class<?> type, boolean itemInput) throws ReflectiveOperationException {
         String layers = itemInput ? ITEMS_INPUT : CONNECTOR;
-        owner(type.getMethod("getTextureSet", ITexture[].class), HATCH, ITexture[][][].class);
-        owner(type.getMethod("getTexturesInactive", ITexture.class), layers, ITexture[].class);
-        owner(type.getMethod("getTexturesActive", ITexture.class), layers, ITexture[].class);
-        owner(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
-        owner(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
-        owner(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
-    }
-    private static void owner(Method method, String expected, Class<?> result) {
-        int flags = method.getModifiers();
-        if (!expected.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("数据端点自有材质原ABI最近声明变化：" + method.getName());
+        ABI.declaration(type.getMethod("getTextureSet", ITexture[].class), HATCH, ITexture[][][].class);
+        ABI.declaration(type.getMethod("getTexturesInactive", ITexture.class), layers, ITexture[].class);
+        ABI.declaration(type.getMethod("getTexturesActive", ITexture.class), layers, ITexture[].class);
+        ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
+        ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
+        ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

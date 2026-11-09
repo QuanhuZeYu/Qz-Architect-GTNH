@@ -71,8 +71,7 @@ final class GregTechMagicalAbsorberCodec {
         }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             shape(prototype); resources(raw);
-            if (slots != GregTechMagicalAbsorberProfile.SLOTS || raw.hasKey("Inventory") && !raw.hasKey("Inventory", 9))
-                throw gap("来源真实库存布局错误");
+            GregTechInventorySourceLayout.check(raw, slots, GregTechMagicalAbsorberProfile.LAYOUT, true, LABEL);
             if (raw.hasKey(ROOT) && !raw.hasKey(ROOT, 3)) throw gap("来源范围等级不是INT");
             // 原生load缺根时getInteger=0，不采用构造默认等级。
             SemanticValue value = GregTechMagicalAbsorberProfile.values(raw.getInteger(ROOT)); checked(value, tierValue); return value;

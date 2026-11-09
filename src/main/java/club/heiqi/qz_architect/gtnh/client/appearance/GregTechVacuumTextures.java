@@ -1,13 +1,10 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.IIcon;
-import net.minecraft.world.World;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
@@ -16,7 +13,6 @@ import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -29,6 +25,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 /** MIT；精确GT265真空冷冻机的只读底纹与正式姿态，不委托原生材质或绘制回调。 */
 @SideOnly(Side.CLIENT)
 final class GregTechVacuumTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechVacuumTextures::gap);
     private static final String TYPE = "gregtech.common.tileentities.machines.multi.MTEVacuumFreezer";
     private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechVacuumTextures() {}
@@ -71,13 +68,7 @@ final class GregTechVacuumTextures {
             }
             faces[side] = Collections.unmodifiableList(layers);
         }
-        if (revision != GregTechMachineResources.revision()) throw gap("准备材质时资源代次已变化");
-        // 每次编译只捕获本资源代次的六面，旧sprite不跨revision复用；共同cube仍负责盖板与面预算。
-        return side -> {
-            if (side < 0 || side > 5) throw gap("材质面超出六侧");
-            if (revision != GregTechMachineResources.revision()) throw gap("资源代次已变化，等待重编译");
-            return faces[side];
-        };
+        return GregTechResourceModels.faces(revision, GregTechVacuumTextures::gap, side -> faces[side]);
     }
 
     private static void add(List<GregTechMachineTextures.Layer> layers, IIconContainer container, GregTechMachineTextures.Uv uv, boolean emissive) {
@@ -106,25 +97,12 @@ final class GregTechVacuumTextures {
     }
 
     private static void verify(Class<?> type) {
-        if (hasType(type, "gregtech.common.render.IMTERenderer")) throw gap("原型声明额外TESR几何");
+        if (GregTechCubeAbi.hasType(type, "gregtech.common.render.IMTERenderer")) throw gap("原型声明额外TESR几何");
         try {
-            require(type, "getTexture", TYPE, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-            require(type, "getCasingTexture", TYPE, ITexture.class);
-            require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-            Method bounds = type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class);
-            if (!COMMON.equals(bounds.getDeclaringClass().getName()) || bounds.getReturnType() != AxisAlignedBB.class)
-                throw gap("原型声明非标准完整cube边界");
+            ABI.method(type, "getTexture", TYPE, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+            ABI.method(type, "getCasingTexture", TYPE, ITexture.class);
+            ABI.geometry(type, true);
         } catch (ReflectiveOperationException | SecurityException error) { throw gap("265标准cube ABI不可用：" + error.getClass().getSimpleName()); }
-    }
-    private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result) throw gap("未知方法声明或返回型：" + name);
-    }
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (name.equals(type.getName()) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> value : type.getInterfaces()) if (hasType(value, name)) return true;
-        return false;
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT真空冷冻机外观：" + reason); }
 }

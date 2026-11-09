@@ -2,7 +2,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -29,6 +28,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechWorldAcceleratorBindin
 /** 直接 Tiered 零槽设备的静止材质；自有 cube 网格消费固定来源事实与资源代次。 */
 @SideOnly(Side.CLIENT)
 final class GregTechZeroSlotMachineTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechZeroSlotMachineTextures::gap);
     private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechZeroSlotMachineTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) {
@@ -44,10 +44,10 @@ final class GregTechZeroSlotMachineTextures {
             Class<?> type = definition.prototype().getClass(); String owner = type.getName();
             tier = accelerator ? GregTechWorldAcceleratorBinding.requireAppearance(definition)
                 : maglev ? GregTechMagLevPylonBinding.requireAppearance(definition) : GregTechMonsterRepellentBinding.requireAppearance(definition);
-            owner(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), owner, ITexture[].class);
-            owner(type.getMethod("getTextureSet", ITexture[].class), owner, ITexture[][][].class);
-            owner(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
-            owner(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+            ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), owner, ITexture[].class);
+            ABI.declaration(type.getMethod("getTextureSet", ITexture[].class), owner, ITexture[][][].class);
+            ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
+            ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
             if (accelerator) {
                 SemanticValue values = GregTechMetaProfiles.values(state, GregTechWorldAcceleratorProfile.ID);
                 String invalid = GregTechWorldAcceleratorProfile.INSTANCE.validate(values, state);
@@ -67,15 +67,11 @@ final class GregTechZeroSlotMachineTextures {
         } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("零槽设备材质事实不可用：" + unavailable.getMessage()); }
         final Object casing = Textures.BlockIcons.MACHINE_CASINGS[tier][color + 1];
         final long revision = GregTechMachineResources.revision();
-        return side -> {
-            if (side < 0 || side > 5 || revision != GregTechMachineResources.revision()) throw gap("零槽设备面或资源代次变化，等待重编译");
+        return GregTechResourceModels.faces(revision, GregTechZeroSlotMachineTextures::gap, side -> {
+
             boolean decorated = accelerator || maglev ? side > 1 : side == 1;
             return GregTechMachineTextures.layers(decorated ? glow == null ? new Object[] {casing, overlay} : new Object[] {casing, overlay, glow} : new Object[] {casing}, side);
-        };
-    }
-    private static void owner(Method method, String expected, Class<?> result) {
-        int flags = method.getModifiers();
-        if (!expected.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags)) throw gap("零槽设备材质ABI最近声明变化：" + method.getName());
+        });
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable(reason); }
 }

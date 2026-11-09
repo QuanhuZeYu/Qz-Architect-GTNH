@@ -62,11 +62,12 @@ public final class GregTechWorldAcceleratorBinding implements GregTechMetaBindin
     public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechWorldAcceleratorProfile.ID) == this;
     }
-    public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechWorldAcceleratorCodec.SourceFacts fixed = source(definition); fixed.shape(meta == null ? prototype : meta); return 0;
     }
     /** 来源零槽视图只依赖source；每次访问重核固定用途、布局与目标载体，不以正常操作ABI作为读取门禁。 */
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechWorldAcceleratorCodec.SourceFacts fixed = source(definition);
         return fixed.layout.access(() -> {

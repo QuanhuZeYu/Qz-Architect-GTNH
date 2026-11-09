@@ -59,8 +59,7 @@ final class GregTechNaquadahReactorCodec {
         }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             shape(prototype); resources(raw);
-            if (slots != GregTechNaquadahReactorProfile.SLOTS || raw.hasKey("Inventory") && !raw.hasKey("Inventory", 9))
-                throw gap("来源库存须保持三槽原下标与原生列表");
+            GregTechInventorySourceLayout.check(raw, slots, GregTechNaquadahReactorProfile.LAYOUT, true, LABEL);
             // 原始Inventory保留显示槽资料；共同投影只从收费实物视图排除slot2。
             return SemanticValue.properties();
         }

@@ -25,6 +25,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechJukeboxBinding;
 /** MIT；exact 五款唱片机标准 cube 的静态选层，沿既有自有 Layer 解释器生成网格。 */
 @SideOnly(Side.CLIENT)
 final class GregTechJukeboxTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechJukeboxTextures::gap);
     private static final String ROOT = "gregtech.api.metatileentity.", BASIC = ROOT + "implementations.MTEBasicMachine",
         TANK = ROOT + "implementations.MTEBasicTank", TIERED = ROOT + "implementations.MTETieredMachineBlock",
         META = ROOT + "MetaTileEntity", COMMON = ROOT + "CommonMetaTileEntity";
@@ -53,13 +54,13 @@ final class GregTechJukeboxTextures {
             if (front.isEmpty()) throw gap("唱片机静态覆盖层不可见");
             layers.addAll(front); faces.add(Collections.unmodifiableList(layers));
         }
-        if (revision != GregTechMachineResources.revision()) throw gap("准备期间图集或选项代次变化");
+
         List<List<GregTechMachineTextures.Layer>> prepared = Collections.unmodifiableList(faces);
-        return side -> {
+        return GregTechResourceModels.faces(revision, GregTechJukeboxTextures::gap, side -> {
             if (side < 0 || side > 5) throw gap("材质面超出六侧");
-            if (revision != GregTechMachineResources.revision()) throw gap("资源代次变化，等待唱片机材质重编译");
+
             return prepared.get(side);
-        };
+        });
     }
     private static int verify(ForgeGregTechMachines.Definition definition) {
         Object prototype = definition.prototype(); Class<?> type = prototype.getClass();
@@ -70,41 +71,30 @@ final class GregTechJukeboxTextures {
                     || current != Class.forName(owner, false, GregTechJukeboxTextures.class.getClassLoader())) throw gap("精确继承或 classSpace 闭包变化");
                 current = current.getSuperclass();
             }
-            if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
+            if (GregTechCubeAbi.hasType(type, "gregtech.common.render.IMTERenderer") || GregTechCubeAbi.hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
                 throw gap("声明额外几何或对齐姿态");
             Field tierField = type.getField("mTier"); int modifiers = tierField.getModifiers();
             if (!TIERED.equals(tierField.getDeclaringClass().getName()) || tierField.getType() != byte.class
                 || !Modifier.isPublic(modifiers) || !Modifier.isFinal(modifiers) || Modifier.isStatic(modifiers)) throw gap("等级不属已核 public final byte 能力");
             int tier = tierField.getByte(prototype);
             if (tier < 1 || tier > 5 || definition.id != GregTechJukeboxProfile.nativeId(tier)) throw gap("不属已核五款等级或注册身份");
-            Method name = require(type, "getMetaName", COMMON, String.class);
+            Method name = ABI.method(type, "getMetaName", COMMON, String.class);
             if (!GregTechJukeboxProfile.machine(tier).equals(name.invoke(prototype))) throw gap("原型命名与已核注册身份不符");
-            Method baseType = require(type, "getTileEntityBaseType", TIERED, byte.class);
+            Method baseType = ABI.method(type, "getTileEntityBaseType", TIERED, byte.class);
             if (((Byte) baseType.invoke(prototype)).intValue() != definition.baseType) throw gap("原载体 metadata 与 Definition 不符");
             Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, loader), array = Array.newInstance(texture, 0).getClass();
-            require(type, "getTexture", GregTechJukeboxBinding.TYPE, array, IGregTechTileEntity.class, ForgeDirection.class,
+            ABI.method(type, "getTexture", GregTechJukeboxBinding.TYPE, array, IGregTechTileEntity.class, ForgeDirection.class,
                 ForgeDirection.class, int.class, boolean.class, boolean.class);
-            require(type, "getTextureSet", GregTechJukeboxBinding.TYPE, Array.newInstance(texture, 0, 0, 0).getClass(), array);
-            require(type, "isFacingValid", BASIC, boolean.class, ForgeDirection.class);
-            require(type, "showPipeFacing", BASIC, boolean.class);
-            require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-            require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+            ABI.method(type, "getTextureSet", GregTechJukeboxBinding.TYPE, Array.newInstance(texture, 0, 0, 0).getClass(), array);
+            ABI.method(type, "isFacingValid", BASIC, boolean.class, ForgeDirection.class);
+            ABI.method(type, "showPipeFacing", BASIC, boolean.class);
+            ABI.method(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
+            ABI.method(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
             return tier;
         } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
             throw gap("265 标准 cube 材质 ABI 不可用：" + unavailable.getClass().getSimpleName());
         }
     }
-    private static Method require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters); int modifiers = method.getModifiers();
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result
-            || !Modifier.isPublic(modifiers) || Modifier.isStatic(modifiers)) throw gap("公开材质声明变化：" + name);
-        return method;
-    }
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (name.equals(type.getName()) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-        return false;
-    }
+
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT唱片机外观：" + reason); }
 }

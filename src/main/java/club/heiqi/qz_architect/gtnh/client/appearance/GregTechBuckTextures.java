@@ -9,9 +9,6 @@ import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -24,6 +21,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechBuckBinding;
 /** 原Buck无mTextures矩阵；只读原生静态图层，再交自有LayerMatrix/cube。 */
 @SideOnly(Side.CLIENT)
 final class GregTechBuckTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechBuckTextures::gap);
     private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechBuckTextures::gap);
     private GregTechBuckTextures(){}
     static boolean matches(ForgeGregTechMachines.Definition definition){return definition!=null&&!definition.pipe&&GregTechBuckBinding.supported(definition.prototype());}
@@ -42,13 +40,12 @@ final class GregTechBuckTextures {
             Object[][][] textures=new Object[4][17][];
             try{
                 Class<?> type=prototype.getClass(),texture=ITexture.class;String owner=GregTechBuckBinding.TYPE;
-                if(!owner.equals(type.getName())||!"gregtech.api.metatileentity.implementations.MTETieredMachineBlock".equals(type.getSuperclass().getName()))throw gap("Buck精确父链变化");
-                require(type,"getTexture",owner,ITexture[].class,IGregTechTileEntity.class,ForgeDirection.class,ForgeDirection.class,int.class,boolean.class,boolean.class);
-                require(type,"getTextureSet",owner,ITexture[][][].class,ITexture[].class);
-                require(type,"renderInWorld","gregtech.api.metatileentity.CommonMetaTileEntity",boolean.class,ISBRWorldContext.class);
-                require(type,"getCollisionBoundingBoxFromPool","gregtech.api.metatileentity.CommonMetaTileEntity",AxisAlignedBB.class,World.class,int.class,int.class,int.class);
-                if(hasType(type,"gregtech.common.render.IMTERenderer")||hasType(type,"com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))throw gap("Buck存在额外原生几何能力");
-                if(type.getField("mTextures").get(prototype)!=null||type.getField("mTier").getByte(prototype)!=tier)throw gap("Buck空矩阵或等级事实变化");
+                if(!owner.equals(type.getName()))throw gap("Buck精确身份变化");
+                ABI.parents(type,"gregtech.api.metatileentity.implementations.MTETieredMachineBlock");
+                ABI.geometry(type,false);
+                ABI.method(type,"getTexture",owner,ITexture[].class,IGregTechTileEntity.class,ForgeDirection.class,ForgeDirection.class,int.class,boolean.class,boolean.class);
+                ABI.method(type,"getTextureSet",owner,ITexture[][][].class,ITexture[].class);
+                if(ABI.immutableField(type,"mTextures","gregtech.api.metatileentity.implementations.MTETieredMachineBlock",ITexture[][][].class).get(prototype)!=null||ABI.immutableField(type,"mTier","gregtech.api.metatileentity.implementations.MTETieredMachineBlock",byte.class).getByte(prototype)!=tier)throw gap("Buck空矩阵或等级事实变化");
                 Class<?> icons=Class.forName("gregtech.api.enums.Textures$BlockIcons",false,type.getClassLoader());
                 Object[][] casings=(Object[][])icons.getField("MACHINE_CASINGS").get(null);
                 Object[] input=(Object[])icons.getField("OVERLAYS_ENERGY_IN_MULTI_16A").get(null),output=(Object[])icons.getField("OVERLAYS_ENERGY_OUT_MULTI_16A").get(null);
@@ -67,7 +64,5 @@ final class GregTechBuckTextures {
     private static Object own(Class<?> type,String name,Class<?> texture)throws ReflectiveOperationException{
         Field field=type.getDeclaredField(name);if(field.getType()!=texture||!Modifier.isPrivate(field.getModifiers())||!Modifier.isStatic(field.getModifiers()))throw gap("Buck静态图层声明变化");field.setAccessible(true);return field.get(null);
     }
-    private static void require(Class<?> type,String name,String owner,Class<?> result,Class<?>...parameters)throws ReflectiveOperationException{java.lang.reflect.Method method=type.getMethod(name,parameters);if(!owner.equals(method.getDeclaringClass().getName())||method.getReturnType()!=result)throw gap("Buck材质声明变化："+name);}
-    private static boolean hasType(Class<?> type,String name){if(type==null)return false;if(type.getName().equals(name)||hasType(type.getSuperclass(),name))return true;for(Class<?> contract:type.getInterfaces())if(hasType(contract,name))return true;return false;}
     private static VanillaBlockAppearance.Unavailable gap(String reason){return new VanillaBlockAppearance.Unavailable("GT Buck外观："+reason);}
 }

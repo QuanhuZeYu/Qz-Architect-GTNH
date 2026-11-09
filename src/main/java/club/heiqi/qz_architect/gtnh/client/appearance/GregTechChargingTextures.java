@@ -2,18 +2,13 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechChargingBinding;
@@ -21,6 +16,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechChargingBinding;
 /** 265电池箱与充电器的两行原型材质由自有cube消费；槽数对应的输出口保留原型差异。 */
 @SideOnly(Side.CLIENT)
 final class GregTechChargingTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechChargingTextures::gap);
     private static final String CHARGER = "gregtech.common.tileentities.machines.basic.MTECharger",
         TURBO = "gregtech.common.tileentities.machines.basic.MTETurboCharger",
         BUFFER = GregTechChargingBinding.BUFFER,
@@ -83,41 +79,15 @@ final class GregTechChargingTextures {
         if (!BUFFER.equals(name) && !CHARGER.equals(name) && !TURBO.equals(name)) throw gap("原型不在精确电池设备类内");
         String[] chain = TURBO.equals(name) ? new String[] {CHARGER, BUFFER, TIERED}
             : CHARGER.equals(name) ? new String[] {BUFFER, TIERED} : new String[] {TIERED};
-        Class<?> parent = type.getSuperclass();
-        for (String expected : chain) {
-            if (parent != Class.forName(expected, false, type.getClassLoader())) throw gap("原型继承闭包变化");
-            parent = parent.getSuperclass();
-        }
-        if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
-            throw gap("原型声明额外几何或对齐能力");
+        ABI.parents(type, chain);
         Field tier = type.getField("mTier"), textures = type.getField("mTextures");
-        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !immutableInstance(tier)
-            || !TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != ITexture[][][].class || !immutableInstance(textures))
+        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !GregTechCubeAbi.immutableInstance(tier)
+            || !TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != ITexture[][][].class || !GregTechCubeAbi.immutableInstance(textures))
             throw gap("原型等级或材质不属Tiered final实例字段");
-        require(type, "getTexture", BUFFER, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-        require(type, "getTextureSet", TURBO.equals(name) ? TURBO : BUFFER, ITexture[][][].class, ITexture[].class);
-        require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-        require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+        ABI.method(type, "getTexture", BUFFER, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+        ABI.method(type, "getTextureSet", TURBO.equals(name) ? TURBO : BUFFER, ITexture[][][].class, ITexture[].class);
+        ABI.geometry(type, false);
         return textures;
-    }
-
-    private static boolean immutableInstance(Field field) {
-        int flags = field.getModifiers();
-        return Modifier.isPublic(flags) && Modifier.isFinal(flags) && !Modifier.isStatic(flags);
-    }
-
-    private static void require(Class<?> type, String name, String expected, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters);
-        int flags = method.getModifiers();
-        if (!expected.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || !Modifier.isPublic(flags) || Modifier.isStatic(flags))
-            throw gap("原生材质或几何最近声明变化：" + name);
-    }
-
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-        return false;
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {

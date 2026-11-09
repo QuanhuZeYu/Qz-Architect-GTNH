@@ -2,23 +2,19 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
 /** 精确265三种Filter、Chest/Super Buffer、Distributor及Regulator共用原矩阵资料；正式front决定选行。 */
 @SideOnly(Side.CLIENT)
 final class GregTechBufferTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechBufferTextures::gap);
     private static final String AUTOMATION = "gregtech.common.tileentities.automation.", FILTER = AUTOMATION + "MTEFilter", TYPE = AUTOMATION + "MTETypeFilter", RECIPE = AUTOMATION + "MTERecipeFilter",
         CHEST = AUTOMATION + "MTEChestBuffer", SUPER = AUTOMATION + "MTESuperBuffer", DISTRIBUTOR = AUTOMATION + "MTEItemDistributor",
         REGULATOR = AUTOMATION + "MTERegulator",
@@ -99,37 +95,19 @@ final class GregTechBufferTextures {
         String[] ancestors = special ? new String[] {SPECIAL, FILTER_BASE, BUFFER, TIERED}
             : FILTER.equals(type.getName()) ? new String[] {FILTER_BASE, BUFFER, TIERED}
             : SUPER.equals(type.getName()) ? new String[] {CHEST, BUFFER, TIERED} : new String[] {BUFFER, TIERED};
-        Class<?> current = type.getSuperclass();
-        for (String ancestor : ancestors) {
-            if (current == null || !ancestor.equals(current.getName())) throw gap("Buffer族精确继承闭包已变化");
-            current = current.getSuperclass();
-        }
-        if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
-            throw gap("Buffer族声明额外几何或对齐能力");
+        ABI.parents(type, ancestors);
         Field tier = type.getField("mTier"), textures = type.getField("mTextures");
-        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !immutableInstance(tier)
-            || !TIERED.equals(textures.getDeclaringClass().getName()) || !immutableInstance(textures)) throw gap("Buffer族等级/材质不是原Tiered只读字段");
+        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !GregTechCubeAbi.immutableInstance(tier)
+            || !TIERED.equals(textures.getDeclaringClass().getName()) || !GregTechCubeAbi.immutableInstance(textures)) throw gap("Buffer族等级/材质不是原Tiered只读字段");
         Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, type.getClassLoader()), array = Array.newInstance(texture, 0).getClass();
         if (textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()) throw gap("Buffer族原材质字段数组类型变化");
         String textureOwner = DISTRIBUTOR.equals(type.getName()) ? DISTRIBUTOR : BUFFER;
-        require(type, "getTexture", textureOwner, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-        require(type, "getTextureSet", textureOwner, Array.newInstance(texture, 0, 0, 0).getClass(), array);
+        ABI.method(type, "getTexture", textureOwner, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+        ABI.method(type, "getTextureSet", textureOwner, Array.newInstance(texture, 0, 0, 0).getClass(), array);
         // 七个精确类各自声明族图标＋glow；只读原型已生成的final矩阵。
-        require(type, "getOverlayIcon", type.getName(), texture);
-        require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-        require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+        ABI.method(type, "getOverlayIcon", type.getName(), texture);
+        ABI.geometry(type, false);
         return textures;
-    }
-    private static boolean immutableInstance(Field field) { return Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers()); }
-    private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result) throw gap("Buffer族原材质声明变化：" + name);
-    }
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-        return false;
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT自动Buffer族外观：" + reason); }
 }

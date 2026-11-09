@@ -34,6 +34,8 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     public GregTechDroneBinding(boolean centre) { this.centre = centre; profile = centre ? GregTechDroneProfiles.CENTRE : GregTechDroneProfiles.DOWNLINK; }
     public static boolean isCentre(Object meta) { return meta != null && CENTRE.equals(meta.getClass().getName()); }
     public static boolean isDownlink(Object meta) { return meta != null && DOWNLINK.equals(meta.getClass().getName()); }
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public boolean requiredFor(Object prototype) { return centre ? isCentre(prototype) : isDownlink(prototype); }
     @Override public boolean probe(Object prototype) {
         if (!(centre ? isCentre(prototype) : isDownlink(prototype))) return false;
         if (centre && !standard.probe(prototype)) return false;

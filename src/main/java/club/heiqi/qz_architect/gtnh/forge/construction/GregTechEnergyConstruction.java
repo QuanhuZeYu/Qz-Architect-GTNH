@@ -152,8 +152,8 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
     /** 所选资源的正差动作由本 owner 认领；共享 fluid 材料键不作为 steam 动作的单独标记。 */
     private static boolean owns(Action action, ForgeBlockContent content) throws IOException {
         if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
-            || action.target.interpretation == null) return false;
-        if (action.materials.stream().anyMatch(material -> GregTechEnergyMaterials.ID.equals(material.identity))) return true;
+            || action.target.interpretation == null || action.expected.state == null || !action.identity.equals(action.expected.identity)
+            || !Objects.equals(SemanticFields.text(action.state, "machine"), SemanticFields.text(action.expected.state, "machine"))) return false;
         ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
         if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity)) return false;
         boolean steam = definition.energyStore.steamPowered();

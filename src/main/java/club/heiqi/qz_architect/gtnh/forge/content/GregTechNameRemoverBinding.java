@@ -29,6 +29,7 @@ public final class GregTechNameRemoverBinding implements GregTechMetaBindings.Bi
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechNameRemoverBinding(prototype) : null; }
     private GregTechNameRemoverCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -59,7 +60,7 @@ public final class GregTechNameRemoverBinding implements GregTechMetaBindings.Bi
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechNameRemoverProfile.ID) == this;
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechNameRemoverCodec.SourceFacts fixed = source(definition); fixed.shape(meta == null ? prototype : meta); return GregTechNameRemoverProfile.SLOTS;
     }

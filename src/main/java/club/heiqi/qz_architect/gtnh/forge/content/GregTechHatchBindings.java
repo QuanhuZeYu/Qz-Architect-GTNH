@@ -82,6 +82,13 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
     }
+    @Override public boolean requiresConfiguration() { return kind != Kind.APPEARANCE; }
+    @Override public boolean requiredFor(Object prototype) {
+        return kind == Kind.APPEARANCE ? probe(prototype) : prototype != null && accepts(prototype.getClass());
+    }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        return configurationPrototype(definition) ? requiredProfiles(definition, state) : "";
+    }
     @Override public boolean probe(Object prototype) {
         // 观察只消费固定来源资料；配置ABI、容量与真实库存由所属binding独立准入。
         if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||accepts(prototype.getClass())

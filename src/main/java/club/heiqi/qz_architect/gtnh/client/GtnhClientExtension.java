@@ -42,7 +42,6 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
     public void publishResources() {
         if (available) MalisisDoorsResources.publish();
         if (gregtech) {
-            GregTechBlockResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.publish();
             club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingResources.publish();
@@ -52,7 +51,7 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         return Math.addExact(available ? MalisisDoorsResources.revision() : 0,
             gregtech ? Math.addExact(GregTechBlockResources.revision(),
                 Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechEffectResources.revision(),
-                    Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.revision(),
+                    Math.addExact(club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineResources.optionsRevision(),
                         club.heiqi.qz_architect.gtnh.client.appearance.GregTechActiveCasingResources.revision()))) : 0);
     }
 }

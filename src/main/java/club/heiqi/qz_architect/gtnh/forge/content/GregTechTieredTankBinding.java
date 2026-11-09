@@ -30,6 +30,7 @@ public final class GregTechTieredTankBinding implements GregTechMetaBindings.Bin
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechFluidContent.SingleTank singleTank() { return prototype == null ? null : this; }
+    @Override public GregTechFluidContent.SingleTank singleTankDeclaration(Object prototype) { return supported(prototype) ? this : null; }
     @Override public String profileId() { return GregTechTieredTankProfile.ID; }
     @Override public String capacityOwner() { return TYPE; }
     @Override public void require(SemanticValue state) throws IOException {

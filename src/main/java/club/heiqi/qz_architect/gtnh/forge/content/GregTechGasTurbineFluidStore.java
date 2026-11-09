@@ -79,12 +79,13 @@ public final class GregTechGasTurbineFluidStore implements GregTechFluidStore {
         SemanticValue before = read(meta); return new Session(meta, target, before, materials(target, before));
     }
     /** 原生load承载完整创造恢复；零量身份也编码，普通配置缺席资源时由调用者保原mFluid。 */
+    @Override public java.util.Set<String> builtinResourceKeys() { return java.util.Collections.singleton("fluids"); }
     public void writeTag(SemanticValue target, NBTTagCompound tag, boolean existing) throws IOException {
         require(target); tag.removeTag("mFluid"); SemanticValue input = SemanticFields.get(fluids(target), "input");
         if (input != null) tag.setTag("mFluid", stack(input).writeToNBT(new NBTTagCompound()));
     }
     private NBTTagCompound saved(Object meta) throws IOException {
-        shape(meta); NBTTagCompound tag = new NBTTagCompound(); tile(meta).writeToNBT(tag); return tag;
+        shape(meta); NBTTagCompound tag = new NBTTagCompound(); tile(meta).writeToNBT(tag); return (NBTTagCompound) tag.copy();
     }
     public final class Session implements GregTechFluidStore.FillSession {
         private final Object meta; private final TileEntity tile;
@@ -102,9 +103,15 @@ public final class GregTechGasTurbineFluidStore implements GregTechFluidStore {
             if (!expected.equals(read(meta)) || !untouched.equals(current)) throw new Uncertain("燃气轮机补液改变预期外状态");
         }
         public void preflight() throws IOException {
-            unchanged(before); operations.shape(meta);
-            if (!materials.isEmpty()) operations.requireFuel(meta, stack(SemanticFields.get(fluids(target), "input")));
             unchanged(before);
+            try {
+                operations.shape(meta);
+                if (!materials.isEmpty()) operations.requireFuel(meta, stack(SemanticFields.get(fluids(target), "input")));
+            } finally {
+                try { unchanged(before); }
+                catch (Uncertain mutation) { throw mutation; }
+                catch (IOException | RuntimeException failure) { throw new Uncertain("燃气只读资格核对后无法证明载体未变", failure); }
+            }
         }
         public List<Material> write(BooleanSupplier live) throws IOException {
             unchanged(before); operations.shape(meta);

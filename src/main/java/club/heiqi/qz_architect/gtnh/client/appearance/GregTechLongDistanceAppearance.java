@@ -2,23 +2,19 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.util.AxisAlignedBB;
-import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
 /** MIT；两种长距端点的四行材质资料，网络发现和选中peer不参与图层。 */
 @SideOnly(Side.CLIENT)
 final class GregTechLongDistanceAppearance {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechLongDistanceAppearance::gap);
     private static final String DISTANCE = "gregtech.common.tileentities.machines.long_distance.", FLUID = DISTANCE + "MTELongDistancePipelineFluid", ITEM = DISTANCE + "MTELongDistancePipelineItem",
         BASE = DISTANCE + "MTELongDistancePipelineBase", IMPLEMENTATIONS = "gregtech.api.metatileentity.implementations.",
         NON_ELECTRIC = IMPLEMENTATIONS + "MTEBasicHullNonElectric", HULL = IMPLEMENTATIONS + "MTEBasicHull",
@@ -86,31 +82,18 @@ final class GregTechLongDistanceAppearance {
             if (ancestor == null || !expected.equals(ancestor.getName())) throw gap("长距离端点精确继承闭包已变化");
             ancestor = ancestor.getSuperclass();
         }
-        if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
-            throw gap("长距离端点声明额外几何或对齐能力");
         Field tier = type.getField("mTier"), textures = type.getField("mTextures");
-        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !immutableInstance(tier)
-            || !TIERED.equals(textures.getDeclaringClass().getName()) || !immutableInstance(textures)) throw gap("长距离端点等级/材质不属原Tiered final实例字段");
+        if (!TIERED.equals(tier.getDeclaringClass().getName()) || tier.getType() != byte.class || !GregTechCubeAbi.immutableInstance(tier)
+            || !TIERED.equals(textures.getDeclaringClass().getName()) || !GregTechCubeAbi.immutableInstance(textures)) throw gap("长距离端点等级/材质不属原Tiered final实例字段");
         Class<?> texture = Class.forName("gregtech.api.interfaces.ITexture", false, type.getClassLoader()), array = Array.newInstance(texture, 0).getClass();
         if (textures.getType() != Array.newInstance(texture, 0, 0, 0).getClass()) throw gap("长距离端点原材质字段数组类型变化");
-        require(type, "getTexture", BASE, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-        require(type, "getTextureSet", BASE, Array.newInstance(texture, 0, 0, 0).getClass(), array);
-        require(type, "getTextureOverlays", type.getName(), array);
-        require(type, "isFacingValid", HULL, boolean.class, ForgeDirection.class);
-        require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
-        require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+        ABI.method(type, "getTexture", BASE, array, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+        ABI.method(type, "getTextureSet", BASE, Array.newInstance(texture, 0, 0, 0).getClass(), array);
+        ABI.method(type, "getTextureOverlays", type.getName(), array);
+        ABI.method(type, "isFacingValid", HULL, boolean.class, ForgeDirection.class);
+        ABI.geometry(type, false);
         return textures;
     }
-    private static boolean immutableInstance(Field field) { return Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers()); }
-    private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result) throw gap("长距离端点材质声明变化：" + name);
-    }
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-        return false;
-    }
+
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT长距离端点外观：" + reason); }
 }

@@ -31,6 +31,25 @@ public final class GregTechDiodeBinding implements GregTechMetaBindings.Binding 
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override public GregTechEnergyContent.EnergyQualification energyQualification()throws IOException {
+        if(source==null)throw GregTechDiodeCodec.gap(sourceProblem);
+        final GregTechDiodeCodec.SourceFacts fixed=source;
+        return new GregTechEnergyContent.EnergyQualification() {
+            @Override public void verifyPublishedIdentity(Object[] registry,int id,int metadata,Object prototype,String canonical)throws IOException {
+                fixed.registry.published("能源来源");
+                if(fixed.prototype!=prototype||fixed.registry.table!=registry||fixed.registry.id!=id||fixed.metadata!=metadata||!fixed.registry.canonical.equals(canonical))
+                    throw GregTechDiodeCodec.gap("能源来源与Store不是同固定注册用途");
+            }
+            @Override public void shape(Object meta)throws IOException { fixed.shape(meta); }
+            @Override public void require(SemanticValue state)throws IOException {
+                String problem=GregTechDiodeProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechDiodeProfile.ID),state);
+                if(!problem.isEmpty())throw GregTechDiodeCodec.gap(problem);
+                if(!fixed.registry.canonical.equals(club.heiqi.qz_architect.core.content.SemanticFields.text(state,"machine")))
+                    throw GregTechDiodeCodec.gap("能源目标不属于固定成品");
+            }
+        };
+    }
+
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechDiodeBinding(prototype) : null; }
     private GregTechDiodeCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (source == null) throw GregTechDiodeCodec.gap(sourceProblem); source.definition(definition);

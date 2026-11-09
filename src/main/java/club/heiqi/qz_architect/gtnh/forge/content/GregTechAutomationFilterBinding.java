@@ -37,6 +37,8 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     public static boolean supported(Object prototype){return kind(prototype)!=null;}
     static String id(Object prototype){Kind kind=kind(prototype);return kind==Kind.ITEM?GregTechAutomationFilterProfiles.FILTER_ID:kind==Kind.TYPE?GregTechAutomationFilterProfiles.TYPE_ID:GregTechAutomationFilterProfiles.RECIPE_ID;}
     private GregTechMetaProfiles.Profile profile(){return kind==Kind.ITEM?GregTechAutomationFilterProfiles.FILTER:kind==Kind.TYPE?GregTechAutomationFilterProfiles.TYPE:GregTechAutomationFilterProfiles.RECIPE;}
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public boolean probe(Object prototype){return kind(prototype)==kind;}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){
         Set<Integer> slots=new LinkedHashSet<>();for(int index=9;index<(kind==Kind.ITEM?19:11);index++)slots.add(index);return Collections.unmodifiableSet(slots);

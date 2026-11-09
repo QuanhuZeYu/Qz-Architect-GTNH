@@ -22,6 +22,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public interface GregTechResourceOperations {
     /** 内建资源的所属执行声明；纯语义身份仍归内建资源，不能重复成为profile资源。 */
     default java.util.Set<String> builtinResourceKeys() { return java.util.Collections.emptySet(); }
+    /** 内建资源编码由固定 owner 提供；中心只消费所属声明。 */
+    default void writeBuiltinResources(SemanticValue target, net.minecraft.nbt.NBTTagCompound tag, boolean existing) throws IOException {}
     /** 先付配置实物、再正常配置；固定资格与原生操作仍由所属owner负责。 */
     interface PaidConfiguration extends GregTechResourceOperations {
         GregTechPaidConfigurationConstruction paidConfiguration();

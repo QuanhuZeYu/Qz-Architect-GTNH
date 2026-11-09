@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
+import static club.heiqi.qz_architect.gtnh.content.gregtech.GregTechInventoryLayout.Role.*;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -11,7 +13,9 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 大气净化器只配置转子保护；传送带、转子与滤芯归普通实物库存。 */
 public final class GregTechAtmosphericReconditionerProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gtpp:atmospheric_reconditioner";
-    public static final int FIRST_ID = 758, LAST_ID = 766, SLOTS = 9;
+    public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(true,
+        RESERVED, REAL, DISPLAY, REAL, RESERVED, REAL, REAL, REAL, RESERVED);
+    public static final int FIRST_ID = 758, LAST_ID = 766, SLOTS = LAYOUT.backingSlots();
     public static final GregTechAtmosphericReconditionerProfile INSTANCE = new GregTechAtmosphericReconditionerProfile();
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mSaveRotor", "mOptimalAirFlow")));
     private GregTechAtmosphericReconditionerProfile() {}
@@ -36,15 +40,10 @@ public final class GregTechAtmosphericReconditionerProfile implements GregTechMe
     @Override public String validate(SemanticValue values, SemanticValue state) {
         String problem = validate(values); if (!problem.isEmpty()) return problem;
         if (nativeId(SemanticFields.text(state, "machine")) < 0) return "大气净化器资格只属于固定九种成品";
-        problem = GregTechInventoryLayout.problem(SemanticFields.get(state, "inventory"), SLOTS,
-            slot -> slot > 0 && slot < SLOTS && slot != 2 && slot != 4 && slot != 8,
-            "大气净化器须保持九槽原下标", "大气净化器显示、电路与保留槽不属于实物库存");
+        problem = LAYOUT.problem(SemanticFields.get(state, "inventory"),
+            "大气净化器须保持九槽原下标", "大气净化器显示、电路与保留槽不属于实物库存",
+            "大气净化器所有实物槽均须为单件物品");
         if (!problem.isEmpty()) return problem;
-        SemanticValue inventory = SemanticFields.get(state, "inventory");
-        if (inventory != null) for (SemanticValue entry : SemanticFields.get(inventory, "items").list()) {
-            if (SemanticFields.integer(SemanticFields.get(entry, "item"), "count", -1) != 1)
-                return "大气净化器所有实物槽均须为单件物品";
-        }
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "大气净化器资源须为compound", "大气净化器不接纳蒸汽", "大气净化器没有流体库存");
     }

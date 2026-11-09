@@ -42,6 +42,8 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         return inputPrototype(prototype)?new String[]{GregTechMetaProfiles.INPUT_BUS,GregTechMetaProfiles.CIRCUIT,GregTechCompressedInputProfile.ID}
             :outputPrototype(prototype)?new String[]{club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.ITEM_OUTPUT_ID,GregTechCompressedInputProfile.ID}:new String[0];
     }
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return inputPrototype(definition.prototype())?Collections.singleton(0):Collections.emptySet();}
     private Store store(ForgeGregTechMachines.Definition definition)throws IOException {if(definition.compressedInput==null)throw gap("压缩总线缺固定AE事实");return definition.compressedInput;}

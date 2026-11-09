@@ -21,6 +21,8 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     private volatile Map<Class<?>, Access> accesses = Collections.emptyMap();
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
     public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public boolean requiredFor(Object prototype) { return supported(prototype) || GregTechMaintenanceBinding.supported(prototype); }
     @Override public boolean probe(Object prototype) {
         if (GregTechMaintenanceBinding.supported(prototype) || GregTechCokeConfigurationBinding.supported(prototype)) return true;
         if (!supported(prototype)) return false;

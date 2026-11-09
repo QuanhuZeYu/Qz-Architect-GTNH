@@ -1,5 +1,7 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
+import static club.heiqi.qz_architect.gtnh.content.gregtech.GregTechInventoryLayout.Role.*;
+
 import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -9,7 +11,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 五档燃气轮机资格；库存、EU与唯一燃料罐各沿所属资源合同。 */
 public final class GregTechGasTurbineProfile implements GregTechMetaProfiles.Profile {
     public static final String ID = "gregtech:gas_turbine";
-    public static final int SLOTS = 3, CAPACITY = 16000;
+    public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(false, REAL, REAL, DISPLAY);
+    public static final int SLOTS = LAYOUT.backingSlots(), CAPACITY = 16000;
     public static final GregTechGasTurbineProfile INSTANCE = new GregTechGasTurbineProfile();
     private GregTechGasTurbineProfile() {}
     public static int tier(int id) { return id >= 1115 && id <= 1119 ? id - 1114 : -1; }
@@ -27,8 +30,8 @@ public final class GregTechGasTurbineProfile implements GregTechMetaProfiles.Pro
     @Override public String validate(SemanticValue values, SemanticValue state) {
         String problem = validate(values); if (!problem.isEmpty()) return problem;
         if (nativeId(SemanticFields.text(state, "machine")) < 0) return "燃气轮机资格只属于1115至1119五个固定成品";
-        problem = GregTechInventoryLayout.problem(SemanticFields.get(state, "inventory"), SLOTS, slot -> slot >= 0 && slot < 2,
-            "燃气轮机须保持三槽原下标", "燃气轮机只允许0和1为实物槽，2为显示槽且实物槽不能重复");
+        problem = LAYOUT.problem(SemanticFields.get(state, "inventory"),
+            "燃气轮机须保持三槽原下标", "燃气轮机只允许0和1为实物槽，2为显示槽且实物槽不能重复", "");
         if (!problem.isEmpty()) return problem;
         SemanticValue resources = SemanticFields.get(state, "resources");
         if (resources != null && resources.type != SemanticValue.Type.PROPERTIES) return "燃气轮机资源须为compound";

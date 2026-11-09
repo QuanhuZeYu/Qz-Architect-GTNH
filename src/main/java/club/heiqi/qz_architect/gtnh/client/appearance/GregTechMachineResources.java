@@ -1,15 +1,12 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.lang.reflect.Field;
+import java.util.function.Function;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
-import net.minecraftforge.client.event.TextureStitchEvent;
-import net.minecraftforge.common.MinecraftForge;
 
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
@@ -17,58 +14,29 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 /** MIT；只观察GT已注册的原生图集与显示选项，不加载第二份PNG。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechMachineResources {
-    private static final GregTechMachineResources EVENTS = new GregTechMachineResources();
-    private static boolean installed, stitching, pending, optionsKnown, glow, fixedBottom, anaglyph, hatchIndicators;
+    private static boolean optionsKnown, glow, fixedBottom, anaglyph, hatchIndicators;
     private static long revision;
-    private static TextureMap atlas;
+    private static Token token;
     private static Field proxyField, glowField, fixedBottomField, hatchIndicatorsField;
     private static Class<?> proxyType;
 
     private GregTechMachineResources() {}
 
-    /** 客户端初始化时调用，先于下一轮方块图集拼接。 */
-    public static synchronized void install() {
-        if (installed) return;
-        atlas = Minecraft.getMinecraft().getTextureMapBlocks();
-        MinecraftForge.EVENT_BUS.register(EVENTS);
-        installed = true;
-    }
+    /** 图集生命周期归共同 owner；机器独立持有显示选项代次。 */
+    public static void install() { GregTechAtlasResources.install(); }
 
-    @SubscribeEvent
-    public void before(TextureStitchEvent.Pre event) {
-        if (event.map.getTextureType() != 0) return;
-        synchronized (GregTechMachineResources.class) {
-            atlas = event.map;
-            stitching = true;
-            revision++;
-        }
-    }
-
-    @SubscribeEvent
-    public void after(TextureStitchEvent.Post event) {
-        if (event.map.getTextureType() != 0) return;
-        synchronized (GregTechMachineResources.class) {
-            atlas = event.map;
-            stitching = false;
-            pending = true;
-            revision++;
-        }
-    }
-
-    /** 主客户端资源发布链合并此代次；选项改变也使已有mesh失效。 */
     public static synchronized void publish() {
+        GregTechAtlasResources.publish();
         observeOptions();
-        if (pending) {
-            pending = false;
-            revision++;
-        }
     }
 
     /** 周期发布负责发现选项变化；同代次材质读取复用发布值，独立首次查询仍建立事实。 */
     public static synchronized long revision() {
-        ensureOptions();
-        return revision;
+        return token().revision;
     }
+
+    /** 共同扩展发布总版本时只累计一次 atlas；此入口单独提供机器选项依赖。 */
+    public static synchronized long optionsRevision() { ensureOptions(); return revision; }
 
     static synchronized boolean glowEnabled() { ensureOptions(); return glow; }
     static synchronized boolean fixedBottom() { ensureOptions(); return fixedBottom; }
@@ -83,13 +51,25 @@ public final class GregTechMachineResources {
             + (Loader.isModLoaded("angelica") ? "；资源包连接纹理尚未随邻接变化" : "");
     }
 
-    static synchronized IIcon icon(IIcon icon, String source) {
-        if (!installed || stitching || atlas == null)
-            throw new VanillaBlockAppearance.Unavailable("GT机器图集尚未发布：" + source);
-        if (icon == null || icon.getIconName() == null || atlas.getAtlasSprite(icon.getIconName()) != icon
-            || icon == atlas.getAtlasSprite("missingno"))
-            throw new VanillaBlockAppearance.Unavailable("GT机器缺少本轮原生图集图标：" + source);
-        return icon;
+    static IIcon icon(IIcon icon, String source) { return GregTechAtlasResources.icon(icon, source); }
+
+    /** token 只在 atlas 或选项变化时分配；上下文与内容版本由消费者独立持有。 */
+    static synchronized Token token() {
+        ensureOptions();
+        GregTechAtlasResources.Token atlas = GregTechAtlasResources.token();
+        if (token == null || token.atlas != atlas || token.options != revision) token = new Token(atlas, revision);
+        return token;
+    }
+
+    static final class Token {
+        final GregTechAtlasResources.Token atlas;
+        final long options, revision;
+        private Token(GregTechAtlasResources.Token atlas, long options) {
+            this.atlas = atlas; this.options = options; this.revision = Math.addExact(atlas.revision, options);
+        }
+        void requireCurrent(Function<String, VanillaBlockAppearance.Unavailable> gap) {
+            if (this != token()) throw gap.apply("图集或显示选项版本变化，等待重编译");
+        }
     }
 
     private static void observeOptions() {
@@ -117,7 +97,7 @@ public final class GregTechMachineResources {
                 anaglyph = nextAnaglyph;
                 hatchIndicators = nextIndicators;
                 optionsKnown = true;
-                revision++;
+                revision = Math.incrementExact(revision);
             }
         } catch (ReflectiveOperationException | SecurityException error) {
             throw new VanillaBlockAppearance.Unavailable("GT265客户端显示配置ABI不可用：" + error.getClass().getSimpleName());

@@ -1,9 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -13,7 +10,6 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 /** 净化器专用配置；九槽库存、EU和双朝向消费既有Basic能力，原机不开放配置电路。 */
 public final class GregTechAtmosphericReconditionerBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = GregTechAtmosphericReconditionerCodec.TYPE;
-    private static final Set<Integer> HIDDEN = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(0, 2, 4, 8)));
     private final Object prototype;
     private final GregTechAtmosphericReconditionerCodec.SourceFacts source;
     private final GregTechAtmosphericReconditionerCodec.OperationFacts operations;
@@ -30,6 +26,7 @@ public final class GregTechAtmosphericReconditionerBinding implements GregTechMe
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechAtmosphericReconditionerBinding(prototype) : null; }
     private GregTechAtmosphericReconditionerCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (source == null) throw GregTechAtmosphericReconditionerCodec.gap(sourceProblem);
@@ -60,8 +57,8 @@ public final class GregTechAtmosphericReconditionerBinding implements GregTechMe
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
         return supportsLocalConfiguration(definition) && GregTechMetaFacts.COMMON.equals(owner);
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
-    @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return HIDDEN; }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return GregTechAtmosphericReconditionerProfile.LAYOUT.hiddenSlots(); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         source(definition).shape(meta == null ? prototype : meta);
         // 来源声明固定布局；现场库存由既有Basic Access负责，所属模块不发布第二份访问视图。

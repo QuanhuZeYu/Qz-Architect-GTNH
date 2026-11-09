@@ -42,9 +42,19 @@ public final class GregTechMetaBindings {
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
         /** bindEntry返回后的单罐所属声明在快照生命周期固定；共同Tank复用原生操作，固有配置与准入归模块。 */
         default GregTechFluidContent.SingleTank singleTank() { return null; }
+        /** 纯声明只提供profileId和capacityOwner，不读取来源或操作资格。 */
+        default GregTechFluidContent.SingleTank singleTankDeclaration(Object prototype) { return null; }
+        /** 原始发电机声明仅提供原生容量归属与持液策略，不依赖当前用途的来源资格。 */
+        default GregTechEnergyContent.GeneratorDeclaration generatorEnergyDeclaration(Object prototype) { return null; }
+        default GregTechEnergyContent.EnergyQualification energyQualification()throws IOException { return null; }
         /** 固定所属模块声明原生构造会生成的精确运行类；共同身份仍由注册ID和原生名验证。 */
         default boolean acceptsRuntimeClass(ForgeGregTechMachines.Definition definition, Class<?> actual) { return false; }
         boolean probe(Object prototype);
+        /** 型号必需声明与ABI探测分离；内建声明随注册保留，替换不能静默移除既有能力。 */
+        default boolean requiredFor(Object prototype) { return probe(prototype); }
+        default boolean requiresConfiguration() { return false; }
+        /** 原始型号不变量独立于可替换的用途操作；声明负责跨Profile、布局与固定事实完整性。 */
+        default String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
         /** 所属模块在固定原型上冻结事实；旧实现沿用既有probe，新模块无需向Definition追加型号字段。 */
         default Binding bindEntry(Object prototype) { return probe(prototype) ? this : null; }
         /** 需要世界资料的真实物品准入，在主体写入之前由所属模块核对。 */
@@ -79,6 +89,7 @@ public final class GregTechMetaBindings {
     }
     private static final ContentRegistry<Binding> REGISTRY = new ContentRegistry<>("gregtech:configuration_host");
     private static final Set<String> IDS = new LinkedHashSet<>();
+    private static final Map<String, Binding> REQUIREMENTS = new LinkedHashMap<>();
     static {
         // 内建条目在类初始化期间直接装配，不发出重发布回调。
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBuckProfile.ID, new GregTechBuckBinding());
@@ -159,7 +170,7 @@ public final class GregTechMetaBindings {
     }
     private GregTechMetaBindings() {}
     private static void builtin(String id, Binding binding) {
-        REGISTRY.register(id, "qz:gregtech", null, binding); IDS.add(id);
+        REGISTRY.register(id, "qz:gregtech", null, binding); IDS.add(id); REQUIREMENTS.put(id, binding);
     }
     /** 注册事件先验证完整新组合，再提交并重发宿主revision，热路径只使用已绑定快照。 */
     public static void register(String id, String provider, String replaces, Binding binding) {
@@ -202,13 +213,21 @@ public final class GregTechMetaBindings {
             Set<String> fields = new LinkedHashSet<>(java.util.Arrays.asList("mInputDisabled", "mOutputDisabled", "mMuffler"));
             Set<String> resources = new LinkedHashSet<>(java.util.Arrays.asList("fluids", "stored_energy", "stored_steam"));
             for (String id : names) {
+                Binding declaration = REQUIREMENTS.get(id);
+                boolean required = declaration != null && declaration.requiredFor(prototype);
                 Binding binding = host.find(id).bindEntry(prototype);
-                if (binding == null) continue;
+                if (binding == null) {
+                    if (required) throw new IllegalStateException("GT型号缺少必需的固定宿主能力：" + id);
+                    continue;
+                }
                 GregTechMetaProfiles.Profile profile = semantics.find(id);
                 if (profile == null) throw new IllegalStateException("GT宿主profile缺少纯语义：" + id);
                 for (String field : profile.sourceFields()) if (!fields.add(field)) throw new IllegalStateException("GT配置来源字段重复认领：" + field);
                 for (String key : profile.resourceKeys()) if (!resources.add(key)) throw new IllegalStateException("GT配置资源重复认领：" + key);
-                values.add(new Entry(id, binding, profile));
+                values.add(new Entry(id, binding, profile, declaration,
+                    declaration == null ? binding.singleTank() : declaration.singleTankDeclaration(prototype),
+                    declaration == null ? binding.generatorEnergyDeclaration(prototype) : declaration.generatorEnergyDeclaration(prototype),
+                    declaration != null && declaration.requiresConfiguration() || binding.requiresConfiguration()));
             }
             return new Snapshot(values, host.revision(), semantics, hatchContext, machineConfiguration);
         }
@@ -217,7 +236,13 @@ public final class GregTechMetaBindings {
         final String id;
         final Binding binding;
         final GregTechMetaProfiles.Profile profile;
-        Entry(String id, Binding binding, GregTechMetaProfiles.Profile profile) { this.id = id; this.binding = binding; this.profile = profile; }
+        final boolean requiresConfiguration;
+        final Binding declaration;
+        final GregTechFluidContent.SingleTank tankDeclaration;
+        final GregTechEnergyContent.GeneratorDeclaration generatorDeclaration;
+        Entry(String id, Binding binding, GregTechMetaProfiles.Profile profile, Binding declaration, GregTechFluidContent.SingleTank tankDeclaration, GregTechEnergyContent.GeneratorDeclaration generatorDeclaration, boolean requiresConfiguration) {
+            this.id = id; this.binding = binding; this.profile = profile; this.declaration = declaration; this.tankDeclaration = tankDeclaration; this.generatorDeclaration = generatorDeclaration; this.requiresConfiguration = requiresConfiguration;
+        }
     }
     static final class Captured {
         final SemanticValue profiles, resources;
@@ -238,6 +263,32 @@ public final class GregTechMetaBindings {
         GregTechFluidContent.SingleTank singleTank() {
             if (singleTankConflict) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
             return singleTank;
+        }
+        GregTechFluidContent.SingleTank tankDeclaration() {
+            GregTechFluidContent.SingleTank result=null;
+            for(Entry entry:entries)if(entry.tankDeclaration!=null){
+                if(result!=null)throw new IllegalStateException("GT单罐原生发布声明重复");
+                result=entry.tankDeclaration;
+            }
+            return result;
+        }
+        GregTechEnergyContent.GeneratorDeclaration generatorEnergyDeclaration() {
+            GregTechEnergyContent.GeneratorDeclaration result=null;
+            for(Entry entry:entries)if(entry.generatorDeclaration!=null){
+                if(result!=null)throw new IllegalStateException("GT发电机能源发布声明重复");
+                result=entry.generatorDeclaration;
+            }
+            return result;
+        }
+        GregTechEnergyContent.EnergyQualification energyQualification()throws IOException {
+            GregTechEnergyContent.EnergyQualification result=null;
+            for(Entry entry:entries){
+                GregTechEnergyContent.EnergyQualification own=entry.binding.energyQualification();
+                if(own==null)continue;
+                if(result!=null)throw new IllegalStateException("GT能源所属来源资格重复");
+                result=own;
+            }
+            return result;
         }
         /** 有界来源：语义层声明消费的原生配置根。 */
         public Set<String> sourceFields() { return sourceFields; }
@@ -323,6 +374,10 @@ public final class GregTechMetaBindings {
             return false;
         }
         public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
+            if (definition.profiles != this) throw new IllegalArgumentException("GT资源owner与用途Snapshot不一致");
+            return definition.resourceOperations();
+        }
+        GregTechResourceOperations composeResourceOperations(ForgeGregTechMachines.Definition definition) throws IOException {
             GregTechResourceOperations result = GregTechFluidPipeBinding.operations(definition);
             if (result == null && definition.basicFluid != null) result = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechBasicFluidOperations(definition.basicFluid);
             if (result != null) result = new GregTechOptionalResources(result, Collections.singleton("fluids"));
@@ -331,10 +386,10 @@ public final class GregTechMetaBindings {
                 if (candidate == null) continue;
                 Set<String> keys = new LinkedHashSet<>(entry.profile.resourceKeys());
                 for (String key : candidate.builtinResourceKeys()) {
-                    if (!key.equals("fluids") || !keys.add(key)) throw new IOException("GT所属执行声明了不支持或重复的内建资源：" + key);
+                    if (!key.equals("fluids") || !keys.add(key)) throw new IllegalStateException("GT所属执行声明了不支持或重复的内建资源：" + key);
                 }
-                if (keys.isEmpty()) throw new IOException("GT资源施工能力缺少所属语义资源声明");
-                if (result != null) throw new IOException("GT原型资源施工被多个固定模块接管");
+                if (keys.isEmpty()) throw new IllegalStateException("GT资源施工能力缺少所属语义资源声明");
+                if (result != null) throw new IllegalStateException("GT原型资源施工被多个固定模块接管");
                 result = new GregTechOptionalResources(candidate, keys);
             }
             return result;
@@ -352,10 +407,23 @@ public final class GregTechMetaBindings {
         public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
             // 可用性只决定路由；事实缺失也必须让所属模块交付缺口。
             for (Entry entry : entries) {
+                String required = entry.declaration == null ? "" : entry.declaration.requiredStateProblem(definition, state);
+                if (!required.isEmpty()) return required;
                 String problem = entry.binding.localConfigurationProblem(definition, state);
                 if (!problem.isEmpty()) return problem;
             }
             return "";
+        }
+        /** 固定组合是型号配置准入的唯一入口；所属模块补充其事实与布局约束。 */
+        void requireComplete(ForgeGregTechMachines.Definition definition, SemanticValue state) throws ForgeBlockContent.HostEncodingGap {
+            try { definition.requireView(); }
+            catch (IOException unavailable) { throw new ForgeBlockContent.HostEncodingGap(unavailable.getMessage()); }
+            for (Entry entry : entries) {
+                if (entry.requiresConfiguration && GregTechMetaProfiles.values(state, entry.id) == null)
+                    throw new ForgeBlockContent.HostEncodingGap("GT型号缺少必需的正式配置：" + entry.id);
+            }
+            String problem = localConfigurationProblem(definition, state);
+            if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         }
         public boolean localConfigurationChanged(ForgeGregTechMachines.Definition definition, SemanticValue left, SemanticValue right) {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)

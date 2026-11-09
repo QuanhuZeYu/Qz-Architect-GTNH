@@ -24,6 +24,10 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
     GregTechOptionalResources(GregTechResourceOperations owner, Set<String> keys) {
         this.owner = owner; this.keys = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(keys));
     }
+    @Override public Set<String> builtinResourceKeys() { return owner.builtinResourceKeys(); }
+    @Override public void writeBuiltinResources(SemanticValue target, net.minecraft.nbt.NBTTagCompound tag, boolean existing) throws IOException {
+        owner.writeBuiltinResources(target, tag, existing);
+    }
     private boolean declared(SemanticValue state) {
         SemanticValue resources = SemanticFields.get(state, "resources");
         for (String key : keys) if (SemanticFields.get(resources, key) != null) return true;

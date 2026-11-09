@@ -125,7 +125,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
                 if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                values.put(name, new Definition(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
+                values.put(name, Definition.publish(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
             }
             publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
 
@@ -215,54 +215,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         state = value.profiles.normalize(state);
         String problem = value.profiles.problem(state, covers.profiles);
         if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
-        if (GregTechAlignmentBinding.supported(value.prototype)
-            && (!value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID)
-                || !value.profiles.has(GregTechDroneBinding.isCentre(value.prototype) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.CENTRE_ID : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID)
-                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID) == null
-                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, GregTechDroneBinding.isCentre(value.prototype) ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles.CENTRE_ID : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID) == null))
-            throw new ForgeBlockContent.HostEncodingGap("GT已核控制器需要固定绑定的完整姿态与所属模式配置");
-        if (GregTechHatchBindings.configurationPrototype(value)) {
-            String required = GregTechHatchBindings.requiredProfiles(value, state);
-            if (!required.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(required);
-        }
-        if (GregTechDigitalTankBinding.supported(value.prototype())
-            && (!value.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID)
-                || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID) == null
-                || value.fluidTank == null))
-            throw new ForgeBlockContent.HostEncodingGap("数字罐需要完整固定配置与真实单槽容量能力");
-        if (GregTechDigitalChestBinding.supported(value.prototype())
-            && (value.digitalChest == null || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID) == null))
-            throw new ForgeBlockContent.HostEncodingGap("数字箱需要完整配置和固定Store能力");
-        String nameRemover = GregTechNameRemoverBinding.requiredProfiles(value, state);
-        if (!nameRemover.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(nameRemover);
-        String accelerator = GregTechWorldAcceleratorBinding.requiredProfiles(value, state);
-        if (!accelerator.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(accelerator);
-        String repellent = GregTechMonsterRepellentBinding.requiredProfiles(value, state);
-        if (!repellent.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(repellent);
-        String maglev = GregTechMagLevPylonBinding.requiredProfiles(value, state);
-        if (!maglev.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(maglev);
-        String absorber = GregTechMagicalAbsorberBinding.requiredProfiles(value, state);
-        if (!absorber.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(absorber);
-        String gas = GregTechGasTurbineBinding.requiredProfiles(value, state);
-        if (!gas.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(gas);
-        String reactor = GregTechNaquadahReactorBinding.requiredProfiles(value, state);
-        if (!reactor.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(reactor);
-        String atmospheric = GregTechAtmosphericReconditionerBinding.requiredProfiles(value, state);
-        if (!atmospheric.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(atmospheric);
-        String modification = GregTechModificationTableBinding.requiredProfiles(value, state);
-        if (!modification.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(modification);
-        String charging = GregTechChargingBinding.requiredProfiles(value, state);
-        if (!charging.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(charging);
-        String localConfiguration=value.profiles.localConfigurationProblem(value,state);
-        if(!localConfiguration.isEmpty())throw new ForgeBlockContent.HostEncodingGap(localConfiguration);
-        String compressed=GregTechCompressedInputBinding.required(value,state);
-        if(!compressed.isEmpty())throw new ForgeBlockContent.HostEncodingGap(compressed);
-        String buffer = GregTechBufferBinding.requiredProfiles(value,state);
-        if (!buffer.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(buffer);
-        String mode = GregTechEnergyModeBindings.requiredProfiles(value,state);
-        if (!mode.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(mode);
-        String automation = GregTechAutomationFilterBinding.requiredProfiles(value,state);
-        if (!automation.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(automation);
+        value.profiles.requireComplete(value, state);
         String main = SemanticFields.text(state, "main_facing");
         // GTNH2.9.0的265仍以protected isValidMainFacing限制水平面；不探调用setter。
         if (main != null && !java.util.Arrays.asList("north", "south", "west", "east").contains(main))
@@ -351,7 +304,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public final GregTechBasicFluidStore basicFluid;
         public final GregTechMultiInputBinding.Store multiInput;
         public final GregTechCompressedInputBinding.Store compressedInput;
-        private final GregTechFluidContent.Tank tankFacts;
         final GregTechHatchBindings.InputFacts inputFacts;
         final GregTechHatchBindings.MufflerFacts mufflerFacts;
         final GregTechLongDistanceBinding.Facts longDistanceFacts;
@@ -366,64 +318,95 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final GregTechDistributorBinding.Facts distributorFacts;
         final GregTechRegulatorBinding.Facts regulatorFacts;
 
-        Definition(Object[] registry, int id, int baseType, Object prototype, String nativeCanonical, MaterialContainer.Key item, GregTechMetaBindings.Catalog catalog, GregTechCoverContent.Snapshot covers,NativeEncoding nativeEncoding) throws ReflectiveOperationException {
-            this.registry = registry;this.nativeEncoding=nativeEncoding;
-            this.id = id;
-            this.baseType = baseType;
-            this.prototype = prototype;
-            this.nativeCanonical = nativeCanonical;
-            this.item = item;
-            this.family = GregTechMetaContent.family(prototype);
-            this.pipe = inherits(prototype.getClass(), "gregtech.api.metatileentity.MetaPipeEntity");
-            this.circuitSlot = GregTechMetaCircuitBinding.slot(prototype);
-            this.profiles = catalog.compose(prototype); this.covers = covers;
-            this.mufflerFacts=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,nativeCanonical,item);
-            this.longDistanceFacts=GregTechLongDistanceBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
-            this.phSensorFacts=GregTechPHSensorBinding.bind(registry,id,baseType,prototype,nativeCanonical,item);
-            this.compressedInput = GregTechCompressedInputBinding.bind(registry,id,prototype,nativeCanonical,profiles);
-            this.fluidFacts = GregTechFluidContent.facts();
-            this.basicFluid = GregTechBasicFluidStore.bind(this);
-            this.multiInput = GregTechMultiInputBinding.bind(registry,id,prototype,nativeCanonical,profiles,fluidFacts);
-            this.inputFacts = GregTechHatchBindings.bindInput(registry,id,prototype,nativeCanonical);
-            this.tankFacts = GregTechFluidContent.bind(prototype,profiles,fluidFacts,inputFacts);
-            this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
-            this.modeFacts = GregTechEnergyModeBindings.bind(registry,id,prototype,nativeCanonical,profiles);
-            this.energyStore = GregTechEnergyContent.bind(registry,id,baseType,prototype,nativeCanonical,modeFacts,profiles);
-            this.chestFacts = GregTechDigitalChestStore.bind(prototype, profiles);
-            this.digitalChest = chestFacts;
-            this.filterFacts = GregTechAutomationFilterBinding.bind(prototype);
-            this.bufferFacts = GregTechBufferBinding.bind(prototype);
-            this.distributorFacts = GregTechDistributorBinding.bind(prototype,bufferFacts);
-            this.regulatorFacts = GregTechRegulatorBinding.bind(prototype,bufferFacts);
+        private final Publication publication;
+        private final GregTechResourceOperations resourceOwner;
+        private final IOException resourceOwnerFailure, modeFailure, fluidFailure, chestFailure;
+        /** 原生事实只在正式机器发布时建立；Profile、流体和盖板分别是用途视图的显式依赖。 */
+        private static final class Publication {
+            final Object[] registry;final int id,baseType,circuitSlot;final Object prototype;
+            final String nativeCanonical,family;final MaterialContainer.Key item;final boolean pipe;final NativeEncoding nativeEncoding;
+            final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
+            final GregTechHatchBindings.InputFacts input;final GregTechHatchBindings.MufflerFacts muffler;
+            final GregTechLongDistanceBinding.Facts longDistance;final GregTechPHSensorBinding.Facts phSensor;
+            final GregTechBasicFluidStore.Publication basicFluid;
+            final GregTechCompressedInputBinding.Store compressedInput;final GregTechMultiInputBinding.Store multiInput;
+            final GregTechFluidContent.TankPublication tank;final GregTechEnergyModeBindings.Publication mode;
+            final GregTechEnergyContent.Store energy;final GregTechDigitalChestStore chest;
+            final GregTechAutomationFilterBinding.Facts filter;final GregTechBufferBinding.Facts buffer;
+            final GregTechDistributorBinding.Facts distributor;final GregTechRegulatorBinding.Facts regulator;
+            Publication(Object[] registry,int id,int baseType,Object prototype,String canonical,MaterialContainer.Key item,
+                GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
+                this.registry=registry;this.id=id;this.baseType=baseType;this.prototype=prototype;this.nativeCanonical=canonical;
+                this.item=item;this.nativeEncoding=nativeEncoding;this.family=GregTechMetaContent.family(prototype);
+                this.pipe=inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity");this.circuitSlot=GregTechMetaCircuitBinding.slot(prototype);
+                this.machineConfiguration=profiles.machineConfiguration();
+                muffler=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,canonical,item);
+                longDistance=GregTechLongDistanceBinding.bind(registry,id,baseType,prototype,canonical,item);
+                phSensor=GregTechPHSensorBinding.bind(registry,id,baseType,prototype,canonical,item);
+                basicFluid=GregTechBasicFluidStore.publish(prototype,id,canonical);
+                compressedInput=GregTechCompressedInputBinding.bind(registry,id,prototype,canonical,profiles);
+                multiInput=GregTechMultiInputBinding.bind(registry,id,prototype,canonical,profiles,fluids);
+                input=GregTechHatchBindings.bindInput(registry,id,prototype,canonical);
+                tank=GregTechFluidContent.publish(prototype,id,canonical,profiles,input);
+                mode=GregTechEnergyModeBindings.publish(registry,id,prototype,canonical);
+                energy=GregTechEnergyContent.publish(registry,id,baseType,prototype,canonical,profiles.generatorEnergyDeclaration());
+                chest=GregTechDigitalChestStore.publish(prototype,id,canonical);
+                filter=GregTechAutomationFilterBinding.bind(prototype);buffer=GregTechBufferBinding.bind(prototype);
+                distributor=GregTechDistributorBinding.bind(prototype,buffer);regulator=GregTechRegulatorBinding.bind(prototype,buffer);
+            }
         }
-
-        private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers) {
-            this(previous, profiles, covers, previous.fluidFacts);
+        static Definition publish(Object[] registry,int id,int baseType,Object prototype,String canonical,MaterialContainer.Key item,
+            GregTechMetaBindings.Catalog catalog,GregTechCoverContent.Snapshot covers,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
+            GregTechMetaBindings.Snapshot profiles=catalog.compose(prototype);
+            GregTechFluidFacts fluids=GregTechFluidContent.facts();
+            return new Definition(new Publication(registry,id,baseType,prototype,canonical,item,profiles,fluids,nativeEncoding),profiles,covers,fluids);
         }
-        private Definition(Definition previous, GregTechMetaBindings.Snapshot profiles, GregTechCoverContent.Snapshot covers, GregTechFluidFacts fluidFacts) {
-            this.registry = previous.registry; this.id = previous.id; this.baseType = previous.baseType;
-            this.prototype = previous.prototype; this.nativeCanonical = previous.nativeCanonical; this.item = previous.item; this.family = previous.family;
-            this.pipe = previous.pipe; this.circuitSlot = previous.circuitSlot; this.profiles = profiles; this.covers = covers;
-            this.fluidFacts = fluidFacts;
-            this.basicFluid = previous.basicFluid == null ? null : previous.basicFluid.withDefinition(this);
-            this.compressedInput=previous.compressedInput==null?null:previous.compressedInput.withProfiles(profiles);
-            this.multiInput = previous.multiInput==null?null:previous.multiInput.withProfiles(profiles,fluidFacts);
-            this.inputFacts = previous.inputFacts;this.tankFacts=previous.tankFacts;
-            this.nativeEncoding=previous.nativeEncoding;
-            this.mufflerFacts=previous.mufflerFacts;
-            this.longDistanceFacts=previous.longDistanceFacts;
-            this.phSensorFacts=previous.phSensorFacts;
-            // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
-            this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
-            // 配置/盖板/流体重组复用原EU事实；不重读多安培原型运行量改变旧用途容量。
-            this.energyStore = previous.energyStore == null ? null : previous.energyStore.withProfiles(profiles);
-            this.modeFacts = previous.modeFacts;
-            this.chestFacts = previous.chestFacts;
-            this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
-            this.filterFacts = previous.filterFacts;
-            this.bufferFacts = previous.bufferFacts;
-            this.distributorFacts = previous.distributorFacts;
-            this.regulatorFacts = previous.regulatorFacts;
+        private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers) {
+            this(previous.publication,profiles,covers,previous.fluidFacts);
+        }
+        private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers,GregTechFluidFacts fluids) {
+            this(previous.publication,profiles,covers,fluids);
+        }
+        /** 首次与后继用途共用这条派生路径；新增能力只在此声明其所属依赖。 */
+        private Definition(Publication publication,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers,GregTechFluidFacts fluids) {
+            this.publication=publication;this.registry=publication.registry;this.id=publication.id;this.baseType=publication.baseType;
+            this.prototype=publication.prototype;this.nativeCanonical=publication.nativeCanonical;this.item=publication.item;
+            this.family=publication.family;this.pipe=publication.pipe;this.circuitSlot=publication.circuitSlot;this.nativeEncoding=publication.nativeEncoding;
+            this.profiles=profiles;this.covers=covers;this.fluidFacts=fluids;
+            this.mufflerFacts=publication.muffler;this.longDistanceFacts=publication.longDistance;this.phSensorFacts=publication.phSensor;
+            this.inputFacts=publication.input;this.chestFacts=publication.chest;
+            this.filterFacts=publication.filter;this.bufferFacts=publication.buffer;this.distributorFacts=publication.distributor;this.regulatorFacts=publication.regulator;
+            this.basicFluid=publication.basicFluid==null?null:publication.basicFluid.withDefinition(this);
+            this.compressedInput=publication.compressedInput==null?null:publication.compressedInput.withProfiles(profiles);
+            this.multiInput=publication.multiInput==null?null:publication.multiInput.withProfiles(profiles,fluids);
+            GregTechFluidContent.Tank tank=null;IOException fluidProblem=null;
+            try { if(publication.tank!=null)tank=publication.tank.withProfiles(profiles,fluids); }
+            catch(IOException unavailable) { fluidProblem=unavailable; }
+            this.fluidTank=tank;this.fluidFailure=fluidProblem;
+            GregTechEnergyModeBindings.Facts mode=null;IOException modeProblem=null;
+            try { if(publication.mode!=null)mode=publication.mode.withProfiles(profiles); }
+            catch(IOException unavailable) { modeProblem=unavailable; }
+            this.modeFacts=mode;this.modeFailure=modeProblem;
+            this.energyStore=publication.energy==null?null:publication.energy.withProfiles(profiles,modeFacts);
+            GregTechDigitalChestStore chest=null;IOException chestProblem=null;
+            try { if(publication.chest!=null)chest=publication.chest.withProfiles(profiles); }
+            catch(IOException unavailable) { chestProblem=unavailable; }
+            this.digitalChest=chest;this.chestFailure=chestProblem;
+            GregTechResourceOperations owner=null;IOException failure=null;
+            try { owner=profiles.composeResourceOperations(this); }
+            catch(IOException unavailable) { failure=unavailable; }
+            this.resourceOwner=owner;this.resourceOwnerFailure=failure;
+        }
+        void requireView()throws IOException {
+            if(energyStore!=null)energyStore.requireAvailable();
+            if(chestFailure!=null)throw chestFailure;
+            if(fluidFailure!=null)throw fluidFailure;
+            if(modeFailure!=null)throw modeFailure;
+            if(resourceOwnerFailure!=null)throw resourceOwnerFailure;
+        }
+        GregTechResourceOperations resourceOperations()throws IOException {
+            if(resourceOwnerFailure!=null)throw resourceOwnerFailure;
+            return resourceOwner;
         }
 
         /** 下游只观察当前Definition绑定原型，避免重读实时全局表。 */
@@ -1159,9 +1142,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (SemanticFields.get(state, mapping[0]) != null) tag.setBoolean(mapping[1], SemanticFields.flag(state, mapping[0]) ^ mapping[0].equals("work_allowed"));
         if (!GregTechFluidPipeBinding.supported(machine.prototype()) && machine.basicFluid == null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids") != null) remove(tag, "mFluid", "mFluidOut", "mOutputFluid");
         GregTechMetaCodec.write(state, tag, machine, existing);
-        if (machine.basicFluid != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids") != null) machine.basicFluid.writeTag(state,tag,existing);
+        GregTechResourceOperations owner = machine.profiles.resourceOperations(machine);
+        if (owner != null) owner.writeBuiltinResources(state, tag, existing);
         if(machine.multiInput!=null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids")!=null)machine.multiInput.writeTag(state,tag);
-        if (GregTechGasTurbineBinding.supported(machine.prototype()) && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids") != null) new GregTechGasTurbineFluidStore(machine).writeTag(state,tag,existing);
     }
 
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {

@@ -1,7 +1,6 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.io.IOException;
-import java.util.Collections;
 import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -27,6 +26,26 @@ public final class GregTechGasTurbineBinding implements GregTechMetaBindings.Bin
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
+    @Override public GregTechEnergyContent.GeneratorDeclaration generatorEnergyDeclaration(Object prototype) {
+        return supported(prototype)?new GregTechEnergyContent.GeneratorDeclaration(GregTechGasTurbineCodec.GENERATOR,true):null;
+    }
+    @Override public GregTechEnergyContent.EnergyQualification energyQualification()throws IOException {
+        if(source==null)throw GregTechGasTurbineCodec.gap(sourceProblem);
+        final GregTechGasTurbineCodec.SourceFacts fixed=source;
+        return new GregTechEnergyContent.EnergyQualification() {
+            @Override public void verifyPublishedIdentity(Object[] registry,int id,int metadata,Object prototype,String canonical)throws IOException {
+                fixed.registry.published("能源来源");
+                if(fixed.prototype!=prototype||fixed.registry.table!=registry||fixed.registry.id!=id||fixed.metadata!=metadata||!fixed.registry.canonical.equals(canonical))
+                    throw GregTechGasTurbineCodec.gap("能源来源与Store不是同固定注册用途");
+            }
+            @Override public void shape(Object meta)throws IOException { fixed.shape(meta); }
+            @Override public void require(SemanticValue state)throws IOException {
+                fixed.require(state);
+            }
+        };
+    }
+
+    @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechGasTurbineBinding(prototype) : null; }
     GregTechGasTurbineCodec.SourceFacts energyFacts() throws IOException {
         if (source == null) throw GregTechGasTurbineCodec.gap(sourceProblem); source.published(); return source;
@@ -58,11 +77,11 @@ public final class GregTechGasTurbineBinding implements GregTechMetaBindings.Bin
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechGasTurbineProfile.ID) == this;
     }
-    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         source(definition).shape(meta == null ? prototype : meta); return meta == null ? GregTechGasTurbineProfile.SLOTS : -1;
     }
-    @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return Collections.singleton(2); }
+    @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return GregTechGasTurbineProfile.LAYOUT.hiddenSlots(); }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return "mFluid".equals(root); }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {
         source(definition).rawResources(raw); captureFuel(definition, raw); return SemanticValue.properties();

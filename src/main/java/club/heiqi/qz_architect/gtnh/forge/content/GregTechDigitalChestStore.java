@@ -31,8 +31,11 @@ public final class GregTechDigitalChestStore {
     private final Field voidFlag,disableFilter;
     private final Map<String,Item> items;
     private final int limit;
-    private GregTechDigitalChestStore(Object prototype,GregTechMetaBindings.Snapshot profiles) throws ReflectiveOperationException,IOException {
-        type=prototype.getClass();
+    private final Object prototype;
+    private final GregTechMetaFacts.Registry registry;
+    private GregTechDigitalChestStore(Object prototype,int id,String canonical) throws ReflectiveOperationException,IOException {
+        this.prototype=prototype;type=prototype.getClass();
+        registry=GregTechMetaFacts.registry(prototype,type.getName(),id,canonical,"数字箱");
         count=method(type, "getItemCount", QUANTUM, int.class); setCount=method(type, "setItemCount", QUANTUM, void.class, int.class);
         getTemplate=method(type, "getItemStack", QUANTUM, ItemStack.class); setTemplate=method(type, "setItemStack", QUANTUM, void.class, ItemStack.class);
         capacity=method(type, "getItemCapacity", BASE, int.class); getOutput=method(type, "getExtraItemStack", BASE, ItemStack.class); setOutput=method(type, "setExtraItemStack", BASE, void.class, ItemStack.class);
@@ -52,14 +55,14 @@ public final class GregTechDigitalChestStore {
         }
         items=Collections.unmodifiableMap(frozen);
     }
-    GregTechDigitalChestStore withProfiles(GregTechMetaBindings.Snapshot profiles) {
-        // Store仅持原生ABI/容量/Item显式引用；普通语义重组只重核owner，不重新扫描实时物品表。
+    GregTechDigitalChestStore withProfiles(GregTechMetaBindings.Snapshot profiles)throws IOException {
+        // 先核原发布容量与布局；用途owner恢复只复用固定ABI/额定值/物品表。
+        registry.published("数字箱");nativeAvailable(prototype);
         return profiles.has(GregTechDigitalChestProfile.ID) && profiles.binding(GregTechDigitalChestProfile.ID) instanceof GregTechDigitalChestBinding ? this : null;
     }
-    static GregTechDigitalChestStore bind(Object prototype,GregTechMetaBindings.Snapshot profiles) {
-        if(!GregTechDigitalChestBinding.supported(prototype) || !profiles.has(GregTechDigitalChestProfile.ID)
-            || !(profiles.binding(GregTechDigitalChestProfile.ID) instanceof GregTechDigitalChestBinding)) return null;
-        try{return new GregTechDigitalChestStore(prototype,profiles);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+    static GregTechDigitalChestStore publish(Object prototype,int id,String canonical) {
+        if(!GregTechDigitalChestBinding.supported(prototype)) return null;
+        try{return new GregTechDigitalChestStore(prototype,id,canonical);}catch(ReflectiveOperationException|IOException unavailable){return null;}
     }
     public void require(SemanticValue resource) throws IOException {
         try { GregTechDigitalChestProfile.totals(resource); } catch(IllegalArgumentException|ArithmeticException invalid){throw gap(invalid.getMessage());}

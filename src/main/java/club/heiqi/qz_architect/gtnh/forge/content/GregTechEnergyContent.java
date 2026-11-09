@@ -115,16 +115,30 @@ public final class GregTechEnergyContent {
             ? SemanticFields.with(state, "work_allowed", SemanticValue.bool(false)) : state;
     }
 
-    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, HI_AMP_TRANSFORMER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU, BUCK_EU, NO_FLUID_GENERATOR_EU, FLUID_GENERATOR_EU }
-    private static NativeKind kind(Object prototype) {
-        return prototype==null?null:kind(prototype.getClass().getName());
+    /** 发电机只声明固定原生容量归属与持液策略；其余能源族保留各自原生合同。 */
+    public static final class GeneratorDeclaration {
+        public final String capacityOwner;
+        public final boolean fluid;
+        public GeneratorDeclaration(String capacityOwner,boolean fluid) {
+            if(capacityOwner==null||capacityOwner.isEmpty())throw new IllegalArgumentException("发电机缺少容量原生声明者");
+            this.capacityOwner=capacityOwner;this.fluid=fluid;
+        }
+        boolean same(GeneratorDeclaration other) { return other!=null&&fluid==other.fluid&&capacityOwner.equals(other.capacityOwner); }
     }
+    /** 当前用途的所属来源资格；原生发布先于此能力选择，接口不承担正常操作事实。 */
+    public interface EnergyQualification {
+        void verifyPublishedIdentity(Object[] registry,int id,int metadata,Object prototype,String canonical)throws IOException;
+        void shape(Object meta)throws IOException;
+        void require(SemanticValue state)throws IOException;
+        /** expectedState缺席时仅核当前运行关系，存在时同时核目标配置和工作许可。 */
+        default void verifyRuntime(Object meta,SemanticValue expectedState)throws IOException {}
+    }
+
+    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, HI_AMP_TRANSFORMER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU, BUCK_EU, NO_FLUID_GENERATOR_EU, FLUID_GENERATOR_EU }
     private static NativeKind kind(String name) {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
         if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name)||GregTechMagLevPylonBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
-        if(GregTechMagicalAbsorberBinding.TYPE.equals(name)||GregTechNaquadahReactorBinding.TYPE.equals(name))return NativeKind.NO_FLUID_GENERATOR_EU;
-        if(GregTechGasTurbineBinding.TYPE.equals(name))return NativeKind.FLUID_GENERATOR_EU;
         if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name)||GregTechChargingBinding.BUFFER.equals(name))return NativeKind.CHARGING_EU;
         if(GregTechDiodeBinding.TYPE.equals(name))return NativeKind.DIODE_EU;
         if(GregTechBuckBinding.TYPE.equals(name))return NativeKind.BUCK_EU;
@@ -148,35 +162,20 @@ public final class GregTechEnergyContent {
     /** 原生家族事实只在机器正式发布时构造；供给provider与配置重组不重读原型运行Amperes。 */
     private static final class FamilyFacts {
         final NativeKind kind;
+        final GeneratorDeclaration generatorDeclaration;
         final GregTechMetaFacts.Registry registry;
         final Object prototype;
         final int nativeId,metadata,tierValue,slots,backingSlots,amperage;
         final boolean basic,steamPowered,physicalInventory;
-        final GregTechEnergyModeBindings.Facts mode;
-        final GregTechDiodeCodec.SourceFacts diode;
-        final GregTechBuckCodec.SourceFacts buck;
-        final GregTechGasTurbineCodec.SourceFacts gas;
         final String canonical;
         final Class<?> type,baseType;
         final long nominalCapacity,portVoltage,steamCapacity;
         final Method meta,id,capacity,voltage,energy,steam,increase,increaseSteam,decreaseEu,steamLimit,canAccess,name,powered,amperes,base,realInventory;
         final Field tier,inventory,fluid,maxAmperes;
-        FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException {
-            this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;this.mode=mode;
-            if((kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER)!=(mode!=null))throw gap("EU能源模式与固定模式事实未共同发布");
+        FamilyFacts(Object[] registry,int nativeId,int metadata,Object prototype,String canonical,NativeKind kind,GeneratorDeclaration generatorDeclaration)throws ReflectiveOperationException,IOException {
+            this.generatorDeclaration=generatorDeclaration;
+            this.nativeId=nativeId;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.kind=kind;
             type=prototype.getClass();baseType=Class.forName(BASE,false,type.getClassLoader());
-            GregTechMetaBindings.Binding diodeBinding=kind==NativeKind.DIODE_EU?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID):null;
-            if(kind==NativeKind.DIODE_EU&&!(diodeBinding instanceof GregTechDiodeBinding))throw gap("二极管能源缺少同用途所属binding");
-            diode=diodeBinding==null?null:((GregTechDiodeBinding)diodeBinding).energyFacts();
-            GregTechMetaBindings.Binding buckBinding=kind==NativeKind.BUCK_EU?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBuckProfile.ID):null;
-            if(kind==NativeKind.BUCK_EU&&!(buckBinding instanceof GregTechBuckBinding))throw gap("Buck能源缺同用途固定binding");
-            buck=buckBinding==null?null:((GregTechBuckBinding)buckBinding).energyFacts();
-            if(buck!=null&&(buck.prototype!=prototype||buck.registry.table!=registry||buck.registry.id!=nativeId||buck.metadata!=metadata||!buck.registry.canonical.equals(canonical)))throw gap("Buck来源与Store不是同固定注册用途");
-            GregTechMetaBindings.Binding gasBinding=kind==NativeKind.FLUID_GENERATOR_EU?profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGasTurbineProfile.ID):null;
-            if(kind==NativeKind.FLUID_GENERATOR_EU&&!(gasBinding instanceof GregTechGasTurbineBinding))throw gap("燃气能源缺同用途固定binding");
-            gas=gasBinding==null?null:((GregTechGasTurbineBinding)gasBinding).energyFacts();
-            if(kind==NativeKind.FLUID_GENERATOR_EU&&gas==null)throw gap("燃气能源缺固定来源事实");
-            if(gas!=null&&(gas.prototype!=prototype||gas.registry.table!=registry||gas.registry.id!=nativeId||gas.metadata!=metadata||!gas.registry.canonical.equals(canonical)))throw gap("燃气来源与Store不是同固定注册用途");
             basic=kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;steamPowered=kind==NativeKind.BASIC_STEAM;
             physicalInventory=basic||kind==NativeKind.CHARGING_EU||generator(kind);
             this.registry=GregTechMetaFacts.energyRegistry(prototype,registry,nativeId,canonical);
@@ -186,26 +185,26 @@ public final class GregTechEnergyContent {
             boolean buffer=kind==NativeKind.CHARGING_EU&&GregTechChargingBinding.BUFFER.equals(type.getName())
                 &&GregTechChargingProfile.buffer(nativeId)&&GregTechChargingProfile.tier(nativeId)==tierValue
                 &&canonical.equals(GregTechChargingProfile.machine(nativeId));
-            if(tierValue<0||!basic&&tierValue>(buffer||diode!=null?14:13))throw gap("能源原生tier或canonical与发布事实不符");
+            if(tierValue<0||!basic&&tierValue>(buffer||kind==NativeKind.DIODE_EU?14:13))throw gap("能源原生tier或canonical与发布事实不符");
             String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName())
-                :(kind==NativeKind.FLUID_GENERATOR_EU||kind==NativeKind.NO_FLUID_GENERATOR_EU&&GregTechNaquadahReactorBinding.TYPE.equals(type.getName()))?ROOT+"implementations.MTEBasicGenerator"
-                :diode!=null?GregTechDiodeCodec.HULL:type.getName();
+                :generatorDeclaration!=null?generatorDeclaration.capacityOwner
+                :kind==NativeKind.DIODE_EU?GregTechDiodeCodec.HULL:type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
-            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:diode!=null?GregTechDiodeCodec.HULL:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
+            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:kind==NativeKind.DIODE_EU?GregTechDiodeCodec.HULL:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=method(type,"maxEUStore",capacityOwner,long.class);
-            if(diode!=null)method(type,"maxEUOutput",GregTechDiodeCodec.HULL,long.class);
+            if(kind==NativeKind.DIODE_EU)method(type,"maxEUOutput",GregTechDiodeCodec.HULL,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
             // 发电机输出随work变为0；所属binding核正常ABI，供给只消费容量与raw余额。
-            voltage=mode==null&&!generator(kind)?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
+            voltage=!modeKind(kind)&&!generator(kind)?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
             energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
             powered=method(type,"isSteampowered",steamPowered?BRONZE:META,boolean.class);
             if((Boolean)powered.invoke(prototype)!=steamPowered)throw gap("能源原型介质与固定合同不符");
             steamLimit=basic||kind==NativeKind.TRANSFORMER?method(type,"maxSteamStore",steamPowered?BRONZE:META,long.class):null;
             steamCapacity=steamLimit==null?0:((Number)steamLimit.invoke(prototype)).longValue();
             nominalCapacity=((Number)capacity.invoke(prototype)).longValue();portVoltage=voltage==null?0:((Number)voltage.invoke(prototype)).longValue();
-            if((steamPowered?(nominalCapacity!=0||portVoltage!=0||steamCapacity<=0)
+            if(steamPowered?(nominalCapacity!=0||portVoltage!=0||steamCapacity<=0)
                 :(nominalCapacity<=0||voltage!=null&&portVoltage<=0||steamCapacity!=0))
-                ||mode!=null&&nominalCapacity!=mode.capacityValue)throw gap("能源原生容量或端口与固定介质不符");
+                throw gap("能源原生容量或端口与固定介质不符");
             meta=method(baseType,"getMetaTileEntity",BASE,nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity",type.getClassLoader()));
             id=method(baseType,"getMetaTileID",BASE,int.class);
             increase=method(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
@@ -218,10 +217,10 @@ public final class GregTechEnergyContent {
             canAccess=method(baseType,"canAccessData",ROOT+"CommonBaseMetaTileEntity",boolean.class);
             inventory=field(type,"mInventory",COMMON,ItemStack[].class);
             // 直接Tiered的零槽和充电设备没有Tank父层；真实物品库存与能源合同分别核验。
-            fluid=mode==null&&kind!=NativeKind.ZERO_SLOT_EU&&kind!=NativeKind.CHARGING_EU&&kind!=NativeKind.BUCK_EU?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
-            slots=physicalInventory?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=mode==null?slots:mode.backingSlots;
+            fluid=!modeKind(kind)&&kind!=NativeKind.ZERO_SLOT_EU&&kind!=NativeKind.CHARGING_EU&&kind!=NativeKind.BUCK_EU?field(type,"mFluid",ROOT+"implementations.MTEBasicTank",net.minecraftforge.fluids.FluidStack.class):null;
+            slots=physicalInventory?((net.minecraft.inventory.IInventory)prototype).getSizeInventory():0;backingSlots=!modeKind(kind)?slots:kind==NativeKind.GTPLUS_BUFFER?1:0;
             ItemStack[] nativeInventory=(ItemStack[])inventory.get(prototype);
-            if(diode==null&&(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
+            if(kind!=NativeKind.DIODE_EU&&(!(prototype instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)prototype).getSizeInventory()!=slots
                 ||nativeInventory==null||nativeInventory.length!=backingSlots))throw gap("EU原型真实库存布局不符");
             if(physicalInventory){
                 if(realInventory.invoke(prototype)!=nativeInventory)throw gap("能源原型真实库存身份不符");
@@ -239,9 +238,6 @@ public final class GregTechEnergyContent {
                 ||((Number)capacity.invoke(prototype)).longValue()!=nominalCapacity||voltage!=null&&((Number)voltage.invoke(prototype)).longValue()!=portVoltage
                 ||(Boolean)powered.invoke(prototype)!=steamPowered||steamLimit!=null&&((Number)steamLimit.invoke(prototype)).longValue()!=steamCapacity)
                 throw gap("EU固定原型、注册引用或额定事实已变化");
-            if(mode!=null)mode.published();
-            if(buck!=null)buck.published();
-            if(gas!=null)gas.published();
             if(amperes!=null&&(maxAmperes.getInt(prototype)!=amperage||((Integer)amperes.invoke(prototype))!=amperage))throw gap("EU固定多安培原型事实已变化");
         }
         void nativeShape(Object machine)throws IOException,ReflectiveOperationException {
@@ -250,67 +246,77 @@ public final class GregTechEnergyContent {
                 ||(Boolean)powered.invoke(machine)!=steamPowered||steamLimit!=null&&((Number)steamLimit.invoke(machine)).longValue()!=steamCapacity)
                 throw gap("能源现场原生类型、tier、容量、端口或介质已变化");
             if(amperes!=null&&(maxAmperes.getInt(machine)!=amperage||((Integer)amperes.invoke(machine))!=amperage))throw gap("多安培仓当前运行Amperes偏离固定原型，不作为免费配置回放");
-            if(diode!=null)diode.shape(machine);
-            if(buck!=null)buck.shape(machine);
-            if(gas!=null)gas.shape(machine);
-            if(diode==null&&(!(machine instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)machine).getSizeInventory()!=slots))throw gap("EU现场真实库存尺寸变化");
+            if(kind!=NativeKind.DIODE_EU&&(!(machine instanceof net.minecraft.inventory.IInventory)||((net.minecraft.inventory.IInventory)machine).getSizeInventory()!=slots))throw gap("EU现场真实库存尺寸变化");
             ItemStack[] stacks=(ItemStack[])inventory.get(machine);
-            if(diode==null&&(stacks==null||stacks.length!=backingSlots))throw gap("EU现场真实库存结构变化");
+            if(kind!=NativeKind.DIODE_EU&&(stacks==null||stacks.length!=backingSlots))throw gap("EU现场真实库存结构变化");
             if(physicalInventory){if(realInventory.invoke(machine)!=stacks)throw gap("能源现场真实库存身份变化");}
             else for(ItemStack stack:stacks)if(stack!=null)throw gap("EU写入保留现场真实物品");
-            if(mode!=null)mode.shape(machine);
-            // 燃气的持液形状已由同用途所属事实核验；其资源写入仍只归固定流体owner。
-            if(!basic&&gas==null&&fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
+            // 声明持液的发电机由同用途所属来源核验；资源写入仍只归固定流体owner。
+            if(!basic&&kind!=NativeKind.FLUID_GENERATOR_EU&&fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
             // 本地充能只增加储能；待产出缓存沿原机运行，不参与能源能力判定。
         }
         private long expectedCapacity(Object machine)throws ReflectiveOperationException {
             // 已核发电机原生maxEUStore取max(raw,额定)，合法超额余额不裁剪、不误判为原型漂移。
             return generator(kind)?Math.max(((Number)energy.invoke(machine)).longValue(),nominalCapacity):nominalCapacity;
         }
-        Object live(TileEntity tile)throws IOException,ReflectiveOperationException {
+        Object live(TileEntity tile,PurposeFacts purpose)throws IOException,ReflectiveOperationException {
             published();
             if(tile==null||tile.getClass()!=baseType||((Number)id.invoke(tile)).intValue()!=nativeId||!(Boolean)canAccess.invoke(tile)
                 ||tile.getWorldObj()==null||tile.getWorldObj().isRemote||tile.getWorldObj().getTileEntity(tile.xCoord,tile.yCoord,tile.zCoord)!=tile
                 ||tile.getWorldObj().getBlockMetadata(tile.xCoord,tile.yCoord,tile.zCoord)!=metadata)throw gap("EU当前载体、世界引用或原生id已失效");
-            Object machine=meta.invoke(tile);nativeShape(machine);
+            Object machine=meta.invoke(tile);nativeShape(machine);purpose.shape(machine);
             if(physicalInventory&&base.invoke(machine)!=tile)throw gap("能源现场MTE反向载体引用不符");
             if(!steamPowered&&((Number)steam.invoke(machine)).longValue()!=0)throw gap("EU写入保留现场蒸汽");
             if(steamPowered&&((Number)energy.invoke(machine)).longValue()!=0)throw gap("steam原机保留不属于本介质的raw EU");
-            if(mode!=null)mode.verifyRuntime(machine,null,null);
-            if(buck!=null)buck.verifyRuntime(machine,null,null);
+            if(purpose.mode!=null)purpose.mode.verifyRuntime(machine,null,null);
+            if(purpose.qualification!=null)purpose.qualification.verifyRuntime(machine,null);
             return machine;
         }
     }
-    /** 首次来源绑定失败也保留独立发布输入；新用途可沿新Snapshot重新取得所属事实。 */
-    private static final class GasBindingSeed {
-        final Object[] registry; final int id,metadata; final Object prototype; final String canonical;
+    private static boolean modeKind(NativeKind kind) {
+        return kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER;
+    }
+    /** 发布输入已独立冻结；来源资格只从同一个用途的Snapshot选择。 */
+    private static final class PurposeFacts {
         final GregTechEnergyModeBindings.Facts mode;
-        GasBindingSeed(Object[] registry,int id,int metadata,Object prototype,String canonical,GregTechEnergyModeBindings.Facts mode) {
-            this.registry=registry;this.id=id;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;this.mode=mode;
+        final EnergyQualification qualification;
+        PurposeFacts(FamilyFacts facts,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles)throws IOException,ReflectiveOperationException {
+            this.mode=mode;NativeKind kind=facts.kind;Object prototype=facts.prototype;Object[] registry=facts.registry.table;
+            int nativeId=facts.nativeId,metadata=facts.metadata;String canonical=facts.canonical;
+            if(modeKind(kind)!=(mode!=null))throw gap("EU能源模式缺同用途固定事实");
+            GeneratorDeclaration declaration=profiles.generatorEnergyDeclaration();
+            if(facts.generatorDeclaration==null?declaration!=null:!facts.generatorDeclaration.same(declaration))
+                throw gap("发电机能源声明与固定发布用途不符");
+            qualification=profiles.energyQualification();
+            if((generator(kind)||kind==NativeKind.DIODE_EU||kind==NativeKind.BUCK_EU)&&qualification==null)
+                throw gap("能源缺少同用途所属来源资格");
+            if(qualification!=null)qualification.verifyPublishedIdentity(registry,nativeId,metadata,prototype,canonical);
+            if(mode!=null&&facts.nominalCapacity!=mode.capacityValue)throw gap("EU额定容量与同用途模式事实不符");
+            facts.published();facts.nativeShape(prototype);shape(prototype);
         }
-        FamilyFacts bind(GregTechMetaBindings.Snapshot profiles)throws ReflectiveOperationException,IOException {
-            return new FamilyFacts(registry,id,metadata,prototype,canonical,NativeKind.FLUID_GENERATOR_EU,mode,profiles);
+        void shape(Object machine)throws IOException,ReflectiveOperationException {
+            if(mode!=null)mode.shape(machine);
+            if(qualification!=null)qualification.shape(machine);
         }
     }
-    /** 同用途固定原生策略；新燃气用途重绑所属策略，已受理的 Store 保持原事实。 */
+    /** 固定发布输入与用途视图分别持有；首次所属绑定失败仍保留可恢复发布输入。 */
     public static final class Store {
         private final FamilyFacts facts;
+        private final PurposeFacts purpose;
         private final NativeKind kind;
         private final String unavailable;
-        private final GasBindingSeed gasSeed;
-        private Store(FamilyFacts facts,NativeKind kind,String unavailable,GasBindingSeed gasSeed){
-            this.facts=facts;this.kind=kind;this.unavailable=unavailable;this.gasSeed=gasSeed;
+        private Store(FamilyFacts facts,PurposeFacts purpose,NativeKind kind,String unavailable){
+            this.facts=facts;this.purpose=purpose;this.kind=kind;this.unavailable=unavailable;
         }
-        private void available()throws IOException {if(facts==null||!unavailable.isEmpty())throw gap(unavailable);}
-        /** 燃气新用途沿新Snapshot绑定资源所属事实；先核原发布值，拒绝以原型漂移重定额定容量。 */
-        public Store withProfiles(GregTechMetaBindings.Snapshot profiles) {
-            if(kind!=NativeKind.FLUID_GENERATOR_EU)return this;
+        private void available()throws IOException {if(facts==null||purpose==null||!unavailable.isEmpty())throw gap(unavailable);}
+        void requireAvailable()throws IOException { available(); }
+        public Store withProfiles(GregTechMetaBindings.Snapshot profiles,GregTechEnergyModeBindings.Facts mode) {
+            if(facts==null)return this;
             try {
-                if(facts!=null)facts.published();
-                return new Store(gasSeed.bind(profiles),kind,"",gasSeed);
+                facts.published();
+                return new Store(facts,new PurposeFacts(facts,mode,profiles),kind,"");
             }catch(ReflectiveOperationException|IOException|RuntimeException failure){
-                // 新用途保留独立发布输入；当前用途缺口仍由available明确拒绝。
-                return new Store(facts,kind,"燃气能源新用途固定绑定不可用："+ForgeGregTechMachines.cause(failure),gasSeed);
+                return new Store(facts,null,kind,"能源新用途固定绑定不可用："+ForgeGregTechMachines.cause(failure));
             }
         }
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
@@ -326,13 +332,12 @@ public final class GregTechEnergyContent {
         public long nominalSteamCapacity(){return facts==null?0:facts.steamCapacity;}
         public void require(SemanticValue state)throws IOException {
             available();
-            if(facts.buck!=null){String invalid=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBuckProfile.INSTANCE.validate(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBuckProfile.ID),state);if(!invalid.isEmpty())throw gap(invalid);}
             SemanticValue resources=SemanticFields.get(GregTechMetaResources.normalize(state),"resources");
             long amount=GregTechEnergyMaterials.amountValue(SemanticFields.get(resources,"stored_energy")),storedSteam=steamAmountValue(SemanticFields.get(resources,"stored_steam"));
             if(steamPowered()?amount!=0:storedSteam!=0)throw gap("原型能源介质与目标 raw 资源不符");
             SemanticValue fluids=SemanticFields.get(resources,"fluids");
-            if(facts.gas!=null)facts.gas.require(state);
-            if(!basic()&&facts.gas==null&&fluids!=null&&(fluids.type!=SemanticValue.Type.PROPERTIES||!fluids.propertyValues().isEmpty()))
+            if(purpose.qualification!=null)purpose.qualification.require(state);
+            if(!basic()&&(facts.generatorDeclaration==null||!facts.generatorDeclaration.fluid)&&fluids!=null&&(fluids.type!=SemanticValue.Type.PROPERTIES||!fluids.propertyValues().isEmpty()))
                 throw gap("EU策略不接纳流体资源");
             SemanticValue slots=SemanticFields.get(state,"inventory"),items=SemanticFields.get(slots,"items");
             // 真实库存族只固定完整布局；已有物品由完整expected/读回和库存施工保护，basic持液仍归所属owner。
@@ -344,7 +349,7 @@ public final class GregTechEnergyContent {
         public long rawSteam(TileEntity tile)throws IOException {return read(tile,true);}
         private long read(TileEntity tile,boolean steamMedium)throws IOException {
             available();if(steamMedium&&!steamPowered())throw gap("固定原型没有 steam 能源合同");
-            try {long value=((Number)(steamMedium?facts.steam:facts.energy).invoke(facts.live(tile))).longValue();
+            try {long value=((Number)(steamMedium?facts.steam:facts.energy).invoke(facts.live(tile,purpose))).longValue();
                 if(value<0)throw gap("原生 raw 能源余额为负");return value;}
             catch(ReflectiveOperationException failure){throw new IOException("读取固定原生能源事实失败",ForgeGregTechMachines.cause(failure));}
         }
@@ -352,12 +357,12 @@ public final class GregTechEnergyContent {
         void finishIntermediateRestore(TileEntity tile)throws IOException {
             available();if(facts.decreaseEu==null)return;
             try {
-                Object machine=facts.live(tile);
+                Object machine=facts.live(tile,purpose);
                 long held=((Number)facts.energy.invoke(machine)).longValue();
                 if(held<0)throw new IOException("净化器中间恢复raw EU为负");
                 if(held>0&&!Boolean.TRUE.equals(facts.decreaseEu.invoke(tile,held,false)))
                     throw new IOException("净化器中间恢复原生EU扣除未受理");
-                Object current=facts.live(tile);
+                Object current=facts.live(tile,purpose);
                 if(((Number)facts.energy.invoke(current)).longValue()!=0||((Number)facts.steam.invoke(current)).longValue()!=0)
                     throw new IOException("净化器中间恢复原生EU/steam零存量回证不符");
             } catch(ReflectiveOperationException failure) {
@@ -366,9 +371,9 @@ public final class GregTechEnergyContent {
         }
         public void verifyRestored(TileEntity tile,SemanticValue state)throws IOException {
             require(state);if(GregTechMetaResources.resource(state,"stored_energy")!=null&&raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
-            if(facts.buck!=null)try{facts.buck.verifyState(facts.live(tile),state);}
-            catch(ReflectiveOperationException failure){throw new IOException("Buck能源配置加载后资格失败",ForgeGregTechMachines.cause(failure));}
-            if(facts.mode!=null)try{facts.mode.verifyState(facts.live(tile),state);}
+            if(purpose.qualification!=null)try{purpose.qualification.verifyRuntime(facts.live(tile,purpose),state);}
+            catch(ReflectiveOperationException failure){throw new IOException("能源配置加载后所属资格失败",ForgeGregTechMachines.cause(failure));}
+            if(purpose.mode!=null)try{purpose.mode.verifyState(facts.live(tile,purpose),state);}
             catch(ReflectiveOperationException failure){throw new IOException("能源模式加载后原生资格失败",ForgeGregTechMachines.cause(failure));}
         }
         public void verifySteamRestored(TileEntity tile,SemanticValue state)throws IOException {
@@ -381,7 +386,7 @@ public final class GregTechEnergyContent {
         private Prepared preparation(TileEntity tile,SemanticValue state,long delta,boolean steamMedium)throws IOException {
             try {
                 require(state);if(steamMedium&&!steamPowered())throw gap("固定原型没有 steam 能源合同");
-                Object machine=facts.live(tile);if(facts.mode!=null)facts.mode.verifyState(machine,state);
+                Object machine=facts.live(tile,purpose);if(purpose.mode!=null)purpose.mode.verifyState(machine,state);
                 long held=((Number)(steamMedium?facts.steam:facts.energy).invoke(machine)).longValue();
                 long target=steamMedium?steamAmount(state):GregTechEnergyMaterials.amount(state);
                 if(delta<0||held<0||target<held||Math.addExact(held,delta)!=target)throw gap("未裁剪现场能源与目标正差量不符");
@@ -403,7 +408,7 @@ public final class GregTechEnergyContent {
             Prepared before=preparation(tile,state,expectedDelta,steamMedium);if(expectedDelta==0)return 0;
             try {
                 boolean accepted=(Boolean)(steamMedium?facts.increaseSteam:facts.increase).invoke(tile,expectedDelta,false);
-                Object current=facts.live(tile);long after=((Number)(steamMedium?facts.steam:facts.energy).invoke(current)).longValue();
+                Object current=facts.live(tile,purpose);long after=((Number)(steamMedium?facts.steam:facts.energy).invoke(current)).longValue();
                 if(current!=before.machine)throw new IOException("原生能源调用期间 MTE 实例被替换");
                 long actualDelta=Math.subtractExact(after,before.held);
                 if(!accepted&&actualDelta==0)return 0;
@@ -428,13 +433,12 @@ public final class GregTechEnergyContent {
         try {if(units<0)throw new ArithmeticException("negative steam units");return Math.multiplyExact(units,2L);}
         catch(ArithmeticException overflow){throw gap("steam 内部数量无法表示为完整二倍 mB 预扣");}
     }
-    static Store bind(Object[] registry,int id,int metadata,Object prototype,String canonical,GregTechEnergyModeBindings.Facts mode,GregTechMetaBindings.Snapshot profiles) {
-        NativeKind kind=kind(prototype);if(kind==null)return null;
-        GasBindingSeed gasSeed=kind==NativeKind.FLUID_GENERATOR_EU?new GasBindingSeed(registry,id,metadata,prototype,canonical,mode):null;
-        try{return new Store(new FamilyFacts(registry,id,metadata,prototype,canonical,kind,mode,profiles),kind,"",gasSeed);}
-        catch(ReflectiveOperationException|IOException|RuntimeException unavailable){
-            // 已识别家族保留失败能力；调用方仍按固定家族分派，由Store在执行边界交付具体缺口。
-            return new Store(null,kind,"固定能源 ABI 不可用："+ForgeGregTechMachines.cause(unavailable),gasSeed);
+    static Store publish(Object[] registry,int id,int metadata,Object prototype,String canonical,GeneratorDeclaration declaration) {
+        NativeKind kind=declaration==null?kind(prototype.getClass().getName()):declaration.fluid?NativeKind.FLUID_GENERATOR_EU:NativeKind.NO_FLUID_GENERATOR_EU;
+        if(kind==null)return null;
+        try { return new Store(new FamilyFacts(registry,id,metadata,prototype,canonical,kind,declaration),null,kind,"能源用途尚未绑定"); }
+        catch(ReflectiveOperationException|IOException|RuntimeException unavailable) {
+            return new Store(null,null,kind,"固定能源发布ABI不可用："+ForgeGregTechMachines.cause(unavailable));
         }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason) { return new ForgeBlockContent.HostEncodingGap(reason); }

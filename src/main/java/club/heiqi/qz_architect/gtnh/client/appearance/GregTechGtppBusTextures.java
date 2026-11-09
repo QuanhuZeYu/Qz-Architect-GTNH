@@ -25,6 +25,7 @@ public final class GregTechGtppBusTextures {
     private GregTechGtppBusTextures() {}
     public static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechGtppBusProfile.tier(definition.id) >= 0 && GregTechGtppBusBinding.supported(definition.prototype()) && definition.prototype().getClass().getName().equals(GregTechGtppBusBinding.type(definition.id)); }
     public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color, int facing, ForgeBlockContent source) {
+        final long revision = GregTechMachineResources.revision();
         if (!matches(definition) || color < -1 || color > 15 || facing < 0 || facing > 5 || !definition.profiles.has(GregTechGtppBusProfile.ID)
             || !GregTechGtppBusProfile.values(definition.id).equals(GregTechMetaProfiles.values(state, GregTechGtppBusProfile.ID))) throw gap("精确成品/固有布局/染色或前向不符");
         final boolean input = GregTechGtppBusProfile.input(definition.id); final int tier = GregTechGtppBusProfile.tier(definition.id);
@@ -45,7 +46,7 @@ public final class GregTechGtppBusTextures {
         IIconContainer[] colors = Textures.BlockIcons.OVERLAY_PIPE_COLORS;
         final IIconContainer marker = input && colors != null && colors.length == 17 ? colors[color + 1] : null;
         if (pipe == null || indicators && sign == null || input && marker == null) throw gap("原静止图标未注册");
-        return side -> {
+        return GregTechResourceModels.faces(revision, GregTechGtppBusTextures::gap, side -> {
             if (side < 0 || side > 5) throw new IllegalArgumentException("GT++总线材质面超出六侧");
             Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
@@ -56,7 +57,7 @@ public final class GregTechGtppBusTextures {
                 if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(sign, side, 0xFFFFFF, false));
             }
             return Collections.unmodifiableList(layers);
-        };
+        });
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT++总线外观：" + reason); }
 }

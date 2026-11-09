@@ -3,7 +3,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -223,8 +222,8 @@ final class GregTechMachineTextures {
     /** 族校验并复制矩阵；此处统一守住构建、读取及成功解层入缓存的资源代次。 */
     static final class LayerMatrix {
         private final Object[][][] textures;
-        private final Map<Integer, List<Layer>> layers = new HashMap<>();
-        private final long resourceRevision;
+        private final GregTechResourceModels.Cache<Integer, List<Layer>> layers;
+        private final GregTechMachineResources.Token token;
         private final Function<String, VanillaBlockAppearance.Unavailable> gap;
         private final Consumer<List<Layer>> beforeCache;
         LayerMatrix(Object[][][] textures, long resourceRevision, Function<String, VanillaBlockAppearance.Unavailable> gap) {
@@ -232,24 +231,22 @@ final class GregTechMachineTextures {
         }
         LayerMatrix(Object[][][] textures, long resourceRevision, Function<String, VanillaBlockAppearance.Unavailable> gap,
             Consumer<List<Layer>> beforeCache) {
-            this.textures = textures; this.resourceRevision = resourceRevision; this.gap = gap; this.beforeCache = beforeCache;
+            this.textures = textures; this.token = GregTechMachineResources.token(); this.gap = gap; this.beforeCache = beforeCache;
+            if (token.revision != resourceRevision) throw gap.apply("矩阵准备期间资源版本变化");
+            this.layers = GregTechResourceModels.keyed(gap);
             requireCurrent();
         }
         synchronized List<Layer> layers(int row, int color, int side) {
             requireCurrent();
             int key = (row * 17 + color) * 6 + side;
-            List<Layer> result = layers.get(key);
-            if (result == null) {
-                result = GregTechMachineTextures.layers(textures[row][color], side);
-                // 可见性后验仍归所属族；异常或资源变更的结果均不进入缓存。
+            return layers.get(key, token, () -> {
+                List<Layer> result = GregTechMachineTextures.layers(textures[row][color], side);
                 if (beforeCache != null) beforeCache.accept(result);
-                requireCurrent();
-                layers.put(key, result);
-            } else requireCurrent();
-            return result;
+                return result;
+            });
         }
         private void requireCurrent() {
-            if (resourceRevision != GregTechMachineResources.revision()) throw gap.apply("资源代次变化，等待重编译");
+            token.requireCurrent(gap);
         }
     }
 

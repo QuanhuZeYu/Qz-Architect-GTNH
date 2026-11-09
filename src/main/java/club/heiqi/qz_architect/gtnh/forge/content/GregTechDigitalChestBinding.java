@@ -18,6 +18,10 @@ public final class GregTechDigitalChestBinding implements GregTechMetaBindings.B
     private static final GregTechDigitalChestProfile PROFILE=new GregTechDigitalChestProfile();
     private static final Set<Integer> OWNED=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(0,1,2)));
     public static boolean supported(Object prototype){if(prototype==null)return false;String name=prototype.getClass().getName();return name.equals("gregtech.common.tileentities.storage.MTESuperChest")||name.equals(GregTechDigitalChestStore.QUANTUM);}
+    @Override public boolean requiresConfiguration() { return true; }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        return definition.digitalChest == null ? "数字箱缺少固定Store能力" : "";
+    }
     @Override public boolean probe(Object prototype){return supported(prototype);}
     private GregTechDigitalChestStore store(ForgeGregTechMachines.Definition definition)throws IOException{if(definition.digitalChest==null)throw new ForgeBlockContent.HostEncodingGap("数字箱缺少固定Store ABI");return definition.digitalChest;}
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition,NBTTagCompound source)throws IOException{return SemanticValue.properties(SemanticValue.property(GregTechDigitalChestProfile.RESOURCE,store(definition).capture(source)));}

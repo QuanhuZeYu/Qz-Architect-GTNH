@@ -2,7 +2,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.function.IntFunction;
@@ -24,6 +23,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechOwnerDetectorBinding;
 /** 六面共用原生在线/离线数据图层；按资源revision失效后交自有cube网格。 */
 @SideOnly(Side.CLIENT)
 final class GregTechOwnerDetectorTextures {
+    private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechOwnerDetectorTextures::gap);
     private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechOwnerDetectorTextures::gap);
     private GregTechOwnerDetectorTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechOwnerDetectorBinding.supported(definition.prototype()); }
@@ -46,11 +46,11 @@ final class GregTechOwnerDetectorTextures {
             Object[][][] textures = new Object[2][17][];
             try {
                 Class<?> type = prototype.getClass(); String owner = GregTechOwnerDetectorBinding.TYPE;
-                require(type, "getTexture", owner, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-                require(type, "getTextureSet", owner, ITexture[][][].class, ITexture[].class);
-                require(type, "renderInWorld", "gregtech.api.metatileentity.CommonMetaTileEntity", boolean.class, ISBRWorldContext.class);
-                require(type, "getCollisionBoundingBoxFromPool", "gregtech.api.metatileentity.CommonMetaTileEntity", AxisAlignedBB.class, World.class, int.class, int.class, int.class);
-                if (hasType(type, "gregtech.common.render.IMTERenderer") || hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider")) throw gap("存在额外原生几何能力");
+                ABI.method(type, "getTexture", owner, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
+                ABI.method(type, "getTextureSet", owner, ITexture[][][].class, ITexture[].class);
+                ABI.method(type, "renderInWorld", "gregtech.api.metatileentity.CommonMetaTileEntity", boolean.class, ISBRWorldContext.class);
+                ABI.method(type, "getCollisionBoundingBoxFromPool", "gregtech.api.metatileentity.CommonMetaTileEntity", AxisAlignedBB.class, World.class, int.class, int.class, int.class);
+                if (GregTechCubeAbi.hasType(type, "gregtech.common.render.IMTERenderer") || GregTechCubeAbi.hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider")) throw gap("存在额外原生几何能力");
                 if (type.getField("mTextures").get(prototype) != null) throw gap("原生空材质矩阵变化");
                 Class<?> icons = Class.forName("gregtech.api.enums.Textures$BlockIcons", false, type.getClassLoader());
                 Object[][] casings = (Object[][]) icons.getField("MACHINE_CASINGS").get(null);
@@ -69,16 +69,6 @@ final class GregTechOwnerDetectorTextures {
         Field field = type.getDeclaredField(name); int flags = field.getModifiers();
         if (field.getType() != ITexture.class || !Modifier.isPrivate(flags) || !Modifier.isStatic(flags)) throw gap("静态图层声明变化：" + name);
         field.setAccessible(true); return field.get(null);
-    }
-    private static void require(Class<?> type, String name, String owner, Class<?> result, Class<?>... parameters) throws ReflectiveOperationException {
-        Method method = type.getMethod(name, parameters);
-        if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || Modifier.isStatic(method.getModifiers())) throw gap("材质声明变化：" + name);
-    }
-    private static boolean hasType(Class<?> type, String name) {
-        if (type == null) return false;
-        if (type.getName().equals(name) || hasType(type.getSuperclass(), name)) return true;
-        for (Class<?> contract : type.getInterfaces()) if (hasType(contract, name)) return true;
-        return false;
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT玩家检测器外观：" + reason); }
 }

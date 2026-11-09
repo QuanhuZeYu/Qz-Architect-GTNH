@@ -53,8 +53,8 @@ public final class GregTechCokeTextures {
             }
             faces[side] = Collections.unmodifiableList(layers);
         }
-        if (revision != GregTechMachineResources.revision()) throw gap("焦炉材质准备期间资源代次变化");
-        return side -> { if (side < 0 || side > 5 || revision != GregTechMachineResources.revision()) throw gap("焦炉面或资源代次变化，等待重编译"); return faces[side]; };
+
+        return GregTechResourceModels.faces(revision, GregTechCokeTextures::gap, side -> {  return faces[side]; });
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("焦炉外观：" + reason); }
 }
