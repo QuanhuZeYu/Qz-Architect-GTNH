@@ -8,9 +8,9 @@ final class GregTechBasicMachineDeclarations {
     private GregTechBasicMachineDeclarations() {}
 
     enum Declaration {
-        OWN_FLUID, COMMON_FLUID, OWN_BOTH;
-        String fluidCapacityOwner(String type) { return this == COMMON_FLUID ? COMMON : type; }
-        String energyCapacityOwner(String type) { return this == OWN_BOTH ? type : BASIC; }
+        OWN_FLUID, COMMON_FLUID, OWN_BOTH, COMMON_FLUID_OWN_ENERGY;
+        String fluidCapacityOwner(String type) { return this == COMMON_FLUID || this == COMMON_FLUID_OWN_ENERGY ? COMMON : type; }
+        String energyCapacityOwner(String type) { return this == OWN_BOTH || this == COMMON_FLUID_OWN_ENERGY ? type : BASIC; }
     }
 
     /** 不按继承或容量值推断支持；未知类由各所属能力继续判断。 */
@@ -26,6 +26,8 @@ final class GregTechBasicMachineDeclarations {
             // ready与勘探坐标缓存由原机运行维护，不持久化；该叶类沿用Basic零容量双罐。
             case MACHINES + "MTEAdvSeismicProspector": return Declaration.COMMON_FLUID;
             case MACHINES + "MTEMassfabricator": return Declaration.OWN_BOTH;
+            // 净化器没有流体存量，EU容量由本叶类按等级定义。
+            case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAtmosphericReconditioner": return Declaration.COMMON_FLUID_OWN_ENERGY;
             default: return null;
         }
     }

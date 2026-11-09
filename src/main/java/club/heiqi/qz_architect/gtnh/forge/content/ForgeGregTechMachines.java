@@ -245,6 +245,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (!absorber.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(absorber);
         String reactor = GregTechNaquadahReactorBinding.requiredProfiles(value, state);
         if (!reactor.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(reactor);
+        String atmospheric = GregTechAtmosphericReconditionerBinding.requiredProfiles(value, state);
+        if (!atmospheric.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(atmospheric);
         String modification = GregTechModificationTableBinding.requiredProfiles(value, state);
         if (!modification.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(modification);
         String charging = GregTechChargingBinding.requiredProfiles(value, state);

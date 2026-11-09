@@ -19,7 +19,6 @@ final class GregTechEnergyContentBasicEnergyBinding {
             case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAutoChisel":
                 return BASIC;
             case MACHINES + "MTEBetterJukebox":
-            case "gtPlusPlus.xmod.gregtech.common.tileentities.machines.basic.MTEAtmosphericReconditioner":
                 return type;
             default: return steam(type) ? BRONZE : null;
         }
