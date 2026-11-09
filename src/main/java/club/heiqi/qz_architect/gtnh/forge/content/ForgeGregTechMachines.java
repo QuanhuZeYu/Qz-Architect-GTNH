@@ -243,6 +243,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (!maglev.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(maglev);
         String absorber = GregTechMagicalAbsorberBinding.requiredProfiles(value, state);
         if (!absorber.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(absorber);
+        String gas = GregTechGasTurbineBinding.requiredProfiles(value, state);
+        if (!gas.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(gas);
         String reactor = GregTechNaquadahReactorBinding.requiredProfiles(value, state);
         if (!reactor.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(reactor);
         String atmospheric = GregTechAtmosphericReconditionerBinding.requiredProfiles(value, state);
@@ -414,7 +416,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // 普通重组只更换所属profile/流体快照；容量、ABI与原型4/现场3布局沿原发布事实。
             this.fluidTank = tankFacts==null?null:tankFacts.withProfiles(profiles,fluidFacts);
             // 配置/盖板/流体重组复用原EU事实；不重读多安培原型运行量改变旧用途容量。
-            this.energyStore = previous.energyStore;
+            this.energyStore = previous.energyStore == null ? null : previous.energyStore.withProfiles(profiles);
             this.modeFacts = previous.modeFacts;
             this.chestFacts = previous.chestFacts;
             this.digitalChest = chestFacts == null ? null : chestFacts.withProfiles(profiles);
@@ -1159,6 +1161,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         GregTechMetaCodec.write(state, tag, machine, existing);
         if (machine.basicFluid != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids") != null) machine.basicFluid.writeTag(state,tag,existing);
         if(machine.multiInput!=null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids")!=null)machine.multiInput.writeTag(state,tag);
+        if (GregTechGasTurbineBinding.supported(machine.prototype()) && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,"fluids") != null) new GregTechGasTurbineFluidStore(machine).writeTag(state,tag,existing);
     }
 
     @Override public void clearProjected(NBTTagCompound tag, Interpretation value) {

@@ -86,6 +86,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagLevPylonProfile.ID, new GregTechMagLevPylonBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagicalAbsorberProfile.ID, new GregTechMagicalAbsorberBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNaquadahReactorProfile.ID, new GregTechNaquadahReactorBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechGasTurbineProfile.ID, new GregTechGasTurbineBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModificationTableProfile.ID, new GregTechModificationTableBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAtmosphericReconditionerProfile.ID, new GregTechAtmosphericReconditionerBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID, new GregTechHiAmpBinding());
@@ -328,9 +329,13 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) {
                 GregTechResourceOperations candidate = entry.binding.resourceOperations(definition);
                 if (candidate == null) continue;
-                if (entry.profile.resourceKeys().isEmpty()) throw new IOException("GT资源施工能力缺少所属语义资源声明");
+                Set<String> keys = new LinkedHashSet<>(entry.profile.resourceKeys());
+                for (String key : candidate.builtinResourceKeys()) {
+                    if (!key.equals("fluids") || !keys.add(key)) throw new IOException("GT所属执行声明了不支持或重复的内建资源：" + key);
+                }
+                if (keys.isEmpty()) throw new IOException("GT资源施工能力缺少所属语义资源声明");
                 if (result != null) throw new IOException("GT原型资源施工被多个固定模块接管");
-                result = new GregTechOptionalResources(candidate, entry.profile.resourceKeys());
+                result = new GregTechOptionalResources(candidate, keys);
             }
             return result;
         }

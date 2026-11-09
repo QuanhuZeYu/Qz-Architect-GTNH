@@ -20,6 +20,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 所属资源在固定Binding中的施工与恢复职责；共同宿主只分派角色，不判断资源型号。 */
 public interface GregTechResourceOperations {
+    /** 内建资源的所属执行声明；纯语义身份仍归内建资源，不能重复成为profile资源。 */
+    default java.util.Set<String> builtinResourceKeys() { return java.util.Collections.emptySet(); }
     /** 先付配置实物、再正常配置；固定资格与原生操作仍由所属owner负责。 */
     interface PaidConfiguration extends GregTechResourceOperations {
         GregTechPaidConfigurationConstruction paidConfiguration();

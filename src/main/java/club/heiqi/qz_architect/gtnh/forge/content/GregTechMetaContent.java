@@ -170,7 +170,8 @@ public final class GregTechMetaContent {
         NBTTagCompound source = new NBTTagCompound();
         for (Object key : data.func_150296_c()) {
             String root = (String) key;
-            if (!declared.contains(root) && !COMMON_SOURCE.contains(root)) continue;
+            if (!declared.contains(root) && !COMMON_SOURCE.contains(root)
+                && !(GregTechGasTurbineBinding.supported(definition.prototype()) && root.equals("mOutputFluid"))) continue; // 本族未承担的异常流体根随缺口保原文。
             source.setTag(root, data.getTag(root).copy());
         }
         return source;
@@ -387,6 +388,10 @@ public final class GregTechMetaContent {
 
     static String tankField(ForgeGregTechMachines.Definition definition, String tank) throws IOException {
         if (GregTechFluidPipeBinding.supported(definition.prototype())) return GregTechFluidPipeBinding.tankField(definition, tank);
+        if (GregTechGasTurbineBinding.supported(definition.prototype())) {
+            if (tank.equals("input")) return "mFluid";
+            throw new ForgeBlockContent.HostEncodingGap("燃气轮机只有input燃料槽");
+        }
         if(definition.multiInput!=null){int index=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.index(tank);
             if(index<0)throw new ForgeBlockContent.HostEncodingGap("MultiInput未声明正式槽："+tank);return "mFluid"+index;}
         if (definition.family.equals("basic")) {

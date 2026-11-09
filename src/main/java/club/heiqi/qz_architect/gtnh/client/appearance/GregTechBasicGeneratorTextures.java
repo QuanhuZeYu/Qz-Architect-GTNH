@@ -18,6 +18,7 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechMagicalAbsorberBinding;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechNaquadahReactorBinding;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechGasTurbineBinding;
 
 /** 已核BasicGenerator十行材质按265面选择编译为自有层；所有家族共用资源重载与层解释。 */
 @SideOnly(Side.CLIENT)
@@ -27,12 +28,13 @@ final class GregTechBasicGeneratorTextures {
     private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechBasicGeneratorTextures::gap);
     private GregTechBasicGeneratorTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && (GregTechMagicalAbsorberBinding.supported(definition.prototype())
-        || GregTechNaquadahReactorBinding.supported(definition.prototype())); }
+        || GregTechNaquadahReactorBinding.supported(definition.prototype()) || GregTechGasTurbineBinding.supported(definition.prototype())); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
         if (!matches(definition) || color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("缺固定身份、染色或六侧front");
         final int tier;
         try { tier = GregTechNaquadahReactorBinding.supported(definition.prototype())
-            ? GregTechNaquadahReactorBinding.requireAppearance(definition) : GregTechMagicalAbsorberBinding.requireAppearance(definition); }
+            ? GregTechNaquadahReactorBinding.requireAppearance(definition) : GregTechGasTurbineBinding.supported(definition.prototype())
+                ? GregTechGasTurbineBinding.requireAppearance(definition) : GregTechMagicalAbsorberBinding.requireAppearance(definition); }
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         Model model = MODELS.get(definition, revision -> new Model(definition.prototype(), definition.prototype().getClass().getName(), tier, revision));
         int back = ForgeDirection.getOrientation(facing).getOpposite().ordinal();
@@ -43,7 +45,7 @@ final class GregTechBasicGeneratorTextures {
         Model(Object prototype, String getterOwner, int tier, long revision) {
             try {
                 Class<?> type = prototype.getClass();
-                if ((!GregTechNaquadahReactorBinding.TYPE.equals(getterOwner) && !GregTechMagicalAbsorberBinding.TYPE.equals(getterOwner))
+                if ((!GregTechNaquadahReactorBinding.TYPE.equals(getterOwner) && !GregTechMagicalAbsorberBinding.TYPE.equals(getterOwner) && !GregTechGasTurbineBinding.TYPE.equals(getterOwner))
                     || type != Class.forName(getterOwner, false, type.getClassLoader())) throw gap("发电机确切classSpace变化");
                 require(type, "getTexture", GENERATOR, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 require(type, "getTextureSet", GENERATOR, ITexture[][][].class, ITexture[].class);
