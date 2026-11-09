@@ -860,6 +860,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
             // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
             configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, restorePhase);
+            configuration = GregTechMagicalAbsorberBinding.restorationState(prepared.definition, configuration, restorePhase);
             configure(tile, configuration, prepared.definition, operator);
             // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
             if (prepared.resources != null && prepared.restoreResources)
@@ -1054,6 +1055,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
         SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
+        configuration = GregTechMagicalAbsorberBinding.restorationState(machine, configuration, context.phase);
         machine.profiles.preflightActor(machine, configuration, null, operator);
         machine.profiles.preflightLocalInventory(machine, configuration, context.world, context.actor);
         if (context.phase == 1) GregTechCraftingInputBinding.preflightPlacement(machine, context.target.state, context.world, context.x, context.y, context.z, operator);
