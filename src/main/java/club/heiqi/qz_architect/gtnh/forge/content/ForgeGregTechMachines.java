@@ -239,6 +239,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (!accelerator.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(accelerator);
         String repellent = GregTechMonsterRepellentBinding.requiredProfiles(value, state);
         if (!repellent.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(repellent);
+        String maglev = GregTechMagLevPylonBinding.requiredProfiles(value, state);
+        if (!maglev.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(maglev);
+        String absorber = GregTechMagicalAbsorberBinding.requiredProfiles(value, state);
+        if (!absorber.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(absorber);
         String charging = GregTechChargingBinding.requiredProfiles(value, state);
         if (!charging.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(charging);
         String localConfiguration=value.profiles.localConfigurationProblem(value,state);
@@ -714,6 +718,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final Object resourceToken;
         final boolean restoreResources;
         final SemanticValue retained;
+        final Object previousMeta;
         ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) throws IOException {
             this(owner,definition,tile,state,metadata,null,null);
         }
@@ -724,6 +729,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
             this.resources = resources; this.resourceToken = resourceToken; this.restoreResources = restoreResources;
             this.retained=owner.retainedResources(tile,state);
+            try {
+                // 两族拥有原生全局关系；只持本步骤旧引用，读取成功后由所属模块结束旧生命周期。
+                previousMeta=GregTechMagicalAbsorberBinding.supported(definition.prototype())||GregTechMagLevPylonBinding.supported(definition.prototype())
+                    ?tile.getClass().getMethod("getMetaTileEntity").invoke(tile):null;
+            } catch (ReflectiveOperationException failure) { throw new IOException("GT原生重载前实例读取失败",cause(failure)); }
         }
     }
 
@@ -845,6 +855,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 throw new IOException("GT原生读取后的控制器或世界引用不符");
             // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
             Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            GregTechMagicalAbsorberBinding.afterReload(prepared.definition, prepared.previousMeta, resourceMeta);
+            GregTechMagLevPylonBinding.afterReload(prepared.definition, prepared.previousMeta, resourceMeta);
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
             // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
             configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, restorePhase);

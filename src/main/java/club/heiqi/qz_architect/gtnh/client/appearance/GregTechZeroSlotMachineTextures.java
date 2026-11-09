@@ -23,23 +23,27 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWorldAcceleratorProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechMonsterRepellentBinding;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechMagLevPylonBinding;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechWorldAcceleratorBinding;
 
-/** 两族直接Tiered零槽设备的静止材质；自有cube网格消费固定来源事实与资源代次。 */
+/** 直接 Tiered 零槽设备的静止材质；自有 cube 网格消费固定来源事实与资源代次。 */
 @SideOnly(Side.CLIENT)
 final class GregTechZeroSlotMachineTextures {
     private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechZeroSlotMachineTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) {
-        return definition != null && !definition.pipe && (GregTechWorldAcceleratorBinding.supported(definition.prototype()) || GregTechMonsterRepellentBinding.supported(definition.prototype()));
+        return definition != null && !definition.pipe && (GregTechWorldAcceleratorBinding.supported(definition.prototype())
+            || GregTechMonsterRepellentBinding.supported(definition.prototype()) || GregTechMagLevPylonBinding.supported(definition.prototype()));
     }
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color) {
         if (!matches(definition) || color < -1 || color > 15) throw gap("零槽设备缺少正式身份或染色");
         boolean accelerator = GregTechWorldAcceleratorBinding.supported(definition.prototype());
+        boolean maglev = GregTechMagLevPylonBinding.supported(definition.prototype());
         final int tier; final Object overlay; final Object glow;
         try {
             Class<?> type = definition.prototype().getClass(); String owner = type.getName();
-            tier = accelerator ? GregTechWorldAcceleratorBinding.requireAppearance(definition) : GregTechMonsterRepellentBinding.requireAppearance(definition);
+            tier = accelerator ? GregTechWorldAcceleratorBinding.requireAppearance(definition)
+                : maglev ? GregTechMagLevPylonBinding.requireAppearance(definition) : GregTechMonsterRepellentBinding.requireAppearance(definition);
             owner(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), owner, ITexture[].class);
             owner(type.getMethod("getTextureSet", ITexture[].class), owner, ITexture[][][].class);
             owner(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
@@ -54,6 +58,8 @@ final class GregTechZeroSlotMachineTextures {
                 icon.setAccessible(true); Object value = icon.get(null);
                 if (!(value instanceof IIconContainer)) throw new IOException("加速器资源图标尚未就绪");
                 overlay = TextureFactory.of((IIconContainer) value); glow = null;
+            } else if (maglev) {
+                overlay = TextureFactory.of(Textures.BlockIcons.OVERLAY_MAGLEV); glow = null;
             } else {
                 overlay = TextureFactory.of(Textures.BlockIcons.OVERLAY_TELEPORTER);
                 glow = TextureFactory.builder().addIcon(Textures.BlockIcons.OVERLAY_TELEPORTER_GLOW).glow().build();
@@ -63,7 +69,7 @@ final class GregTechZeroSlotMachineTextures {
         final long revision = GregTechMachineResources.revision();
         return side -> {
             if (side < 0 || side > 5 || revision != GregTechMachineResources.revision()) throw gap("零槽设备面或资源代次变化，等待重编译");
-            boolean decorated = accelerator ? side > 1 : side == 1;
+            boolean decorated = accelerator || maglev ? side > 1 : side == 1;
             return GregTechMachineTextures.layers(decorated ? glow == null ? new Object[] {casing, overlay} : new Object[] {casing, overlay, glow} : new Object[] {casing}, side);
         };
     }
