@@ -87,9 +87,14 @@ public final class GregTechModificationTableBinding implements GregTechMetaBindi
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta); normal(definition).refresh(meta);
     }
-    /** 普通库存步骤才拥有目标装甲；主体重编码保持现场armor，初装关闭同样守恒。 */
+    /** 同TE配置来自fresh保存，现场armor与普通库存共同保留。完整新编码另由write规范化。 */
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {}
-    @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException { preflight(definition, values, null); }
+    @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
+        preflight(definition, values, null); normal(definition).encodeArmor(tag);
+    }
+    @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
+        preflight(definition, values, null); // fresh的现场装甲不被蓝图库存提前覆盖。
+    }
     @Override public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, World world) throws IOException {
         GregTechModificationTableCodec.OperationFacts fixed = normal(definition); SemanticValue inventory = SemanticFields.get(state, "inventory");
         String invalid = GregTechModificationTableProfile.inventoryProblem(inventory); if (!invalid.isEmpty()) throw GregTechModificationTableCodec.gap(invalid);

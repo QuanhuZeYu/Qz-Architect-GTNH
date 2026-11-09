@@ -70,7 +70,9 @@ final class GregTechModificationTableCodec {
             Object handler = handler(meta, armorHandler, 3); handler(meta, augmentsHandler, augmentSlots);
             ItemStack current = (ItemStack) call(get, handler, 0);
             if (!allowed(current)) throw gap("改装台权威槽含非正常单件装甲");
-            if (!ItemStack.areItemStacksEqual(current, items[0])) throw gap("改装台现场armor权威与backing镜像冲突，保留现场实物");
+            if (!ItemStack.areItemStacksEqual(current, items[0])) throw gap("改装台armor权威与backing镜像冲突，保留实物："
+                + (meta == prototype ? "原型" : carrier.tile(meta) == null ? "独立实例" : "载体实例")
+                + " handler=" + itemSummary(current) + " mirror=" + itemSummary(items[0]));
         }
         void shape(Object meta) throws IOException {
             registry.published("改装台"); layout(meta);
@@ -129,6 +131,24 @@ final class GregTechModificationTableCodec {
             method(source.type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             method(source.type, "setItemNBT", TYPE, void.class, NBTTagCompound.class);
         }
+        /** Host先从正式inventory写Inventory；新载体还须有条件加载的armor权威根。 */
+        void encodeArmor(NBTTagCompound tag) throws IOException {
+            NBTTagCompound armor = null;
+            if (tag.hasKey("Inventory")) {
+                if (!tag.hasKey("Inventory", 9)) throw gap("改装台正式Inventory不是列表");
+                NBTTagList items = (NBTTagList) tag.getTag("Inventory");
+                if (items.tagCount() > 1 || items.func_150303_d() != 0 && items.func_150303_d() != 10) throw gap("改装台正式Inventory须为单槽compound列表");
+                if (items.tagCount() == 1) {
+                    armor = (NBTTagCompound) items.getCompoundTagAt(0).copy();
+                    if (!armor.hasKey("IntSlot", 3) || armor.getInteger("IntSlot") != 0) throw gap("改装台正式Inventory含非装甲槽");
+                    armor.removeTag("IntSlot");
+                    preflightItem(source.serialized(armor));
+                }
+            }
+            // 只从本次Host正式槽生成，空与缺席均不借properties回填旧装甲。
+            if (armor == null) tag.removeTag("armor");
+            else tag.setTag("armor", armor);
+        }
         void shape(Object meta) throws IOException {
             source.shape(meta); source.carrier.live(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, meta == source.prototype, "改装台");
         }
@@ -168,6 +188,9 @@ final class GregTechModificationTableCodec {
             }
             source.carrier.live(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, false, "改装台").markDirty();
         }
+    }
+    private static String itemSummary(ItemStack item) {
+        return item == null ? "empty" : item.getItem() + " count=" + item.stackSize + " tag=" + item.writeToNBT(new NBTTagCompound());
     }
     private static Field handlerField(Class<?> type, String name, Class<?> handler) throws ReflectiveOperationException, IOException {
         Field field = type.getDeclaredField(name); int flags = field.getModifiers();
