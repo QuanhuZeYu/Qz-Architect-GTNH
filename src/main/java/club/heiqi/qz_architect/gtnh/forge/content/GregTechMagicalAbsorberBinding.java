@@ -43,11 +43,6 @@ public final class GregTechMagicalAbsorberBinding implements GregTechMetaBinding
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMagicalAbsorberBinding binding = bound(definition); binding.source(definition).shape(binding.prototype); return binding.source.tierValue;
     }
-    /** 初放主体先停机，避免两阶段之间发电改变EU而使最终等量恢复被守恒门禁拒绝。 */
-    static SemanticValue restorationState(ForgeGregTechMachines.Definition definition, SemanticValue state, int phase) {
-        return phase == 0 && definition != null && supported(definition.prototype())
-            ? club.heiqi.qz_architect.core.content.SemanticFields.with(state, "work_allowed", SemanticValue.bool(false)) : state;
-    }
     /** 同载体重载已成功后释放旧MTE的全局认领；原生onRemoval不依赖已脱离的base。 */
     static void afterReload(ForgeGregTechMachines.Definition definition, Object previous, Object current) throws IOException {
         if (definition == null || !supported(definition.prototype()) || previous == null || previous == current) return;

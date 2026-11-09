@@ -163,8 +163,10 @@ public final class GregTechMachineAppearance {
             return new Prepared(host, state, GregTechBuckTextures.prepare(definition, state, color, direction(state, "facing")));
         if (!basic && GregTechDiodeTextures.matches(definition))
             return new Prepared(host, state, GregTechDiodeTextures.prepare(definition, color, direction(state, "facing")));
-        if (!basic && GregTechMagicalAbsorberTextures.matches(definition))
-            return new Prepared(host, state, GregTechMagicalAbsorberTextures.prepare(definition, color, direction(state, "facing")));
+        if (!basic && GregTechBasicGeneratorTextures.matches(definition))
+            return new Prepared(host, state, GregTechBasicGeneratorTextures.prepare(definition, color, direction(state, "facing")));
+        if (!basic && GregTechModificationTableTextures.matches(definition))
+            return new Prepared(host, state, GregTechModificationTableTextures.prepare(definition, color));
         if (!basic && GregTechChargingTextures.matches(definition))
             return new Prepared(host, state, GregTechChargingTextures.prepare(definition, color, direction(state, "facing")));
         if (!basic && GregTechZeroSlotMachineTextures.matches(definition))

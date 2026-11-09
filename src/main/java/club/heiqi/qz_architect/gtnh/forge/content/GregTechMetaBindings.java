@@ -85,6 +85,8 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOwnerDetectorProfile.ID, new GregTechOwnerDetectorBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagLevPylonProfile.ID, new GregTechMagLevPylonBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagicalAbsorberProfile.ID, new GregTechMagicalAbsorberBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNaquadahReactorProfile.ID, new GregTechNaquadahReactorBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModificationTableProfile.ID, new GregTechModificationTableBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID, new GregTechHiAmpBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDiodeProfile.ID, new GregTechDiodeBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutoChiselProfile.ID, new GregTechAutoChiselBinding());

@@ -17,35 +17,40 @@ import gregtech.api.render.ISBRWorldContext;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechMagicalAbsorberBinding;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechNaquadahReactorBinding;
 
-/** 魔法发电机十行材质按265面选择编译为自有层；静止投影不伪造原生发电显示。 */
+/** 已核BasicGenerator十行材质按265面选择编译为自有层；所有家族共用资源重载与层解释。 */
 @SideOnly(Side.CLIENT)
-final class GregTechMagicalAbsorberTextures {
+final class GregTechBasicGeneratorTextures {
     private static final String GENERATOR = "gregtech.api.metatileentity.implementations.MTEBasicGenerator",
         TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
-    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechMagicalAbsorberTextures::gap);
-    private GregTechMagicalAbsorberTextures() {}
-    static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && GregTechMagicalAbsorberBinding.supported(definition.prototype()); }
+    private static final GregTechResourceModels<Model> MODELS = new GregTechResourceModels<>(GregTechBasicGeneratorTextures::gap);
+    private GregTechBasicGeneratorTextures() {}
+    static boolean matches(ForgeGregTechMachines.Definition definition) { return definition != null && !definition.pipe && (GregTechMagicalAbsorberBinding.supported(definition.prototype())
+        || GregTechNaquadahReactorBinding.supported(definition.prototype())); }
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color, int facing) {
         if (!matches(definition) || color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("缺固定身份、染色或六侧front");
         final int tier;
-        try { tier = GregTechMagicalAbsorberBinding.requireAppearance(definition); }
+        try { tier = GregTechNaquadahReactorBinding.supported(definition.prototype())
+            ? GregTechNaquadahReactorBinding.requireAppearance(definition) : GregTechMagicalAbsorberBinding.requireAppearance(definition); }
         catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
-        Model model = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
+        Model model = MODELS.get(definition, revision -> new Model(definition.prototype(), definition.prototype().getClass().getName(), tier, revision));
         int back = ForgeDirection.getOrientation(facing).getOpposite().ordinal();
         return side -> model.layers.layers(side == facing ? 0 : side == back ? 1 : side == 0 ? 2 : side == 1 ? 3 : 4, color + 1, side);
     }
     private static final class Model {
         final GregTechMachineTextures.LayerMatrix layers;
-        Model(Object prototype, int tier, long revision) {
+        Model(Object prototype, String getterOwner, int tier, long revision) {
             try {
                 Class<?> type = prototype.getClass();
+                if ((!GregTechNaquadahReactorBinding.TYPE.equals(getterOwner) && !GregTechMagicalAbsorberBinding.TYPE.equals(getterOwner))
+                    || type != Class.forName(getterOwner, false, type.getClassLoader())) throw gap("发电机确切classSpace变化");
                 require(type, "getTexture", GENERATOR, ITexture[].class, IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 require(type, "getTextureSet", GENERATOR, ITexture[][][].class, ITexture[].class);
                 require(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
                 require(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
                 for (String face : new String[] {"Front", "Back", "Bottom", "Top", "Sides"}) for (String active : new String[] {"", "Active"})
-                    require(type, "get" + face + active, GregTechMagicalAbsorberBinding.TYPE, ITexture[].class, byte.class);
+                    require(type, "get" + face + active, getterOwner, ITexture[].class, byte.class);
                 Field field = type.getField("mTextures"), nativeTier = type.getField("mTier");
                 if (!TIERED.equals(field.getDeclaringClass().getName()) || field.getType() != ITexture[][][].class
                     || !Modifier.isFinal(field.getModifiers()) || Modifier.isStatic(field.getModifiers())
@@ -61,7 +66,7 @@ final class GregTechMagicalAbsorberTextures {
                         textures[row][color] = source[row][color].clone();
                     }
                 }
-                layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechMagicalAbsorberTextures::gap);
+                layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechBasicGeneratorTextures::gap);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) { throw gap("原生材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         }
     }
@@ -69,5 +74,5 @@ final class GregTechMagicalAbsorberTextures {
         Method method = type.getMethod(name, parameters);
         if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result || Modifier.isStatic(method.getModifiers())) throw gap("材质或几何原声明变化：" + name);
     }
-    private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT魔法吸能器外观：" + reason); }
+    private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT燃料发电机外观：" + reason); }
 }

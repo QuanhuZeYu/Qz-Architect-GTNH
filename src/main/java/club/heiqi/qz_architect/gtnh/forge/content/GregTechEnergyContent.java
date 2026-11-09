@@ -108,7 +108,14 @@ public final class GregTechEnergyContent {
         }
     }
 
-    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, HI_AMP_TRANSFORMER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU, BUCK_EU, MAGICAL_GENERATOR_EU }
+    /** 已核无流体发电机在初放阶段暂时停机，最终阶段恢复原工作开关；资源门禁仍要求严格等量。 */
+    static SemanticValue restorationState(ForgeGregTechMachines.Definition definition, SemanticValue state, int phase) {
+        return phase == 0 && definition != null && definition.energyStore != null
+            && definition.energyStore.kind == NativeKind.NO_FLUID_GENERATOR_EU
+            ? SemanticFields.with(state, "work_allowed", SemanticValue.bool(false)) : state;
+    }
+
+    private enum NativeKind { BASIC_EU, BASIC_STEAM, ENERGY_HATCH, DYNAMO_HATCH, ENERGY_MULTI, DYNAMO_MULTI, TRANSFORMER, WET_TRANSFORMER, GTPLUS_BUFFER, HI_AMP_TRANSFORMER, ZERO_SLOT_EU, CHARGING_EU, DIODE_EU, BUCK_EU, NO_FLUID_GENERATOR_EU }
     private static NativeKind kind(Object prototype) {
         return prototype==null?null:kind(prototype.getClass().getName());
     }
@@ -116,7 +123,7 @@ public final class GregTechEnergyContent {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
         if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name)||GregTechMagLevPylonBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
-        if(GregTechMagicalAbsorberBinding.TYPE.equals(name))return NativeKind.MAGICAL_GENERATOR_EU;
+        if(GregTechMagicalAbsorberBinding.TYPE.equals(name)||GregTechNaquadahReactorBinding.TYPE.equals(name))return NativeKind.NO_FLUID_GENERATOR_EU;
         if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name)||GregTechChargingBinding.BUFFER.equals(name))return NativeKind.CHARGING_EU;
         if(GregTechDiodeBinding.TYPE.equals(name))return NativeKind.DIODE_EU;
         if(GregTechBuckBinding.TYPE.equals(name))return NativeKind.BUCK_EU;
@@ -161,7 +168,7 @@ public final class GregTechEnergyContent {
             buck=buckBinding==null?null:((GregTechBuckBinding)buckBinding).energyFacts();
             if(buck!=null&&(buck.prototype!=prototype||buck.registry.table!=registry||buck.registry.id!=nativeId||buck.metadata!=metadata||!buck.registry.canonical.equals(canonical)))throw gap("Buck来源与Store不是同固定注册用途");
             basic=kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;steamPowered=kind==NativeKind.BASIC_STEAM;
-            physicalInventory=basic||kind==NativeKind.CHARGING_EU||kind==NativeKind.MAGICAL_GENERATOR_EU;
+            physicalInventory=basic||kind==NativeKind.CHARGING_EU||kind==NativeKind.NO_FLUID_GENERATOR_EU;
             this.registry=GregTechMetaFacts.energyRegistry(prototype,registry,nativeId,canonical);
             tier=field(type,"mTier",ROOT+"implementations.MTETieredMachineBlock",byte.class);
             tierValue=tier.getByte(prototype);name=this.registry.name;
@@ -170,14 +177,16 @@ public final class GregTechEnergyContent {
                 &&GregTechChargingProfile.buffer(nativeId)&&GregTechChargingProfile.tier(nativeId)==tierValue
                 &&canonical.equals(GregTechChargingProfile.machine(nativeId));
             if(tierValue<0||!basic&&tierValue>(buffer||diode!=null?14:13))throw gap("能源原生tier或canonical与发布事实不符");
-            String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName()):diode!=null?GregTechDiodeCodec.HULL:type.getName();
+            String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName())
+                :kind==NativeKind.NO_FLUID_GENERATOR_EU&&GregTechNaquadahReactorBinding.TYPE.equals(type.getName())?ROOT+"implementations.MTEBasicGenerator"
+                :diode!=null?GregTechDiodeCodec.HULL:type.getName();
             boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
             String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:diode!=null?GregTechDiodeCodec.HULL:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
             capacity=method(type,"maxEUStore",capacityOwner,long.class);
             if(diode!=null)method(type,"maxEUOutput",GregTechDiodeCodec.HULL,long.class);
             // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
             // 发电机输出随work变为0；所属binding核正常ABI，供给只消费容量与raw余额。
-            voltage=mode==null&&kind!=NativeKind.MAGICAL_GENERATOR_EU?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
+            voltage=mode==null&&kind!=NativeKind.NO_FLUID_GENERATOR_EU?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
             energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
             powered=method(type,"isSteampowered",steamPowered?BRONZE:META,boolean.class);
             if((Boolean)powered.invoke(prototype)!=steamPowered)throw gap("能源原型介质与固定合同不符");
@@ -240,8 +249,8 @@ public final class GregTechEnergyContent {
             // 本地充能只增加储能；待产出缓存沿原机运行，不参与能源能力判定。
         }
         private long expectedCapacity(Object machine)throws ReflectiveOperationException {
-            // Absorber原生maxEUStore取max(raw,额定)，合法超额余额不裁剪、不误判为原型漂移。
-            return kind==NativeKind.MAGICAL_GENERATOR_EU?Math.max(((Number)energy.invoke(machine)).longValue(),nominalCapacity):nominalCapacity;
+            // 已核无流体发电机原生maxEUStore取max(raw,额定)，合法超额余额不裁剪、不误判为原型漂移。
+            return kind==NativeKind.NO_FLUID_GENERATOR_EU?Math.max(((Number)energy.invoke(machine)).longValue(),nominalCapacity):nominalCapacity;
         }
         Object live(TileEntity tile)throws IOException,ReflectiveOperationException {
             published();
@@ -268,7 +277,7 @@ public final class GregTechEnergyContent {
         public boolean basic(){return kind==NativeKind.BASIC_EU||kind==NativeKind.BASIC_STEAM;}
         public boolean steamPowered(){return kind==NativeKind.BASIC_STEAM;}
         public boolean hatch(){return GregTechEnergyContent.hatch(kind);}
-        public boolean localConfiguration(){return hatch()||kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER||kind==NativeKind.ZERO_SLOT_EU||kind==NativeKind.CHARGING_EU||kind==NativeKind.DIODE_EU||kind==NativeKind.BUCK_EU||kind==NativeKind.MAGICAL_GENERATOR_EU;}
+        public boolean localConfiguration(){return hatch()||kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER||kind==NativeKind.ZERO_SLOT_EU||kind==NativeKind.CHARGING_EU||kind==NativeKind.DIODE_EU||kind==NativeKind.BUCK_EU||kind==NativeKind.NO_FLUID_GENERATOR_EU;}
         public boolean preservesRawEnergy(){return true;}
         public boolean preservesRawSteam(){return steamPowered();}
         public boolean supports(String contract){return basic()
