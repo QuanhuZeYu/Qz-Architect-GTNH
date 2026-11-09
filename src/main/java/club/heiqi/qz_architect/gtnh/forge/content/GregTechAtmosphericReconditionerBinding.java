@@ -63,7 +63,9 @@ public final class GregTechAtmosphericReconditionerBinding implements GregTechMe
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return HIDDEN; }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-        source(definition).shape(meta == null ? prototype : meta); return GregTechAtmosphericReconditionerProfile.SLOTS;
+        source(definition).shape(meta == null ? prototype : meta);
+        // 来源声明固定布局；现场库存由既有Basic Access负责，所属模块不发布第二份访问视图。
+        return meta == null ? GregTechAtmosphericReconditionerProfile.SLOTS : -1;
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound raw, NBTTagCompound physical, int slots) throws IOException {
         return source(definition).source(raw, slots);
