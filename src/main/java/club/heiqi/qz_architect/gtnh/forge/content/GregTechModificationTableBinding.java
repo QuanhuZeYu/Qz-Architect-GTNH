@@ -101,13 +101,13 @@ public final class GregTechModificationTableBinding implements GregTechMetaBindi
         if (inventory != null) for (SemanticValue entry : SemanticFields.get(inventory, "items").list()) fixed.preflightItem(ForgeInventoryCodec.stack(SemanticFields.get(entry, "item")));
     }
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
-        final GregTechModificationTableCodec.OperationFacts fixed = normal(definition); fixed.shape(meta);
+        final GregTechModificationTableCodec.OperationFacts fixed = normal(definition); fixed.live(meta);
         if (fixed.source.carrier.tile(meta) != tile) throw GregTechModificationTableCodec.gap("改装台库存不是目标载体");
         return new ForgeInventoryConstruction.Access() {
             private void slot(int slot) { if (slot != 0) throw new IndexOutOfBoundsException("改装台只有装甲槽零"); }
             private ItemStack current() {
                 try {
-                    normal(definition).shape(meta);
+                    normal(definition).live(meta);
                     if (fixed.source.carrier.tile(meta) != tile) throw GregTechModificationTableCodec.gap("改装台库存载体变化");
                     return fixed.source.current(meta);
                 } catch (IOException unavailable) { throw new IllegalStateException("改装台权威库存事实不可用", unavailable); }

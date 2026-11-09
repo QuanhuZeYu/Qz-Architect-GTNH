@@ -76,7 +76,9 @@ final class GregTechModificationTableCodec {
         }
         void shape(Object meta) throws IOException {
             registry.published("改装台"); layout(meta);
-            carrier.present(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, meta == prototype, "改装台");
+            // Host恢复候选已有双向载体与mID，挂入世界前仍须允许来源只读和预检。
+            if (carrier.present(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, true, "改装台").isInvalid())
+                throw gap("改装台只读载体已失效");
         }
         ItemStack current(Object meta) throws IOException { return (ItemStack) call(get, handler(meta, armorHandler, 3), 0); }
         boolean allowed(ItemStack stack) { return stack == null || stack.stackSize == 1 && stack.getItem() != null && armorType.isInstance(stack.getItem()); }
@@ -149,8 +151,12 @@ final class GregTechModificationTableCodec {
             if (armor == null) tag.removeTag("armor");
             else tag.setTag("armor", armor);
         }
-        void shape(Object meta) throws IOException {
-            source.shape(meta); source.carrier.live(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, meta == source.prototype, "改装台");
+        void shape(Object meta) throws IOException { source.shape(meta); }
+        /** 只有实际写槽及派生回调要求已挂入服务端世界；不能把原型或独立候选当现场。 */
+        void live(Object meta) throws IOException {
+            source.shape(meta);
+            if (meta == source.prototype) throw gap("改装台写操作不能消费原型");
+            source.carrier.live(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, false, "改装台");
         }
         boolean allowed(ItemStack item) throws IOException { return item == null || source.allowed(item) && Boolean.TRUE.equals(call(valid, null, item)); }
         /** 用正常独立构造与同一回调核对完整物品；无世界载体、GUI或玩家退还动作。 */
@@ -171,15 +177,16 @@ final class GregTechModificationTableCodec {
             if (!ItemStack.areItemStacksEqual(expected, source.current(meta)) || !ItemStack.areItemStacksEqual(expected, backing[0])) throw gap("改装台正常回调未保持完整装甲与库存镜像");
         }
         void refresh(Object meta) throws IOException {
-            shape(meta); if (meta == source.prototype) throw gap("改装台派生视图只能在现场重建");
+            live(meta);
             ItemStack current = source.current(meta); ItemStack expected = current == null ? null : current.copy();
-            preflightItem(expected); call(changed, meta, expected == null ? null : expected.copy(), false, false, false); verify(meta, expected);
+            preflightItem(expected); live(meta);
+            call(changed, meta, expected == null ? null : expected.copy(), false, false, false); verify(meta, expected);
         }
         void set(Object meta, ItemStack item) throws IOException {
-            shape(meta); if (meta == source.prototype) throw gap("改装台库存不能写原型");
+            live(meta);
             ItemStack expected = item == null ? null : item.copy(); preflightItem(expected);
             ItemStack current = source.current(meta); ItemStack previous = current == null ? null : current.copy();
-            shape(meta);
+            live(meta);
             try { update(meta, expected); verify(meta, expected); }
             catch (IOException | RuntimeException failure) {
                 try { update(meta, previous); verify(meta, previous); }
