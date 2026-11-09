@@ -65,13 +65,15 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
     public void prepare(Object meta, SemanticValue target, SemanticValue held) throws IOException {
         TileEntity tile = source.live(definition, meta); validateMergedTarget(target, held); if (!held.equals(observe(meta))) throw GregTechCraftingInputCodec.gap("ME样板写前36真实槽变化"); targetWorld(target, tile.getWorldObj());
     }
-    public void writePaid(Object meta, SemanticValue target) throws IOException {
+    public void writePaid(Object meta, SemanticValue target) throws IOException { writePaid(meta, target, null); }
+    @Override public void writePaid(Object meta, SemanticValue target, WriteBoundary boundary) throws IOException {
         SemanticValue value = GregTechCraftingInputProfile.resource(target); if (value == null) return; prepare(meta, target, observe(meta));
         for (Map.Entry<Integer, SemanticValue> entry : GregTechCraftingInputProfile.entries(value).entrySet()) {
             ItemStack desired = restore(entry.getValue()), current = source.shape(meta)[entry.getKey()];
             if (ItemStack.areItemStacksEqual(current, desired)) continue;
             if (current != null) throw GregTechCraftingInputCodec.gap("ME样板目标槽有其它真实物品；保留现场与关联任务");
             // 只在真实空槽添加，不替换旧样板，避免onPatternChange退款已有任务料。
+            if (boundary != null) boundary.begin();
             ((IInventory) meta).setInventorySlotContents(entry.getKey(), desired.copy());
             if (!ItemStack.areItemStacksEqual(desired, source.shape(meta)[entry.getKey()])) throw GregTechCraftingInputCodec.gap("ME样板完整物品normal写后读回不符");
         }

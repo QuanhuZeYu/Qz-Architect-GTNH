@@ -164,11 +164,12 @@ public final class GregTechBasicFluidStore implements GregTechFluidStore {
             }
             if (accepted != row.count) throw gap("Basic原fill不接受完整输入差量");
         }
-        public List<Material> write(BooleanSupplier live) throws IOException {
+        public List<Material> write(BooleanSupplier live) throws IOException { return write(live, null); }
+        @Override public List<Material> write(BooleanSupplier live, GregTechResourceOperations.WriteBoundary boundary) throws IOException {
             unchanged(before); carrier.live(meta,definition.id,definition.baseType,false,"Basic补液");
             if (!live.getAsBoolean()) throw gap("Basic补液首写前授权变化");
             if (!materials.isEmpty()) {
-                Material row=materials.get(0); SemanticValue value=SemanticFields.get(fluids(target),"input"); started=true;
+                Material row=materials.get(0); SemanticValue value=SemanticFields.get(fluids(target),"input"); if(boundary!=null)boundary.begin(); started=true;
                 if ((Integer)call(fill,meta,facts.stack(value,(int)row.count),true) != row.count) throw new Uncertain("Basic原fill交付量与预扣不符");
             }
             unchanged(fluids(target)); if (!live.getAsBoolean()) throw new Uncertain("Basic补液后授权变化"); return materials;

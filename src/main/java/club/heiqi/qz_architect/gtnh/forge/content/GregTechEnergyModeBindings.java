@@ -121,17 +121,24 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         return values(kind,source);
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{
+        preflightObservation(definition,value,meta);
+    }
+    private Facts.Observation preflightObservation(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{
         String problem=profile(kind).validate(value);if(!problem.isEmpty())throw gap(problem);
         if(kind==Kind.TRANSFORMER)source(definition);Facts facts=facts(definition);
-        Object target=meta==null?definition.prototype():meta;facts.read(target);
-        if(meta!=null)facts.verifyRuntime(meta,null,null);
+        Object target=meta==null?definition.prototype():meta;Facts.Observation observed=facts.observe(target);
+        if(meta!=null)facts.verifyRuntime(observed,null,null);
+        return observed;
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{
-        preflight(definition,value,meta);Facts facts=facts(definition);
+        Facts.Observation observed=preflightObservation(definition,value,meta);Facts facts=facts(definition);
         // 普通Transformer没有叶配置；共同Host先应用work/facing/color，此处只回证关系。
-        if(kind==Kind.TRANSFORMER){facts.verifyRuntime(meta,value,null);return;}
+        if(kind==Kind.TRANSFORMER){
+            if(!value.equals(observed.configuration))throw gap("能源模式原save读回不符");
+            return;
+        }
         Object base=call(facts.nativeFacts.base,meta);long energy=(Long)call(facts.nativeFacts.energy,meta),steam=(Long)call(facts.nativeFacts.steam,meta);boolean work=(Boolean)call(facts.nativeFacts.work,base);
-        NBTTagCompound before=facts.saved(meta),own=new NBTTagCompound();String root=GregTechEnergyModeProfiles.sourceField(kind);
+        NBTTagCompound before=observed.saved,own=new NBTTagCompound();String root=GregTechEnergyModeProfiles.sourceField(kind);
         // 先取得即时小配置副本，但load参数只含本owner根；排除aStoredEU，避免原GT++兼容load覆盖已付EU。
         if(before.hasKey(root))own.setTag(root,before.getTag(root).copy());writeOwn(kind,value,own);
         call(facts.nativeFacts.load,meta,own);
@@ -179,11 +186,14 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             if(definition==null||definition.prototype()!=prototype||definition.id!=id||definition.pipe||!canonical.equals(definition.nativeCanonical)
                 ||!layout.matchesDefinition(definition.baseType,definition.circuitSlot))throw gap("普通Transformer固定用途变化");
         }
-        void shape(Object value)throws IOException{
+        void shape(Object value)throws IOException { shape(value,null); }
+        /** 模式与来源在同次观察共享叶save；独立来源校验仍现场保存。 */
+        void shape(Object value,NBTTagCompound observed)throws IOException{
             registry.published("普通Transformer");
             if(value==null||value.getClass()!=type||!canonical.equals(call(registry.name,value)))throw gap("普通Transformer精确身份变化");
             layout.shape(value,tier,"普通Transformer");carrier.present(value,id,metadata,true,"普通Transformer");
-            NBTTagCompound raw=new NBTTagCompound();call(save,value,raw);
+            NBTTagCompound raw=observed;
+            if(raw==null){raw=new NBTTagCompound();call(save,value,raw);}
             if(!raw.func_150296_c().isEmpty())throw gap("普通Transformer叶save不再为空");
         }
     }
@@ -227,7 +237,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
                 method(type,"setItemNBT",COMMON,void.class,NBTTagCompound.class);method(type,"initDefaultModes",COMMON,void.class,NBTTagCompound.class);
             }else{electric=steamPowered=enetInput=enetOutput=tankCapacity=steamCapacity=null;}
             if(capacityValue<=0||capacityValue!=expected)throw gap("能源模式额定容量与原公开tier公式不符");
-            shape(prototype);read(prototype);
+            read(prototype);
         }
         void published()throws IOException{
             registry.published("能源模式");
@@ -253,14 +263,19 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             if(!source.hasKey("Inventory",9))throw gap("能源模式来源缺完整Inventory列表");NBTTagList list=(NBTTagList)source.getTag("Inventory");
             if(list.tagCount()!=0)throw gap("能源模式来源底层库存非空或含额外项，公开零槽无法无损恢复");
         }
-        NBTTagCompound saved(Object value)throws IOException{
-            shape(value);NBTTagCompound tag=new NBTTagCompound();call(save,value,tag);
+        private NBTTagCompound savedShapeChecked(Object value)throws IOException{
+            NBTTagCompound tag=new NBTTagCompound();call(save,value,tag);
             if(kind==Kind.TRANSFORMER?!tag.func_150296_c().isEmpty():!tag.func_150296_c().equals(Collections.singleton(GregTechEnergyModeProfiles.sourceField(kind))))throw gap("能源模式原save不再只包含所属单根配置");
             return tag;
         }
-        SemanticValue read(Object value)throws IOException{return kind==Kind.HI_AMP?GregTechHiAmpCodec.sourceValue(saved(value)):values(kind,saved(value));}
-        void verifyRuntime(Object value,SemanticValue expected,Boolean expectedWork)throws IOException{
-            SemanticValue actual=read(value);if(expected!=null&&!expected.equals(actual))throw gap("能源模式原save读回不符");
+        SemanticValue read(Object value)throws IOException {
+            shape(value);return configuration(savedShapeChecked(value));
+        }
+        private SemanticValue configuration(NBTTagCompound saved)throws IOException {
+            return kind==Kind.HI_AMP?GregTechHiAmpCodec.sourceValue(saved):values(kind,saved);
+        }
+        void verifyRuntime(Object value,SemanticValue actual,SemanticValue expected,Boolean expectedWork)throws IOException{
+            if(expected!=null&&!expected.equals(actual))throw gap("能源模式原save读回不符");
             Object tile=call(base,value);if(tile==null||tile.getClass()!=baseType||call(meta,tile)!=value)throw gap("能源模式原载体/MTE引用不符");
             boolean allowed=(Boolean)call(work,tile);if(expectedWork!=null&&expectedWork.booleanValue()!=allowed)throw gap("能源模式共同work_allowed读回不符");
             long in,out;
@@ -272,10 +287,10 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
                 ||(Long)call(output,value)!=(kind!=Kind.GTPLUS&&!allowed?upperVoltage:lowerVoltage)
                 ||(Long)call(inputAmps,value)!=in||(Long)call(outputAmps,value)!=out)throw gap("能源模式/work与原公开电压安培函数不一致");
         }
-        void verifyState(Object value,SemanticValue state)throws IOException{
+        void verifyState(Object value,SemanticValue actual,SemanticValue state)throws IOException{
             SemanticValue expected=GregTechMetaProfiles.values(state,GregTechEnergyModeProfiles.id(kind));if(expected==null)throw gap("能源模式目标缺正式所属配置");
             SemanticValue workValue=SemanticFields.get(state,"work_allowed");if(workValue!=null&&workValue.type!=SemanticValue.Type.BOOLEAN)throw gap("能源模式work_allowed必须为BOOLEAN");
-            verifyRuntime(value,expected,workValue==null?null:workValue.bits()!=0);
+            verifyRuntime(value,actual,expected,workValue==null?null:workValue.bits()!=0);
         }
     }
     /** 每个用途只选择自己的来源事实；原生布局和额定值始终沿独立发布事实。 */
@@ -297,16 +312,32 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             shape(prototype);
         }
         void published()throws IOException { nativeFacts.published(); }
-        void shape(Object value)throws IOException {
-            nativeFacts.shape(value);
-            if(transformerSource!=null)transformerSource.shape(value);
-            if(hiAmpSource!=null)hiAmpSource.shape(value);
+        /** 只在当前调用栈使用；工具与写入边界前后各自重新观察。 */
+        static final class Observation {
+            final Object machine;final NBTTagCompound saved;final SemanticValue configuration;
+            private Observation(Object machine,NBTTagCompound saved,SemanticValue configuration) {
+                this.machine=machine;this.saved=saved;this.configuration=configuration;
+            }
         }
+        Observation observe(Object value)throws IOException {
+            nativeFacts.shape(value);
+            NBTTagCompound saved=nativeFacts.savedShapeChecked(value);
+            if(transformerSource!=null)transformerSource.shape(value,saved);
+            SemanticValue configuration=hiAmpSource==null?nativeFacts.configuration(saved):hiAmpSource.shape(value,saved);
+            return new Observation(value,saved,configuration);
+        }
+        void shape(Object value)throws IOException { observe(value); }
         void sourceInventory(NBTTagCompound source)throws IOException { nativeFacts.sourceInventory(source); }
-        NBTTagCompound saved(Object value)throws IOException { shape(value);return nativeFacts.saved(value); }
-        SemanticValue read(Object value)throws IOException { shape(value);return nativeFacts.read(value); }
-        void verifyRuntime(Object value,SemanticValue expected,Boolean expectedWork)throws IOException { shape(value);nativeFacts.verifyRuntime(value,expected,expectedWork); }
-        void verifyState(Object value,SemanticValue state)throws IOException { shape(value);nativeFacts.verifyState(value,state); }
+        NBTTagCompound saved(Object value)throws IOException { return observe(value).saved; }
+        SemanticValue read(Object value)throws IOException { return observe(value).configuration; }
+        void verifyRuntime(Observation observed,SemanticValue expected,Boolean expectedWork)throws IOException {
+            nativeFacts.verifyRuntime(observed.machine,observed.configuration,expected,expectedWork);
+        }
+        void verifyRuntime(Object value,SemanticValue expected,Boolean expectedWork)throws IOException { verifyRuntime(observe(value),expected,expectedWork); }
+        void verifyState(Observation observed,SemanticValue state)throws IOException {
+            nativeFacts.verifyState(observed.machine,observed.configuration,state);
+        }
+        void verifyState(Object value,SemanticValue state)throws IOException { verifyState(observe(value),state); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

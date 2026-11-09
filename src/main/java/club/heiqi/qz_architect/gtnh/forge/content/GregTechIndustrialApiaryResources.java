@@ -121,21 +121,28 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
             if (!((IInventory) meta).isItemValidForSlot(entry.getKey(), desired)) throw GregTechIndustrialApiaryCodec.gap("工业蜂房当前升级互斥，保留已有配置物品");
         }
     }
-    public void writePaid(Object meta, SemanticValue target) throws IOException {
+    public void writePaid(Object meta, SemanticValue target) throws IOException { writePaid(meta, target, null); }
+    @Override public void writePaid(Object meta, SemanticValue target, WriteBoundary boundary) throws IOException {
         SemanticValue value = GregTechIndustrialApiaryProfile.resource(target); if (value == null) return;
         prepare(meta, target, observe(meta));
         // 自动化升级插入后GUI禁用自动蜂后按钮；可变偏好必须在仍可达时先沿原setter提交。
+        if (boundary != null) boundary.begin();
         GregTechAbi.call(operations.update, meta);
         boolean autoQueen = SemanticFields.flag(GregTechMetaProfiles.values(target, GregTechIndustrialApiaryProfile.ID), "auto_queen");
-        if (!Boolean.TRUE.equals(GregTechAbi.call(operations.automated, meta))) GregTechAbi.call(operations.autoQueen, meta, autoQueen);
+        if (!Boolean.TRUE.equals(GregTechAbi.call(operations.automated, meta))) {
+            if (boundary != null) boundary.begin();
+            GregTechAbi.call(operations.autoQueen, meta, autoQueen);
+        }
         else if (!Boolean.valueOf(autoQueen).equals(GregTechAbi.call(source.autoQueen, meta))) throw GregTechIndustrialApiaryCodec.gap("工业蜂房现有自动化升级锁定自动蜂后偏好");
         for (Map.Entry<Integer, SemanticValue> entry : GregTechIndustrialApiaryProfile.entries(value).entrySet()) {
             ItemStack desired = restore(entry.getValue()), current = source.shape(meta)[entry.getKey()];
             if (current != null && current.stackSize >= desired.stackSize) continue;
             if (!((IInventory) meta).isItemValidForSlot(entry.getKey(), desired)) throw GregTechIndustrialApiaryCodec.gap("工业蜂房写前原GUI升级资格变化");
+            if (boundary != null) boundary.begin();
             ((IInventory) meta).setInventorySlotContents(entry.getKey(), desired.copy());
             if (!ItemStack.areItemStacksEqual(desired, source.shape(meta)[entry.getKey()])) throw GregTechIndustrialApiaryCodec.gap("工业蜂房升级setter后完整读回不符");
         }
+        if (boundary != null) boundary.begin();
         GregTechAbi.call(operations.update, meta); source.live(definition, meta).markDirty();
     }
     static ItemStack restore(SemanticValue entry) throws IOException {

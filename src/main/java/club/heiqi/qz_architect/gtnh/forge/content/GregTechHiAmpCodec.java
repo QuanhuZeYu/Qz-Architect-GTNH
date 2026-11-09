@@ -49,15 +49,17 @@ final class GregTechHiAmpCodec {
         }
         /** 同次校形返回已核配置；工具前后仍分别读取。 */
         SemanticValue shape(Object value) throws IOException {
+            return shape(value, null);
+        }
+        /** 同一次模式观察交入原生叶保存；独立来源入口仍自行保存。 */
+        SemanticValue shape(Object value, NBTTagCompound observed) throws IOException {
             registry.published("高安培Transformer");
             if (value == null || value.getClass() != type || !registry.canonical.equals(call(registry.name, value))) throw gap("高安培Transformer精确身份变化");
             layout.shape(value, tier, "高安培Transformer");
             // replacement写前token可以只读未入世界的载体；实际工具写入另核live与actor。
             carrier.present(value, registry.id, metadata, true, "高安培Transformer");
-            return saved(value);
-        }
-        private SemanticValue saved(Object value) throws IOException {
-            NBTTagCompound tag = new NBTTagCompound(); call(save, value, tag);
+            NBTTagCompound tag = observed;
+            if (tag == null) { tag = new NBTTagCompound(); call(save, value, tag); }
             if (!tag.func_150296_c().equals(Collections.singleton("mHalfMode"))) throw gap("高安培Transformer叶保存超出单根");
             SemanticValue actual = sourceValue(tag);
             if (!actual.equals(GregTechHiAmpProfile.values((Boolean) read(half, value)))) throw gap("高安培Transformer字段与原生保存不符");
@@ -82,20 +84,25 @@ final class GregTechHiAmpCodec {
         }
         void requireActor(Object meta, EntityPlayer actor) throws IOException {
             if (meta == null) GregTechActors.require(actor == null ? null : actor.worldObj, actor);
-            else { source.shape(meta); TileEntity tile = source.carrier.live(meta, source.registry.id, source.metadata, false, "高安培Transformer"); GregTechActors.require(tile.getWorldObj(), actor); }
+            else { source.shape(meta); requireLiveActor(meta, actor); }
+        }
+        /** 当前调用已完成来源观察后，只重核实际工具所需的live载体与权限。 */
+        private TileEntity requireLiveActor(Object meta, EntityPlayer actor) throws IOException {
+            TileEntity tile = source.carrier.live(meta, source.registry.id, source.metadata, false, "高安培Transformer");
+            GregTechActors.require(tile.getWorldObj(), actor); return tile;
         }
         void apply(Object meta, SemanticValue wanted, EntityPlayer actor) throws IOException {
             SemanticValue current = source.configuration(meta); if (wanted.equals(current)) return;
-            requireActor(meta, actor);
-            TileEntity tile = source.carrier.live(meta, source.registry.id, source.metadata, false, "高安培Transformer");
+            TileEntity tile = requireLiveActor(meta, actor);
             NBTTagCompound before = new NBTTagCompound(); tile.writeToNBT(before);
             boolean sneaking = actor.isSneaking();
             // 原回调忽略潜行，仅翻转半倍率；不临时改玩家状态，也不load整机或重放资源。
             call(screw, meta, ForgeDirection.UP, actor, 0.5F, 0.5F, 0.5F, null);
-            requireActor(meta, actor);
+            SemanticValue actual = source.configuration(meta);
+            if (requireLiveActor(meta, actor) != tile) throw gap("高安培Transformer正常工具改变载体");
             NBTTagCompound after = new NBTTagCompound(); tile.writeToNBT(after);
             before.removeTag("mHalfMode"); after.removeTag("mHalfMode");
-            if (!wanted.equals(source.configuration(meta)) || !before.equals(after) || actor.isSneaking() != sneaking) throw gap("高安培Transformer正常工具改变半倍率以外的完整状态");
+            if (!wanted.equals(actual) || !before.equals(after) || actor.isSneaking() != sneaking) throw gap("高安培Transformer正常工具改变半倍率以外的完整状态");
             ((IInventory) meta).markDirty();
         }
     }

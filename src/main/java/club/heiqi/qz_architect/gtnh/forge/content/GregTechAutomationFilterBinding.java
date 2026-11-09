@@ -59,7 +59,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     private Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{
         if(definition.filterFacts==null||definition.filterFacts.kind!=kind)throw gap("自动化筛选器缺少固定ABI/命名事实");return definition.filterFacts;
     }
-    static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
+    static Facts bind(Object prototype,GregTechItemNames items){if(!supported(prototype))return null;try{return new Facts(prototype,items);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         Facts facts=facts(definition);if(slots!=facts.slots)throw gap("筛选器原总槽数不符");
         ItemStack[] ghosts=facts.sourceGhosts(source);
@@ -166,7 +166,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     static final class Facts {
         final Class<?> nativeType;final Kind kind;final int slots;final Method[] get=new Method[2],set=new Method[2];
         final GregTechBufferBinding.CommonFacts common;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final GregTechTemplateItems templateItems;final RecipeFacts recipe;
-        Facts(Object prototype)throws ReflectiveOperationException,IOException{
+        Facts(Object prototype,GregTechItemNames items)throws ReflectiveOperationException,IOException{
             nativeType=prototype.getClass();kind=GregTechAutomationFilterBinding.kind(prototype);slots=kind==Kind.ITEM?19:11;
             common=new GregTechBufferBinding.CommonFacts(nativeType);
             String[] methods={"InvertFilter",kind==Kind.ITEM?"IgnoreNbt":"AllowNbt"};
@@ -182,7 +182,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
                 for(Object value:((Object[])values.get(null)).clone()){String name=(String)call(prefixName,value);if(name==null||names.put(name,value)!=null||!name.equals(value.toString()))throw gap("prefix命名目录与持久名不一致");}prefixes=Collections.unmodifiableMap(names);
             }else{getPrefix=null;setPrefix=null;lookupPrefix=null;prefixName=null;rotation=null;prefixes=Collections.emptyMap();}
             recipe=kind==Kind.RECIPE?new RecipeFacts(nativeType):null;
-            templateItems=new GregTechTemplateItems();
+            templateItems=new GregTechTemplateItems(items);
             nativeAvailable(prototype);
         }
         void nativeAvailable(Object meta)throws IOException{

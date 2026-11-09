@@ -15,6 +15,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 数字箱配置、资源与库存投影共属同一固定binding，配置失败不抹掉独立实物报价。 */
 public final class GregTechDigitalChestBinding implements GregTechMetaBindings.Binding {
+    @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
+        if (definition.digitalChest == null) return null;
+        return club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.action();
+    }
     private static final GregTechDigitalChestProfile PROFILE=new GregTechDigitalChestProfile();
     private static final Set<Integer> OWNED=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(0,1,2)));
     public static boolean supported(Object prototype){if(prototype==null)return false;String name=prototype.getClass().getName();return name.equals("gregtech.common.tileentities.storage.MTESuperChest")||name.equals(GregTechDigitalChestStore.QUANTUM);}

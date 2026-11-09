@@ -241,8 +241,11 @@ public final class GregTechEnergyContent {
             if(amperes!=null&&(maxAmperes.getInt(prototype)!=amperage||((Integer)amperes.invoke(prototype))!=amperage))throw gap("EU固定多安培原型事实已变化");
         }
         void nativeShape(Object machine)throws IOException,ReflectiveOperationException {
+            nativeShape(machine,generator(kind)?((Number)energy.invoke(machine)).longValue():0);
+        }
+        private void nativeShape(Object machine,long rawEnergy)throws IOException,ReflectiveOperationException {
             if(machine==null||machine.getClass()!=type||tier.getByte(machine)!=tierValue||!canonical.equals(name.invoke(machine))
-                ||((Number)capacity.invoke(machine)).longValue()!=expectedCapacity(machine)||voltage!=null&&((Number)voltage.invoke(machine)).longValue()!=portVoltage
+                ||((Number)capacity.invoke(machine)).longValue()!=(generator(kind)?Math.max(rawEnergy,nominalCapacity):nominalCapacity)||voltage!=null&&((Number)voltage.invoke(machine)).longValue()!=portVoltage
                 ||(Boolean)powered.invoke(machine)!=steamPowered||steamLimit!=null&&((Number)steamLimit.invoke(machine)).longValue()!=steamCapacity)
                 throw gap("能源现场原生类型、tier、容量、端口或介质已变化");
             if(amperes!=null&&(maxAmperes.getInt(machine)!=amperage||((Integer)amperes.invoke(machine))!=amperage))throw gap("多安培仓当前运行Amperes偏离固定原型，不作为免费配置回放");
@@ -255,23 +258,28 @@ public final class GregTechEnergyContent {
             if(!basic&&kind!=NativeKind.FLUID_GENERATOR_EU&&fluid!=null&&fluid.get(machine)!=null)throw gap("EU写入保留现场流体");
             // 本地充能只增加储能；待产出缓存沿原机运行，不参与能源能力判定。
         }
-        private long expectedCapacity(Object machine)throws ReflectiveOperationException {
-            // 已核发电机原生maxEUStore取max(raw,额定)，合法超额余额不裁剪、不误判为原型漂移。
-            return generator(kind)?Math.max(((Number)energy.invoke(machine)).longValue(),nominalCapacity):nominalCapacity;
-        }
-        Object live(TileEntity tile,PurposeFacts purpose)throws IOException,ReflectiveOperationException {
+        /** 当前调用内的只读观察；原生写入后重新取得实例、余额与模式关系。 */
+        Live live(TileEntity tile,PurposeFacts purpose,SemanticValue modeState,SemanticValue qualificationState)throws IOException,ReflectiveOperationException {
             published();
             if(tile==null||tile.getClass()!=baseType||((Number)id.invoke(tile)).intValue()!=nativeId||!(Boolean)canAccess.invoke(tile)
                 ||tile.getWorldObj()==null||tile.getWorldObj().isRemote||tile.getWorldObj().getTileEntity(tile.xCoord,tile.yCoord,tile.zCoord)!=tile
                 ||tile.getWorldObj().getBlockMetadata(tile.xCoord,tile.yCoord,tile.zCoord)!=metadata)throw gap("EU当前载体、世界引用或原生id已失效");
-            Object machine=meta.invoke(tile);nativeShape(machine);purpose.shape(machine);
+            Object machine=meta.invoke(tile);
+            if(machine==null||machine.getClass()!=type)throw gap("能源现场原生类型已变化");
+            long rawEnergy=((Number)energy.invoke(machine)).longValue(),rawSteam=((Number)steam.invoke(machine)).longValue();
+            // 发电机容量取max(raw,额定)，同次以已读余额核对，保持合法overcap不裁剪。
+            nativeShape(machine,rawEnergy);
             if(physicalInventory&&base.invoke(machine)!=tile)throw gap("能源现场MTE反向载体引用不符");
-            if(!steamPowered&&((Number)steam.invoke(machine)).longValue()!=0)throw gap("EU写入保留现场蒸汽");
-            if(steamPowered&&((Number)energy.invoke(machine)).longValue()!=0)throw gap("steam原机保留不属于本介质的raw EU");
-            if(purpose.mode!=null)purpose.mode.verifyRuntime(machine,null,null);
-            if(purpose.qualification!=null)purpose.qualification.verifyRuntime(machine,null);
-            return machine;
+            if(!steamPowered&&rawSteam!=0)throw gap("EU写入保留现场蒸汽");
+            if(steamPowered&&rawEnergy!=0)throw gap("steam原机保留不属于本介质的raw EU");
+            purpose.verifyRuntime(machine,modeState,qualificationState);
+            return new Live(machine,rawEnergy,rawSteam);
         }
+    }
+    private static final class Live {
+        final Object machine;final long energy,steam;
+        Live(Object machine,long energy,long steam){this.machine=machine;this.energy=energy;this.steam=steam;}
+        long amount(boolean steamMedium){return steamMedium?steam:energy;}
     }
     private static boolean modeKind(NativeKind kind) {
         return kind==NativeKind.TRANSFORMER||kind==NativeKind.WET_TRANSFORMER||kind==NativeKind.GTPLUS_BUFFER||kind==NativeKind.HI_AMP_TRANSFORMER;
@@ -297,6 +305,13 @@ public final class GregTechEnergyContent {
         void shape(Object machine)throws IOException,ReflectiveOperationException {
             if(mode!=null)mode.shape(machine);
             if(qualification!=null)qualification.shape(machine);
+        }
+        void verifyRuntime(Object machine,SemanticValue modeState,SemanticValue qualificationState)throws IOException {
+            if(mode!=null){
+                GregTechEnergyModeBindings.Facts.Observation observed=mode.observe(machine);
+                if(modeState==null)mode.verifyRuntime(observed,null,null);else mode.verifyState(observed,modeState);
+            }
+            if(qualification!=null){qualification.shape(machine);qualification.verifyRuntime(machine,qualificationState);}
         }
     }
     /** 固定发布输入与用途视图分别持有；首次所属绑定失败仍保留可恢复发布输入。 */
@@ -349,7 +364,7 @@ public final class GregTechEnergyContent {
         public long rawSteam(TileEntity tile)throws IOException {return read(tile,true);}
         private long read(TileEntity tile,boolean steamMedium)throws IOException {
             available();if(steamMedium&&!steamPowered())throw gap("固定原型没有 steam 能源合同");
-            try {long value=((Number)(steamMedium?facts.steam:facts.energy).invoke(facts.live(tile,purpose))).longValue();
+            try {long value=facts.live(tile,purpose,null,null).amount(steamMedium);
                 if(value<0)throw gap("原生 raw 能源余额为负");return value;}
             catch(ReflectiveOperationException failure){throw new IOException("读取固定原生能源事实失败",ForgeGregTechMachines.cause(failure));}
         }
@@ -357,27 +372,34 @@ public final class GregTechEnergyContent {
         void finishIntermediateRestore(TileEntity tile)throws IOException {
             available();if(facts.decreaseEu==null)return;
             try {
-                Object machine=facts.live(tile,purpose);
-                long held=((Number)facts.energy.invoke(machine)).longValue();
+                Live before=facts.live(tile,purpose,null,null);
+                long held=before.energy;
                 if(held<0)throw new IOException("净化器中间恢复raw EU为负");
                 if(held>0&&!Boolean.TRUE.equals(facts.decreaseEu.invoke(tile,held,false)))
                     throw new IOException("净化器中间恢复原生EU扣除未受理");
-                Object current=facts.live(tile,purpose);
-                if(((Number)facts.energy.invoke(current)).longValue()!=0||((Number)facts.steam.invoke(current)).longValue()!=0)
+                Live after=facts.live(tile,purpose,null,null);
+                if(after.energy!=0||after.steam!=0)
                     throw new IOException("净化器中间恢复原生EU/steam零存量回证不符");
             } catch(ReflectiveOperationException failure) {
                 throw new IOException("净化器中间恢复原生EU扣除失败",ForgeGregTechMachines.cause(failure));
             }
         }
         public void verifyRestored(TileEntity tile,SemanticValue state)throws IOException {
-            require(state);if(GregTechMetaResources.resource(state,"stored_energy")!=null&&raw(tile)!=GregTechEnergyMaterials.amount(state))throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
-            if(purpose.qualification!=null)try{purpose.qualification.verifyRuntime(facts.live(tile,purpose),state);}
-            catch(ReflectiveOperationException failure){throw new IOException("能源配置加载后所属资格失败",ForgeGregTechMachines.cause(failure));}
-            if(purpose.mode!=null)try{purpose.mode.verifyState(facts.live(tile,purpose),state);}
-            catch(ReflectiveOperationException failure){throw new IOException("能源模式加载后原生资格失败",ForgeGregTechMachines.cause(failure));}
+            require(state);
+            if(GregTechMetaResources.resource(state,"stored_energy")==null&&purpose.mode==null&&purpose.qualification==null)return;
+            try {
+                Live observed=facts.live(tile,purpose,state,state);
+                if(GregTechMetaResources.resource(state,"stored_energy")!=null&&observed.energy!=GregTechEnergyMaterials.amount(state))
+                    throw new IOException("EU原生加载后的未裁剪 LONG 余额与目标不符");
+            }catch(ReflectiveOperationException failure){throw new IOException("能源配置加载后所属资格失败",ForgeGregTechMachines.cause(failure));}
         }
         public void verifySteamRestored(TileEntity tile,SemanticValue state)throws IOException {
-            require(state);if(GregTechMetaResources.resource(state,"stored_steam")!=null&&rawSteam(tile)!=steamAmount(state))throw new IOException("steam 原生加载后的未裁剪 LONG 余额与目标不符");
+            require(state);
+            if(GregTechMetaResources.resource(state,"stored_steam")==null)return;
+            if(!steamPowered())throw gap("固定原型没有 steam 能源合同");
+            try {
+                if(facts.live(tile,purpose,null,null).steam!=steamAmount(state))throw new IOException("steam 原生加载后的未裁剪 LONG 余额与目标不符");
+            }catch(ReflectiveOperationException failure){throw new IOException("steam配置加载后资格失败",ForgeGregTechMachines.cause(failure));}
         }
         private static final class Prepared {
             final Object machine;final long held;
@@ -386,15 +408,15 @@ public final class GregTechEnergyContent {
         private Prepared preparation(TileEntity tile,SemanticValue state,long delta,boolean steamMedium)throws IOException {
             try {
                 require(state);if(steamMedium&&!steamPowered())throw gap("固定原型没有 steam 能源合同");
-                Object machine=facts.live(tile,purpose);if(purpose.mode!=null)purpose.mode.verifyState(machine,state);
-                long held=((Number)(steamMedium?facts.steam:facts.energy).invoke(machine)).longValue();
+                Live observed=facts.live(tile,purpose,state,null);
+                long held=observed.amount(steamMedium);
                 long target=steamMedium?steamAmount(state):GregTechEnergyMaterials.amount(state);
                 if(delta<0||held<0||target<held||Math.addExact(held,delta)!=target)throw gap("未裁剪现场能源与目标正差量不符");
                 long capacity=steamMedium?facts.steamCapacity:facts.nominalCapacity;
                 // 原 increase(false) 只判断写前 raw 是否未满；raw overcap 仍可保存、比较与原样回证。
                 if(delta>0&&held>=capacity)throw gap("能源写前 raw 已满或超过额定容量，原增量拒绝且保留现场");
                 if(steamMedium)steamMillibuckets(delta);
-                return new Prepared(machine,held);
+                return new Prepared(observed.machine,held);
             }catch(ForgeBlockContent.HostEncodingGap unavailable){throw unavailable;}
             catch(ReflectiveOperationException|IOException|RuntimeException failure){throw gap("能源写前资格不可用："+ForgeGregTechMachines.cause(failure));}
         }
@@ -408,8 +430,8 @@ public final class GregTechEnergyContent {
             Prepared before=preparation(tile,state,expectedDelta,steamMedium);if(expectedDelta==0)return 0;
             try {
                 boolean accepted=(Boolean)(steamMedium?facts.increaseSteam:facts.increase).invoke(tile,expectedDelta,false);
-                Object current=facts.live(tile,purpose);long after=((Number)(steamMedium?facts.steam:facts.energy).invoke(current)).longValue();
-                if(current!=before.machine)throw new IOException("原生能源调用期间 MTE 实例被替换");
+                Live current=facts.live(tile,purpose,null,null);long after=current.amount(steamMedium);
+                if(current.machine!=before.machine)throw new IOException("原生能源调用期间 MTE 实例被替换");
                 long actualDelta=Math.subtractExact(after,before.held);
                 if(!accepted&&actualDelta==0)return 0;
                 long target=steamMedium?steamAmount(state):GregTechEnergyMaterials.amount(state);

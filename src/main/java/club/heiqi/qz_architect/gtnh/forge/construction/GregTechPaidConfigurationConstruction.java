@@ -1,12 +1,15 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalAction;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalContext;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Session;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.WriteBoundary;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Uncertain;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Disposition;
@@ -24,7 +27,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
-import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.PaidConfiguration;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -51,37 +53,38 @@ public final class GregTechPaidConfigurationConstruction {
                 Collections.singletonList(new Placement(actual.target, actual.identity, target.state, true, actual)), force, delta, Collections.emptyList()));
         } catch (IllegalArgumentException | ArithmeticException conflict) { return new Plan(Result.of(Status.CONFLICT, conflict.getMessage()), null); }
     }
+    public LocalAction action(PaidConfiguration resources) {
+        return new LocalAction() {
+            public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException {
+                return plan(actual, mode, force, resources);
+            }
+            public List<Session> prepare(LocalContext context) throws IOException {
+                if (!resources.available(context.definition) || resources.meta(context.tile) != context.meta) throw new IOException("付费配置固定能力变化");
+                SemanticValue held = resource(context.before.state);
+                List<Material> used = resources.additions(resource(context.target()), held);
+                resources.prepare(context.meta, context.target(), held);
+                if (!held.equals(resources.observe(context.meta))) throw new Uncertain("付费配置只读准备改变已持有资源");
+                return Collections.singletonList(new Session() {
+                    public List<Material> materials() { return used; }
+                    public List<Material> write(WriteBoundary boundary) throws IOException {
+                        resources.writePaid(context.meta, context.target(), boundary);
+                        context.configure(resources.configurationState(context.meta, context.target()), boundary);
+                        return used;
+                    }
+                    public boolean verify(LocalContext current, Interpretation after) {
+                        return resources.covers(resource(context.target()), resource(after.state))
+                            && GregTechConstructionSite.sameMaterials(used, resources.additions(resource(after.state), held));
+                    }
+                });
+            }
+            public boolean delivered(LocalContext context, Interpretation after) {
+                return remainder(context.action.target.interpretation.comparisonState()).equals(remainder(after.comparisonState()))
+                    && cfg(context.target()).equals(cfg(after.state));
+            }
+        };
+    }
     public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live, PaidConfiguration resources) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity || resource(action.state) == null) return null;
-        if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty() || action.target.interpretation == null
-            || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty() || !action.state.equals(action.target.interpretation.state)) return unchanged(label + "行动、授权或目标失效");
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content); TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
-        ForgeGregTechMachines.Definition definition; Object meta; SemanticValue beforeResource; List<Material> used; EntityPlayer player;
-        try {
-            definition = machines.definition(action.state); player = GregTechConstructionSite.player(world, actor);
-            if (!resources.available(definition) || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor) || player == null) return unchanged(label + "原型、现场归属或玩家失效");
-            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.identity.equals(before.identity)
-                || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !action.expected.state.equals(before.comparisonState())) return unchanged(label + "expected正式状态已变化");
-            if (!remainder(action.target.interpretation.comparisonState()).equals(remainder(before.comparisonState()))) return unchanged(label + "其它正式配置已变化");
-            beforeResource = resource(before.state);
-            used = resources.additions(resource(action.state), beforeResource);
-            if (!GregTechConstructionSite.sameMaterials(used, action.materials)) return unchanged(label + "共同预扣与完整key正差不符");
-            meta = resources.meta(tile); resources.prepare(meta, action.state, beforeResource);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor) || !beforeResource.equals(resources.observe(meta))) return unchanged(label + "原生资格检查后现场或授权变化");
-        } catch (ForgeBlockContent.HostEncodingGap | IllegalArgumentException | ArithmeticException unavailable) { return unchanged(unavailable.getMessage()); }
-        catch (ReflectiveOperationException unavailable) { throw new IOException(label + "只读身份检查失败", ForgeGregTechMachines.cause(unavailable)); }
-        try {
-            // 从writePaid调用开始沿UNKNOWN保留预扣；其内部预检失败也保持原边界。
-            resources.writePaid(meta, action.state);
-            machines.configureBound(tile, resources.configurationState(meta, action.state), player);
-            tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)) return unknown(label + "写后现场或授权变化", null);
-            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !remainder(action.target.interpretation.comparisonState()).equals(remainder(after.comparisonState())) || !cfg(action.state).equals(cfg(after.state)) || !resources.covers(resource(action.state), resource(after.state))) return unknown(label + "配置与完整" + resourceName + "资源未读回", null);
-            if (!GregTechConstructionSite.sameMaterials(used, resources.additions(resource(after.state), beforeResource))) return unknown(label + "实际" + resourceName + "增量与预扣不符", null);
-            return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), label + "正常配置与" + resourceName + "正差已确认");
-        } catch (IOException | ReflectiveOperationException | RuntimeException failure) { return unknown(label + "写入已开始，保留预扣与现场", ForgeGregTechMachines.cause(failure)); }
+        return GregTechResourceCoordinator.execute(action(resources), world, p, action, content, actor, live);
     }
     private SemanticValue resource(SemanticValue state) { return GregTechMetaResources.resource(state, resourceKey); }
     private SemanticValue cfg(SemanticValue state) { return GregTechMetaProfiles.values(state, configurationProfileId); }

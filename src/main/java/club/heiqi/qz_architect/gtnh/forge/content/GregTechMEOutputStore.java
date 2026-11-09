@@ -232,6 +232,7 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         List<SemanticValue> entries = new ArrayList<>(); for (Map.Entry<SemanticValue, Long> entry : delta(desired, before).entrySet()) entries.add(GregTechMEOutputResources.entry(entry.getKey(), entry.getValue()));
         return GregTechMEOutputResources.materials(item, canonical(entries));
     }
+    @Override public LocalAction localAction() { return GregTechMEOutputConstruction.action(this); }
     public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException {
         return SemanticFields.with(target, "resources", SemanticFields.with(SemanticFields.get(target, "resources"), resourceKey(), read(meta)));
     }
@@ -318,12 +319,17 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         }
         public List<Material> materials() { return materials; }
         /** 一次提交；第一条add发出后失败由外层UNKNOWN保预扣，不猜退款或重试。 */
-        public List<Material> write() throws IOException {
+        public List<Material> write() throws IOException { return write(null); }
+        public List<Material> write(WriteBoundary boundary) throws IOException {
             if (started) throw new IOException("ME输出cache会话已经消费"); before.verify();
             try { if (!delta.isEmpty() && store.facts.voidCell.getBoolean(before.owner)) throw gap("ME输出void策略在写前变化"); }
             catch (IllegalAccessException failure) { throw new IOException("读取ME输出void策略失败", failure); }
             started = true;
-            for (Map.Entry<SemanticValue, Long> entry : delta.entrySet()) call(store.facts.add, before.owner, store.create(entry.getKey(), entry.getValue()));
+            for (Map.Entry<SemanticValue, Long> entry : delta.entrySet()) {
+                Object value = store.create(entry.getKey(), entry.getValue());
+                if (boundary != null) boundary.begin();
+                call(store.facts.add, before.owner, value);
+            }
             before.references(); if (!store.resource(target).equals(store.read(meta))) throw new IOException("ME输出cache正常add后完整key/LONG读回不符");
             return materials;
         }

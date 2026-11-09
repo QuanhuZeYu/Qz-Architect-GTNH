@@ -1,22 +1,26 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalAction;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalContext;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Session;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.WriteBoundary;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Uncertain;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.WorldServer;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Placement;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Operation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Result;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Status;
 import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
-import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
@@ -25,14 +29,8 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** bulk与0/1实槽在同一INSTALL内付费和确认；原tick守恒搬运不能生成第二个库存unit。 */
-public final class GregTechDigitalChestConstruction implements ConstructionCapability {
-    private final ConstructionCapability delegate;
-    private final ForgeBlockContent content;
-    public GregTechDigitalChestConstruction(ConstructionCapability delegate,ForgeBlockContent content){this.delegate=Objects.requireNonNull(delegate);this.content=Objects.requireNonNull(content);}
-    @Override public Result compare(ContentRecord target,Actual actual,Mode mode){return plan(target,actual,mode,false).result;}
-    @Override public Plan plan(ContentRecord target,Actual actual,Mode mode,boolean force){Plan local=local(actual,mode,force,content);return local==null?delegate.plan(target,actual,mode,force):local;}
-    @Override public Plan planStatic(ContentRecord target,Actual actual,Mode mode,boolean force){Plan local=local(actual,mode,force,content);return local==null?delegate.planStatic(target,actual,mode,force):local;}
-    public static boolean canConfigure(Actual actual,Mode mode,ForgeBlockContent content){Plan plan=local(actual,mode,false,content);return plan!=null&&plan.action!=null;}
+public final class GregTechDigitalChestConstruction {
+    private GregTechDigitalChestConstruction() {}
     private static Plan local(Actual actual,Mode mode,boolean force,ForgeBlockContent content){
         if(mode!=Mode.SURVIVAL||actual==null||actual.target==null||actual.target.interpretation==null||!actual.tileEntity||actual.state==null)return null;
         Interpretation target=actual.target.interpretation;
@@ -54,42 +52,39 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
                 Collections.singletonList(new Placement(actual.target,actual.identity,target.state,true,actual)),force,materials,Collections.emptyList()));
         }catch(IOException|IllegalArgumentException|ArithmeticException unavailable){return unsupported(unavailable.getMessage());}
     }
-    public static Outcome executeLocal(WorldServer world,int[] p,Action action,ForgeBlockContent content,UUID actor,BooleanSupplier live)throws IOException{
-        if(action.operation!=Operation.INSTALL||action.expected==null||!action.expected.tileEntity||GregTechDigitalChestProfile.resource(action.state)==null)return null;
-        if(action.placements.size()!=1||actor==null||!live.getAsBoolean()||!action.returned.isEmpty()||action.target.interpretation==null
-            ||!action.target.interpretation.semanticComplete||!action.target.interpretation.problem.isEmpty()||!Objects.equals(action.state,action.target.interpretation.state))return unchanged("数字箱行动目标、授权或原材料合同失效");
-        ForgeGregTechMachines machines=ForgeGregTechMachines.from(content);TileEntity tile=world.getTileEntity(p[0],p[1],p[2]);
-        ForgeGregTechMachines.Definition definition;Object meta;SemanticValue beforeResource;List<Material> used;
-        try{
-            definition=machines.definition(action.state);
-            if(definition.digitalChest==null||tile==null||!definition.matches(tile)||!GregTechConstructionSite.owner(tile,actor)||GregTechConstructionSite.player(world,actor)==null)return unchanged("数字箱原型、归属或玩家失效");
-            Interpretation before=GregTechConstructionSite.observe(world,p,tile,action,content);
-            if(before==null||!before.semanticComplete||!before.problem.isEmpty()||!action.expected.identity.equals(before.identity)
-                ||world.getBlockMetadata(p[0],p[1],p[2])!=action.expected.sourceToken||!equivalent(action.expected.state,before.comparisonState()))return unchanged("数字箱expected整体资源或其它正式状态已变化");
-            if(!remainder(action.target.interpretation.comparisonState(),true).equals(remainder(before.comparisonState(),true)))return unchanged("数字箱附件、主体或其它资源维度发生变化");
-            beforeResource=GregTechDigitalChestProfile.resource(before.state);
-            used=GregTechDigitalChestProfile.materials(GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(action.state),beforeResource));
-            if(!GregTechConstructionSite.sameMaterials(used,action.materials))return unchanged("数字箱完整key预扣与现场正差量不符");
-            meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            definition.digitalChest.prepare(meta,action.state,beforeResource);
-            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!GregTechConstructionSite.owner(tile,actor))return unchanged("数字箱写前现场或授权变化");
-            if(!beforeResource.equals(definition.digitalChest.observe(meta)))return unchanged("数字箱原生资格回调后整体资源变化");
-        }catch(ForgeBlockContent.HostEncodingGap unavailable){return unchanged(unavailable.getMessage());}
-        catch(IllegalArgumentException|ArithmeticException conflict){return unchanged(conflict.getMessage());}
-        catch(ReflectiveOperationException failure){throw new IOException("数字箱只读原生身份检查失败",ForgeGregTechMachines.cause(failure));}
-        try{
-            // 仅向共同配置流程提交当时持有量；付费目标不冒充纯配置资源，首写后全部失败归UNKNOWN。
-            machines.configureBound(tile,definition.digitalChest.configurationState(meta,action.state));
-            definition.digitalChest.write(meta,action.state,true);
-            tile.markDirty();world.markBlockForUpdate(p[0],p[1],p[2]);
-            if(!live.getAsBoolean()||tile!=world.getTileEntity(p[0],p[1],p[2])||!definition.matches(tile)||!GregTechConstructionSite.owner(tile,actor))return unknown("数字箱写后现场或授权变化",null);
-            Interpretation after=GregTechConstructionSite.observe(world,p,tile,action,content);
-            if(after==null||!after.semanticComplete||!after.problem.isEmpty()||!action.target.interpretation.comparisonState().equals(after.comparisonState()))return unknown("数字箱配置或精确布局未完整读回",null);
-            Map<SemanticValue,Long> actual=GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(after.state),beforeResource);
-            if(!GregTechConstructionSite.sameMaterials(used,GregTechDigitalChestProfile.materials(actual)))return unknown("数字箱实际多重集增量与共同预扣不符",null);
-            return new Outcome(Disposition.APPLIED,true,used,Collections.emptyList(),"数字箱整体配置与布局资源已确认");
-        }catch(IOException|ReflectiveOperationException|RuntimeException failure){return unknown("数字箱写入已发起，保留预扣与现场",ForgeGregTechMachines.cause(failure));}
-    }
+    public static LocalAction action() { return LOCAL; }
+    private static final LocalAction LOCAL = new LocalAction() {
+        public java.util.Set<String> installationKeys(ForgeGregTechMachines.Definition definition) { return Collections.singleton(GregTechDigitalChestProfile.RESOURCE); }
+        public void preflightInstalled(ForgeGregTechMachines.Definition definition, SemanticValue target) throws IOException { definition.digitalChest.validateLayout(definition.prototype(), target, true); }
+
+        public SemanticValue installedConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue target) throws IOException {
+            return definition.digitalChest.configurationState(meta, target);
+        }
+        public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
+            try { GregTechDigitalChestConstruction.applyInstalled(tile, target, definition); }
+            catch (ReflectiveOperationException failure) { throw new IOException("新机数字箱身份读取失败", failure); }
+        }
+        public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) { return local(actual, mode, force, content); }
+        public boolean equivalent(SemanticValue expected, SemanticValue observed) { return GregTechDigitalChestConstruction.equivalent(expected, observed); }
+        public List<Session> prepare(LocalContext context) throws IOException {
+            SemanticValue held = GregTechDigitalChestProfile.resource(context.before.state);
+            List<Material> used = GregTechDigitalChestProfile.materials(GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(context.target()), held));
+            context.definition.digitalChest.prepare(context.meta, context.target(), held);
+            if (!held.equals(context.definition.digitalChest.observe(context.meta))) throw new Uncertain("数字箱只读资格改变整体资源");
+            return Collections.singletonList(new Session() {
+                public List<Material> materials() { return used; }
+                public List<Material> write(WriteBoundary boundary) throws IOException {
+                    context.configure(context.definition.digitalChest.configurationState(context.meta, context.target()), boundary);
+                    boundary.check(); context.definition.digitalChest.write(context.meta, context.target(), true, boundary);
+                    return used;
+                }
+                public boolean verify(LocalContext current, Interpretation after) {
+                    Map<SemanticValue, Long> actual = GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(after.state), held);
+                    return GregTechConstructionSite.sameMaterials(used, GregTechDigitalChestProfile.materials(actual));
+                }
+            });
+        }
+    };
     public static void applyInstalled(TileEntity tile,SemanticValue state,ForgeGregTechMachines.Definition definition)throws IOException,ReflectiveOperationException{
         if(definition.digitalChest==null || GregTechDigitalChestProfile.resource(state)==null)return;
         Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
@@ -106,6 +101,4 @@ public final class GregTechDigitalChestConstruction implements ConstructionCapab
     }
     private static boolean equivalent(SemanticValue a,SemanticValue b){return remainder(a,false).equals(remainder(b,false))&&GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(a)).equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(b)));}
     private static Plan unsupported(String reason){return new Plan(Result.of(Status.UNSUPPORTED,reason),null);}
-    private static Outcome unchanged(String reason){return new Outcome(Disposition.UNCHANGED,false,Collections.emptyList(),Collections.emptyList(),reason);}
-    private static Outcome unknown(String reason,Throwable failure){return new Outcome(Disposition.UNKNOWN,false,Collections.emptyList(),Collections.emptyList(),reason,failure);}
 }

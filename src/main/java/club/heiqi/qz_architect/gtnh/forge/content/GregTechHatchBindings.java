@@ -8,7 +8,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -22,7 +21,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
-/** 265标准仓室只组合精确持久闭包；复杂GT类型保持Object，反射与命名能力在probe时冻结。 */
+/** 265标准仓室只组合精确持久闭包；probe固定反射ABI，命名事实消费所属Definition。 */
 public final class GregTechHatchBindings implements GregTechMetaBindings.Binding {
     public static final String INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput";
     public static final String MUFFLER = "gregtech.api.metatileentity.implementations.MTEHatchMuffler";
@@ -152,7 +151,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         }
         // lockedItem在独立字段，不在Inventory中；不修改physical，也不产生物品需求。
         return GregTechHatchProfiles.itemOutput(source.hasKey("lockedItem")
-            ? access.item(source.getCompoundTag("lockedItem")) : SemanticValue.properties());
+            ? access.item(source.getCompoundTag("lockedItem"), definition) : SemanticValue.properties());
     }
     /** 所属流体仓派生直接读回固定配置事实，不依赖首次tick前的save省略行为。 */
     SemanticValue readFluidInput(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -195,7 +194,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (GregTechGtppBusBinding.supported(definition.prototype())) GregTechGtppBusBinding.nativeAvailable(definition, meta == null ? definition.prototype() : meta);
         if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta==null?definition.prototype():meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
-        if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"));
+        if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"), definition);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
@@ -212,9 +211,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             access.applyInput(meta, values);
             if (SemanticFields.flag(values,"filter_enabled")!=access.filterEnabled(meta)) throw gap("GT液体输入仓过滤开关读回不符");
         } else {
-            call(access.setItem, meta, access.stack(SemanticFields.get(values, "locked_item")));
+            call(access.setItem, meta, access.stack(SemanticFields.get(values, "locked_item"), definition));
             ItemStack actual = (ItemStack) call(access.getItem, meta);
-            SemanticValue observed = actual == null ? SemanticValue.properties() : access.item(actual.writeToNBT(new NBTTagCompound()));
+            SemanticValue observed = actual == null ? SemanticValue.properties() : access.item(actual.writeToNBT(new NBTTagCompound()), definition);
             if (!values.equals(GregTechHatchProfiles.itemOutput(observed))) throw gap("GT物品输出总线完整锁定物品读回不符");
         }
         if(compressed!=null&&!compressed.equals(definition.compressedInput.read(meta)))throw new IOException("压缩输出总线锁或背景应用改变LONG资源");
@@ -466,9 +465,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static final class Access {
         final Class<?> type;
         final Method getMode, setMode, getFluid, setFluid, fluidName, getItem, setItem;
-        final Map<String, Object> fluids;
-        final Map<String, Item> items;
-        final Map<Item, Integer> itemIds;
         final Field disableFilter, recipeMap;
         final Method containsFluid;
         final GregTechRecipeMapSnapshot recipes;
@@ -491,31 +487,13 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 getMode = method(type, "getMode", OUTPUT, byte.class); setMode = method(type, "setMode", OUTPUT, void.class, byte.class);
                 getFluid = method(type, "getLockedFluid", OUTPUT, fluidType); setFluid = method(type, "setLockedFluid", OUTPUT, void.class, fluidType);
                 fluidName = fluidType.getMethod("getName");
-                Class<?> registry = Class.forName("net.minecraftforge.fluids.FluidRegistry", false, type.getClassLoader());
-                Map<?, ?> current = (Map<?, ?>) call(registry.getMethod("getRegisteredFluids"), null);
-                Map<String, Object> frozen = new HashMap<>();
-                for (Map.Entry<?, ?> entry : current.entrySet()) {
-                    if (!(entry.getKey() instanceof String) || !fluidType.isInstance(entry.getValue())
-                        || !entry.getKey().equals(call(fluidName, entry.getValue()))) throw gap("GT仓命名流体注册事实不完整");
-                    frozen.put((String) entry.getKey(), entry.getValue());
-                }
-                fluids = Collections.unmodifiableMap(frozen);
             } else {
                 getMode = null; setMode = null; getFluid = null; setFluid = null; fluidName = null;
-                fluids = Collections.emptyMap();
             }
             if (kind == Kind.ITEM) {
                 getItem = method(type, "getLockedItem", OUTPUT_BUS, ItemStack.class);
                 setItem = method(type, "setLockedItem", OUTPUT_BUS, void.class, ItemStack.class);
-                Map<String, Item> names = new HashMap<>(); Map<Item, Integer> ids = new IdentityHashMap<>();
-                for (Object value : Item.itemRegistry) {
-                    if (!(value instanceof Item)) continue;
-                    Item item = (Item) value; String identity = (String) Item.itemRegistry.getNameForObject(item);
-                    if (identity == null || names.put(identity, item) != null) throw gap("GT锁定物品命名注册事实不唯一");
-                    ids.put(item, Item.getIdFromItem(item));
-                }
-                items = Collections.unmodifiableMap(names); itemIds = Collections.unmodifiableMap(ids);
-            } else { getItem = null; setItem = null; items = Collections.emptyMap(); itemIds = Collections.emptyMap(); }
+            } else { getItem = null; setItem = null; }
         }
         void nativeAvailable(Object meta) throws IOException {
             if (meta == null || meta.getClass() != type) throw gap("GT仓现场类与固定原型不符");
@@ -534,14 +512,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             catch(IllegalAccessException failure){throw new IOException("读取GT现场派生配方上下文失败",failure);}
         }
         Object fluid(String name, ForgeGregTechMachines.Definition definition) throws IOException {
-            if (definition.fluidTank != null) return definition.fluidTank.nativeFluid(name);
-            return fluid(name);
-        }
-        Object fluid(String name) throws IOException {
             if (name.isEmpty()) return null;
-            Object value = fluids.get(name);
-            if (value == null) throw gap("GT仓固定能力快照缺少锁定流体：" + name);
-            return value;
+            // 输出过滤独立于真实持液能力，虚空仓也消费本用途流体版本。
+            return definition.fluidFacts().fluid(name);
         }
         SemanticValue fluidState(Object meta, ForgeGregTechMachines.Definition definition) throws IOException {
             int mode = ((Byte) call(getMode, meta)).intValue();
@@ -550,28 +523,28 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (nativeFluid != null && fluid(name, definition) != nativeFluid) throw gap("GT现场锁定流体不在固定命名快照内");
             return GregTechHatchProfiles.fluidOutput(NATIVE_MODES[mode], name);
         }
-        SemanticValue item(NBTTagCompound tag) throws IOException {
+        SemanticValue item(NBTTagCompound tag, ForgeGregTechMachines.Definition definition) throws IOException {
             if (!tag.hasKey("id", 2) || !tag.hasKey("Count", 1) || tag.getByte("Count") != 1 || !tag.hasKey("Damage", 2))
                 throw gap("GT锁定物品来源不是完整原生单件物品");
             SemanticValue value = InventoryCapture.item(tag);
             if (value == null) throw gap("GT锁定物品缺少完整命名语义");
             value = SemanticFields.without(value, "source");
-            Item frozen = items.get(SemanticFields.text(value, "identity"));
-            if (frozen == null || itemIds.get(frozen) == null || (short) itemIds.get(frozen).intValue() != tag.getShort("id"))
+            String name = SemanticFields.text(value, "identity");
+            if ((short) definition.itemNames().id(name) != tag.getShort("id"))
                 throw gap("GT锁定物品来源身份不在固定注册快照内");
             String problem = GregTechHatchProfiles.ITEM_OUTPUT.validate(GregTechHatchProfiles.itemOutput(value));
             if (!problem.isEmpty()) throw gap(problem);
             return value;
         }
-        ItemStack stack(SemanticValue value) throws IOException {
+        ItemStack stack(SemanticValue value, ForgeGregTechMachines.Definition definition) throws IOException {
             if (value.propertyValues().isEmpty()) return null;
-            Item frozen = items.get(SemanticFields.text(value, "identity"));
-            if (frozen == null) throw gap("GT固定能力快照没有目标锁定物品");
+            String name = SemanticFields.text(value, "identity");
+            Item frozen = definition.itemNames().require(name);
             NBTTagCompound encoded = ForgeInventoryCodec.itemTag(value);
-            if ((short) itemIds.get(frozen).intValue() != encoded.getShort("id")) throw gap("GT物品注册代际变化，需重新发布binding");
+            if ((short) definition.itemNames().id(name) != encoded.getShort("id")) throw gap("GT物品注册代际变化，需重新发布binding");
             ItemStack stack = ForgeInventoryCodec.stack(value);
             if (stack.getItem() != frozen || stack.stackSize != 1
-                || !value.equals(item(stack.writeToNBT(new NBTTagCompound())))) throw gap("GT公开物品载体不能完整保持目标锁定属性");
+                || !value.equals(item(stack.writeToNBT(new NBTTagCompound()), definition))) throw gap("GT公开物品载体不能完整保持目标锁定属性");
             return stack;
         }
     }

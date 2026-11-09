@@ -6,9 +6,6 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -29,11 +26,11 @@ public final class GregTechDigitalChestStore {
     private final Class<?> type;
     private final Method count,getTemplate,setCount,setTemplate,capacity,getOutput,setOutput,slotLimit,put,pull,equal,base,front;
     private final Field voidFlag,disableFilter;
-    private final Map<String,Item> items;
+    private final GregTechItemNames items;
     private final int limit;
     private final Object prototype;
     private final GregTechMetaFacts.Registry registry;
-    private GregTechDigitalChestStore(Object prototype,int id,String canonical) throws ReflectiveOperationException,IOException {
+    private GregTechDigitalChestStore(Object prototype,int id,String canonical,GregTechItemNames items) throws ReflectiveOperationException,IOException {
         this.prototype=prototype;type=prototype.getClass();
         registry=GregTechMetaFacts.registry(prototype,type.getName(),id,canonical,"数字箱");
         count=method(type, "getItemCount", QUANTUM, int.class); setCount=method(type, "setItemCount", QUANTUM, void.class, int.class);
@@ -49,20 +46,16 @@ public final class GregTechDigitalChestStore {
                 slotLimit=method(type,"getStackSizeLimit",GregTechMetaFacts.MTE,int.class,int.class,ItemStack.class);
         Class<?> base=Class.forName(BASE,false,type.getClassLoader()); voidFlag=flag(base,"mVoidOverflow"); disableFilter=flag(base,"mDisableFilter");
         limit=((Number)capacity.invoke(prototype)).intValue(); if(limit<=0) throw gap("数字箱原生INT容量不是正数");
-        Map<String,Item> frozen=new HashMap<>();
-        for(Object value:Item.itemRegistry) if(value instanceof Item) { Item item=(Item)value; String name=(String)Item.itemRegistry.getNameForObject(item);
-            if(name==null||frozen.put(name,item)!=null)throw gap("数字箱物品注册身份不唯一");
-        }
-        items=Collections.unmodifiableMap(frozen);
+        this.items=java.util.Objects.requireNonNull(items);
     }
     GregTechDigitalChestStore withProfiles(GregTechMetaBindings.Snapshot profiles)throws IOException {
         // 先核原发布容量与布局；用途owner恢复只复用固定ABI/额定值/物品表。
         registry.published("数字箱");nativeAvailable(prototype);
         return profiles.has(GregTechDigitalChestProfile.ID) && profiles.binding(GregTechDigitalChestProfile.ID) instanceof GregTechDigitalChestBinding ? this : null;
     }
-    static GregTechDigitalChestStore publish(Object prototype,int id,String canonical) {
+    static GregTechDigitalChestStore publish(Object prototype,int id,String canonical,GregTechItemNames items) {
         if(!GregTechDigitalChestBinding.supported(prototype)) return null;
-        try{return new GregTechDigitalChestStore(prototype,id,canonical);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        try{return new GregTechDigitalChestStore(prototype,id,canonical,items);}catch(ReflectiveOperationException|IOException unavailable){return null;}
     }
     public void require(SemanticValue resource) throws IOException {
         try { GregTechDigitalChestProfile.totals(resource); } catch(IllegalArgumentException|ArithmeticException invalid){throw gap(invalid.getMessage());}
@@ -184,7 +177,8 @@ public final class GregTechDigitalChestStore {
         resources=SemanticFields.with(resources,"digital_items",observe(meta));
         return SemanticFields.with(state,"resources",resources);
     }
-    public void write(Object meta,SemanticValue state,boolean survival) throws IOException {
+    public void write(Object meta,SemanticValue state,boolean survival) throws IOException { write(meta,state,survival,null); }
+    public void write(Object meta,SemanticValue state,boolean survival,GregTechResourceOperations.WriteBoundary boundary) throws IOException {
         if(GregTechDigitalChestProfile.resource(state)==null)return; // 缺席不是空布局，配置不写真实存量。
         validateLayout(meta,state,false); SemanticValue value=GregTechDigitalChestProfile.resource(state);
         boolean inserting=survival&&newInput(value,observe(meta));
@@ -192,16 +186,18 @@ public final class GregTechDigitalChestStore {
         SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID);
         if(!cfg.equals(configuration(meta)))throw gap("数字箱资源写入前目标配置尚未生效");
         ItemStack template=restoreStack(SemanticFields.get(value,"template"));
-        call(setTemplate,meta,template);call(setCount,meta,SemanticFields.integer(value,"bulk",0));
+        if(boundary!=null)boundary.begin();call(setTemplate,meta,template);
+        if(boundary!=null)boundary.begin();call(setCount,meta,SemanticFields.integer(value,"bulk",0));
         IInventory inventory=(IInventory)meta; ItemStack output=restoreStack(slot(value,1)),input=restoreStack(slot(value,0));
-        call(setOutput,meta,output); inventory.setInventorySlotContents(0,null);
+        if(boundary!=null)boundary.begin();call(setOutput,meta,output);
+        if(boundary!=null)boundary.begin();inventory.setInventorySlotContents(0,null);
         if(inserting&&input!=null) {
             Object tile=call(base,meta);ForgeDirection side=(ForgeDirection)call(front,tile);
             if(!Boolean.TRUE.equals(call(put,meta,tile,0,side,input))) throw new IOException("数字箱目标配置后原生输入资格拒绝，结果未知");
         }
-        inventory.setInventorySlotContents(0,input);
+        if(boundary!=null)boundary.begin();inventory.setInventorySlotContents(0,input);
         ItemStack display=template==null?null:template.copy();if(display!=null)display.stackSize=Math.min(display.getMaxStackSize(),SemanticFields.integer(value,"bulk",0));
-        inventory.setInventorySlotContents(2,display);
+        if(boundary!=null)boundary.begin();inventory.setInventorySlotContents(2,display);
         if(!value.equals(observe(meta))||!cfg.equals(configuration(meta)))throw new IOException("数字箱配置或完整布局读回不符");
     }
     void writeTag(SemanticValue value,NBTTagCompound tag) throws IOException {
@@ -243,7 +239,7 @@ public final class GregTechDigitalChestStore {
     }
     private ItemStack restoreStack(SemanticValue stack) throws IOException {return stack==null||stack.propertyValues().isEmpty()?null:restore(SemanticFields.get(stack,"item"),SemanticFields.integer(stack,"count",-1));}
     private ItemStack restore(SemanticValue item,int amount) throws IOException {
-        String name=SemanticFields.text(item,"identity");Item reference=items.get(name);if(reference==null||Item.itemRegistry.getObject(name)!=reference)throw gap("数字箱完整物品原生引用已变化："+name);
+        String name=SemanticFields.text(item,"identity");Item reference=items.require(name);
         SemanticValue payload=SemanticFields.get(item,"data");byte[] data=payload==null?null:payload.bytes();int damage=SemanticFields.integer(item,"damage",-1);
         ItemStack result=ForgeStoredItems.restore(new MaterialContainer.Key(club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems.key(name,damage,data),name,damage,data),1);
         if(result==null||result.getItem()!=reference)throw gap("数字箱物品完整data不能恢复");result.stackSize=amount;return result;

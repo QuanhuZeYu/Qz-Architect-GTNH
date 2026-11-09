@@ -113,7 +113,8 @@ public final class GregTechGasTurbineFluidStore implements GregTechFluidStore {
                 catch (IOException | RuntimeException failure) { throw new Uncertain("燃气只读资格核对后无法证明载体未变", failure); }
             }
         }
-        public List<Material> write(BooleanSupplier live) throws IOException {
+        public List<Material> write(BooleanSupplier live) throws IOException { return write(live, null); }
+        @Override public List<Material> write(BooleanSupplier live, GregTechResourceOperations.WriteBoundary boundary) throws IOException {
             unchanged(before); operations.shape(meta);
             source.carrier.live(meta, definition.id, definition.baseType, false, "燃气轮机补液");
             if (!live.getAsBoolean()) throw GregTechGasTurbineCodec.gap("补液首写前授权变化");
@@ -130,7 +131,7 @@ public final class GregTechGasTurbineFluidStore implements GregTechFluidStore {
                 unchanged(before);
                 if (!live.getAsBoolean()) throw GregTechGasTurbineCodec.gap("正常setter首写前授权变化");
                 // 原setter保存参数引用；只交付独立副本，绝不临时启机或直接写mFluid字段。
-                FluidStack delivered = replacement == null ? null : replacement.copy(); started = true;
+                FluidStack delivered = replacement == null ? null : replacement.copy(); if (boundary != null) boundary.begin(); started = true;
                 Object returned = call(operations.set, meta, delivered);
                 if (returned != delivered || call(source.input, meta) != delivered) throw new Uncertain("燃气轮机原setter返回与持有引用不符");
             }

@@ -63,8 +63,10 @@ public final class GregTechOwnerDetectorProfile implements GregTechMetaProfiles.
     }
     /** 固定所属能力只提升同份来源的在线观察，空间变换保留观察，施工writer只消费模式。 */
     static SemanticValue normalizeObservation(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
-        GregTechMetaProfiles.Profile profile = snapshot.find(ID);
         SemanticValue configured = GregTechMetaProfiles.values(state, ID);
+        // 缺配置由正式校验反馈；此时报价未纳入所属扩展，观察迁移不调用其解释能力。
+        if (configured == null) return state;
+        GregTechMetaProfiles.Profile profile = snapshot.find(ID);
         if (!MACHINE.equals(SemanticFields.text(state, "machine")) || profile == null || !profile.sourceFields().contains("mActive")
             || !profile.validate(configured).isEmpty() || !observationProblem(state).isEmpty() || observedOnline(state) != null) return state;
         SemanticValue properties = SemanticFields.get(state, "properties"), raw = SemanticFields.get(properties, "mActive");

@@ -31,10 +31,13 @@ public interface GregTechFluidStore {
         List<Material> materials();
         void preflight() throws IOException;
         List<Material> write(BooleanSupplier live) throws IOException;
+        default List<Material> write(BooleanSupplier live, GregTechResourceOperations.WriteBoundary boundary) throws IOException {
+            boundary.begin(); return write(live);
+        }
         boolean started();
     }
     /** 原生模拟发生变更或无法证明未变，必须保留预扣。 */
-    class Uncertain extends IOException {
+    class Uncertain extends GregTechResourceOperations.Uncertain {
         public Uncertain(String message) { super(message); }
         public Uncertain(String message, Throwable cause) { super(message, cause); }
     }

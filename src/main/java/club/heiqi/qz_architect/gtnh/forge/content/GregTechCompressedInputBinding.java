@@ -31,6 +31,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 
 /** exact本机BusInventory；仅原insertAEItem定点付费，不借配方INT代理、全局ME或强制写。 */
 public final class GregTechCompressedInputBinding implements GregTechMetaBindings.Binding {
+    @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
+        if (definition.compressedInput == null) return null;
+        return club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.action();
+    }
     public static final String TYPE="gregtech.api.metatileentity.implementations.MTEHatchInputBusCompressed";
     public static final String OUTPUT_TYPE="gregtech.api.metatileentity.implementations.MTEHatchOutputBusCompressed";
     private static final String OUTPUT=GregTechHatchBindings.OUTPUT_BUS;
@@ -321,9 +325,10 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
                 catch(Uncertain changed){throw changed;}catch(IOException unreadable){throw new Uncertain("原AE模拟后库/ghost/引用不可确认");}
                 if(remainder!=null)throw gap("原AE定点模拟拒绝全部LONG差量");}
         }
-        public List<Material> write()throws IOException {
+        public List<Material> write()throws IOException { return write(null); }
+        public List<Material> write(GregTechResourceOperations.WriteBoundary boundary)throws IOException {
             simulate();SemanticValue expected=before;Map<SemanticValue,Long> used=new LinkedHashMap<>();
-            for(int i=0;i<delta.length;i++)if(delta[i]>0){references();if(!expected.equals(store.read(meta)))throw new IOException("压缩库写入中发生重入/现场变化");SemanticValue target=GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),key=SemanticFields.get(target,"item");long held=GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(expected,i));Object input=input(i);Object remainder=call(store.facts.insert,inventory,i,input,false,false);
+            for(int i=0;i<delta.length;i++)if(delta[i]>0){references();if(!expected.equals(store.read(meta)))throw new IOException("压缩库写入中发生重入/现场变化");SemanticValue target=GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),key=SemanticFields.get(target,"item");long held=GregTechCompressedInputProfile.amount(GregTechCompressedInputProfile.slot(expected,i));Object input=input(i);if(boundary!=null)boundary.begin();Object remainder=call(store.facts.insert,inventory,i,input,false,false);
                 if(remainder!=null&&(remainder.getClass()!=store.facts.aeType||!Boolean.TRUE.equals(call(store.facts.aeSameType,remainder,templates[i]))))throw new IOException("原AE返回余量的完整物品类型不符");long returned=remainder==null?0:(Long)call(store.facts.aeCount,remainder);references();SemanticValue after=store.read(meta);SemanticValue actual=GregTechCompressedInputProfile.slot(after,i);long increase=Math.subtractExact(GregTechCompressedInputProfile.amount(actual),held);
                 List<SemanticValue> entries=new ArrayList<>();for(int n=0;n<delta.length;n++){SemanticValue value=n==i?target:GregTechCompressedInputProfile.slot(expected,n);if(value!=null)entries.add(value);}expected=GregTechCompressedInputProfile.value(entries);
                 if(returned<0||returned>delta[i]||Math.subtractExact(delta[i],returned)!=delta[i]||increase!=delta[i]||!expected.equals(after))throw new IOException("原AE返回余量/真实Cnt差量/完整key或未写槽守恒不符");used.put(key,Math.addExact(used.getOrDefault(key,0L),increase));}

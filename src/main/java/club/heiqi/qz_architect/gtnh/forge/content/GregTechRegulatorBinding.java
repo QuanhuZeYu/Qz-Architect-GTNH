@@ -27,8 +27,8 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
     public static boolean supported(Object prototype){return prototype!=null&&prototype.getClass().getName().equals(TYPE);}
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return HIDDEN;}
-    static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer){
-        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+    static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer,GregTechItemNames items){
+        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer,items);}catch(ReflectiveOperationException|IOException unavailable){return null;}
     }
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         if(!supported(definition.prototype()))return "";
@@ -71,12 +71,12 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
     /** Definition初发布绑定；普通重组复用原Item名称引用/公开ABI，不刷新成LIVE事实。 */
     static final class Facts {
         final Class<?> nativeType;final GregTechBufferBinding.Facts buffer;final GregTechTemplateItems templateItems;final Method getTarget,setTarget;
-        Facts(Object prototype,GregTechBufferBinding.Facts buffer)throws ReflectiveOperationException,IOException{
+        Facts(Object prototype,GregTechBufferBinding.Facts buffer,GregTechItemNames items)throws ReflectiveOperationException,IOException{
             nativeType=prototype.getClass();this.buffer=buffer;
             if(!nativeType.getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTEBuffer")
                 ||!nativeType.getSuperclass().getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock"))throw gap("Regulator原父链ABI不符");
             getTarget=method(nativeType, "getTargetSlot", TYPE, int.class, int.class);setTarget=method(nativeType, "setTargetSlots", TYPE, void.class, int.class, int.class);
-            templateItems=new GregTechTemplateItems();configuration(prototype);
+            templateItems=new GregTechTemplateItems(items);configuration(prototype);
         }
         void nativeAvailable(Object meta)throws IOException{
             buffer.nativeAvailable(meta);if(meta.getClass()!=nativeType||buffer.slots!=20||buffer.reserved!=18||!buffer.knownPhysical(19))throw gap("Regulator现场exact布局不符");

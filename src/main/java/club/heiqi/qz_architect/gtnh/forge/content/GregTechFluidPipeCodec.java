@@ -301,13 +301,14 @@ public final class GregTechFluidPipeCodec {
                 if (accepted != step.amount) throw gap("流体管原 fill(false) 未接受完整正差量");
             }
         }
-        public List<Material> write(BooleanSupplier live) throws IOException {
+        public List<Material> write(BooleanSupplier live) throws IOException { return write(live, null); }
+        @Override public List<Material> write(BooleanSupplier live, GregTechResourceOperations.WriteBoundary boundary) throws IOException {
             if (consumed) throw gap("流体管行动已消费"); unchanged(before); consumed = true; SemanticValue expected = before;
             for (Step step : steps) {
                 unchanged(expected); if (!live.getAsBoolean()) throw gap("流体管原写入边界授权或世界身份变化");
                 if (step.drain) {
                     FluidStack request = owner.stack(step.fluid, step.amount == 0 ? 1 : step.amount);
-                    started = true; FluidStack drained = (FluidStack) call(owner.facts.drain, meta, ForgeDirection.UNKNOWN, request, true);
+                    if (boundary != null) boundary.begin(); started = true; FluidStack drained = (FluidStack) call(owner.facts.drain, meta, ForgeDirection.UNKNOWN, request, true);
                     if (step.amount == 0 ? drained != null : drained == null || drained.amount != step.amount || !request.isFluidEqual(drained))
                         throw new Uncertain("流体管原 keyed drain 未交付完整预期流体");
                 } else {
@@ -315,7 +316,7 @@ public final class GregTechFluidPipeCodec {
                     int accepted = simulate(step, expected);
                     if (accepted != step.amount) throw gap("流体管写前原 fill 拒绝完整正差量");
                     if (!live.getAsBoolean()) throw gap("流体管原 fill 前授权变化");
-                    started = true; int written = (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, incoming, true);
+                    if (boundary != null) boundary.begin(); started = true; int written = (Integer) call(owner.facts.fill, meta, ForgeDirection.UNKNOWN, incoming, true);
                     if (written != step.amount) throw new Uncertain("流体管原 fill 返回量与已预扣正差不符");
                 }
                 expected = step.after; unchanged(expected);

@@ -40,6 +40,8 @@ public final class GregTechMetaBindings {
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
         default GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return null; }
+        /** 仅已支持的本族同格执行；用途组合后由三个入口共用固定引用。 */
+        default GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) { return null; }
         /** bindEntry返回后的单罐所属声明在快照生命周期固定；共同Tank复用原生操作，固有配置与准入归模块。 */
         default GregTechFluidContent.SingleTank singleTank() { return null; }
         /** 纯声明只提供profileId和capacityOwner，不读取来源或操作资格。 */
@@ -393,6 +395,23 @@ public final class GregTechMetaBindings {
                 result = new GregTechOptionalResources(candidate, keys);
             }
             return result;
+        }
+        java.util.List<GregTechResourceOperations.LocalAction> composeLocalActions(ForgeGregTechMachines.Definition definition, GregTechResourceOperations owner) {
+            java.util.List<GregTechResourceOperations.LocalAction> actions = new java.util.ArrayList<>();
+            if (owner != null) {
+                GregTechResourceOperations.LocalAction action = owner.localAction();
+                if (action != null) actions.add(action);
+                else actions.add(club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceCoordinator.missingOwner(owner));
+            }
+            for (Entry entry : entries) {
+                GregTechResourceOperations.LocalAction action = entry.binding.localResourceAction(definition);
+                if (action != null) actions.add(action);
+            }
+            // 原生默认能力同样在用途固定时组装；执行、报价、准入不再各列机族名单。
+            if (definition.fluidTank != null && definition.multiInput == null && (owner == null || !owner.builtinResourceKeys().contains("fluids")))
+                actions.add(club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.action());
+            if (definition.energyStore != null) actions.add(club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.action());
+            return java.util.Collections.unmodifiableList(actions);
         }
         public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {
             preflightLocalInventory(definition, state, world, null);

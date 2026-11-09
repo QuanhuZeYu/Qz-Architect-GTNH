@@ -4,9 +4,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -20,12 +17,8 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
 /** Filter/Regulator共用完整模板codec；名称事实在Definition初发布固定，重组复用且执行核原Item引用。 */
 final class GregTechTemplateItems {
-    private final Map<String,Item> items;
-    GregTechTemplateItems()throws IOException{
-        Map<String,Item> frozen=new HashMap<>();
-        for(Object raw:Item.itemRegistry)if(raw instanceof Item){Item item=(Item)raw;String name=(String)Item.itemRegistry.getNameForObject(item);if(name==null||frozen.put(name,item)!=null)throw gap("模板物品注册名不唯一");}
-        items=Collections.unmodifiableMap(frozen);
-    }
+    private final GregTechItemNames items;
+    GregTechTemplateItems(GregTechItemNames items){this.items=java.util.Objects.requireNonNull(items);}
     ItemStack decode(NBTTagCompound raw)throws IOException{
         if(!raw.hasKey("id",2)||!raw.hasKey("Damage",2)||!raw.hasKey("Count",1)&&!raw.hasKey("Count",3))throw gap("模板原生身份或Count BYTE/INT类型无效");
         int count=raw.hasKey("Count",3)?raw.getInteger("Count"):raw.getByte("Count");if(count<0)throw gap("模板负数量不属于原GT可往返范围");
@@ -43,7 +36,7 @@ final class GregTechTemplateItems {
     }
     ItemStack restore(SemanticValue value)throws IOException{
         String problem=GregTechAutomationFilterProfiles.itemProblem(value);if(!problem.isEmpty())throw gap(problem);if(value.propertyValues().isEmpty())return null;
-        String name=SemanticFields.text(value,"identity");Item reference=items.get(name);if(reference==null||Item.itemRegistry.getObject(name)!=reference)throw gap("模板物品原生引用变化："+name);
+        String name=SemanticFields.text(value,"identity");Item reference=items.require(name);
         int damage=SemanticFields.integer(value,"damage",-1);SemanticValue payload=SemanticFields.get(value,"data");byte[] data=payload==null?null:payload.bytes();
         MaterialContainer.Key key=new MaterialContainer.Key(ForgeMaterialItems.key(name,damage,data),name,damage,data);ItemStack stack=ForgeStoredItems.restore(key,1);
         MaterialContainer.Key actual=stack==null?null:ForgeStoredItems.key(stack);

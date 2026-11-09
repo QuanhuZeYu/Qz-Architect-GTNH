@@ -24,6 +24,21 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
     GregTechOptionalResources(GregTechResourceOperations owner, Set<String> keys) {
         this.owner = owner; this.keys = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(keys));
     }
+    @Override public LocalAction localAction() {
+        LocalAction action = owner.localAction();
+        if (action == null) return null;
+        return new LocalAction() {
+            public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException {
+                return actual == null || actual.target == null || actual.target.interpretation == null || !declared(actual.target.interpretation.state)
+                    ? null : action.quote(actual, mode, force, content);
+            }
+            public java.util.Set<String> installationKeys(ForgeGregTechMachines.Definition definition) { return keys; }
+            public void preflightInstalled(ForgeGregTechMachines.Definition definition, SemanticValue target) throws IOException { GregTechOptionalResources.this.preflightNew(target); }
+            public java.util.List<Session> prepare(LocalContext context) throws IOException { return action.prepare(context); }
+            public boolean equivalent(SemanticValue expected, SemanticValue observed) throws IOException { return action.equivalent(expected, observed); }
+            public boolean delivered(LocalContext context, club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation after) throws IOException { return action.delivered(context, after); }
+        };
+    }
     @Override public Set<String> builtinResourceKeys() { return owner.builtinResourceKeys(); }
     @Override public void writeBuiltinResources(SemanticValue target, net.minecraft.nbt.NBTTagCompound tag, boolean existing) throws IOException {
         owner.writeBuiltinResources(target, tag, existing);

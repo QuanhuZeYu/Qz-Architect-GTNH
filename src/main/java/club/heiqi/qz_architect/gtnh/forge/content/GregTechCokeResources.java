@@ -30,6 +30,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCokeProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceCoordinator;
 
 /** 仅Coke本地私有存量的leaf；预扣/INSTALL/回执、可选资源保护均由现ResourceOperations宿主消费。 */
 final class GregTechCokeResources implements GregTechResourceOperations {
@@ -68,27 +69,35 @@ final class GregTechCokeResources implements GregTechResourceOperations {
         } catch (ForgeBlockContent.HostEncodingGap unavailable) { return new Plan(Result.of(Status.UNSUPPORTED, unavailable.getMessage()), null); }
         catch (IllegalArgumentException conflict) { return new Plan(Result.of(Status.CONFLICT, conflict.getMessage()), null); }
     }
+    @Override public LocalAction localAction() {
+        return new LocalAction() {
+            public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException { return plan(actual, mode, force, content); }
+            public List<Session> prepare(LocalContext context) throws IOException {
+                if (context.definition != definition || meta(context.tile) != context.meta) throw new IOException("焦炉固定原生载体变化");
+                SemanticValue held = observe(context.meta);
+                List<Material> used = GregTechCokeProfile.materials(GregTechCokeProfile.resource(context.target()), held);
+                GregTechCokeResources.this.prepare(context.meta, context.target(), held);
+                if (!held.equals(observe(context.meta))) throw new Uncertain("焦炉只读资格改变已持有资源");
+                return Collections.singletonList(new Session() {
+                    public List<Material> materials() { return used; }
+                    public List<Material> write(WriteBoundary boundary) throws IOException {
+                        boundary.begin(); binding.require(definition).writePaid(definition, context.meta, GregTechCokeProfile.resource(context.target()));
+                        return used;
+                    }
+                    public boolean verify(LocalContext current, Interpretation after) throws IOException {
+                        SemanticValue actual = observe(context.meta);
+                        return GregTechCokeCodec.merged(GregTechCokeProfile.resource(context.target()), held).equals(actual)
+                            && same(used, GregTechCokeProfile.materials(actual, held));
+                    }
+                });
+            }
+            public boolean delivered(LocalContext context, Interpretation after) {
+                return remainder(context.before.comparisonState()).equals(remainder(after.comparisonState()));
+            }
+        };
+    }
     @Override public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity || GregTechCokeProfile.resource(action.state) == null) return null;
-        if (action.placements.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty() || action.target.interpretation == null || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty() || !action.state.equals(action.target.interpretation.state)) return unchanged("焦炉资源行动、授权或目标失效");
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content); TileEntity tile = world.getTileEntity(p[0], p[1], p[2]); Object meta; SemanticValue held; List<Material> used; Interpretation before;
-        try {
-            if (machines == null || machines.definition(action.state) != definition || tile == null || !definition.matches(tile) || !owner(tile, actor) || player(world, actor) == null) return unchanged("焦炉资源原型、现场或操作者失效");
-            before = observe(world, p, tile, action, content);
-            if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken || !action.expected.state.equals(before.comparisonState()) || !remainder(action.target.interpretation.comparisonState()).equals(remainder(before.comparisonState()))) return unchanged("焦炉expected正式状态或其它配置已变化");
-            meta = meta(tile); held = observe(meta); used = GregTechCokeProfile.materials(GregTechCokeProfile.resource(action.state), held); if (!same(used, action.materials)) return unchanged("焦炉完整流体key正差与共同预扣不符");
-            prepare(meta, action.state, held);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !owner(tile, actor) || !held.equals(observe(meta))) return unchanged("焦炉写前现场或授权变化");
-        } catch (ForgeBlockContent.HostEncodingGap | IllegalArgumentException unavailable) { return unchanged(unavailable.getMessage()); }
-        catch (ReflectiveOperationException failure) { throw new IOException("焦炉资源只读权限检查失败", ForgeGregTechMachines.cause(failure)); }
-        try {
-            // 首次normal setter之后失败保留UNKNOWN与预扣，不猜测回滚真实资源。
-            binding.require(definition).writePaid(definition, meta, GregTechCokeProfile.resource(action.state)); tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !owner(tile, actor)) return unknown("焦炉写后现场或授权变化", null);
-            SemanticValue after = observe(meta), expected = GregTechCokeCodec.merged(GregTechCokeProfile.resource(action.state), held); Interpretation result = observe(world, p, tile, action, content);
-            if (!expected.equals(after) || !same(used, GregTechCokeProfile.materials(after, held)) || result == null || !result.semanticComplete || !result.problem.isEmpty() || !remainder(before.comparisonState()).equals(remainder(result.comparisonState()))) return unknown("焦炉实际流体增量或完整正式状态未回证", null);
-            return new Outcome(Disposition.APPLIED, true, used, Collections.emptyList(), "焦炉normal setter与完整持久存量正差已确认");
-        } catch (IOException | ReflectiveOperationException | RuntimeException failure) { return unknown("焦炉流体写入已开始，保留预扣与现场", ForgeGregTechMachines.cause(failure)); }
+        return GregTechResourceCoordinator.execute(localAction(), world, p, action, content, actor, live);
     }
     @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return GregTechCokeCodec.withResource(target, observe(meta)); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { schema(target); binding.source.shape(meta); }

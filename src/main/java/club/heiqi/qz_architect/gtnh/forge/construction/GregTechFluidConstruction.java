@@ -1,21 +1,24 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalAction;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalContext;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Session;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.WriteBoundary;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.WorldServer;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Placement;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Operation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Result;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Status;
 import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
-import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
@@ -25,27 +28,9 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** MIT；资源差量位于整机/盖板wrapper之外，只借共同INSTALL与预扣，避免被改回整机材料。 */
-public final class GregTechFluidConstruction implements ConstructionCapability {
-    private final ConstructionCapability delegate;
-    private final ForgeBlockContent content;
-    public GregTechFluidConstruction(ConstructionCapability delegate, ForgeBlockContent content) {
-        this.delegate = Objects.requireNonNull(delegate); this.content = Objects.requireNonNull(content);
-    }
-    @Override public Result compare(ContentRecord target, Actual actual, Mode mode) { return plan(target, actual, mode, false).result; }
-    @Override public Plan plan(ContentRecord target, Actual actual, Mode mode, boolean force) {
-        Plan local = local(actual, mode, force, content);
-        return local == null ? delegate.plan(target, actual, mode, force) : local;
-    }
-    @Override public Plan planStatic(ContentRecord target, Actual actual, Mode mode, boolean force) {
-        Plan local = local(actual, mode, force, content);
-        return local == null ? delegate.planStatic(target, actual, mode, force) : local;
-    }
-    public static boolean canConfigure(Actual actual, Mode mode, ForgeBlockContent content) {
-        Plan local = local(actual, mode, false, content);
-        return local != null && local.action != null;
-    }
+public final class GregTechFluidConstruction {
+    private GregTechFluidConstruction() {}
     private static Plan local(Actual actual, Mode mode, boolean force, ForgeBlockContent content) {
-        Plan multi=GregTechMultiFluidConstruction.local(actual,mode,force,content);if(multi!=null)return multi;
         if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null
             || !actual.tileEntity || actual.state == null) return null;
         Interpretation target = actual.target.interpretation;
@@ -76,83 +61,40 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         catch (IOException invalid) { return unsupported("流体材料规范无效：" + invalid.getMessage()); }
     }
 
-    public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        Outcome multi=GregTechMultiFluidConstruction.execute(world,p,action,content,actor,live);if(multi!=null)return multi;
-        try { if (!owns(action, content)) return null; }
-        catch (IOException | RuntimeException failure) {
-            return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "单槽资源归属只读核对失败", ForgeGregTechMachines.cause(failure));
-        }
-        if (action.placements.size() != 1 || action.materials.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
-            || action.target.interpretation == null || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("流体资源行动或授权不完整");
-        TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
-        ForgeGregTechMachines.Definition definition;
-        Object meta;
-        long amount;
-        boolean configuration;
-        try {
-            definition = machines.definition(action.state);
-            if (definition.fluidTank == null || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
-                || GregTechConstructionSite.player(world, actor) == null) return unchanged("流体资源所属机器或玩家已变化");
-            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (before == null || !before.semanticComplete || !before.problem.isEmpty()
-                || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
-                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("流体资源expected现场已变化");
-            Plan checked = local(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
-                true, action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
-            if (checked == null || checked.action == null || !same(action.materials.get(0), checked.action.materials.get(0)))
-                return unchanged("流体资源差量与共同预扣材料不符");
-            amount = checked.action.materials.get(0).count;
-            meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            definition.fluidTank.preflightConfiguration(definition, action.state, meta);
-            String profileId = definition.fluidTank.configurationId();
-            configuration = !Objects.equals(profile(action.state, profileId), profile(before.state, profileId));
-            // 配置一致时原fill(false)仍在只读边界；需要目标配置时延后到配置写入之后。
-            if (!configuration) definition.fluidTank.prepare(meta, action.state, amount);
-            if (definition.fluidTank.delta(meta, action.state) != amount || !live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !GregTechConstructionSite.owner(tile, actor)) return unchanged("标准仓流体槽写入前差量或授权变化");
-        } catch (club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidStore.Uncertain mutation) { return unknown("标准仓只读模拟改变现场或无法回证，保留全部预扣", mutation); }
-        catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
-        catch (ReflectiveOperationException | IOException | RuntimeException error) {
-            return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "标准仓流体槽只读预检失败，未发起写入", ForgeGregTechMachines.cause(error));
-        }
-        try {
-            if (configuration) {
-                // 第一次配置写入即进入UNKNOWN边界；不临时改配再回滚伪装为只读预检。
-                machines.configureBound(tile, action.state);
-                if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor))
-                    return unknown("标准仓目标配置后现场或授权变化", null);
-                definition.fluidTank.prepare(meta, action.state, amount);
-            }
-            definition.fluidTank.write(meta, action.state, amount);
-            tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]);
-            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
-                || after == null || !after.semanticComplete || !after.problem.isEmpty()
-                || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("标准仓流体槽写后现场或正式读回不符", null);
-            return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "标准仓流体资源差量已写入");
-        } catch (ReflectiveOperationException | IOException | RuntimeException error) { return unknown("标准仓流体槽写入已发起，保留共同预扣", ForgeGregTechMachines.cause(error)); }
-    }
+    public static LocalAction action() { return LOCAL; }
+    private static final LocalAction LOCAL = new LocalAction() {
+        public java.util.Set<String> installationKeys(ForgeGregTechMachines.Definition definition) { return Collections.singleton("fluids"); }
+        public void preflightInstalled(ForgeGregTechMachines.Definition definition, SemanticValue target) throws IOException { definition.fluidTank.requireSurvival(target); }
 
-    /** 单槽动作由固定能力及语义差异认领，材料身份仅在完整预扣核对时使用。 */
-    private static boolean owns(Action action, ForgeBlockContent content) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity || action.expected.state == null
-            || action.target.interpretation == null || !action.identity.equals(action.expected.identity)
-            || !Objects.equals(SemanticFields.text(action.state, "machine"), SemanticFields.text(action.expected.state, "machine"))) return false;
-        ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
-        club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations owner = definition.profiles.resourceOperations(definition);
-        return definition.fluidTank != null && (owner == null || !owner.builtinResourceKeys().contains("fluids"))
-            && !Objects.equals(GregTechFluidContent.input(action.state), GregTechFluidContent.input(action.expected.state));
-    }
+        public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
+            try { GregTechFluidConstruction.applyInstalled(tile, target, definition); }
+            catch (ReflectiveOperationException failure) { throw new IOException("新机标准罐身份读取失败", failure); }
+        }
+        public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) { return local(actual, mode, force, content); }
+        public java.util.List<Session> prepare(LocalContext context) throws IOException {
+            context.definition.fluidTank.preflightConfiguration(context.definition, context.target(), context.meta);
+            long amount = delta(context.target(), context.before.comparisonState());
+            String id = context.definition.fluidTank.configurationId();
+            boolean configure = !Objects.equals(profile(context.target(), id), profile(context.before.state, id));
+            if (context.definition.fluidTank.delta(context.meta, context.target()) != amount) throw new IOException("标准仓准备时差量变化");
+            return Collections.singletonList(new Session() {
+                public java.util.List<Material> materials() throws IOException { return Collections.singletonList(GregTechFluidMaterials.material(GregTechFluidContent.input(context.target()), amount)); }
+                public void preflight() throws IOException { if (!configure) context.definition.fluidTank.prepare(context.meta, context.target(), amount); }
+                public java.util.List<Material> write(WriteBoundary boundary) throws IOException {
+                    if (configure) context.configure(context.target(), boundary);
+                    context.definition.fluidTank.prepare(context.meta, context.target(), amount);
+                    boundary.begin(); context.definition.fluidTank.write(context.meta, context.target(), amount);
+                    return materials();
+                }
+            });
+        }
+    };
 
     /** 原生安装成功后的资源写入；新机必须为空，不把原有资源抵扣到已预扣的整份目标上。 */
     public static void applyInstalled(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException, ReflectiveOperationException {
         if (GregTechMetaResources.resource(state,"fluids")==null) return;
         club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations owner = definition.profiles.resourceOperations(definition);
         if (owner != null && owner.builtinResourceKeys().contains("fluids")) return;
-        if(definition.multiInput!=null){GregTechMultiFluidConstruction.applyInstalled(tile,state,definition);return;}
         if (definition.fluidTank != null && definition.fluidTank.digital()) {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             definition.fluidTank.applyInstalled(meta, state);
@@ -189,10 +131,5 @@ public final class GregTechFluidConstruction implements ConstructionCapability {
         if (fluids != null) resources = SemanticFields.with(resources, "fluids", SemanticFields.without(fluids, "input"));
         return SemanticFields.with(state, "resources", resources);
     }
-    private static boolean same(Material a, Material b) {
-        return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
-    }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
-    private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
-    private static Outcome unknown(String reason, Throwable error) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, error); }
 }

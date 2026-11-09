@@ -151,21 +151,9 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
             if (resources != null) resources.applyInstalledBeforeConfiguration(tile, action.state, machine);
-            if (resources != null) {
-                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                machines.configureBound(tile,resources.configurationState(meta,action.state),player);
-            } else if (machine.digitalChest != null) {
-                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                ForgeGregTechMachines.from(content).configureBound(tile,machine.digitalChest.configurationState(meta,action.state),player);
-            } else if(machine.compressedInput!=null){
-                Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                ForgeGregTechMachines.from(content).configureBound(tile,machine.compressedInput.configurationState(meta,action.state),player);
-            } else ForgeGregTechMachines.from(content).configureBound(tile, action.state, player);
+            machines.configureBound(tile, GregTechResourceConstruction.installedConfiguration(tile, action.state, machine), player);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
-            GregTechFluidConstruction.applyInstalled(tile, action.state, machine);
-            GregTechEnergyConstruction.applyInstalled(tile, action.state, machine);
-            GregTechDigitalChestConstruction.applyInstalled(tile,action.state,machine);
-            GregTechCompressedInputConstruction.applyInstalled(tile,action.state,machine);
+            GregTechResourceConstruction.applyInstalled(tile, action.state, machine);
             if (resources != null) resources.applyInstalled(tile,action.state,machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
@@ -181,45 +169,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
 
     /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
-        if (installing) {
-            try {
-                GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
-                if (resources != null) {
-                    if (!machine.profiles.resourceContents(observed).isEmpty()) return "GT所属资源新机安装保留旧现场物资";
-                    resources.preflightNew(target);
-                    return "";
-                }
-            } catch (IOException unavailable) { return unavailable.getMessage(); }
-            if(machine.compressedInput!=null){
-                if(!machine.profiles.resourceContents(observed).isEmpty())return "压缩总线新机安装保留旧现场资源";
-                try{machine.compressedInput.requireSurvival(target,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.empty());return "";}
-                catch(IOException unavailable){return unavailable.getMessage();}
-            }
-            if (machine.digitalChest != null) {
-                if (!machine.profiles.resourceContents(observed).isEmpty()) return "数字箱新机安装保留原所属资源";
-                try { machine.digitalChest.validateLayout(machine.prototype(),target,true); return ""; }
-                catch (IOException unavailable) { return unavailable.getMessage(); }
-            }
-            if (!machine.profiles.resourceMaterials(target).isEmpty() || !machine.profiles.resourceMaterials(observed).isEmpty())
-                return "GT所属成品资源安装/迁移尚无已确认供给与返还能力";
-            String retained = machine.profiles.resourceContents(observed);
-            if (!retained.isEmpty()) return "GT生存安装保留现场资源，尚无迁移能力：" + retained;
-            if(machine.multiInput!=null)try {
-                machine.multiInput.requireSurvival(target,SemanticValue.properties());
-                if(GregTechMultiFluidConstruction.zeroIdentity(club.heiqi.qz_architect.gtnh.forge.content.GregTechMultiInputBinding.fluidState(target),SemanticValue.properties()))return "MultiInput新机零量身份需创造精确恢复";
-            }catch(IOException unavailable){return unavailable.getMessage();}
-            String required = machine.profiles.resourceContents(target);
-            if (!required.isEmpty()) {
-                try {
-                    if (machine.energyStore != null && (required.equals("stored_energy") || required.equals("stored_steam") && machine.energyStore.steamPowered())) machine.energyStore.require(target);
-                    else if(machine.multiInput!=null)machine.multiInput.requireSurvival(target,SemanticValue.properties());
-                    else if (machine.fluidTank != null) machine.fluidTank.requireSurvival(target);
-                    else return "GT生存恢复缺少资源供给能力：" + required;
-                }
-                catch (IOException unavailable) { return unavailable.getMessage(); }
-            }
-            return "";
-        }
+        if (installing) return GregTechResourceConstruction.newMachineProblem(target, observed, machine);
         String mismatch = GregTechMetaResources.mismatch(target, observed);
         return mismatch.isEmpty() ? "" : "GT生存资源与目标不符，尚无供给或迁移能力：" + mismatch;
     }

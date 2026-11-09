@@ -30,6 +30,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 四个持久槽是一份布局和一个INSTALL；只经原GUI逐槽wrapper填入已预扣正差量。 */
 public final class GregTechMultiInputBinding implements GregTechMetaBindings.Binding {
+    @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
+        if (definition.multiInput == null) return null;
+        return club.heiqi.qz_architect.gtnh.forge.construction.GregTechMultiFluidConstruction.action();
+    }
     public static final String TYPE="gregtech.api.metatileentity.implementations.MTEHatchMultiInput", HUMONGOUS="gregtech.api.metatileentity.implementations.MTEHatchQuadrupleHumongous";
     private static final String COMMON="gregtech.api.metatileentity.CommonMetaTileEntity",META="gregtech.api.metatileentity.MetaTileEntity";
     private static final String INPUT=GregTechHatchBindings.INPUT,HATCH="gregtech.api.metatileentity.implementations.MTEHatch",BASIC="gregtech.api.metatileentity.implementations.MTEBasicTank",TIERED="gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
@@ -191,10 +195,11 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
                 if(result!=delta[i])throw gap("MultiInput逐槽模拟拒绝完整差量");}
         }
         /** 首次fill(true)后所有失败向上作为UNKNOWN；不回滚，不猜部分退款。 */
-        public List<Material> write()throws IOException {
+        public List<Material> write()throws IOException { return write(null); }
+        public List<Material> write(GregTechResourceOperations.WriteBoundary boundary)throws IOException {
             simulate();SemanticValue expected=before;int[] actual=new int[4];
             for(int i=0;i<4;i++)if(delta[i]>0){references();if(!expected.equals(owner.read(meta)))throw new IOException("MultiInput写入中现场四槽变化");String slot=GregTechMultiInputProfile.slot(i);long held=SemanticFields.integer(SemanticFields.get(expected,slot),"amount",0);
-                FluidStack incoming=owner.desired(SemanticFields.get(fluidState(state),slot));incoming.amount=delta[i];int accepted=(Integer)call(owner.facts.wrapperFill,fixed[i],incoming,true);references();SemanticValue after=owner.read(meta);
+                FluidStack incoming=owner.desired(SemanticFields.get(fluidState(state),slot));incoming.amount=delta[i];if(boundary!=null)boundary.begin();int accepted=(Integer)call(owner.facts.wrapperFill,fixed[i],incoming,true);references();SemanticValue after=owner.read(meta);
                 actual[i]=Math.toIntExact(Math.subtractExact((long)SemanticFields.integer(SemanticFields.get(after,slot),"amount",0),held));expected=SemanticFields.with(expected,slot,SemanticFields.get(fluidState(state),slot));
                 if(accepted!=delta[i]||actual[i]!=delta[i]||!expected.equals(after))throw new IOException("MultiInput返回、实际差量、完整tag或其它槽守恒读回不符");}
             if(!fluidState(state).equals(owner.read(meta)))throw new IOException("MultiInput四槽正式目标读回不符");return materialDelta(fluidState(state),actual);

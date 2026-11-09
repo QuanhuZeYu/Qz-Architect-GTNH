@@ -1,21 +1,25 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalAction;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalContext;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Session;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.WriteBoundary;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Uncertain;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
-import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.WorldServer;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Placement;
+import club.heiqi.qz_architect.core.construction.ConstructionCapability.Operation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Result;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Status;
 import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
-import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
@@ -24,25 +28,8 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** MIT；EU/steam 正差位于其它配置 wrapper 外，沿固定 Store 介质复用共同预扣与原生增量。 */
-public final class GregTechEnergyConstruction implements ConstructionCapability {
-    private final ConstructionCapability delegate;
-    private final ForgeBlockContent content;
-    public GregTechEnergyConstruction(ConstructionCapability delegate, ForgeBlockContent content) {
-        this.delegate = Objects.requireNonNull(delegate); this.content = Objects.requireNonNull(content);
-    }
-    @Override public Result compare(ContentRecord target, Actual actual, Mode mode) { return plan(target, actual, mode, false).result; }
-    @Override public Plan plan(ContentRecord target, Actual actual, Mode mode, boolean force) {
-        Plan local = local(actual, mode, force, content);
-        return local == null ? delegate.plan(target, actual, mode, force) : local;
-    }
-    @Override public Plan planStatic(ContentRecord target, Actual actual, Mode mode, boolean force) {
-        Plan local = local(actual, mode, force, content);
-        return local == null ? delegate.planStatic(target, actual, mode, force) : local;
-    }
-    public static boolean canConfigure(Actual actual, Mode mode, ForgeBlockContent content) {
-        Plan local = local(actual, mode, false, content);
-        return local != null && local.action != null;
-    }
+public final class GregTechEnergyConstruction {
+    private GregTechEnergyConstruction() {}
     private static Plan local(Actual actual, Mode mode, boolean force, ForgeBlockContent content) {
         if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null
             || !actual.tileEntity || actual.state == null) return null;
@@ -72,62 +59,33 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
         } catch (IOException invalid) { return unsupported("能源能力或规范不可用：" + invalid.getMessage()); }
     }
 
-    public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        try { if (!owns(action, content)) return null; }
-        catch (IOException | RuntimeException failure) {
-            return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "能源动作归属只读核对失败，未发起写入", ForgeGregTechMachines.cause(failure));
-        }
-        if (action.placements.size() != 1 || action.materials.size() != 1 || actor == null || !live.getAsBoolean() || !action.returned.isEmpty()
-            || action.target.interpretation == null || !action.target.interpretation.semanticComplete || !action.target.interpretation.problem.isEmpty()
-            || !Objects.equals(action.state, action.target.interpretation.state)) return unchanged("能源行动或授权不完整");
-        TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
-        ForgeGregTechMachines.Definition definition;
-        long delta;
-        boolean steam;
-        try {
-            definition = machines.definition(action.state);
-            steam = definition.energyStore != null && definition.energyStore.steamPowered();
-            if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity) || tile == null || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
-                || GregTechConstructionSite.player(world, actor) == null) return unchanged("能源所属机器或玩家已变化");
-            Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (before == null || !before.semanticComplete || !before.problem.isEmpty()
-                || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
-                || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("能源 expected现场已变化");
-            Plan checked = local(new Actual(action.target, before.identity, before.comparisonState(), action.expected.sourceToken,
-                true, action.expected.solidSupport, Collections.emptyList(), false, before.problem), Mode.SURVIVAL, action.force, content);
-            if (checked == null || checked.action == null || !same(action.materials.get(0), checked.action.materials.get(0))) return unchanged("能源差量与完整材料预扣不符");
-            delta = Math.subtractExact(GregTechEnergyMaterials.amount(action.state, steam), GregTechEnergyMaterials.amount(before.comparisonState(), steam));
-            if (steam) definition.energyStore.prepareSteam(tile, action.state, delta);
-            else definition.energyStore.prepare(tile, action.state, delta);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor) || GregTechConstructionSite.player(world, actor) == null)
-                return unchanged("能源写入前机器或授权变化");
-        } catch (ReflectiveOperationException | IOException | RuntimeException failure) {
-            return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(),
-                "能源只读预检失败，未发起写入", ForgeGregTechMachines.cause(failure));
-        }
-        long actualDelta;
-        try { actualDelta = steam ? definition.energyStore.writeSteam(tile, action.state, delta) : definition.energyStore.write(tile, action.state, delta); }
-        catch (ForgeBlockContent.HostEncodingGap beforeWrite) { return unchanged(beforeWrite.getMessage()); }
-        catch (IOException | RuntimeException failure) { return unknown("能源写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
-        try {
-            if (actualDelta > 0) { tile.markDirty(); world.markBlockForUpdate(p[0], p[1], p[2]); }
-            Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
-                || GregTechConstructionSite.player(world,actor) == null || world.getBlockMetadata(p[0],p[1],p[2]) != action.expected.sourceToken
-                || after == null || !action.target.interpretation.identity.equals(after.identity) || !after.semanticComplete || !after.problem.isEmpty()) return unknown("能源原生调用后现场、身份或授权变化", null);
-            if (actualDelta == 0) {
-                // false只是未接纳；只有原身份及完整正式现场均不变，才允许共同层结算为未写入。
-                return Objects.equals(action.expected.state,after.comparisonState())
-                    ? unchanged("原生能源未受理且完整现场不变") : unknown("原生能源未受理但其它正式状态变化",null);
+    public static LocalAction action() { return LOCAL; }
+    private static final LocalAction LOCAL = new LocalAction() {
+        public java.util.Set<String> installationKeys(ForgeGregTechMachines.Definition definition) { return Collections.singleton(definition.energyStore.steamPowered() ? "stored_steam" : "stored_energy"); }
+        public void preflightInstalled(ForgeGregTechMachines.Definition definition, SemanticValue target) throws IOException { definition.energyStore.require(target); }
+
+        public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException { GregTechEnergyConstruction.applyInstalled(tile, target, definition); }
+        public Plan quote(Actual actual, Mode mode, boolean force, ForgeBlockContent content) { return local(actual, mode, force, content); }
+        public java.util.List<Session> prepare(LocalContext context) throws IOException { return Collections.singletonList(session(context)); }
+    };
+    static Session session(LocalContext context) throws IOException {
+        boolean steam = context.definition.energyStore.steamPowered();
+        long delta = Math.subtractExact(GregTechEnergyMaterials.amount(context.target(), steam), GregTechEnergyMaterials.amount(context.before.comparisonState(), steam));
+        return new Session() {
+            public java.util.List<Material> materials() throws IOException { return Collections.singletonList(GregTechEnergyMaterials.material(delta, steam)); }
+            public void preflight() throws IOException {
+                if (steam) context.definition.energyStore.prepareSteam(context.tile, context.target(), delta);
+                else context.definition.energyStore.prepare(context.tile, context.target(), delta);
             }
-            if (actualDelta != delta || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState()))
-                return unknown("能源实际增量或完整目标读回不符", null);
-            Material used = GregTechEnergyMaterials.material(actualDelta, steam);
-            if (!same(used,action.materials.get(0))) return unknown("能源实际用量键与共同预扣不符",null);
-            return new Outcome(Disposition.APPLIED, true, Collections.singletonList(used), Collections.emptyList(), "能源真实正差量已写入并完整回证");
-        } catch (ReflectiveOperationException | IOException | RuntimeException failure) { return unknown("能源写入已发起，保留共同预扣", ForgeGregTechMachines.cause(failure)); }
+            public java.util.List<Material> write(WriteBoundary boundary) throws IOException {
+                preflight(); boundary.begin();
+                long delivered = steam ? context.definition.energyStore.writeSteam(context.tile, context.target(), delta)
+                    : context.definition.energyStore.write(context.tile, context.target(), delta);
+                if (delivered == 0) { boundary.rejected(); return Collections.emptyList(); }
+                if (delivered != delta) throw new Uncertain("原生能源实际增量与预扣不符");
+                return Collections.singletonList(GregTechEnergyMaterials.material(delivered, steam));
+            }
+        };
     }
 
     /** 空气中新机已付成品与整份所选能源；非空原余额不能静默抵扣共同预扣。 */
@@ -149,24 +107,9 @@ public final class GregTechEnergyConstruction implements ConstructionCapability 
         definition.energyStore.verifyRestored(tile, state);
         if (steam) definition.energyStore.verifySteamRestored(tile, state);
     }
-    /** 所选资源的正差动作由本 owner 认领；共享 fluid 材料键不作为 steam 动作的单独标记。 */
-    private static boolean owns(Action action, ForgeBlockContent content) throws IOException {
-        if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity
-            || action.target.interpretation == null || action.expected.state == null || !action.identity.equals(action.expected.identity)
-            || !Objects.equals(SemanticFields.text(action.state, "machine"), SemanticFields.text(action.expected.state, "machine"))) return false;
-        ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
-        if (definition.energyStore == null || !definition.energyStore.supports(action.target.interpretation.identity)) return false;
-        boolean steam = definition.energyStore.steamPowered();
-        return GregTechEnergyMaterials.amount(action.state, steam) != GregTechEnergyMaterials.amount(action.expected.state, steam);
-    }
     private static SemanticValue remainder(SemanticValue state, boolean steam) {
         SemanticValue resources = SemanticFields.get(state, "resources");
         return resources == null ? state : SemanticFields.with(state, "resources", SemanticFields.without(resources, steam ? "stored_steam" : "stored_energy"));
     }
-    private static boolean same(Material a, Material b) {
-        return a.identity.equals(b.identity) && a.damage == b.damage && a.count == b.count && Arrays.equals(a.data(), b.data());
-    }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
-    private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
-    private static Outcome unknown(String reason, Throwable failure) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }
 }

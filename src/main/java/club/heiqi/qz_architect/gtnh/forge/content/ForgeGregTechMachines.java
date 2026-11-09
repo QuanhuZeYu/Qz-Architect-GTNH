@@ -114,6 +114,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             NativeEncoding machineEncoding=NativeEncoding.bind(false,apiType.getClassLoader()),pipeEncoding=NativeEncoding.bind(true,apiType.getClassLoader());
             Map<String, Definition> values = new HashMap<>();
             GregTechMachineNames names = GregTechMachineNames.create(prototypes);
+            GregTechItemNames itemNames = GregTechItemNames.capture();
             for (int id = 0; id < prototypes.length; id++) {
                 Object prototype = prototypes[id];
                 if (prototype == null) continue;
@@ -125,7 +126,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
                 if (key == null || ForgeStoredItems.restore(key, 1) == null) continue;
-                values.put(name, Definition.publish(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
+                values.put(name, Definition.publish(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, itemNames, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
             }
             publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
 
@@ -320,11 +321,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         private final Publication publication;
         private final GregTechResourceOperations resourceOwner;
+        private final java.util.List<GregTechResourceOperations.LocalAction> localActions;
         private final IOException resourceOwnerFailure, modeFailure, fluidFailure, chestFailure;
         /** 原生事实只在正式机器发布时建立；Profile、流体和盖板分别是用途视图的显式依赖。 */
         private static final class Publication {
             final Object[] registry;final int id,baseType,circuitSlot;final Object prototype;
             final String nativeCanonical,family;final MaterialContainer.Key item;final boolean pipe;final NativeEncoding nativeEncoding;
+            final GregTechItemNames itemNames;
             final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
             final GregTechHatchBindings.InputFacts input;final GregTechHatchBindings.MufflerFacts muffler;
             final GregTechLongDistanceBinding.Facts longDistance;final GregTechPHSensorBinding.Facts phSensor;
@@ -335,9 +338,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             final GregTechAutomationFilterBinding.Facts filter;final GregTechBufferBinding.Facts buffer;
             final GregTechDistributorBinding.Facts distributor;final GregTechRegulatorBinding.Facts regulator;
             Publication(Object[] registry,int id,int baseType,Object prototype,String canonical,MaterialContainer.Key item,
-                GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
+                GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids,GregTechItemNames itemNames,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
                 this.registry=registry;this.id=id;this.baseType=baseType;this.prototype=prototype;this.nativeCanonical=canonical;
-                this.item=item;this.nativeEncoding=nativeEncoding;this.family=GregTechMetaContent.family(prototype);
+                this.item=item;this.itemNames=java.util.Objects.requireNonNull(itemNames);this.nativeEncoding=nativeEncoding;this.family=GregTechMetaContent.family(prototype);
                 this.pipe=inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity");this.circuitSlot=GregTechMetaCircuitBinding.slot(prototype);
                 this.machineConfiguration=profiles.machineConfiguration();
                 muffler=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,canonical,item);
@@ -350,17 +353,18 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 tank=GregTechFluidContent.publish(prototype,id,canonical,profiles,input);
                 mode=GregTechEnergyModeBindings.publish(registry,id,prototype,canonical);
                 energy=GregTechEnergyContent.publish(registry,id,baseType,prototype,canonical,profiles.generatorEnergyDeclaration());
-                chest=GregTechDigitalChestStore.publish(prototype,id,canonical);
-                filter=GregTechAutomationFilterBinding.bind(prototype);buffer=GregTechBufferBinding.bind(prototype);
-                distributor=GregTechDistributorBinding.bind(prototype,buffer);regulator=GregTechRegulatorBinding.bind(prototype,buffer);
+                chest=GregTechDigitalChestStore.publish(prototype,id,canonical,itemNames);
+                filter=GregTechAutomationFilterBinding.bind(prototype,itemNames);buffer=GregTechBufferBinding.bind(prototype);
+                distributor=GregTechDistributorBinding.bind(prototype,buffer);regulator=GregTechRegulatorBinding.bind(prototype,buffer,itemNames);
             }
         }
         static Definition publish(Object[] registry,int id,int baseType,Object prototype,String canonical,MaterialContainer.Key item,
-            GregTechMetaBindings.Catalog catalog,GregTechCoverContent.Snapshot covers,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
+            GregTechMetaBindings.Catalog catalog,GregTechCoverContent.Snapshot covers,GregTechItemNames itemNames,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
             GregTechMetaBindings.Snapshot profiles=catalog.compose(prototype);
             GregTechFluidFacts fluids=GregTechFluidContent.facts();
-            return new Definition(new Publication(registry,id,baseType,prototype,canonical,item,profiles,fluids,nativeEncoding),profiles,covers,fluids);
+            return new Definition(new Publication(registry,id,baseType,prototype,canonical,item,profiles,fluids,itemNames,nativeEncoding),profiles,covers,fluids);
         }
+        GregTechItemNames itemNames() { return publication.itemNames; }
         private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers) {
             this(previous.publication,profiles,covers,previous.fluidFacts);
         }
@@ -396,6 +400,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try { owner=profiles.composeResourceOperations(this); }
             catch(IOException unavailable) { failure=unavailable; }
             this.resourceOwner=owner;this.resourceOwnerFailure=failure;
+            this.localActions=profiles.composeLocalActions(this,owner);
         }
         void requireView()throws IOException {
             if(energyStore!=null)energyStore.requireAvailable();
@@ -403,6 +408,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if(fluidFailure!=null)throw fluidFailure;
             if(modeFailure!=null)throw modeFailure;
             if(resourceOwnerFailure!=null)throw resourceOwnerFailure;
+        }
+        public java.util.List<GregTechResourceOperations.LocalAction> localResourceActions() throws IOException {
+            if(resourceOwnerFailure!=null)throw resourceOwnerFailure;
+            return localActions;
         }
         GregTechResourceOperations resourceOperations()throws IOException {
             if(resourceOwnerFailure!=null)throw resourceOwnerFailure;
@@ -599,10 +608,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
         if(club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceConstruction.canConfigure(before,mode,content))return true;
-        if(club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.canConfigure(before,mode,content))return true;
-        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.canConfigure(before, mode, content)) return true;
-        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.canConfigure(before, mode, content)) return true;
-        if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.canConfigure(before, mode, content)) return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.canConfigure(before, mode, content, ForgeGregTechMachines::preflightProfiles)) return true;
         if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {
             String current = SemanticFields.text(before.state, "machine"), desired = SemanticFields.text(before.target.interpretation.state, "machine");
@@ -905,23 +910,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionCapability machine = new club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction((club.heiqi.qz_architect.core.construction.ConstructionCapability) delegate, content);
         club.heiqi.qz_architect.core.construction.ConstructionCapability attachments = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCoverConstruction(machine, content, covers);
         club.heiqi.qz_architect.core.construction.ConstructionCapability configured = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction(attachments, content, ForgeGregTechMachines::preflightProfiles);
-        club.heiqi.qz_architect.core.construction.ConstructionCapability fluid = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction(configured, content);
-        club.heiqi.qz_architect.core.construction.ConstructionCapability energy = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction(fluid, content);
-        club.heiqi.qz_architect.core.construction.ConstructionCapability chest=new club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction(energy,content);
-        club.heiqi.qz_architect.core.construction.ConstructionCapability compressed = new club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction(chest,content);
-        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceConstruction(compressed,content);
+        return new club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceConstruction(configured,content);
     }
     @Override public club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome install(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionCapability.Action action, ForgeBlockContent content, java.util.UUID actor, java.util.function.BooleanSupplier live) throws IOException {
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome resource=club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceConstruction.executeLocal(world,p,action,content,actor,live);
         if(resource!=null)return resource;
-        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome compressed=club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.executeLocal(world,p,action,content,actor,live);
-        if(compressed!=null)return compressed;
-        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome chest = club.heiqi.qz_architect.gtnh.forge.construction.GregTechDigitalChestConstruction.executeLocal(world, p, action, content, actor, live);
-        if (chest != null) return chest;
-        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome energy = club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.executeLocal(world, p, action, content, actor, live);
-        if (energy != null) return energy;
-        club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome fluid = club.heiqi.qz_architect.gtnh.forge.construction.GregTechFluidConstruction.executeLocal(world, p, action, content, actor, live);
-        if (fluid != null) return fluid;
         club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome local = club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.executeLocal(world, p, action, content, actor, live, ForgeGregTechMachines::preflightProfiles);
         return local == null ? club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.execute(world, p, action, content, actor, live) : local;
     }

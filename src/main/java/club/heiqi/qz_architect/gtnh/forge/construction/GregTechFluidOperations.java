@@ -24,19 +24,20 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public abstract class GregTechFluidOperations<S extends GregTechFluidStore> implements GregTechResourceOperations {
     protected final S store;
     private final String name;
-    private final GregTechResourceCoordinator coordinator;
+    private final GregTechFluidResourceAction coordinator;
     protected GregTechFluidOperations(S store, String name) {
-        this.store = Objects.requireNonNull(store); this.name = name; coordinator = new GregTechResourceCoordinator(store, name);
+        this.store = Objects.requireNonNull(store); this.name = name; coordinator = new GregTechFluidResourceAction(store, name);
     }
+    @Override public LocalAction localAction() { return coordinator; }
     @Override public Set<String> builtinResourceKeys() { return store.builtinResourceKeys(); }
     @Override public void writeBuiltinResources(SemanticValue target, NBTTagCompound tag, boolean existing) throws IOException {
         if (builtinResourceKeys().contains("fluids") && GregTechMetaResources.resource(target, "fluids") != null) store.writeTag(target, tag, existing);
     }
     @Override public Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException {
-        return coordinator.plan(actual, mode, force);
+        return coordinator.quote(actual, mode, force, content);
     }
     @Override public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        return coordinator.execute(world, p, action, content, actor, live);
+        return GregTechResourceCoordinator.execute(coordinator, world, p, action, content, actor, live);
     }
     @Override public void applyInstalled(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition != store.definition()) throw new IOException(name + "新机不属于本次固定资源分派");
