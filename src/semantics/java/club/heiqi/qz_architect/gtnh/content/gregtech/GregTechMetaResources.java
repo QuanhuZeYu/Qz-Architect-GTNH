@@ -163,6 +163,15 @@ public final class GregTechMetaResources {
         return fluidsProblem(fluids);
     }
 
+    /** 纯电成品按资源形状、蒸汽、流体顺序核对；所属诊断由 profile 提供。 */
+    static String pureElectricProblem(SemanticValue resources, String shapeProblem, String steamProblem, String fluidProblem) {
+        if (resources == null) return "";
+        if (resources.type != SemanticValue.Type.PROPERTIES) return shapeProblem;
+        SemanticValue steam = SemanticFields.get(resources, "stored_steam"), fluids = SemanticFields.get(resources, "fluids");
+        if (steam != null && (steam.type != SemanticValue.Type.LONG || steam.bits() != 0)) return steamProblem;
+        return fluids == null || fluids.type == SemanticValue.Type.PROPERTIES && fluids.propertyValues().isEmpty() ? "" : fluidProblem;
+    }
+
     public static String fluidsProblem(SemanticValue fluids) {
         if (fluids == null) return "";
         if (fluids.type != SemanticValue.Type.PROPERTIES) return "GT流体状态不是命名槽位compound";

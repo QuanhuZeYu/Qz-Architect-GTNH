@@ -40,13 +40,10 @@ public final class GregTechBuckProfile implements GregTechMetaProfiles.Profile {
     @Override public String validate(SemanticValue value, SemanticValue state) {
         int tier = tier(nativeId(SemanticFields.text(state, "machine"))); if (tier < 0) return "Buck只属于九个固定注册成品";
         String invalid = validateTier(value, tier); if (!invalid.isEmpty()) return invalid;
-        SemanticValue inventory = SemanticFields.get(state, "inventory"), items = SemanticFields.get(inventory, "items");
-        if (inventory != null && (inventory.type != SemanticValue.Type.PROPERTIES || SemanticFields.integer(inventory, "slots", -1) != 0 || items == null || items.type != SemanticValue.Type.LIST || !items.list().isEmpty())) return "Buck须保持零槽空库存";
-        SemanticValue resources = SemanticFields.get(state, "resources"); if (resources == null) return "";
-        if (resources.type != SemanticValue.Type.PROPERTIES) return "Buck资源须为compound";
-        SemanticValue steam = SemanticFields.get(resources, "stored_steam"), fluids = SemanticFields.get(resources, "fluids");
-        if (steam != null && (steam.type != SemanticValue.Type.LONG || steam.bits() != 0)) return "Buck不承担蒸汽";
-        return fluids == null || fluids.type == SemanticValue.Type.PROPERTIES && fluids.propertyValues().isEmpty() ? "" : "Buck不承担流体身份";
+        invalid = GregTechInventoryLayout.emptyProblem(SemanticFields.get(state, "inventory"), "Buck须保持零槽空库存");
+        if (!invalid.isEmpty()) return invalid;
+        return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
+            "Buck资源须为compound", "Buck不承担蒸汽", "Buck不承担流体身份");
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

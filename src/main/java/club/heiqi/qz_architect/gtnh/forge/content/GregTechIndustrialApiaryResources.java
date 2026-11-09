@@ -7,28 +7,21 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.WorldServer;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
-import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
-import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechIndustrialApiaryProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
-import club.heiqi.qz_architect.gtnh.forge.construction.GregTechIndustrialApiaryConstruction;
+import club.heiqi.qz_architect.gtnh.forge.construction.GregTechPaidConfigurationConstruction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 四个升级槽唯一资源owner；普通21槽视图隐去这些下标，付料由共同INSTALL预扣。 */
-public final class GregTechIndustrialApiaryResources implements GregTechResourceOperations {
+public final class GregTechIndustrialApiaryResources implements GregTechResourceOperations.PaidConfiguration {
     private final GregTechIndustrialApiaryBinding binding;
     private final ForgeGregTechMachines.Definition definition;
     private final GregTechIndustrialApiaryCodec.SourceFacts source;
@@ -158,9 +151,14 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
         }
         tag.setTag("Inventory", result);
     }
-    @Override public Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException { return GregTechIndustrialApiaryConstruction.plan(actual, mode, force, content, this); }
-    @Override public Outcome execute(WorldServer world, int[] position, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException { return GregTechIndustrialApiaryConstruction.execute(world, position, action, content, actor, live, this); }
-    @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return SemanticFields.with(target, "resources", SemanticFields.with(SemanticFields.get(target, "resources"), GregTechIndustrialApiaryProfile.RESOURCE, observe(meta))); }
+    private static final GregTechPaidConfigurationConstruction CONSTRUCTION = new GregTechPaidConfigurationConstruction(
+        GregTechIndustrialApiaryProfile.RESOURCE, GregTechIndustrialApiaryProfile.ID, "工业蜂房", "升级",
+        "工业蜂房配置与四升级槽已满足", "补齐付料升级后应用正常蜂房配置");
+    @Override public GregTechPaidConfigurationConstruction paidConfiguration() { return CONSTRUCTION; }
+    @Override public boolean acceptsMachine(SemanticValue state) { return GregTechIndustrialApiaryProfile.MACHINE.equals(SemanticFields.text(state, "machine")); }
+    @Override public boolean available(ForgeGregTechMachines.Definition definition) throws IOException { return from(definition) != null; }
+    @Override public List<Material> additions(SemanticValue targetResource, SemanticValue beforeResource) { return GregTechIndustrialApiaryProfile.materials(GregTechIndustrialApiaryProfile.delta(targetResource, beforeResource)); }
+    @Override public boolean covers(SemanticValue targetResource, SemanticValue heldResource) { return GregTechIndustrialApiaryProfile.delta(targetResource, heldResource).isEmpty(); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { source.shape(meta); require(GregTechIndustrialApiaryProfile.resource(target)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { validateTarget(target); }
     @Override public void checkReplacementRemoval(ForgeBlockContent.RestoreContext context) throws IOException {

@@ -40,17 +40,10 @@ public final class GregTechDiodeProfile implements GregTechMetaProfiles.Profile 
     }
     @Override public String validate(SemanticValue value, SemanticValue state) {
         String invalid = validate(value, maximum(nativeId(SemanticFields.text(state, "machine")))); if (!invalid.isEmpty()) return invalid;
-        SemanticValue inventory = SemanticFields.get(state, "inventory");
-        if (inventory != null) {
-            SemanticValue slots = SemanticFields.get(inventory, "slots"), items = SemanticFields.get(inventory, "items");
-            if (inventory.type != SemanticValue.Type.PROPERTIES || slots == null || slots.type != SemanticValue.Type.INT || slots.bits() != 0
-                || items == null || items.type != SemanticValue.Type.LIST || !items.list().isEmpty()) return "二极管须保持零槽空库存";
-        }
-        SemanticValue resources = SemanticFields.get(state, "resources"); if (resources == null) return "";
-        if (resources.type != SemanticValue.Type.PROPERTIES) return "二极管资源须为compound";
-        SemanticValue steam = SemanticFields.get(resources, "stored_steam"), fluids = SemanticFields.get(resources, "fluids");
-        if (steam != null && (steam.type != SemanticValue.Type.LONG || steam.bits() != 0)) return "二极管不承担蒸汽资源";
-        return fluids == null || fluids.type == SemanticValue.Type.PROPERTIES && fluids.propertyValues().isEmpty() ? "" : "二极管不承担流体身份";
+        invalid = GregTechInventoryLayout.emptyProblem(SemanticFields.get(state, "inventory"), "二极管须保持零槽空库存");
+        if (!invalid.isEmpty()) return invalid;
+        return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
+            "二极管资源须为compound", "二极管不承担蒸汽资源", "二极管不承担流体身份");
     }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

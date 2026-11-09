@@ -6,28 +6,21 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
-import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
-import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile;
-import club.heiqi.qz_architect.gtnh.forge.construction.GregTechCraftingInputConstruction;
+import club.heiqi.qz_architect.gtnh.forge.construction.GregTechPaidConfigurationConstruction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 36真实样板唯一owner；加载后沿normal setter构造合法PatternSlot，任务原根不解释、不收费。 */
-public final class GregTechCraftingInputResources implements GregTechResourceOperations {
+public final class GregTechCraftingInputResources implements GregTechResourceOperations.PaidConfiguration {
     private final GregTechCraftingInputBinding binding; private final ForgeGregTechMachines.Definition definition;
     private final GregTechCraftingInputCodec.SourceFacts source; private final GregTechCraftingInputCodec.OperationFacts operations;
     GregTechCraftingInputResources(GregTechCraftingInputBinding binding, ForgeGregTechMachines.Definition definition, GregTechCraftingInputCodec.SourceFacts source, GregTechCraftingInputCodec.OperationFacts operations) {
@@ -91,9 +84,14 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
         tag.setTag("Inventory", result);
     }
     void writeTag(SemanticValue value, NBTTagCompound tag) throws IOException { require(value); if (value != null) stripPatterns(tag); }
-    @Override public Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException { return GregTechCraftingInputConstruction.plan(actual, mode, force, content, this); }
-    @Override public Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException { return GregTechCraftingInputConstruction.execute(world, p, action, content, actor, live, this); }
-    @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return SemanticFields.with(target, "resources", SemanticFields.with(SemanticFields.get(target, "resources"), GregTechCraftingInputProfile.RESOURCE, observe(meta))); }
+    private static final GregTechPaidConfigurationConstruction CONSTRUCTION = new GregTechPaidConfigurationConstruction(
+        GregTechCraftingInputProfile.RESOURCE, GregTechCraftingInputProfile.MASTER_ID, "ME合成输入", "样板",
+        "ME合成输入配置与36样板槽已满足", "补齐付料样板后应用正常合成输入仓配置");
+    @Override public GregTechPaidConfigurationConstruction paidConfiguration() { return CONSTRUCTION; }
+    @Override public boolean acceptsMachine(SemanticValue state) { return java.util.Arrays.asList(2714, 2715).contains(GregTechCraftingInputProfile.nativeId(SemanticFields.text(state, "machine"))); }
+    @Override public boolean available(ForgeGregTechMachines.Definition definition) throws IOException { return from(definition) != null; }
+    @Override public List<Material> additions(SemanticValue targetResource, SemanticValue beforeResource) { return GregTechCraftingInputProfile.materials(GregTechCraftingInputProfile.delta(targetResource, beforeResource)); }
+    @Override public boolean covers(SemanticValue targetResource, SemanticValue heldResource) { return GregTechCraftingInputProfile.delta(targetResource, heldResource).isEmpty(); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { source.shape(meta); validateMergedTarget(target, observe(meta)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { require(GregTechCraftingInputProfile.resource(target)); }
     private static final class Token {

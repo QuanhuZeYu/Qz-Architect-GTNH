@@ -6,7 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialState;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** Distributor只表达玩家六面配额；输送游标与计数仅留原raw，Buffer与真实库存归原owner。 */
@@ -30,9 +29,9 @@ public final class GregTechDistributorProfile implements GregTechMetaProfiles.Pr
         return "";
     }
     @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){
-        value=normalizeValue(value);if(!validate(value).isEmpty())return null;SemanticValue source=SemanticFields.get(value,"quotas"),quotas=SemanticValue.properties();
-        for(String face:GregTechMetaState.SIDES){String target=SpatialState.direction(face,transform);if(target==null)return null;quotas=SemanticFields.with(quotas,target,SemanticFields.get(source,face));}
-        return SemanticFields.with(value,"quotas",quotas);
+        value=normalizeValue(value);if(!validate(value).isEmpty())return null;
+        SemanticValue quotas=GregTechSides.transformValues(SemanticFields.get(value,"quotas"),transform);
+        return quotas==null?null:SemanticFields.with(value,"quotas",quotas);
     }
     private static boolean number(SemanticValue value,SemanticValue.Type type,int maximum){return value!=null&&value.type==type&&value.bits()>=0&&value.bits()<=maximum;}
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(fields(keys));}

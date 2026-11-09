@@ -134,24 +134,15 @@ public final class GregTechMetaState {
         for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled")) {
             SemanticValue sides = SemanticFields.get(state, key);
             if (sides == null) continue;
-            List<SemanticValue> values = new ArrayList<>();
-            for (SemanticValue side : sides.list()) {
-                String target = SpatialState.direction(side.text(), transform);
-                if (target == null) return null;
-                values.add(SemanticValue.text(target));
-            }
-            values.sort((a, b) -> Integer.compare(SIDES.indexOf(a.text()), SIDES.indexOf(b.text())));
-            next = SemanticFields.with(next, key, SemanticValue.list(values));
+            SemanticValue values = GregTechSides.transformSet(sides, transform);
+            if (values == null) return null;
+            next = SemanticFields.with(next, key, values);
         }
         SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
         if (redstone != null) {
-            List<SemanticValue.Property> values = new ArrayList<>();
-            for (String side : redstone.propertyValues().keySet()) {
-                String target = SpatialState.direction(side, transform);
-                if (target == null) return null;
-                values.add(SemanticValue.property(target, SemanticFields.get(redstone, side)));
-            }
-            next = SemanticFields.with(next, "redstone_outputs", SemanticValue.properties(values.toArray(new SemanticValue.Property[0])));
+            SemanticValue values = GregTechSides.transformValues(redstone, transform);
+            if (values == null) return null;
+            next = SemanticFields.with(next, "redstone_outputs", values);
         }
         // 来源中的六侧编码不参加正式回放；宿主从上面的已变换字段重建。
         next = GregTechMetaProfiles.transformNormalized(next, transform, profiles, state);
@@ -213,19 +204,14 @@ public final class GregTechMetaState {
         if (color != null && (color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15)) return "GT染色索引无效";
         SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
         if (redstone != null) {
-            if (redstone.type != SemanticValue.Type.PROPERTIES || redstone.propertyValues().size() != 6) return "GT六侧红石状态不完整";
-            for (String side : SIDES) {
-                SemanticValue strength = SemanticFields.get(redstone, side);
-                if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT红石强度无效：" + side;
-            }
+            String problem = GregTechSides.redstoneProblem(redstone, "GT六侧红石状态不完整", "GT红石强度无效：");
+            if (!problem.isEmpty()) return problem;
         }
         for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled")) {
             SemanticValue sides = SemanticFields.get(state, key);
             if (sides == null) continue;
-            if (sides.type != SemanticValue.Type.LIST) return "GT侧面集合无效：" + key;
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (SemanticValue side : sides.list())
-                if (side.type != SemanticValue.Type.TEXT || !SIDES.contains(side.text()) || !seen.add(side.text())) return "GT侧面集合重复或未知：" + key;
+            String problem = GregTechSides.setProblem(sides, key, "GT侧面集合无效：", "GT侧面集合重复或未知：");
+            if (!problem.isEmpty()) return problem;
         }
         return "";
     }

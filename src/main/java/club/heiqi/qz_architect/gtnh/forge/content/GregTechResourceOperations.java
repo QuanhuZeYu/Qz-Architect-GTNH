@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import net.minecraft.tileentity.TileEntity;
@@ -11,12 +12,33 @@ import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Actual;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.forge.construction.GregTechPaidConfigurationConstruction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 所属资源在固定Binding中的施工与恢复职责；共同宿主只分派角色，不判断资源型号。 */
 public interface GregTechResourceOperations {
+    /** 先付配置实物、再正常配置；固定资格与原生操作仍由所属owner负责。 */
+    interface PaidConfiguration extends GregTechResourceOperations {
+        GregTechPaidConfigurationConstruction paidConfiguration();
+        boolean acceptsMachine(SemanticValue state);
+        /** 保留原from(definition)的非空资格与固定事实验证，不比较临时资源对象身份。 */
+        boolean available(ForgeGregTechMachines.Definition definition) throws IOException;
+        List<Material> additions(SemanticValue targetResource, SemanticValue beforeResource);
+        /** 覆盖只核原正差，不提前构造材料。 */
+        boolean covers(SemanticValue targetResource, SemanticValue heldResource);
+        void validateMergedTarget(SemanticValue target, SemanticValue held) throws IOException;
+        Object meta(TileEntity tile) throws IOException;
+        SemanticValue observe(Object meta) throws IOException;
+        void prepare(Object meta, SemanticValue target, SemanticValue held) throws IOException;
+        void writePaid(Object meta, SemanticValue target) throws IOException;
+        @Override default Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException { return paidConfiguration().plan(actual, mode, force, this); }
+        @Override default Outcome execute(WorldServer world, int[] position, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException { return paidConfiguration().execute(world, position, action, content, actor, live, this); }
+        @Override default SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return paidConfiguration().configurationState(meta, target, this); }
+    }
+
     Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException;
     Outcome execute(WorldServer world, int[] position, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException;
     /** 普通配置只提交现场已有资源，目标资源由所属有料动作或明确的创造恢复完成。 */

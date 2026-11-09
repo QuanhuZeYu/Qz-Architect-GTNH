@@ -10,6 +10,14 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 final class GregTechInventoryLayout {
     private GregTechInventoryLayout() {}
 
+    /** 库存可省略；声明时保持零槽及空列表，额外属性沿原合同保留。 */
+    static String emptyProblem(SemanticValue inventory, String problem) {
+        if (inventory == null) return "";
+        SemanticValue items = SemanticFields.get(inventory, "items");
+        return inventory.type == SemanticValue.Type.PROPERTIES && SemanticFields.integer(inventory, "slots", -1) == 0
+            && items != null && items.type == SemanticValue.Type.LIST && items.list().isEmpty() ? "" : problem;
+    }
+
     static String problem(SemanticValue inventory, int backingSlots, IntPredicate realSlot, String layoutProblem, String slotProblem) {
         if (inventory == null) return "";
         SemanticValue items = SemanticFields.get(inventory, "items");

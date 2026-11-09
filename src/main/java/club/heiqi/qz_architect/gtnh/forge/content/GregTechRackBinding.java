@@ -44,7 +44,7 @@ public final class GregTechRackBinding implements GregTechMetaBindings.Binding {
     private GregTechRackCodec.OperationFacts require(ForgeGregTechMachines.Definition definition) throws IOException {
         source(definition); if (operations == null) throw GregTechRackCodec.gap(problem);
         operations.shape(prototype, true);
-        if (definition.baseType != operations.metadata || definition.stack().getItem() != operations.product) throw GregTechRackCodec.gap("机架固定成品定义变化");
+        if (definition.baseType != operations.product.metadata || definition.stack().getItem() != operations.product.item) throw GregTechRackCodec.gap("机架固定成品定义变化");
         return operations;
     }
     /** 背景与来源观察只核已固定的真实槽，不借库存setter取得已知资格。 */
@@ -93,34 +93,15 @@ public final class GregTechRackBinding implements GregTechMetaBindings.Binding {
     @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state, final TileEntity tile, final Object meta) throws IOException {
         final GregTechRackCodec.OperationFacts fixed = require(definition); fixed.shape(meta, false);
         if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存不是目标载体");
-        return new ForgeInventoryConstruction.Access() {
-            private ItemStack[] slots() {
-                try {
-                    require(definition).shape(meta, false);
-                    if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存载体变化");
-                    return fixed.source.layout(meta);
-                } catch (IOException unavailable) { throw new IllegalStateException("机架固定库存事实变化", unavailable); }
+        // 原getter/setter只访问真实backing；热量与active属于GUI/运行生命周期，不清空未声明槽。
+        return GregTechMetaFacts.singleItemAccess(new GregTechMetaFacts.SingleItemSlots() {
+            public ItemStack[] current() throws IOException {
+                require(definition).shape(meta, false);
+                if (GregTechAbi.call(fixed.base, meta) != tile) throw GregTechRackCodec.gap("机架真实库存载体变化");
+                return fixed.source.layout(meta);
             }
-            private void slot(int slot) { if (slot < 0 || slot >= GregTechRackProfile.SLOTS) throw new IndexOutOfBoundsException("机架真实槽号越界"); }
-            private boolean allowed(ItemStack item) {
-                try { return fixed.accepts(meta, item); }
-                catch (IOException unavailable) { throw new IllegalStateException("机架正常物品准入不可用", unavailable); }
-            }
-            public int size() { return slots().length; }
-            public ItemStack get(int slot) { slot(slot); ItemStack item = slots()[slot]; return item == null ? null : item.copy(); }
-            public boolean accepts(int slot, ItemStack item) { slot(slot); ItemStack before = slots()[slot]; return ItemStack.areItemStacksEqual(before, item) || allowed(item); }
-            public int limit(int slot, ItemStack item) { slot(slot); slots(); return 1; }
-            public void set(int slot, ItemStack item) {
-                slot(slot); ItemStack before = slots()[slot];
-                if (ItemStack.areItemStacksEqual(before, item)) return;
-                ItemStack expected = item == null ? null : item.copy();
-                if (!allowed(expected)) throw new IllegalArgumentException("机架仅接受正常GUI物品域的单件实物");
-                // 原getter/setter只访问真实backing；热量与active属于GUI/运行生命周期，不清空未声明槽。
-                slots();
-                try { GregTechAbi.call(fixed.setter, meta, slot, expected == null ? null : expected.copy()); }
-                catch (IOException unavailable) { throw new IllegalStateException("机架原库存setter失败", unavailable); }
-                if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("机架原库存setter完整物品读回不符");
-            }
-        };
+            public void slot(int slot) { if (slot < 0 || slot >= GregTechRackProfile.SLOTS) throw new IndexOutOfBoundsException("机架真实槽号越界"); }
+            public boolean allowed(ItemStack item) throws IOException { return fixed.accepts(meta, item); }
+        }, fixed.setter, meta, "机架");
     }
 }

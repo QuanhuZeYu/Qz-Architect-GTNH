@@ -7,6 +7,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -101,6 +102,65 @@ final class GregTechMetaFacts {
         Method meta = method(carrier, "getMetaTileEntity", BASE, mte);
         Method id = method(carrier, "getMetaTileID", BASE, int.class);
         return new Carrier(carrier, base, meta, id);
+    }
+    /** 正常操作独立固定原注册成品；来源捕获不依赖这些方法。 */
+    static final class RegisteredProduct {
+        private final Registry registry; private final Method stack, baseType;
+        private final String name; private final int itemId;
+        final Item item; final int metadata;
+        RegisteredProduct(Registry registry, String baseTypeOwner, String label) throws ReflectiveOperationException, IOException {
+            this.registry = registry; Class<?> type = registry.prototype.getClass();
+            stack = method(type, "getStackForm", META, ItemStack.class, long.class);
+            baseType = method(type, "getTileEntityBaseType", baseTypeOwner, byte.class);
+            ItemStack product = (ItemStack) call(stack, registry.prototype, 1L);
+            if (product == null || product.stackSize != 1 || product.getItemDamage() != registry.id || product.hasTagCompound()
+                || product.getItem() == null || product.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines"))
+                throw gap(label + "缺少原注册成品");
+            item = product.getItem(); name = (String) Item.itemRegistry.getNameForObject(item);
+            itemId = Item.getIdFromItem(item);
+            metadata = ((Byte) call(baseType, registry.prototype)).intValue();
+        }
+        void shape(Object value, Method limit, Carrier carrier, boolean detached, String label) throws IOException {
+            if (name == null || Item.itemRegistry.getObject(name) != item || Item.getItemById(itemId) != item
+                || ((Byte) call(baseType, value)).intValue() != metadata || ((Integer) call(limit, value)).intValue() != 1)
+                throw gap(label + "成品注册、metadata或单件上限变化");
+            carrier.live(value, registry.id, metadata, detached, label);
+            ItemStack product = (ItemStack) call(stack, value, 1L);
+            if (product == null || product.getItem() != item || product.stackSize != 1
+                || product.getItemDamage() != registry.id || product.hasTagCompound()) throw gap(label + "原成品身份变化");
+        }
+    }
+    /** 叶保留真实布局、槽号与动态准入；共同Access负责完整副本和正常setter前后回证。 */
+    interface SingleItemSlots {
+        ItemStack[] current() throws IOException;
+        void slot(int slot);
+        boolean allowed(ItemStack item) throws IOException;
+    }
+    static ForgeInventoryConstruction.Access singleItemAccess(final SingleItemSlots source, final Method setter, final Object meta, final String label) {
+        return new ForgeInventoryConstruction.Access() {
+            private ItemStack[] slots() {
+                try { return source.current(); }
+                catch (IOException unavailable) { throw new IllegalStateException(label + "固定库存事实变化", unavailable); }
+            }
+            private boolean allowed(ItemStack item) {
+                try { return source.allowed(item); }
+                catch (IOException unavailable) { throw new IllegalStateException(label + "正常物品准入不可用", unavailable); }
+            }
+            public int size() { return slots().length; }
+            public ItemStack get(int slot) { source.slot(slot); ItemStack item = slots()[slot]; return item == null ? null : item.copy(); }
+            public boolean accepts(int slot, ItemStack item) { source.slot(slot); ItemStack before = slots()[slot]; return ItemStack.areItemStacksEqual(before, item) || allowed(item); }
+            public int limit(int slot, ItemStack item) { source.slot(slot); slots(); return 1; }
+            public void set(int slot, ItemStack item) {
+                source.slot(slot); ItemStack before = slots()[slot];
+                if (ItemStack.areItemStacksEqual(before, item)) return;
+                ItemStack expected = item == null ? null : item.copy();
+                if (!allowed(expected)) throw new IllegalArgumentException(label + "仅接受正常GUI物品域的单件实物");
+                slots();
+                try { call(setter, meta, slot, expected == null ? null : expected.copy()); }
+                catch (IOException unavailable) { throw new IllegalStateException(label + "原库存setter失败", unavailable); }
+                if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException(label + "原库存setter完整物品读回不符");
+            }
+        };
     }
     /** 来源与独立构造的正常操作共用零槽布局事实；注册身份、载体存活、玩家权限与电气资格仍由所属边界核对。 */
     static final class ZeroSlotTiered {

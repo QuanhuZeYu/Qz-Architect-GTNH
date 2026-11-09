@@ -37,14 +37,10 @@ public final class GregTechEnergyModeProfiles {
         @Override public String validate(SemanticValue values,SemanticValue state){
             String invalid=validate(values);if(!invalid.isEmpty()||kind!=Kind.TRANSFORMER)return invalid;
             if(transformerId(SemanticFields.text(state,"machine"))<0)return "普通Transformer marker只属于十四个固定成品";
-            SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");
-            if(inventory!=null&&(inventory.type!=SemanticValue.Type.PROPERTIES||SemanticFields.integer(inventory,"slots",-1)!=0
-                ||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "普通Transformer只能承担零槽空库存";
-            SemanticValue resources=SemanticFields.get(state,"resources");if(resources==null)return "";
-            if(resources.type!=SemanticValue.Type.PROPERTIES)return "普通Transformer资源须为compound";
-            SemanticValue steam=SemanticFields.get(resources,"stored_steam"),fluids=SemanticFields.get(resources,"fluids");
-            if(steam!=null&&(steam.type!=SemanticValue.Type.LONG||steam.bits()!=0))return "普通Transformer不承担蒸汽资源";
-            return fluids==null||fluids.type==SemanticValue.Type.PROPERTIES&&fluids.propertyValues().isEmpty()?"":"普通Transformer不承担流体身份";
+            invalid = GregTechInventoryLayout.emptyProblem(SemanticFields.get(state, "inventory"), "普通Transformer只能承担零槽空库存");
+            if (!invalid.isEmpty()) return invalid;
+            return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
+                "普通Transformer资源须为compound", "普通Transformer不承担蒸汽资源", "普通Transformer不承担流体身份");
         }
         @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     }

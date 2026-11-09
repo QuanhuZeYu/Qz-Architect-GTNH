@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.inventory.IInventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechObjectHolderProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
@@ -51,33 +50,19 @@ final class GregTechObjectHolderCodec {
     }
     static final class OperationFacts {
         final SourceFacts source; final GregTechMetaFacts.Carrier carrier;
-        final Method base, setter, limit, stack, baseType;
-        final Item product; final String productName; final int productId, metadata;
+        final Method base, setter, limit;
+        final GregTechMetaFacts.RegisteredProduct product;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
             setter = GregTechInventoryAbi.set(type, META);
             limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", TYPE, int.class);
-            stack = method(type, "getStackForm", META, ItemStack.class, long.class);
-            baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
-            ItemStack item = (ItemStack) call(stack, source.prototype, 1L);
-            if (item == null || item.stackSize != 1 || item.getItemDamage() != GregTechObjectHolderProfile.NATIVE_ID || item.hasTagCompound()
-                || item.getItem() == null || item.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines"))
-                throw gap("物品容器缺少原注册成品");
-            product = item.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product);
-            productId = Item.getIdFromItem(product);
-            metadata = ((Byte) call(baseType, source.prototype)).intValue();
+            product = new GregTechMetaFacts.RegisteredProduct(source.registry, TIERED, "物品容器");
             shape(source.prototype, true);
         }
         void shape(Object value, boolean detached) throws IOException {
             source.published(); source.layout(value);
-            if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product
-                || ((Byte) call(baseType, value)).intValue() != metadata || ((Integer) call(limit, value)).intValue() != 1)
-                throw gap("物品容器成品注册、metadata或单件上限变化");
-            carrier.live(value, GregTechObjectHolderProfile.NATIVE_ID, metadata, detached, "物品容器");
-            ItemStack item = (ItemStack) call(stack, value, 1L);
-            if (item == null || item.getItem() != product || item.stackSize != 1
-                || item.getItemDamage() != GregTechObjectHolderProfile.NATIVE_ID || item.hasTagCompound()) throw gap("物品容器原成品身份变化");
+            product.shape(value, limit, carrier, detached, "物品容器");
         }
         boolean accepts(Object value, ItemStack item) throws IOException {
             return item == null || item.getItem() != null && item.stackSize == 1 && item.getMaxStackSize() >= 1;

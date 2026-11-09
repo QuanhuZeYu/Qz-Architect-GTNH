@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
@@ -80,18 +79,12 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
         if (flags == null || flags.type != SemanticValue.Type.INT || (flags.bits() & ~192L) != 0) return "GT框架非方向连接标志无效";
         for (String key : Arrays.asList("connections", "strong_redstone")) {
             SemanticValue sides = SemanticFields.get(state, key);
-            if (sides == null || sides.type != SemanticValue.Type.LIST) return "GT框架缺少侧面集合：" + key;
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (SemanticValue side : sides.list())
-                if (side.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(side.text()) || !seen.add(side.text()))
-                    return "GT框架侧面重复或未知：" + key;
+            String problem = GregTechSides.setProblem(sides, key, "GT框架缺少侧面集合：", "GT框架侧面重复或未知：");
+            if (!problem.isEmpty()) return problem;
         }
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
-        if (outputs == null || outputs.type != SemanticValue.Type.PROPERTIES || outputs.propertyValues().size() != 6) return "GT框架缺少六侧红石输出";
-        for (String side : GregTechMetaState.SIDES) {
-            SemanticValue strength = SemanticFields.get(outputs, side);
-            if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return "GT框架红石强度无效：" + side;
-        }
+        String redstoneProblem = GregTechSides.redstoneProblem(outputs, "GT框架缺少六侧红石输出", "GT框架红石强度无效：");
+        if (!redstoneProblem.isEmpty()) return redstoneProblem;
         if (SemanticFields.get(state, "covers") == null) return "GT框架缺少命名盖板观察";
         return normalized ? GregTechCoverState.problemNormalized(state, covers) : GregTechCoverState.problem(state, covers);
     }
@@ -102,15 +95,12 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
         if (!problem.isEmpty()) return state;
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null || !SemanticFields.flag(state, "block_entity")) return next;
+        // 已校验命名六侧；带符号轴置换保持六侧闭合。
         for (String key : Arrays.asList("connections", "strong_redstone")) {
-            List<SemanticValue> sides = new ArrayList<>();
-            for (SemanticValue side : SemanticFields.get(state, key).list()) sides.add(SemanticValue.text(SpatialState.direction(side.text(), transform)));
-            sides.sort((a, b) -> Integer.compare(GregTechMetaState.SIDES.indexOf(a.text()), GregTechMetaState.SIDES.indexOf(b.text())));
-            next = SemanticFields.with(next, key, SemanticValue.list(sides));
+            SemanticValue sides = GregTechSides.transformSet(SemanticFields.get(state, key), transform);
+            next = SemanticFields.with(next, key, sides);
         }
-        SemanticValue outputs = SemanticValue.properties();
-        for (Map.Entry<String, SemanticValue> side : SemanticFields.get(state, "redstone_outputs").propertyValues().entrySet())
-            outputs = SemanticFields.with(outputs, SpatialState.direction(side.getKey(), transform), side.getValue());
+        SemanticValue outputs = GregTechSides.transformValues(SemanticFields.get(state, "redstone_outputs"), transform);
         return GregTechCoverState.transformValidated(SemanticFields.with(next, "redstone_outputs", outputs), transform, covers);
     }
 }
