@@ -167,6 +167,7 @@ public final class GregTechMetaProfiles {
         state = GregTechHatchObservation.normalize(state, snapshot);
         state = GregTechRecipeContext.normalize(state, snapshot);
         state = GregTechOwnerDetectorProfile.normalizeObservation(state, snapshot);
+        state = GregTechModificationTableProfile.normalizeFacing(state, snapshot);
         SemanticValue legacy = SemanticFields.get(state, "ghost_circuit");
         if (legacy == null) return normalizeValues(GregTechAlignmentProfile.normalize(state), snapshot);
         SemanticValue profiles = SemanticFields.get(state, "profiles");

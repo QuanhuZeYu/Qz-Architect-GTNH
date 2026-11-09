@@ -10,6 +10,7 @@ import java.lang.reflect.Modifier;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModificationTableProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -25,7 +26,7 @@ final class GregTechModificationTableCodec {
     static final class SourceFacts {
         final Object prototype; final Class<?> type, handlerType, armorType;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
-        final Field armorHandler, augmentsHandler, inventory; final Method name, size, real, baseType, get, handlerSize, handlerLimit;
+        final Field armorHandler, augmentsHandler, inventory; final Method name, size, real, baseType, get, handlerSize, handlerLimit, facingValid;
         final int augmentSlots;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; type = prototype.getClass();
@@ -37,6 +38,7 @@ final class GregTechModificationTableCodec {
             size = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
             real = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
             baseType = method(type, "getTileEntityBaseType", TYPE, byte.class);
+            facingValid = method(type, "isFacingValid", GregTechMetaFacts.COMMON, boolean.class, ForgeDirection.class);
             get = method(handlerType, "getStackInSlot", STACK_HANDLER, ItemStack.class, int.class);
             handlerSize = method(handlerType, "getSlots", STACK_HANDLER, int.class);
             handlerLimit = method(handlerType, "getSlotLimit", HANDLER, int.class, int.class);
@@ -76,6 +78,8 @@ final class GregTechModificationTableCodec {
         }
         void shape(Object meta) throws IOException {
             registry.published("改装台"); layout(meta);
+            for (ForgeDirection direction : ForgeDirection.VALID_DIRECTIONS)
+                if (!Boolean.FALSE.equals(call(facingValid, meta, direction))) throw gap("改装台无可调正面资格变化：" + direction);
             // Host恢复候选已有双向载体与mID，挂入世界前仍须允许来源只读和预检。
             if (carrier.present(meta, GregTechModificationTableProfile.NATIVE_ID, METADATA, true, "改装台").isInvalid())
                 throw gap("改装台只读载体已失效");

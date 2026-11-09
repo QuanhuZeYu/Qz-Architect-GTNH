@@ -2,6 +2,7 @@ package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.Collections;
 import java.util.Set;
+import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
@@ -18,6 +19,12 @@ public final class GregTechModificationTableProfile implements GregTechMetaProfi
     @Override public String validate(SemanticValue values) {
         return values != null && values.type == SemanticValue.Type.PROPERTIES && values.propertyValues().isEmpty()
             ? "" : "改装台资格须为空compound，装甲归普通库存";
+    }
+    /** 原生没有可调正面；只由本用途默认资格移除无意义维度，来源properties保持原文。 */
+    public static SemanticValue normalizeFacing(SemanticValue state, ContentRegistry<GregTechMetaProfiles.Profile> snapshot) {
+        if (snapshot == null || snapshot.find(ID) != INSTANCE || !MACHINE.equals(SemanticFields.text(state, "machine"))
+            || !INSTANCE.validate(GregTechMetaProfiles.values(state, ID)).isEmpty()) return state;
+        return SemanticFields.without(state, "facing");
     }
     public static String inventoryProblem(SemanticValue inventory) {
         String invalid = GregTechInventoryLayout.problem(inventory, SLOTS, slot -> slot == 0,
