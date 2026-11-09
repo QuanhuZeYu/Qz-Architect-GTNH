@@ -22,7 +22,7 @@ final class GregTechNaquadahReactorCodec {
     private GregTechNaquadahReactorCodec() {}
 
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final int tierValue;
+        final Object prototype; final Class<?> type; final int tierValue, baseTypeValue;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final Field tier, inventory; final Method name, size, real, baseType;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
@@ -36,24 +36,26 @@ final class GregTechNaquadahReactorCodec {
             size = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
             real = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
+            // 265按1+(tier-1)/4选择Wrench等级；五型中tier4为metadata1，tier5至8为metadata2。
+            baseTypeValue = tierValue <= 4 ? 1 : 2;
             carrier = GregTechMetaFacts.carrier(type); shape(prototype);
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             registry.published(LABEL);
             if (definition == null || definition.prototype() != prototype || definition.id != registry.id || definition.pipe
-                || definition.baseType != 1 || definition.circuitSlot != -1 || !registry.canonical.equals(definition.nativeCanonical))
+                || definition.baseType != baseTypeValue || definition.circuitSlot != -1 || !registry.canonical.equals(definition.nativeCanonical))
                 throw gap("固定用途或成品身份变化");
         }
         void shape(Object meta) throws IOException {
             registry.published(LABEL);
             if (meta == null || meta.getClass() != type || !registry.canonical.equals(call(name, meta))
-                || ((Byte) read(tier, meta)).intValue() != tierValue || !Byte.valueOf((byte) 1).equals(call(baseType, meta))
+                || ((Byte) read(tier, meta)).intValue() != tierValue || !Byte.valueOf((byte) baseTypeValue).equals(call(baseType, meta))
                 || !(meta instanceof IInventory) || !Integer.valueOf(GregTechNaquadahReactorProfile.SLOTS).equals(call(size, meta)))
                 throw gap("原生类型、等级或三槽布局变化");
             Object stacks = read(inventory, meta);
             if (!(stacks instanceof ItemStack[]) || ((ItemStack[]) stacks).length != GregTechNaquadahReactorProfile.SLOTS
                 || call(real, meta) != stacks) throw gap("真实库存backing变化");
-            carrier.present(meta, registry.id, 1, true, LABEL);
+            carrier.present(meta, registry.id, baseTypeValue, true, LABEL);
         }
         SemanticValue source(NBTTagCompound raw, int slots) throws IOException {
             shape(prototype); resources(raw);
@@ -104,7 +106,7 @@ final class GregTechNaquadahReactorCodec {
                 throw gap("固定固体燃料表、零流体或零蒸汽资格变化");
         }
         void apply(Object meta) throws IOException {
-            shape(meta); source.carrier.live(meta, source.registry.id, 1, false, LABEL);
+            shape(meta); source.carrier.live(meta, source.registry.id, source.baseTypeValue, false, LABEL);
             // 没有专属可调配置；共同方向、work、开关及EU分别由原有所属能力执行。
         }
     }
