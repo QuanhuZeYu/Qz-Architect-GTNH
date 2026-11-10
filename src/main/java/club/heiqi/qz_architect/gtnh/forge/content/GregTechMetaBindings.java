@@ -27,6 +27,10 @@ public final class GregTechMetaBindings {
     public interface Binding {
         /** 由所属模块声明已核的单格原生默认回调；普通物品放置仍负责执行。 */
         default boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) { return false; }
+        /** 所属载体的正常移除资格；只读检查先于原生失效回调。 */
+        default void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {}
+        /** 完整恢复的新载体仍未挂世界；所属正常初始化不改变旧现场。 */
+        default void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {}
         /** 本地玩家配置由所属固定模块声明，共同施工不维护具体型号名单。 */
         default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
         default String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
@@ -319,6 +323,12 @@ public final class GregTechMetaBindings {
             this.singleTank = selected;
             // 固定声明只归并一次；仍在需要单罐时报告冲突，保持其它资源路径的原有准入边界。
             this.singleTankConflict = conflict;
+        }
+        void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
+            for (Entry entry : entries) entry.binding.preflightCarrierRemoval(definition, tile);
+        }
+        void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
+            for (Entry entry : entries) entry.binding.prepareNewCarrier(definition, tile, actor);
         }
         public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             int result = -1;

@@ -1002,6 +1002,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         // 待产物不进入蓝图或配置门禁；只有实际移除旧载体时按根存在保留原资料，不解释运行payload。
         if (context.previous != null) {
             NBTTagCompound source = new NBTTagCompound(); context.previous.writeToNBT(source);
+            String previousCanonical = GregTechCapture.basicMachineName(context.previous);
+            if (previousCanonical != null) {
+                String previousName = names.resolve(previousCanonical, source);
+                Definition previousDefinition = machines.get(previousName);
+                if (previousDefinition == null) throw new ForgeBlockContent.HostEncodingGap("GT移除前无法固定旧载体所属型号");
+                previousDefinition.profiles.preflightCarrierRemoval(previousDefinition, context.previous);
+            }
             for (Object key : source.func_150296_c()) {
                 String root = (String) key;
                 if (!root.equals("mOutputItemsLength") && !root.equals("mOutputFluidsLength")
@@ -1042,6 +1049,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);
         machine.profiles.preflightActor(machine, configuration, null, operator);
         machine.profiles.preflightLocalInventory(machine, configuration, context.world, context.actor);
+        if (context.replacement != null && context.replacement == context.previous) throw new ForgeBlockContent.HostEncodingGap("完整恢复的新载体不能复用旧现场");
+        machine.profiles.prepareNewCarrier(machine, context.replacement, operator);
         if (context.phase == 1) GregTechCraftingInputBinding.preflightPlacement(machine, context.target.state, context.world, context.x, context.y, context.z, operator);
         if (context.phase == 0) GregTechAirIntakeBinding.preflightPlacement(machine, context.target.state, context.world);
         if (machine.digitalChest != null) {

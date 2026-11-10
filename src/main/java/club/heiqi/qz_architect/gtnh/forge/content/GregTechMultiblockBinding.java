@@ -40,6 +40,12 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         return GregTechCokeConfigurationBinding.supported(prototype) ? GregTechCokeConfigurationBinding.multiblock(prototype)
             : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
+    @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, net.minecraft.tileentity.TileEntity tile) throws IOException {
+        if (fixedPrototype != null) access(definition.prototype()).controller.preflightRemoval(definition, tile);
+    }
+    @Override public void prepareNewCarrier(ForgeGregTechMachines.Definition definition, net.minecraft.tileentity.TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
+        if (fixedPrototype != null) access(definition.prototype()).controller.prepareNew(definition, tile, actor);
+    }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) {
         return !root.startsWith("mOutputItem") && !root.startsWith("mOutputFluid");
     }
