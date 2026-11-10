@@ -90,7 +90,7 @@ public final class GregTechPipeAppearance {
         if (value == null || !value.semanticComplete || !GregTechContracts.META_PIPE.equals(value.identity))
             throw gap("缺少完整共同管线正式状态");
         SemanticValue state = value.state;
-        ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
+        ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent, value.identity);
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
         catch (IOException invalid) { throw gap(invalid.getMessage()); }

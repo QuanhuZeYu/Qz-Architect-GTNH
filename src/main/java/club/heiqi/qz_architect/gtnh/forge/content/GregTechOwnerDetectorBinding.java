@@ -20,10 +20,10 @@ public final class GregTechOwnerDetectorBinding implements GregTechMetaBindings.
     private GregTechOwnerDetectorBinding(Object prototype) {
         this.prototype = prototype; GregTechOwnerDetectorCodec.SourceFacts fixed = null; String problem = "";
         try { fixed = new GregTechOwnerDetectorCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器来源不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器来源不可用：" + GregTechAbi.expectedFailure(failure); }
         source = fixed; sourceProblem = problem; GregTechOwnerDetectorCodec.OperationFacts normal = null;
         if (fixed != null) try { normal = new GregTechOwnerDetectorCodec.OperationFacts(fixed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器正常工具不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器正常工具不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

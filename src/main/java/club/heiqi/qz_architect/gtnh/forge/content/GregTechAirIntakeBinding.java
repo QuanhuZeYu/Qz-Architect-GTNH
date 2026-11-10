@@ -18,17 +18,18 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAirIntakeProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 精确进气族只承担固有布局和正常资格；过滤配置、普通库存付料、singleTank资源仍沿既有owner。 */
 public final class GregTechAirIntakeBinding implements GregTechMetaBindings.Binding {
     private final Object prototype; private final GregTechAirIntakeCodec.SourceFacts source; private final GregTechAirIntakeCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
-    public GregTechAirIntakeBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "进气仓尚未绑定固定原型"; }
+    private final ForgeBlockContent.HostEncodingGap sourceProblem, operationProblem;
+    public GregTechAirIntakeBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = GregTechAirIntakeCodec.gap("进气仓尚未绑定固定原型"); }
     private GregTechAirIntakeBinding(Object prototype) {
-        this.prototype = prototype; GregTechAirIntakeCodec.SourceFacts captured = null; String captureProblem = "";
-        try { captured = new GregTechAirIntakeCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "进气仓来源事实不可用：" + ForgeGregTechMachines.cause(failure); }
-        source = captured; sourceProblem = captureProblem; GregTechAirIntakeCodec.OperationFacts normal = null; String normalProblem = captureProblem;
-        if (captured != null) try { normal = new GregTechAirIntakeCodec.OperationFacts(captured); normalProblem = ""; } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "进气仓正常操作事实不可用：" + ForgeGregTechMachines.cause(failure); }
+        this.prototype = prototype; GregTechAirIntakeCodec.SourceFacts captured = null; ForgeBlockContent.HostEncodingGap captureProblem = null;
+        try { captured = new GregTechAirIntakeCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = GregTechAbi.expectedGap("进气仓来源事实不可用", failure); }
+        source = captured; sourceProblem = captureProblem; GregTechAirIntakeCodec.OperationFacts normal = null; ForgeBlockContent.HostEncodingGap normalProblem = captureProblem;
+        if (captured != null) try { normal = new GregTechAirIntakeCodec.OperationFacts(captured); normalProblem = null; } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = GregTechAbi.expectedGap("进气仓正常操作事实不可用", failure); }
         operations = normal; operationProblem = normalProblem;
     }
     static boolean supportedType(String name) { return GregTechAirIntakeCodec.AIR.equals(name) || GregTechAirIntakeCodec.EXTREME.equals(name) || GregTechAirIntakeCodec.ATMOSPHERE.equals(name); }
@@ -36,24 +37,24 @@ public final class GregTechAirIntakeBinding implements GregTechMetaBindings.Bind
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechAirIntakeBinding(prototype) : null; }
     private GregTechAirIntakeCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (source == null) throw GregTechAirIntakeCodec.gap(sourceProblem); source.definition(definition);
+        if (source == null) throw sourceProblem; source.definition(definition);
         if (definition.profiles.binding(GregTechAirIntakeProfile.ID) != this) throw GregTechAirIntakeCodec.gap("进气仓不属于当前所属marker binding"); return source;
     }
     private GregTechAirIntakeCodec.OperationFacts require(ForgeGregTechMachines.Definition definition) throws IOException {
-        source(definition); if (operations == null) throw GregTechAirIntakeCodec.gap(operationProblem); operations.definition(definition); operations.shape(prototype, true); return operations;
+        source(definition); if (operations == null) throw operationProblem; operations.definition(definition); operations.shape(prototype, true); return operations;
     }
     private static GregTechAirIntakeBinding bound(GregTechMetaBindings.Snapshot profiles, Object prototype) throws IOException {
         GregTechMetaBindings.Binding binding = profiles.binding(GregTechAirIntakeProfile.ID);
         if (!(binding instanceof GregTechAirIntakeBinding) || ((GregTechAirIntakeBinding) binding).prototype != prototype) throw GregTechAirIntakeCodec.gap("进气仓缺少同用途所属固定binding");
         GregTechAirIntakeBinding own = (GregTechAirIntakeBinding) binding;
-        if (own.source == null) throw GregTechAirIntakeCodec.gap(own.sourceProblem); own.source.published(); return own;
+        if (own.source == null) throw own.sourceProblem; own.source.published(); return own;
     }
     public static void requireHatchShape(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechAirIntakeBinding own = bound(definition.profiles, definition.prototype()); own.source(definition).shape(meta == null ? definition.prototype() : meta);
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException { requireHatchShape(definition, null); return GregTechAirIntakeProfile.tier(definition.id); }
     static void nativeAvailable(GregTechMetaBindings.Snapshot profiles, Object prototype, Object meta) throws IOException {
-        GregTechAirIntakeBinding own = bound(profiles, prototype); if (own.operations == null) throw GregTechAirIntakeCodec.gap(own.operationProblem); own.operations.shape(meta, meta == prototype);
+        GregTechAirIntakeBinding own = bound(profiles, prototype); if (own.operations == null) throw own.operationProblem; own.operations.shape(meta, meta == prototype);
     }
     static void nativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechAirIntakeBinding own = bound(definition.profiles, definition.prototype()); own.require(definition).shape(meta == null ? definition.prototype() : meta, meta == null || meta == definition.prototype());
@@ -62,7 +63,8 @@ public final class GregTechAirIntakeBinding implements GregTechMetaBindings.Bind
         GregTechMetaBindings.Binding binding = profiles.binding(GregTechAirIntakeProfile.ID);
         if (!(binding instanceof GregTechAirIntakeBinding)) throw GregTechAirIntakeCodec.gap("进气仓目标流体缺少所属固定binding");
         GregTechAirIntakeBinding own = (GregTechAirIntakeBinding) binding;
-        if (own.source == null || own.source.type != type || own.operations == null || target == null) throw GregTechAirIntakeCodec.gap(own.operationProblem.isEmpty() ? "进气仓目标流体或exact类不符" : own.operationProblem);
+        if (own.operationProblem != null) throw own.operationProblem;
+        if (own.source.type != type || target == null) throw GregTechAirIntakeCodec.gap("进气仓目标流体或exact类不符");
         return own.operations.allows(meta, target);
     }
     /** 只接新机与新资源restore；已有现场按原生正差fill检查，资源缺席不读取世界生成选择。 */
@@ -104,12 +106,26 @@ public final class GregTechAirIntakeBinding implements GregTechMetaBindings.Bind
             private void physical(int slot) { index(slot); if (slot == 2) throw new IllegalArgumentException("进气仓显示项不可写作实物"); }
             public int size() { return slots().length; }
             public ItemStack get(int slot) { index(slot); ItemStack item = slots()[slot]; return item == null ? null : item.copy(); }
-            public boolean accepts(int slot, ItemStack item) { physical(slot); slots(); return item == null || slot == 0 && item.stackSize > 0 && ((IInventory) meta).isItemValidForSlot(slot, item.copy()); }
-            public int limit(int slot, ItemStack item) { physical(slot); slots(); try { return fixed.limit(meta, slot, item); } catch (IOException unavailable) { throw new IllegalStateException("进气仓正常限堆不可用", unavailable); } }
+            private boolean acceptsChecked(int slot, ItemStack item) {
+                return item == null || slot == 0 && item.stackSize > 0 && ((IInventory) meta).isItemValidForSlot(slot, item.copy());
+            }
+            private int limitChecked(int slot, ItemStack item) {
+                try { return fixed.limit(meta, slot, item); }
+                catch (IOException unavailable) { throw new IllegalStateException("进气仓正常限堆不可用", unavailable); }
+            }
+            public boolean accepts(int slot, ItemStack item) { physical(slot); slots(); return acceptsChecked(slot, item); }
+            public int limit(int slot, ItemStack item) { physical(slot); slots(); return limitChecked(slot, item); }
             public void set(int slot, ItemStack item) {
-                physical(slot); slots(); if (!accepts(slot, item) || item != null && item.stackSize > limit(slot, item)) throw new IllegalArgumentException("进气仓GUI只允许输入0新增物品，输出1不能正差投料");
-                ItemStack expected = item == null ? null : item.copy(); slots(); ((IInventory) meta).setInventorySlotContents(slot, expected == null ? null : expected.copy());
-                if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("进气仓普通setter完整物品回证不符"); tile.markDirty();
+                physical(slot);
+                slots();
+                if (!acceptsChecked(slot, item) || item != null && item.stackSize > limitChecked(slot, item))
+                    throw new IllegalArgumentException("进气仓GUI只允许输入0新增物品，输出1不能正差投料");
+                ItemStack expected = item == null ? null : item.copy();
+                // 物品准入与限堆可能调用原生逻辑；首写前重核现场，写后重新取得完整观察。
+                slots();
+                ((IInventory) meta).setInventorySlotContents(slot, expected == null ? null : expected.copy());
+                if (!ItemStack.areItemStacksEqual(expected, slots()[slot])) throw new IllegalStateException("进气仓普通setter完整物品回证不符");
+                tile.markDirty();
             }
         };
     }

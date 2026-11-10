@@ -612,23 +612,50 @@ public final class GregTechCoverContent {
         Bound binding = binding(cover, snapshot);
         return pipe ? binding.registration.pipeTexture : binding.registration.tileTexture;
     }
-    /** 首批只接受已知侧许可实现，按目标main_facing预检，不读原型的旧方向。 */
+    /** 固定绑定只表达已核行为，原生现场许可仍在preflight实时检查。 */
+    public enum SidePolicy { COMMON, BASIC, BRONZE, NON_FRONT, NONE, UNAVAILABLE }
+    static SidePolicy bindCommonSidePolicy(Object prototype) {
+        String owner = sidePermissionOwner(prototype);
+        if (owner.equals("gregtech.api.metatileentity.CommonMetaTileEntity")) return SidePolicy.COMMON;
+        if (owner.equals("gregtech.api.metatileentity.implementations.MTEBasicMachine")) return SidePolicy.BASIC;
+        if (owner.equals("gregtech.api.metatileentity.implementations.MTEBasicMachineBronze")) return SidePolicy.BRONZE;
+        return SidePolicy.UNAVAILABLE;
+    }
+    static SidePolicy standardControllerSidePolicy(Object prototype) {
+        return sidePermissionOwner(prototype).equals("gregtech.api.metatileentity.implementations.MTEMultiBlockBase")
+            ? SidePolicy.NON_FRONT : SidePolicy.UNAVAILABLE;
+    }
+    private static String sidePermissionOwner(Object prototype) {
+        try {
+            java.lang.reflect.Method permission = prototype.getClass().getMethod("allowCoverOnSide", ForgeDirection.class, ItemStack.class);
+            return permission.getReturnType() == boolean.class && !java.lang.reflect.Modifier.isStatic(permission.getModifiers())
+                ? permission.getDeclaringClass().getName() : "";
+        } catch (ReflectiveOperationException missing) { return ""; }
+    }
+    public static void preflightInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state, Snapshot snapshot) throws IOException {
+        preflightInstallation(definition.prototype(), state, snapshot, definition.profiles.coverSidePolicy);
+    }
+    /** 通用载体沿已核基类事实；机器用途沿固定Binding策略，按目标朝向预检。 */
     public static void preflightInstallation(Object prototype, SemanticValue state, Snapshot snapshot) throws IOException {
+        preflightInstallation(prototype, state, snapshot, bindCommonSidePolicy(prototype));
+    }
+    private static void preflightInstallation(Object prototype, SemanticValue state, Snapshot snapshot, SidePolicy policy) throws IOException {
         SemanticValue values = covers(state, snapshot);
         if (values == null || values.propertyValues().isEmpty()) return;
-        String owner;
-        try { owner = prototype.getClass().getMethod("allowCoverOnSide", ForgeDirection.class, ItemStack.class).getDeclaringClass().getName(); }
-        catch (ReflectiveOperationException missing) { throw gap("机器原型缺少盖板侧许可ABI"); }
-        boolean basic = owner.equals("gregtech.api.metatileentity.implementations.MTEBasicMachine"),
-            bronze = owner.equals("gregtech.api.metatileentity.implementations.MTEBasicMachineBronze");
-        if (!basic && !bronze && !owner.equals("gregtech.api.metatileentity.CommonMetaTileEntity")) throw gap("机器自定义盖板侧许可尚未准入");
-        String main = SemanticFields.text(state, "main_facing");
-        if ((basic || bronze) && !GregTechCoverState.SIDES.contains(main)) throw gap("机器盖板侧许可需要明确主面");
+        if (policy == SidePolicy.UNAVAILABLE) throw gap("机器自定义盖板侧许可尚未准入");
+        if (policy == SidePolicy.NONE) throw gap("该机器禁止安装盖板");
+        boolean basic = policy == SidePolicy.BASIC, bronze = policy == SidePolicy.BRONZE;
+        String main = policy == SidePolicy.NON_FRONT
+            ? SemanticFields.text(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
+                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID), "forward")
+            : SemanticFields.text(state, "main_facing");
+        if ((basic || bronze || policy == SidePolicy.NON_FRONT) && !GregTechCoverState.SIDES.contains(main)) throw gap("机器盖板侧许可需要明确目标朝向");
         for (Map.Entry<String, SemanticValue> side : values.propertyValues().entrySet()) {
             Bound binding = binding(side.getValue(), snapshot);
             configuration(side.getValue(), snapshot);
             binding.prepared.preflightPrototype(prototype);
-            if (bronze && !binding.registration.primitive || (basic || bronze) && side.getKey().equals(main) && !binding.registration.guiClickable) throw gap("该盖板不允许安装在目标机器侧面：" + side.getKey());
+            if (policy == SidePolicy.NON_FRONT && side.getKey().equals(main)
+                || bronze && !binding.registration.primitive || (basic || bronze) && side.getKey().equals(main) && !binding.registration.guiClickable) throw gap("该盖板不允许安装在目标机器侧面：" + side.getKey());
         }
     }
     public static void preflight(Object host, int side, SemanticValue cover, Snapshot snapshot) throws IOException {

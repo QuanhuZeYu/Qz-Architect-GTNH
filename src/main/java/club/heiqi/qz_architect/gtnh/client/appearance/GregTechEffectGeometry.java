@@ -30,6 +30,42 @@ final class GregTechEffectGeometry {
             return new double[] {m[0]*x+m[1]*y+m[2]*z, m[3]*x+m[4]*y+m[5]*z, m[6]*x+m[7]*y+m[8]*z};
         }
     }
+    private static final int[] NORMALS = {-2, 2, -3, 3, -1, 1};
+    /** 只有固有上方的模型沿用同一面内对齐规则；轴选择仍由所属族解释。 */
+    static int[] basis(String up) {
+        switch (up) {
+            case "up": return new int[] {1, 2, 3};
+            case "down": return new int[] {1, -2, 3};
+            case "north": return new int[] {1, 3, -2};
+            case "south": return new int[] {1, -3, 2};
+            case "west": return new int[] {-2, 1, 3};
+            case "east": return new int[] {2, -1, 3};
+            default: throw new VanillaBlockAppearance.Unavailable("GT模型固有上方不能映射真实几何：" + up);
+        }
+    }
+    static int side(int[] basis, int sourceSide) {
+        int normal = NORMALS[sourceSide];
+        for (int world = 0; world < 3; world++) if (Math.abs(basis[world]) == Math.abs(normal)) {
+            int target = (basis[world] < 0 ? -1 : 1) * (normal < 0 ? -1 : 1) * (world + 1);
+            for (int side = 0; side < NORMALS.length; side++) if (NORMALS[side] == target) return side;
+        }
+        throw new IllegalStateException("GT模型基底未映射法线");
+    }
+    private static float coordinate(double value) {
+        float result = (float) value;
+        if (!Float.isFinite(result)) throw new VanillaBlockAppearance.Unavailable("GT模型顶点超出有限FLOAT坐标范围");
+        return result;
+    }
+    static void append(AppearanceMesh.Builder out, AppearanceMesh mesh, int[] basis) {
+        boolean mirror = reflected(basis);
+        for (int face = 0; face < mesh.getQuadCount(); face++) for (int corner = 0; corner < 4; corner++) {
+            int i = face * 4 + (mirror ? 3 - corner : corner);
+            out.vertex(coordinate(.5 + Math.signum(basis[0]) * (mesh.get(i, Math.abs(basis[0]) - 1) - .5)),
+                coordinate(.5 + Math.signum(basis[1]) * (mesh.get(i, Math.abs(basis[1]) - 1) - .5)),
+                coordinate(.5 + Math.signum(basis[2]) * (mesh.get(i, Math.abs(basis[2]) - 1) - .5)),
+                mesh.get(i, 3), mesh.get(i, 4), mesh.get(i, 5), mesh.get(i, 6), mesh.get(i, 7), mesh.get(i, 8));
+        }
+    }
     private static boolean reflected(int[] basis) {
         int parity = 1;
         for (int i = 0; i < 3; i++) {
@@ -43,9 +79,9 @@ final class GregTechEffectGeometry {
         for (int face = 0; face < mesh.getQuadCount(); face++) for (int corner = 0; corner < 4; corner++) {
             int index = face*4 + (mirror ? 3-corner : corner);
             double[] p = matrix.point(mesh.get(index, 0)-.5, mesh.get(index, 1)-.5, mesh.get(index, 2)-.5);
-            out.vertex((float) (.5 + Math.signum(basis[0])*p[Math.abs(basis[0])-1]),
-                (float) (.5 + Math.signum(basis[1])*p[Math.abs(basis[1])-1]),
-                (float) (.5 + Math.signum(basis[2])*p[Math.abs(basis[2])-1]),
+            out.vertex(coordinate(.5 + Math.signum(basis[0])*p[Math.abs(basis[0])-1]),
+                coordinate(.5 + Math.signum(basis[1])*p[Math.abs(basis[1])-1]),
+                coordinate(.5 + Math.signum(basis[2])*p[Math.abs(basis[2])-1]),
                 mesh.get(index, 3), mesh.get(index, 4), mesh.get(index, 5), mesh.get(index, 6), mesh.get(index, 7), mesh.get(index, 8));
         }
     }

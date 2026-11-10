@@ -28,7 +28,7 @@ public final class GregTechMaintenanceProfile implements GregTechMetaProfiles.Pr
         int id = nativeId(SemanticFields.text(state, "machine")); if (id < 0) return "维护marker只属于四个固定成品";
         SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID);
         invalid = new GregTechAlignmentProfile().validate(pose); if (!invalid.isEmpty()) return invalid;
-        if (SemanticFields.flag(pose, "mirrored")) return "维护原生姿态不支持镜像";
+        // 镜像属于合法纯语义；原生无flip的安装资格由宿主MaintenanceCodec裁决。
         SemanticValue inventory = SemanticFields.get(state, "inventory"); if (inventory == null) return "";
         if (SemanticFields.integer(inventory, "slots", -1) != slots(id)) return "维护库存须保持原生backing槽数";
         SemanticValue items = SemanticFields.get(inventory, "items"); if (items == null || items.type != SemanticValue.Type.LIST) return "维护库存缺少items";

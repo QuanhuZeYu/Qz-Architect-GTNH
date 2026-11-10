@@ -37,7 +37,7 @@ public final class GregTechFluidConstruction {
         if (!actual.identity.equals(target.identity) || !Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"))) return null;
         if (GregTechFluidContent.input(target.state) == null && GregTechFluidContent.input(actual.state) == null) return null;
         try {
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, target.identity).definition(target.state);
             if (definition.fluidTank == null) return null;
             if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty())
                 return unsupported("流体资源动作需要完整目标与现场解释");

@@ -21,10 +21,10 @@ public final class GregTechUncertaintyBinding implements GregTechMetaBindings.Bi
     private GregTechUncertaintyBinding(Object prototype) {
         this.prototype = prototype; GregTechUncertaintyCodec.SourceFacts captured = null; String problem = "";
         try { captured = new GregTechUncertaintyCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Uncertainty来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Uncertainty来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = problem; GregTechUncertaintyCodec.OperationFacts fixed = null;
         if (captured != null) try { fixed = new GregTechUncertaintyCodec.OperationFacts(captured); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Uncertainty正常配置或新机初始化ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Uncertainty正常配置或新机初始化ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = fixed; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return GregTechUncertaintyCodec.supported(prototype); }

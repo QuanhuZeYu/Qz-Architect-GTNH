@@ -22,10 +22,10 @@ public final class GregTechNameRemoverBinding implements GregTechMetaBindings.Bi
     private GregTechNameRemoverBinding(Object prototype) {
         this.prototype = prototype; GregTechNameRemoverCodec.SourceFacts captured = null; String failed = "";
         try { captured = new GregTechNameRemoverCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "NameRemover来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "NameRemover来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = failed; GregTechNameRemoverCodec.OperationFacts normal = null; String normalFailed = failed;
         if (captured != null) try { normal = new GregTechNameRemoverCodec.OperationFacts(captured); normalFailed = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "NameRemover正常库存操作事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "NameRemover正常库存操作事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

@@ -35,7 +35,7 @@ public final class GregTechSolidifierBinding implements GregTechMetaBindings.Bin
         if (!supported(prototype)) return null;
         if (this.prototype == prototype) return this;
         try { return new GregTechSolidifierBinding(prototype, new GregTechSolidifierCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechSolidifierBinding.class).warn("凝固仓固定原型 ABI 缺口", unavailable);
             return new GregTechSolidifierBinding(prototype, null, "凝固仓固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

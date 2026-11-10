@@ -26,11 +26,11 @@ public final class GregTechIndustrialApiaryBinding implements GregTechMetaBindin
         this.prototype = prototype;
         GregTechIndustrialApiaryCodec.SourceFacts captured = null; String decode = "";
         try { captured = new GregTechIndustrialApiaryCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { decode = "工业蜂房来源固定ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { decode = "工业蜂房来源固定ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = decode;
         GregTechIndustrialApiaryCodec.Facts installed = null; String problem = "";
         if (captured != null) try { installed = new GregTechIndustrialApiaryCodec.Facts(captured.type); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "工业蜂房normal配置/升级ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "工业蜂房normal配置/升级ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         else problem = decode;
         operations = installed; operationProblem = problem;
     }

@@ -20,10 +20,10 @@ public final class GregTechHiAmpBinding implements GregTechMetaBindings.Binding 
     private GregTechHiAmpBinding(Object prototype) {
         this.prototype = prototype; GregTechHiAmpCodec.SourceFacts fixed = null; String problem = "";
         try { fixed = new GregTechHiAmpCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "高安培Transformer来源不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "高安培Transformer来源不可用：" + GregTechAbi.expectedFailure(failure); }
         source = fixed; sourceProblem = problem; GregTechHiAmpCodec.OperationFacts normal = null;
         if (fixed != null) try { normal = new GregTechHiAmpCodec.OperationFacts(fixed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "高安培Transformer正常工具不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "高安培Transformer正常工具不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

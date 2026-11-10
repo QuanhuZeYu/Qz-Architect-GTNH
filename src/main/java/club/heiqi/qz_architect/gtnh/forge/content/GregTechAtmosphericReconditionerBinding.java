@@ -18,10 +18,10 @@ public final class GregTechAtmosphericReconditionerBinding implements GregTechMe
     private GregTechAtmosphericReconditionerBinding(Object prototype) {
         this.prototype = prototype; GregTechAtmosphericReconditionerCodec.SourceFacts facts = null; String problem = "";
         try { facts = new GregTechAtmosphericReconditionerCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器来源不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器来源不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = problem; GregTechAtmosphericReconditionerCodec.OperationFacts normal = null;
         if (facts != null) try { normal = new GregTechAtmosphericReconditionerCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器正常配置不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器正常配置不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

@@ -27,7 +27,7 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return Collections.singleton(reserved(definition.prototype()));}
-    static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
+    static Facts bind(Object prototype){if(!supported(prototype))return null;try{return new Facts(prototype);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}}
     private static Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{
         if(definition.bufferFacts==null)throw gap("Buffer缺少固定公开ABI事实");return definition.bufferFacts;
     }
@@ -101,21 +101,21 @@ public final class GregTechBufferBinding implements GregTechMetaBindings.Binding
             if(!target.getDeclaringClass().getName().equals(BASE)||target.getType()!=int.class||Modifier.isStatic(target.getModifiers())||Modifier.isFinal(target.getModifiers()))throw gap("Buffer public INT目标字段ABI不符");
         }
         static SemanticValue capture(NBTTagCompound source){
-            SemanticValue result=SemanticValue.properties();for(String[] mapping:GregTechBufferProfile.FLAGS)result=SemanticFields.with(result,mapping[0],SemanticValue.bool(source.getBoolean(mapping[1])));
+            SemanticValue result=SemanticValue.properties();for(java.util.Map.Entry<String,String> mapping:GregTechBufferProfile.FLAGS.entrySet())result=SemanticFields.with(result,mapping.getKey(),SemanticValue.bool(source.getBoolean(mapping.getValue())));
             return SemanticFields.with(result,"target_stack_size",SemanticValue.intValue(source.getInteger("mTargetStackSize")));
         }
         SemanticValue configuration(Object meta)throws IOException{
-            SemanticValue result=SemanticValue.properties();for(int index=0;index<get.length;index++)result=SemanticFields.with(result,GregTechBufferProfile.FLAGS[index][0],SemanticValue.bool((Boolean)call(get[index],meta)));
+            SemanticValue result=SemanticValue.properties();int index=0;for(String key:GregTechBufferProfile.FLAGS.keySet())result=SemanticFields.with(result,key,SemanticValue.bool((Boolean)call(get[index++],meta)));
             try{return SemanticFields.with(result,"target_stack_size",SemanticValue.intValue(target.getInt(meta)));}
             catch(IllegalAccessException failure){throw new IOException("Buffer目标数量读取失败",failure);}
         }
         void apply(Object meta,SemanticValue values)throws IOException{
-            for(int index=0;index<set.length;index++)call(set[index],meta,SemanticFields.flag(values,GregTechBufferProfile.FLAGS[index][0]));
+            int index=0;for(String key:GregTechBufferProfile.FLAGS.keySet())call(set[index++],meta,SemanticFields.flag(values,key));
             try{target.setInt(meta,SemanticFields.integer(values,"target_stack_size",-1));}
             catch(IllegalAccessException failure){throw new IOException("Buffer目标数量写入失败",failure);}
         }
         static void write(SemanticValue values,NBTTagCompound tag){
-            for(String[] mapping:GregTechBufferProfile.FLAGS)tag.setBoolean(mapping[1],SemanticFields.flag(values,mapping[0]));
+            for(java.util.Map.Entry<String,String> mapping:GregTechBufferProfile.FLAGS.entrySet())tag.setBoolean(mapping.getValue(),SemanticFields.flag(values,mapping.getKey()));
             tag.setInteger("mTargetStackSize",SemanticFields.integer(values,"target_stack_size",-1));
         }
     }

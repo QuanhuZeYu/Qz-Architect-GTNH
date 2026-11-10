@@ -108,6 +108,7 @@ final class MalisisDoorsSpecialModels {
     private static void machine(MalisisDoorsModelContext c, AppearanceMesh.Builder out) {
         String name = c.identity.substring("malisisdoors:".length());
         int front = c.metadata == 0 ? 3 : c.metadata;
+        c.reserve(6);
         for (int side = 0; side < 6; side++) VanillaGhostGeometry
             .face(c.context, out, c.icon(name + (side == front ? "" : "_side")), side, 0, 0, 0, 1, 1, 1);
     }
@@ -117,6 +118,13 @@ final class MalisisDoorsSpecialModels {
         boolean transition = d.getBoolean("InTransition");
         boolean powered = d.hasKey("Powered") ? d.getBoolean("Powered") : (c.metadata & 4) != 0;
         if (powered && !transition) return;
+        double scale = 1;
+        if (transition) {
+            int duration = d.hasKey("Duration") ? d.getInteger("Duration") : 8;
+            if (duration <= 0) throw new IllegalArgumentException("消失方块 Duration 必须为正数");
+            scale = Math.max(0, Math.min(1, (duration - (double) d.getInteger("TransitionTimer")) / duration));
+            if (scale == 0) return;
+        }
         int frame = d.hasKey("FrameType") ? d.getInteger("FrameType") : c.metadata & 3;
         c.requireModel(frame >= 0 && frame <= 3);
         IIcon icon = c.icon("vanishing_block_" + new String[] { "wood", "iron", "gold", "diamond" }[frame]);
@@ -132,15 +140,12 @@ final class MalisisDoorsSpecialModels {
             out.append(d.getBoolean("Vibrating") ? MalisisDoorsSpecialGeometry.alpha(mesh, 200D / 255D) : mesh);
             return;
         }
-        int duration = d.hasKey("Duration") ? d.getInteger("Duration") : 8;
-        if (duration <= 0) throw new IllegalArgumentException("消失方块 Duration 必须为正数");
-        double scale = Math.max(0, Math.min(1, (duration - (double) d.getInteger("TransitionTimer")) / duration));
-        if (scale == 0) return;
         Matrix transform = new Matrix().translate(.5, .5, .5)
             .scale(hasCopy ? scale : Math.max(0, scale - .001))
             .translate(-.5, -.5, -.5);
         c.transform(out, MalisisDoorsSpecialGeometry.alpha(mesh, scale), transform.values);
         if (hasCopy && scale < 1) {
+            c.reserve(mesh.getQuadCount());
             AppearanceMesh.Builder overlay = AppearanceMesh.builder();
             for (int q = 0; q < mesh.getVertexCount(); q += 4) {
                 int face = side(mesh, q);
@@ -187,6 +192,7 @@ final class MalisisDoorsSpecialModels {
 
     private static void mixedPass(MalisisDoorsModelContext c, AppearanceMesh.Builder out, Block block, int metadata,
         int removed, boolean shrink, boolean fade) {
+        c.reserve(5);
         int color = block.colorMultiplier(c.access, x(c), y(c), z(c));
         float red = ((color >> 16) & 255) / 255F, green = ((color >> 8) & 255) / 255F, blue = (color & 255) / 255F;
         for (int face = 0; face < 6; face++) {
@@ -387,6 +393,7 @@ final class MalisisDoorsSpecialModels {
         double u0 = Math.max(0, min[uAxis] + offset[uAxis]), u1 = Math.min(1, max[uAxis] + offset[uAxis]);
         double v0 = Math.max(0, min[vAxis] + offset[vAxis]), v1 = Math.min(1, max[vAxis] + offset[vAxis]);
         if (u1 <= u0 || v1 <= v0) return;
+        c.reserve(2);
         MalisisDoorsSpecialGeometry.forcefield(
             out,
             c.icon("forcefield/forcefield00"),

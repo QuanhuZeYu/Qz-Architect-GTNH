@@ -24,10 +24,10 @@ public final class GregTechMaintenanceBinding implements GregTechMetaBindings.Bi
     private GregTechMaintenanceBinding(Object prototype) {
         this.prototype = prototype; GregTechMaintenanceCodec.SourceFacts captured = null; String captureProblem = "";
         try { captured = new GregTechMaintenanceCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "维护来源事实不可用：" + String.valueOf(ForgeGregTechMachines.cause(failure)); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "维护来源事实不可用：" + String.valueOf(GregTechAbi.expectedFailure(failure)); }
         source = captured; sourceProblem = captureProblem; GregTechMaintenanceCodec.OperationFacts normal = null; String normalProblem = captureProblem;
         if (captured != null) try { normal = new GregTechMaintenanceCodec.OperationFacts(captured); normalProblem = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "维护正常操作事实不可用：" + String.valueOf(ForgeGregTechMachines.cause(failure)); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "维护正常操作事实不可用：" + String.valueOf(GregTechAbi.expectedFailure(failure)); }
         operations = normal; operationProblem = normalProblem;
     }
     public static boolean supported(Object prototype) {

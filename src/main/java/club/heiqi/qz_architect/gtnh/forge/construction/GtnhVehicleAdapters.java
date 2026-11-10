@@ -54,6 +54,7 @@ public final class GtnhVehicleAdapters {
                 public boolean extensions(Entity entity, Map<?, ?> properties) throws IOException { return ForgeRailcraftTntPersistence.extensions(entity, properties); }
                 public boolean derivedData(Entity entity, NBTTagCompound data) throws IOException { return ForgeRailcraftCarts.derivedData(entity, data); }
                 public Entity captureOwner(Entity entity, WorldServer world, Chunk chunk, CaptureRequest request) throws IOException { return ForgeEtFuturumBoatHost.captureOwner(entity, world, chunk, request); }
+                public Entity captureOwner(Entity entity, WorldServer world, Chunk chunk, CaptureRequest request, ForgeVehicleHosts.Snapshot hosts) throws IOException { return ForgeEtFuturumBoatHost.captureOwner(entity, world, chunk, request, hosts); }
             });
         }
         if (Loader.isModLoaded("etfuturum")) ForgeVehicleHosts.register(EtFuturumBoats.BOAT, "qz:etfuturum", null, new ForgeVehicleHosts.Adapter() {

@@ -20,7 +20,7 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
     public static boolean supported(Object prototype){return prototype!=null&&prototype.getClass().getName().equals(TYPE);}
     @Override public boolean probe(Object prototype){return supported(prototype);}
     static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer){
-        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
     }
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         if(!supported(definition.prototype()))return "";

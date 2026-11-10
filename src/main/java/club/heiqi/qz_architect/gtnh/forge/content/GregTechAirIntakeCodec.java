@@ -111,7 +111,7 @@ final class GregTechAirIntakeCodec {
             source.definition(definition); ItemStack item = definition.stack();
             if (definition.baseType != metadata || item.getItem() != product || item.getItemDamage() != source.id || item.stackSize != 1 || item.hasTagCompound()) throw gap("进气仓固定成品Definition变化");
         }
-        void shape(Object meta, boolean prototypeRole) throws IOException {
+        ItemStack[] shape(Object meta, boolean prototypeRole) throws IOException {
             ItemStack[] items = source.shape(meta);
             if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product || ((Byte) call(baseType, meta)).intValue() != metadata) throw gap("进气仓固定物品注册或metadata变化");
             for (int slot = 0; slot < items.length; slot++) if (call(getter, meta, slot) != items[slot]) throw gap("进气仓普通getter与真实backing不一致");
@@ -119,6 +119,7 @@ final class GregTechAirIntakeCodec {
                 if (!carrier.identity(meta, carrier.tile(meta), source.id)) throw gap("进气仓载体身份变化");
                 if (meta != source.prototype) throw gap("进气仓原型角色不能用于现场");
             } else carrier.live(meta, source.id, metadata, false, "进气仓");
+            return items;
         }
         Fluid expected(World world) throws IOException {
             if (world == null || world.provider == null || world.isRemote) throw gap("进气仓新供液缺少目标服务端世界");
@@ -136,7 +137,11 @@ final class GregTechAirIntakeCodec {
             TileEntity tile = (TileEntity) carrier.tile(meta);
             return target.getFluid() == expected(tile.getWorldObj()) && Boolean.TRUE.equals(call(inputAllowed, meta, target.copy()));
         }
-        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException { shape(meta, false); if (carrier.tile(meta) != tile) throw gap("进气仓库存载体变化"); return source.shape(meta); }
+        ItemStack[] inventory(Object meta, TileEntity tile) throws IOException {
+            ItemStack[] items = shape(meta, false);
+            if (carrier.tile(meta) != tile) throw gap("进气仓库存载体变化");
+            return items;
+        }
         int limit(Object meta, int slot, ItemStack item) throws IOException {
             int limit = ((Integer) call(stackLimit, meta, slot, item)).intValue(); if (limit <= 0 || limit > Math.min(64, item == null ? 64 : item.getMaxStackSize())) throw gap("进气仓正常容器限堆变化"); return limit;
         }

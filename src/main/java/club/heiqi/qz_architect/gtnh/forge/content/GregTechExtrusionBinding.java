@@ -28,15 +28,15 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
     private GregTechExtrusionBinding(Object prototype) {
         this.prototype = prototype; GregTechExtrusionCodec.SourceFacts fixed = null; String sourceFailure = "";
         try { fixed = new GregTechExtrusionCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { sourceFailure = "挤压总线来源ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { sourceFailure = "挤压总线来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         source = fixed; sourceProblem = sourceFailure;
         GregTechExtrusionCodec.ShapeFacts catalog = null; String shapeFailure = sourceFailure;
         if (fixed != null) try { catalog = new GregTechExtrusionCodec.ShapeFacts(fixed); shapeFailure = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { shapeFailure = "挤压总线模板目录ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { shapeFailure = "挤压总线模板目录ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         shapes = catalog; shapeProblem = shapeFailure;
         GregTechExtrusionCodec.OperationFacts normal = null; String operationFailure = shapeFailure;
         if (fixed != null && catalog != null) try { normal = new GregTechExtrusionCodec.OperationFacts(fixed, catalog); operationFailure = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { operationFailure = "挤压总线正常操作ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { operationFailure = "挤压总线正常操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = operationFailure;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

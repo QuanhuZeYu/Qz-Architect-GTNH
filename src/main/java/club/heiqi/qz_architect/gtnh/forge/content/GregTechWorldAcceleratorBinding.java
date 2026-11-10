@@ -22,10 +22,10 @@ public final class GregTechWorldAcceleratorBinding implements GregTechMetaBindin
     private GregTechWorldAcceleratorBinding(Object prototype) {
         this.prototype = prototype; GregTechWorldAcceleratorCodec.SourceFacts captured = null; String failed = "";
         try { captured = new GregTechWorldAcceleratorCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "世界加速器来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "世界加速器来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = failed; GregTechWorldAcceleratorCodec.OperationFacts normal = null; String normalFailed = failed;
         if (captured != null) try { normal = new GregTechWorldAcceleratorCodec.OperationFacts(captured); normalFailed = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "世界加速器正常工具事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "世界加速器正常工具事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

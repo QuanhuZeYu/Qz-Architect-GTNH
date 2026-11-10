@@ -40,7 +40,7 @@ public final class GregTechMultiFluidConstruction {
         Interpretation target=actual.target.interpretation;
         if(!actual.identity.equals(target.identity)||!Objects.equals(SemanticFields.text(target.state,"machine"),SemanticFields.text(actual.state,"machine")))return null;
         try {
-            ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content).definition(target.state);if(definition.multiInput==null)return null;
+            ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content, target.identity).definition(target.state);if(definition.multiInput==null)return null;
             if(!target.semanticComplete||!target.problem.isEmpty()||!actual.problem.isEmpty())return unsupported("MultiInput需要完整目标与现场");
             if(!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("MultiInput资源动作仅受理单格四槽");
             definition.multiInput.require(target.state);definition.multiInput.require(actual.state);

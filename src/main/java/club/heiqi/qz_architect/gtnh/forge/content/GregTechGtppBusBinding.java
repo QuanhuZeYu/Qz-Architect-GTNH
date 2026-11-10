@@ -26,10 +26,10 @@ public final class GregTechGtppBusBinding implements GregTechMetaBindings.Bindin
     private GregTechGtppBusBinding(Object prototype) {
         this.prototype = prototype; GregTechGtppBusCodec.SourceFacts captured = null; String captureProblem = "";
         try { captured = new GregTechGtppBusCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "GT++总线来源ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "GT++总线来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         source = captured; sourceProblem = captureProblem; GregTechGtppBusCodec.OperationFacts normal = null; String normalProblem = captureProblem;
         if (captured != null) try { normal = new GregTechGtppBusCodec.OperationFacts(captured); normalProblem = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "GT++总线normal操作ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "GT++总线normal操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = normalProblem;
     }
     public static boolean inputType(String type) { return SUPER_INPUT.equals(type) || STEAM_INPUT.equals(type); }

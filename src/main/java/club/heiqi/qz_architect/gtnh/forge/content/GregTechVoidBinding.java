@@ -49,7 +49,7 @@ public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
     public boolean probe(Object prototype) { return supported(prototype); }
     public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
-        try { return new GregTechVoidBinding(prototype); } catch (ReflectiveOperationException | IOException failure) { return new GregTechVoidBinding(prototype, "虚空仓配置ABI不可用：" + ForgeGregTechMachines.cause(failure)); }
+        try { return new GregTechVoidBinding(prototype); } catch (ReflectiveOperationException | IOException failure) { GregTechAbi.expectedFailure(failure); return new GregTechVoidBinding(prototype, "虚空仓配置ABI不可用：" + ForgeGregTechMachines.cause(failure)); }
     }
     private void definition(ForgeGregTechMachines.Definition definition) throws IOException {
         if (registry == null) throw new ForgeBlockContent.HostEncodingGap(problem);

@@ -33,6 +33,7 @@ public final class GregTechBrickedBlastFurnaceBinding implements GregTechMetaBin
             source = new GregTechBrickedBlastFurnaceCodec.SourceFacts(prototype);
             return new GregTechBrickedBlastFurnaceBinding(prototype, source, new GregTechBrickedBlastFurnaceCodec.OperationFacts(source), "");
         } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechBrickedBlastFurnaceBinding.class).warn("砖高炉固定事实缺口", unavailable);
             return new GregTechBrickedBlastFurnaceBinding(prototype, source, null, "砖高炉固定正常操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

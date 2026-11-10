@@ -34,7 +34,7 @@ public final class GregTechCompressedInputConstruction {
     private static Plan local(Actual actual,Mode mode,boolean force,ForgeBlockContent content){
         if(mode!=Mode.SURVIVAL||actual==null||actual.target==null||actual.target.interpretation==null||actual.state==null||!actual.tileEntity)return null;Interpretation target=actual.target.interpretation;
         if(!actual.identity.equals(target.identity)||!Objects.equals(SemanticFields.text(target.state,"machine"),SemanticFields.text(actual.state,"machine")))return null;
-        try{ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content).definition(target.state);if(definition.compressedInput==null || GregTechCompressedInputProfile.resource(target.state)==null)return null;
+        try{ForgeGregTechMachines.Definition definition=ForgeGregTechMachines.from(content, target.identity).definition(target.state);if(definition.compressedInput==null || GregTechCompressedInputProfile.resource(target.state)==null)return null;
             if(!target.semanticComplete||!target.problem.isEmpty()||!actual.problem.isEmpty()||!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("压缩库动作需要完整单格目标与现场");
             definition.compressedInput.require(target.state);definition.compressedInput.require(actual.state);if(!remainder(target.comparisonState(),definition).equals(remainder(actual.state,definition)))return null;
             SemanticValue wanted=GregTechCompressedInputProfile.resource(target.state),held=GregTechCompressedInputProfile.resource(actual.state);List<Material> materials;

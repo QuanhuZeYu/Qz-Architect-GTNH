@@ -39,6 +39,10 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
             public boolean delivered(LocalContext context, club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation after) throws IOException { return action.delivered(context, after); }
         };
     }
+    /** 组合时固定的资源归属；单个owner只可证明自己拥有的非空资源集合。 */
+    boolean owns(Set<String> resources) { return !resources.isEmpty() && keys.containsAll(resources); }
+    @Override public void checkReplacementRemoval(ForgeBlockContent.RestoreContext context) throws IOException { owner.checkReplacementRemoval(context); }
+    @Override public boolean preservesReplacementResources(ForgeBlockContent.RestoreContext context) throws IOException { return owner.preservesReplacementResources(context); }
     @Override public Set<String> builtinResourceKeys() { return owner.builtinResourceKeys(); }
     @Override public void writeBuiltinResources(SemanticValue target, net.minecraft.nbt.NBTTagCompound tag, boolean existing) throws IOException {
         owner.writeBuiltinResources(target, tag, existing);

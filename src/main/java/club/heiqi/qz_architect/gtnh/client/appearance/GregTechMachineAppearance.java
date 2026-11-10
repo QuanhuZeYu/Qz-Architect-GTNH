@@ -137,7 +137,7 @@ public final class GregTechMachineAppearance {
         SemanticValue state = value.state;
         int color = SemanticFields.integer(state, "color", -1);
         if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
-        ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent);
+        ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent, value.identity);
         ForgeGregTechMachines.Definition definition;
         try { definition = host.definition(state); }
         catch (ForgeBlockContent.HostEncodingGap error) { throw gap(error.getMessage()); }

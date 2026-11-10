@@ -53,12 +53,12 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (mode == Mode.SURVIVAL && (plan.action != null || result.status == Status.SATISFIED)) {
                 SemanticValue observed = actual.state;
                 String problem = survivalResources(actual.target.interpretation.state, observed,
-                    plan.action != null && plan.action.operation == Operation.INSTALL, ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state));
+                    plan.action != null && plan.action.operation == Operation.INSTALL, ForgeGregTechMachines.from(content, actual.target.interpretation.identity).definition(actual.target.interpretation.state));
                 if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
             }
             if (plan.action == null) return new Plan(result, null);
             if (mode == Mode.SURVIVAL && plan.action.operation == Operation.INSTALL) {
-                String problem = ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state).placementProblem();
+                String problem = ForgeGregTechMachines.from(content, actual.target.interpretation.identity).definition(actual.target.interpretation.state).placementProblem();
                 if (!problem.isEmpty()) return new Plan(Result.of(Status.UNSUPPORTED, problem), null);
             }
             if (plan.action.placements.size() != 1) return new Plan(Result.of(Status.UNSUPPORTED, "GT仅支持单体普通机器"), null);
@@ -80,7 +80,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         if (target.interpretation == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.interpretation.identity)) return true;
         if (!target.interpretation.semanticComplete || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])))) return false;
         try {
-            ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(target.interpretation.state);
+            ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content, target.interpretation.identity).definition(target.interpretation.state);
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (world.getBlockMetadata(p[0], p[1], p[2]) != machine.baseType || !machine.matches(tile)) return false;
             // privateAccess/getOwnerUuid均只读；playerOwnsThis会给无主机赋主，不能作为查询。
@@ -111,7 +111,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     }
 
     public static Outcome execute(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content, action.target.interpretation.identity);
         Outcome local = GregTechCoverConstruction.executeLocal(world, p, action, content, machines.coverTable(), actor, true, live);
         if (local != null) return local;
         if (action.placements.size() != 1 || actor == null || !live.getAsBoolean()) return unchanged("GT安装授权已失效");
@@ -123,7 +123,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCraftingInputBinding.preflightPlacement(machine, action.state, world, p[0], p[1], p[2], player);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechAirIntakeBinding.preflightPlacement(machine, action.state, world);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine.prototype(), action.state, machines.coverTable());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine, action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         List<Material> required = machines.materials(action.target.interpretation);
         if (!GregTechConstructionSite.sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");

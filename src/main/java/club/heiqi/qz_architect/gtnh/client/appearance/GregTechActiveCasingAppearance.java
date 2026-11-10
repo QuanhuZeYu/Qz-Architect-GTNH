@@ -23,13 +23,11 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics;
-import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
 
 /** 活跃观测只选择当前可视纹理，不参与材料/安装；倾斜姿态也生成真实面向的自有模型。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechActiveCasingAppearance {
-    private static final int[] NORMALS = {-2, 2, -3, 3, -1, 1};
     private static final Map<GregTechActiveCasingContent, Method> TEXTURES = new WeakHashMap<>();
     private GregTechActiveCasingAppearance() {}
     public static void install(VanillaBlockAppearance models) {
@@ -61,9 +59,8 @@ public final class GregTechActiveCasingAppearance {
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         BlockAccess access = terrain ? new BlockAccess(part, true) : null;
         int x = terrain ? Math.toIntExact(cell.x) : 0, y = terrain ? Math.toIntExact(cell.y) : 0, z = terrain ? Math.toIntExact(cell.z) : 0;
-        boolean reflection = reflected(prepared.basis);
         for (int sourceSide = 0; sourceSide < 6; sourceSide++) {
-            int worldSide = side(prepared.basis, sourceSide);
+            int worldSide = GregTechEffectGeometry.side(prepared.basis, sourceSide);
             ForgeDirection direction = ForgeDirection.getOrientation(worldSide);
             if (terrain && !prepared.block.shouldSideBeRendered(access, x + direction.offsetX, y + direction.offsetY, z + direction.offsetZ, worldSide)) continue;
             for (GregTechMachineTextures.Layer layer : prepared.faces[sourceSide]) {
@@ -72,11 +69,7 @@ public final class GregTechActiveCasingAppearance {
                 IIcon icon = layer.icon();
                 VanillaGhostGeometry.boundedFace(face, sourceSide, icon, 0, 0, 0, 0, 0, 0, 1, 1, 1, rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
                 AppearanceMesh source = face.build();
-                for (int vertex = 0; vertex < 4; vertex++) {
-                    int i = reflection ? 3 - vertex : vertex;
-                    output.vertex(coordinate(source, i, prepared.basis[0]), coordinate(source, i, prepared.basis[1]), coordinate(source, i, prepared.basis[2]),
-                        source.get(i, 3), source.get(i, 4), source.get(i, 5), source.get(i, 6), source.get(i, 7), source.get(i, 8));
-                }
+                GregTechEffectGeometry.append(output, source, prepared.basis);
             }
         }
         if (prepared.options != GregTechActiveCasingResources.revision() || prepared.resources != GregTechMachineResources.revision()) throw gap("编译期间图集或线圈选项变化");
@@ -91,6 +84,7 @@ public final class GregTechActiveCasingAppearance {
         GregTechActiveCasingContent host = (GregTechActiveCasingContent) adapter;
         String invalid = host.appearanceProblem(value.state);
         if (!invalid.isEmpty()) throw gap(invalid);
+        if (GregTechActiveCasingSemantics.COIL.equals(value.identity)) GregTechActiveCasingResources.requireAvailable();
         int metadata = host.appearanceMetadata(value.state);
         if (host.needsActive(value.state)) {
             // 正式观测随localState保存，不从当前世界、原始NBT或缺省值回洗。
@@ -127,38 +121,15 @@ public final class GregTechActiveCasingAppearance {
             Object faces = method.invoke(host.block(), metadata);
             if (!(faces instanceof Object[])) throw gap("原生机壳没有有效六面材质");
             return ((Object[]) faces).clone();
-        } catch (InvocationTargetException invalid) { throw gap("原生getTextures执行失败：" + ForgeGregTechMachines.cause(invalid).getClass().getSimpleName()); }
+        } catch (InvocationTargetException invalid) {
+            throw new IllegalStateException("GT活跃机壳getTextures执行失败：identity=" + host.identity() + "，metadata=" + metadata, invalid.getCause());
+        }
         catch (ReflectiveOperationException | LinkageError invalid) { throw gap("原生材质ABI不可用：" + invalid.getClass().getSimpleName()); }
     }
     private static int[] basis(SemanticValue state) {
         String up = SemanticFields.text(state, "up"), axis = SemanticFields.text(state, "axis");
         if (up == null) up = "x".equals(axis) ? "east" : "z".equals(axis) ? "south" : "up";
-        switch (up) {
-            case "up": return new int[] {1, 2, 3};
-            case "down": return new int[] {1, -2, 3};
-            case "north": return new int[] {1, 3, -2};
-            case "south": return new int[] {1, -3, 2};
-            case "west": return new int[] {-2, 1, 3};
-            case "east": return new int[] {2, -1, 3};
-            default: throw gap("固有上方或轴不能映射真实模型");
-        }
-    }
-    private static float coordinate(AppearanceMesh source, int vertex, int axis) { return .5F + (axis < 0 ? -1 : 1) * (source.get(vertex, Math.abs(axis) - 1) - .5F); }
-    private static boolean reflected(int[] basis) {
-        int parity = 1;
-        for (int i = 0; i < 3; i++) {
-            if (basis[i] < 0) parity = -parity;
-            for (int j = i + 1; j < 3; j++) if (Math.abs(basis[i]) > Math.abs(basis[j])) parity = -parity;
-        }
-        return parity < 0;
-    }
-    private static int side(int[] basis, int sourceSide) {
-        int normal = NORMALS[sourceSide];
-        for (int world = 0; world < 3; world++) if (Math.abs(basis[world]) == Math.abs(normal)) {
-            int target = (basis[world] < 0 ? -1 : 1) * (normal < 0 ? -1 : 1) * (world + 1);
-            for (int side = 0; side < 6; side++) if (NORMALS[side] == target) return side;
-        }
-        throw new IllegalStateException("GT机壳模型未映射法线");
+        return GregTechEffectGeometry.basis(up);
     }
     private static final class Prepared {
         final Block block; final List<GregTechMachineTextures.Layer>[] faces; final int[] basis; final long resources, options;

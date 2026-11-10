@@ -42,6 +42,7 @@ public final class GregTechGtppCableBinding implements GregTechMetaBindings.Bind
             source = new SourceFacts(prototype);
             return new GregTechGtppCableBinding(prototype, source, new OperationFacts(source), "");
         } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechGtppCableBinding.class).warn("GT++ Cable 固定事实缺口", unavailable);
             return new GregTechGtppCableBinding(prototype, source, null, "GT++ Cable 固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

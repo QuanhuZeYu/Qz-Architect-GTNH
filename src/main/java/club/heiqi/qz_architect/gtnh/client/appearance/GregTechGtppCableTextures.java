@@ -54,6 +54,8 @@ final class GregTechGtppCableTextures {
             if (!Float.isFinite(cable.mThickNess) || cable.mThickNess <= 0 || cable.mThickNess > 1 || rgba == null || rgba.length != 4) throw gap("GT++ Cable直径或颜色形状变化");
             for (short component : rgba) if (component < 0 || component > 255) throw gap("GT++ Cable颜色越界");
             return new Facts(cable.mThickNess, cable.mInsulated, textureSet.mTextures[index], rgba);
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            throw new IllegalStateException("GregTechGtppCableTextures原生材质事实执行失败：id=" + definition.id + "，type=" + definition.prototype().getClass().getName(), failure.getCause());
         } catch (ReflectiveOperationException | IOException | LinkageError invalid) { throw gap("GT++ Cable固定材质事实不可用：" + invalid.getClass().getSimpleName()); }
     }
     private static void requireAbi(Class<?> actual) throws ReflectiveOperationException {

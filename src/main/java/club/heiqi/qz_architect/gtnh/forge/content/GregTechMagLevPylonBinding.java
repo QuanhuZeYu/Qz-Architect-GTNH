@@ -21,10 +21,10 @@ public final class GregTechMagLevPylonBinding implements GregTechMetaBindings.Bi
     private GregTechMagLevPylonBinding(Object prototype) {
         this.prototype = prototype; GregTechMagLevPylonCodec.SourceFacts facts = null; String failed = "";
         try { facts = new GregTechMagLevPylonCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "MagLev 来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "MagLev 来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = failed; GregTechMagLevPylonCodec.OperationFacts normal = null;
         if (facts != null) try { normal = new GregTechMagLevPylonCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "MagLev 正常操作事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "MagLev 正常操作事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = failed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

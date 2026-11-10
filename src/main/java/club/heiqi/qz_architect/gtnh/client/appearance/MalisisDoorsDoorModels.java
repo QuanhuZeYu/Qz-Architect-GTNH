@@ -169,6 +169,7 @@ final class MalisisDoorsDoorModels {
     private static void sourceFace(MalisisDoorsModelContext c, AppearanceMesh.Builder out, IIcon icon, int color,
         int side, boolean interpolate, int rotation, double minX, double minY, double minZ, double maxX, double maxY,
         double maxZ) {
+        c.reserve(1);
         double[][] points = new double[4][3], uv = new double[4][2];
         for (int i = 0; i < 4; i++) {
             int[] corner = CORNERS[side][i];
@@ -266,6 +267,8 @@ final class MalisisDoorsDoorModels {
         boxFaces(c, right, icon, gateColor, 63, .375, .375, .4375, .5, .9375, .5625);
         boxFaces(c, right, icon, gateColor, 63, .125, .375, .4375, .375, .5625, .5625);
         boxFaces(c, right, icon, gateColor, 63, .125, .75, .4375, .375, .9375, .5625);
+        // 左右两半复用同一CPU网格，第二份输出在追加前同样消费共享额度。
+        c.reserve(right.getVertexCount() / 4);
         AppearanceMesh rightMesh = right.build();
         double[] setup = rotate(alongZ ? 90 : 0, 1, .5, .5, .5);
         if (wall) setup = multiply(setup, translate(0, -.19D, 0));

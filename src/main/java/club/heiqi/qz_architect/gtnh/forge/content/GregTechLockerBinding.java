@@ -37,7 +37,7 @@ public final class GregTechLockerBinding implements GregTechMetaBindings.Binding
         try {
             source = new GregTechLockerCodec.SourceFacts(prototype);
             return new GregTechLockerBinding(prototype, source, new GregTechLockerCodec.OperationFacts(source), "");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechLockerBinding.class).warn("盔甲柜固定事实缺口", unavailable);
             return new GregTechLockerBinding(prototype, source, null, "盔甲柜固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

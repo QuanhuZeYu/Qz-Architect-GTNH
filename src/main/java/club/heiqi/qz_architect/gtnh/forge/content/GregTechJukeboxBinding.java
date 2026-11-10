@@ -29,11 +29,11 @@ public final class GregTechJukeboxBinding implements GregTechMetaBindings.Bindin
         String sourceProblem = "", operationProblem = "";
         try { source = new GregTechJukeboxCodec.SourceFacts(prototype); }
         catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) {
-            sourceProblem = "唱片机固定来源读取 ABI 不可用：" + unavailable.getClass().getSimpleName() + ":" + unavailable.getMessage();
+            sourceProblem = "唱片机固定来源读取 ABI 不可用：" + GregTechAbi.expectedFailure(unavailable);
         }
         try { facts = new GregTechJukeboxCodec.Facts(prototype.getClass()); }
         catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) {
-            operationProblem = "唱片机固定正常操作 ABI 不可用：" + unavailable.getClass().getSimpleName() + ":" + unavailable.getMessage();
+            operationProblem = "唱片机固定正常操作 ABI 不可用：" + GregTechAbi.expectedFailure(unavailable);
         }
         return new GregTechJukeboxBinding(prototype, source, facts, sourceProblem, operationProblem);
     }

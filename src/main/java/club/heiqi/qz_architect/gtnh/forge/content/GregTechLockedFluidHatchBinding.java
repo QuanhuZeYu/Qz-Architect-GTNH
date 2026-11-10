@@ -25,10 +25,10 @@ public final class GregTechLockedFluidHatchBinding implements GregTechMetaBindin
     private GregTechLockedFluidHatchBinding(Object prototype) {
         this.prototype = prototype; GregTechLockedFluidHatchCodec.SourceFacts captured = null; String captureProblem = "";
         try { captured = new GregTechLockedFluidHatchCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "锁定流体仓来源ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "锁定流体仓来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         source = captured; sourceProblem = captureProblem; GregTechLockedFluidHatchCodec.OperationFacts normal = null; String normalProblem = captureProblem;
         if (captured != null) try { normal = new GregTechLockedFluidHatchCodec.OperationFacts(captured); normalProblem = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "锁定流体仓操作ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "锁定流体仓操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = normalProblem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

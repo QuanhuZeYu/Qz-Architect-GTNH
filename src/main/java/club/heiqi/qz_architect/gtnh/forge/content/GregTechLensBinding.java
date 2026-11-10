@@ -24,7 +24,7 @@ public final class GregTechLensBinding implements GregTechMetaBindings.Binding {
     private GregTechLensBinding(Object prototype) {
         this.prototype = prototype; GregTechLensCodec.Facts fixed = null; String failure = "";
         try { fixed = new GregTechLensCodec.Facts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "透镜仓固定事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "透镜仓固定事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         facts = fixed; problem = failure;
     }
     public static boolean supported(Object prototype) { return GregTechLensCodec.supported(prototype); }

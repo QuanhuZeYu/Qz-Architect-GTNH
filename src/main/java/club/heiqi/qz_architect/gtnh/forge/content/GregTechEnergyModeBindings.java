@@ -32,7 +32,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     private GregTechEnergyModeBindings(Object prototype){
         kind=Kind.TRANSFORMER;TransformerSource fixed=null;String problem="";
         try{fixed=new TransformerSource(prototype);}
-        catch(ReflectiveOperationException|IOException failure){problem="普通Transformer来源事实不可用："+ForgeGregTechMachines.cause(failure);}
+        catch(ReflectiveOperationException|IOException failure){problem="普通Transformer来源事实不可用："+GregTechAbi.expectedFailure(failure);}
         source=fixed;sourceProblem=problem;
     }
     @Override public boolean requiresConfiguration() { return true; }
@@ -74,6 +74,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         Kind kind=kind(prototype);if(kind==null)return null;
         try { return new Publication(new NativeFacts(registry,id,prototype,canonical,kind), null); }
         catch(ReflectiveOperationException|IOException failure) {
+            GregTechAbi.expectedFailure(failure);
             return new Publication(null, new IOException("能源模式发布事实不可用："+ForgeGregTechMachines.cause(failure),failure));
         }
     }

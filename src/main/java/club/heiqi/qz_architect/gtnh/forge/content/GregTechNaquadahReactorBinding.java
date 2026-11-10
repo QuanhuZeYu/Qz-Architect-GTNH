@@ -16,10 +16,10 @@ public final class GregTechNaquadahReactorBinding implements GregTechMetaBinding
     private GregTechNaquadahReactorBinding(Object prototype) {
         this.prototype = prototype; GregTechNaquadahReactorCodec.SourceFacts facts = null; String problem = "";
         try { facts = new GregTechNaquadahReactorCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "硅岩反应堆来源不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "硅岩反应堆来源不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = problem; GregTechNaquadahReactorCodec.OperationFacts normal = null;
         if (facts != null) try { normal = new GregTechNaquadahReactorCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "硅岩反应堆正常操作不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "硅岩反应堆正常操作不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

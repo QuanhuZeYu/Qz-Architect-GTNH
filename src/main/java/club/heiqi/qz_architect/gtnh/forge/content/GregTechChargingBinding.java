@@ -21,10 +21,10 @@ public final class GregTechChargingBinding implements GregTechMetaBindings.Bindi
     private GregTechChargingBinding(Object prototype) {
         this.prototype = prototype; GregTechChargingCodec.SourceFacts captured = null; String failed = "";
         try { captured = new GregTechChargingCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "电池充放设备来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "电池充放设备来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = failed; GregTechChargingCodec.OperationFacts normal = null; String normalFailed = failed;
         if (captured != null) try { normal = new GregTechChargingCodec.OperationFacts(captured); normalFailed = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "电池充放设备正常操作事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "电池充放设备正常操作事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) {

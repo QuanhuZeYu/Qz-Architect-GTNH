@@ -51,6 +51,12 @@ final class GregTechMachineStrategies {
         dedicated("Uncertainty", Scope.META, false, GregTechUncertaintyTextures::matches, i -> GregTechUncertaintyTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("BrickedBlastFurnace", Scope.META, false, GregTechBrickedBlastFurnaceTextures::matches, i -> GregTechBrickedBlastFurnaceTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("CraftingInput", Scope.META, false, GregTechCraftingInputTextures::matches, i -> GregTechCraftingInputTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("EnergyHatch", Scope.META, false, GregTechEnergyHatchTextures::matches, i -> GregTechEnergyHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("DroneDownlink", Scope.META, false, GregTechDroneDownlinkTextures::matches, i -> GregTechDroneDownlinkTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("MEInput", Scope.META, false, GregTechMEInputTextures::matches, i -> GregTechMEInputTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("MEOutput", Scope.META, false, GregTechMEOutputTextures::matches, i -> GregTechMEOutputTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("DataAccess", Scope.META, false, GregTechDataAccessTextures::matches, i -> GregTechDataAccessTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("PatternProvider", Scope.META, false, GregTechPatternProviderTextures::matches, i -> GregTechPatternProviderTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         fallback("BasicMachine", Scope.BASIC, GregTechBasicMachineTextures::prepare),
         fallback("Hatch", Scope.META, i -> GregTechHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content))
     };

@@ -42,6 +42,21 @@ final class GregTechAbi {
             || java.lang.reflect.Modifier.isStatic(field.getModifiers()) != global) throw new IOException("GT字段声明变化：" + name);
         return field;
     }
+    /** 固定事实只能把预期ABI缺口保存成状态；已准入回调失败和程序错误保留完整异常链。 */
+    static Throwable expectedFailure(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.lang.reflect.InvocationTargetException || cause instanceof RuntimeException)
+                throw new IllegalStateException("GT固定事实准备时发生意外失败", failure);
+        }
+        return failure;
+    }
+    static club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap expectedGap(String context, Throwable failure) {
+        expectedFailure(failure);
+        club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap gap =
+            new club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap(context);
+        gap.initCause(failure);
+        return gap;
+    }
     static Object call(Method method, Object target, Object... arguments) throws IOException {
         try { return method.invoke(target, arguments); }
         catch (ReflectiveOperationException invalid) { throw new IOException("GT正常调用失败：" + method.getName(), invalid); }

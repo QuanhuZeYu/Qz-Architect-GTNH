@@ -28,7 +28,7 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return HIDDEN;}
     static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer,GregTechItemNames items){
-        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer,items);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer,items);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
     }
     public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
         if(!supported(definition.prototype()))return "";

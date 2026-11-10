@@ -22,15 +22,18 @@ public final class GregTechCokeConfigurationBinding implements GregTechMetaBindi
         this.prototype = prototype; this.alignment = alignment; profile = alignment ? GregTechAlignmentProfile.ID : GregTechMultiblockProfile.ID;
         GregTechCokeConfigurationCodec.SourceFacts observed = null; GregTechCokeConfigurationCodec.OperationFacts normal = null; String problem = "";
         try { observed = new GregTechCokeConfigurationCodec.SourceFacts(prototype, alignment); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Coke配置来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Coke配置来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = observed; sourceProblem = problem;
         if (observed != null) try { normal = new GregTechCokeConfigurationCodec.OperationFacts(observed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Coke正常玩家配置ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "Coke正常玩家配置ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return GregTechCokeConfigurationCodec.supported(prototype); }
     public static GregTechMetaBindings.Binding alignment(Object prototype) { return supported(prototype) ? new GregTechCokeConfigurationBinding(prototype, true) : null; }
     public static GregTechMetaBindings.Binding multiblock(Object prototype) { return supported(prototype) ? new GregTechCokeConfigurationBinding(prototype, false) : null; }
+    @Override public GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) {
+        return this.prototype == prototype ? GregTechCoverContent.SidePolicy.NONE : null;
+    }
     @Override public boolean probe(Object prototype) { return this.prototype == prototype && supported(prototype); }
     private GregTechCokeConfigurationCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (source == null) throw GregTechCokeConfigurationCodec.gap(sourceProblem); source.definition(definition, this, profile); return source;

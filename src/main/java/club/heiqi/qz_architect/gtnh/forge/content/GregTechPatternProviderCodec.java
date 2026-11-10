@@ -26,58 +26,68 @@ final class GregTechPatternProviderCodec {
 
     private GregTechPatternProviderCodec() {}
 
-    static final class Facts {
-        final Object prototype;
-        final GregTechMetaFacts.Registry registry;
-        final GregTechMetaFacts.Carrier carrier;
-        final Class<?> type, patternType;
-        final Field tierField, sort;
-        final Method name, real, size, get, set, limit, valid, circuit, select, baseMetadata, pattern, craftable;
-        final int tier, slots, id, metadata, itemId;
-        final String canonical, itemName;
-        final Item machineItem;
-
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass();
-            ClassLoader loader = type.getClassLoader();
+    /** 注册型号和静态等级独立于样板、配方与库存操作能力。 */
+    static class AppearanceFacts {
+        final Object prototype; final GregTechMetaFacts.Registry registry; final Class<?> type;
+        final Field tierField; final Method name; final int tier, slots, id, metadata, itemId;
+        final String canonical, itemName; final Item machineItem;
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             tierField = field(type, "mTier", TIERED, byte.class);
+            if (!java.lang.reflect.Modifier.isFinal(tierField.getModifiers())) throw gap("样板供应仓等级不是 final 事实");
             tier = tierField.getByte(prototype); slots = GregTechPatternProviderProfile.slots(tier); id = GregTechPatternProviderProfile.nativeId(tier);
             canonical = GregTechPatternProviderProfile.machine(tier);
             if (slots < 0 || canonical == null) throw gap("样板供应仓只支持IV..UHV五型");
-            registry = GregTechMetaFacts.registry(prototype, GregTechPatternProviderBinding.TYPE, id, canonical, "样板供应仓");
-            name = registry.name;
+            registry = GregTechMetaFacts.registry(prototype, GregTechPatternProviderBinding.TYPE, id, canonical, "样板供应仓"); name = registry.name;
+            metadata = (Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype);
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            if (form == null || form.getItem() == null || form.stackSize != 1 || form.getItemDamage() != id || form.getTagCompound() != null
+                || form.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("样板供应仓成品引用与exact ID不符");
+            machineItem = form.getItem(); itemId = Item.getIdFromItem(machineItem); itemName = (String) Item.itemRegistry.getNameForObject(machineItem);
+            if (itemName == null) throw gap("样板供应仓成品没有命名身份"); published();
+        }
+        AppearanceFacts(AppearanceFacts fixed) {
+            prototype = fixed.prototype; registry = fixed.registry; type = fixed.type; tierField = fixed.tierField; name = fixed.name;
+            tier = fixed.tier; slots = fixed.slots; id = fixed.id; metadata = fixed.metadata; itemId = fixed.itemId;
+            canonical = fixed.canonical; itemName = fixed.itemName; machineItem = fixed.machineItem;
+        }
+        void published() throws IOException {
+            registry.published("样板供应仓");
+            try {
+                if (tierField.getByte(prototype) != tier || !canonical.equals(call(name, prototype))
+                    || Item.itemRegistry.getObject(itemName) != machineItem || Item.getItemById(itemId) != machineItem
+                    || !itemName.equals(Item.itemRegistry.getNameForObject(machineItem))) throw gap("样板供应仓固定原型、注册表或成品引用变化");
+            } catch (IllegalAccessException failure) { throw new IOException("样板供应仓固定事实读取失败", failure); }
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            if (definition.prototype() != prototype || definition.pipe || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
+                throw gap("样板供应仓外观与固定型号不符");
+            published(); ItemStack stack = definition.stack();
+            if (stack.getItem() != machineItem || stack.getItemDamage() != id || stack.stackSize != 1 || stack.getTagCompound() != null) throw gap("样板供应仓固定成品引用变化");
+        }
+    }
+
+    static final class Facts extends AppearanceFacts {
+        final GregTechMetaFacts.Carrier carrier; final Class<?> patternType; final Field sort;
+        final Method real, size, get, set, limit, valid, circuit, select, baseMetadata, pattern, craftable;
+        Facts(AppearanceFacts fixed) throws ReflectiveOperationException, IOException {
+            super(fixed); ClassLoader loader = type.getClassLoader();
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON); set = GregTechInventoryAbi.set(type, META);
             limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", GregTechPatternProviderBinding.TYPE, int.class);
             valid = mapped(type, "isItemValidForSlot", "func_94041_b", GregTechPatternProviderBinding.TYPE, boolean.class, int.class, ItemStack.class);
             circuit = method(type, "getCircuitSlot", GregTechPatternProviderBinding.TYPE, int.class);
             select = method(type, "allowSelectCircuit", GregTechPatternProviderBinding.TYPE, boolean.class);
-
             Method nativeSlots = staticMethod(type, "getSlots", type.getName(), int.class, int.class);
             if ((Integer) call(nativeSlots, null, tier) != slots) throw gap("样板供应仓原生getSlots规格变化");
-            sort = field(type, "disableSort", INPUT, boolean.class);
-            carrier = GregTechMetaFacts.carrier(type);
-            baseMetadata = method(type, "getTileEntityBaseType", TIERED, byte.class); metadata = (Byte) call(baseMetadata, prototype);
+            sort = field(type, "disableSort", INPUT, boolean.class); carrier = GregTechMetaFacts.carrier(type);
+            baseMetadata = method(type, "getTileEntityBaseType", TIERED, byte.class);
             patternType = Class.forName("appeng.items.misc.ItemEncodedPattern", false, loader);
             if (!Item.class.isAssignableFrom(patternType) || patternType != Class.forName(patternType.getName(), false, GregTechPatternProviderCodec.class.getClassLoader()))
                 throw gap("样板供应仓编码样板classSpace不符");
             Class<?> details = Class.forName("appeng.api.networking.crafting.ICraftingPatternDetails", false, loader);
             pattern = method(patternType, "getPatternForItem", patternType.getName(), details, ItemStack.class, World.class);
-            craftable = method(details, "isCraftable", details.getName(), boolean.class);
-            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
-            if (form == null || form.stackSize != 1 || form.getItemDamage() != id || form.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader))
-                throw gap("样板供应仓成品引用与exact ID不符");
-            machineItem = form.getItem(); itemId = Item.getIdFromItem(machineItem); itemName = (String) Item.itemRegistry.getNameForObject(machineItem);
-            if (itemName == null) throw gap("样板供应仓成品没有命名身份");
-            shape(prototype, true);
-        }
-        void published() throws IOException {
-            registry.published("样板供应仓");
-            try {
-                if (tierField.getByte(prototype) != tier
-                    || Item.itemRegistry.getObject(itemName) != machineItem || Item.getItemById(itemId) != machineItem
-                    || !itemName.equals(Item.itemRegistry.getNameForObject(machineItem))) throw gap("样板供应仓固定原型、注册表或成品引用变化");
-            } catch (IllegalAccessException failure) { throw new IOException("样板供应仓固定事实读取失败", failure); }
+            craftable = method(details, "isCraftable", details.getName(), boolean.class); shape(prototype, true);
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
             published();

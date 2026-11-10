@@ -57,17 +57,22 @@ public final class MalisisDoorsAppearance {
                 name,
                 "malisisdoors:appearance",
                 previous == null ? null : "qz:vanilla",
-                (part, cell, terrain) -> {
-                    BlockAccess.State state = AppearanceStates.resolve(part.blockContent, cell.record);
-                    if (state == null) return null;
-                    String identity = Block.blockRegistry.getNameForObject(state.block);
-                    Definition definition = MalisisDoorsContracts.source(identity);
-                    if (definition == null) return null;
-                    if (!state.block.getClass()
-                        .getName()
-                        .startsWith("net.malisis.doors."))
-                        return previous == null ? null : previous.compile(part, cell, terrain);
-                    return compile(models, definition.identity, state, part, cell, terrain);
+                new VanillaBlockAppearance.Renderer() {
+                    @Override public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
+                        return compile(part, cell, terrain, Integer.MAX_VALUE);
+                    }
+                    @Override public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+                        BlockAccess.State state = AppearanceStates.resolve(part.blockContent, cell.record);
+                        if (state == null) return null;
+                        String identity = Block.blockRegistry.getNameForObject(state.block);
+                        Definition definition = MalisisDoorsContracts.source(identity);
+                        if (definition == null) return null;
+                        if (!state.block.getClass()
+                            .getName()
+                            .startsWith("net.malisis.doors."))
+                            return previous == null ? null : previous.compile(part, cell, terrain, maximumFaces);
+                        return MalisisDoorsAppearance.compile(models, definition.identity, state, part, cell, terrain, maximumFaces);
+                    }
                 });
         }
     }
@@ -119,8 +124,8 @@ public final class MalisisDoorsAppearance {
     }
 
     private static AppearanceMesh compile(VanillaBlockAppearance models, String identity, BlockAccess.State state,
-        PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
-        MalisisDoorsModelContext context = new MalisisDoorsModelContext(identity, state, part, cell, terrain, models);
+        PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+        MalisisDoorsModelContext context = new MalisisDoorsModelContext(identity, state, part, cell, terrain, models, maximumFaces);
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         return MalisisDoorsDoorModels.append(context, output) || MalisisDoorsSpecialModels.append(context, output)
             ? output.build()

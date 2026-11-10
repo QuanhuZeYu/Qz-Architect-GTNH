@@ -382,6 +382,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     static MufflerFacts bindMuffler(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key item) {
         if(!mufflerPrototype(prototype))return null;
         try{return new MufflerFacts(registry,id,metadata,prototype,canonical,item);}catch(ReflectiveOperationException|IOException unavailable){
+            GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechHatchBindings.class).warn("Muffler固定原生事实准入失败："+canonical+" #"+id,unavailable);return null;
         }
     }
@@ -460,7 +461,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     static InputFacts bindInput(Object[] registry,int id,Object prototype,String canonical) {
         if(!humongous(prototype))return null;
-        try{return new InputFacts(registry,id,prototype,canonical);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        try{return new InputFacts(registry,id,prototype,canonical);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
     }
     private static final class Access {
         final Class<?> type;

@@ -53,7 +53,7 @@ final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding 
             if (displaySlot < 0 || displaySlot >= placed.length || !input && (lockSlot < 0 || lockSlot >= placed.length || displaySlot == lockSlot)) throw gap("BW流体仓原生显示槽无效");
             excluded.add(displaySlot); if (!input) excluded.add(lockSlot);
             count = placed.length; originalCount = real.length; base = ((Number) call(block, prototype)).intValue();
-        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "BW流体仓本地事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "BW流体仓本地事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         registry = fixed; carrier = linked; inventory = items; metadata = block; stackDisplay = display; lockDisplay = locked; inputAllowed = allowed; hidden = Collections.unmodifiableSet(excluded); slots = count; prototypeSlots = originalCount; baseMetadata = base; problem = failure;
     }
     static boolean supported(Object prototype) { return prototype != null && (INPUT.equals(prototype.getClass().getName()) || OUTPUT.equals(prototype.getClass().getName())); }

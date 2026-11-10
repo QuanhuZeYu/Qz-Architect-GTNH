@@ -558,6 +558,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configureBound(tile, state, null); }
     public void configureBound(TileEntity tile, SemanticValue state, EntityPlayer actor) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state), actor); }
     public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines, names); }
+    SemanticValue observeBound(TileEntity tile, String canonical, NBTTagCompound data) throws IOException { return GregTechMetaContent.observe(tile, machines, names, canonical, data); }
 
     private static EntityPlayer configurationActor(World world, java.util.UUID actor) throws IOException {
         if (actor == null) return null;
@@ -591,6 +592,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return ForgeDirection.valueOf(direction.toUpperCase(java.util.Locale.ROOT));
     }
 
+    /** 目标用途必须按已解释的身份取得宿主快照，不能借其它合同的能力。 */
+    public static ForgeGregTechMachines from(ForgeBlockContent content, String identity) {
+        ForgeBlockContent.Adapter adapter = content.adapter(identity);
+        return adapter instanceof ForgeGregTechMachines ? (ForgeGregTechMachines) adapter : unavailable();
+    }
+    /** 仅供尚未解析身份的原始来源查命名表；解析后的操作使用逐身份入口。 */
     public static ForgeGregTechMachines from(ForgeBlockContent content) {
         for (String contract : new String[] {club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE}) {
             ForgeBlockContent.Adapter adapter = content.adapter(contract);
@@ -639,7 +646,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         } catch (ReflectiveOperationException failure) { throw new IOException("GT资源原位恢复检查失败", cause(failure)); }
         if (resources == null && machine.digitalChest == null && machine.compressedInput==null && !machine.profiles.resourceMaterials(state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT所属成品资源恢复尚无付费供给能力");
         if (resources == null && machine.digitalChest == null && machine.compressedInput==null && !nativeResourceContents(tile).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT已有所属成品资源保留，仅可同资源原位配置");
-        GregTechCoverContent.preflightInstallation(machine.prototype(), state, covers);
+        GregTechCoverContent.preflightInstallation(machine, state, covers);
         // 正式附件与既有连接的拒绝发生在原生readFromNBT之前，fresh尚未提交。
         GregTechCoverContent.prepareRestore(this, tile, machine.prototype(), state, metadata, covers);
         if(machine.compressedInput!=null)try{
@@ -937,6 +944,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         NBTTagCompound source = new NBTTagCompound(); tile.writeToNBT(source);
         String name = names.resolve(canonical, source); Definition definition = machines.get(name);
         if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT资源保护无法确认现场命名原型");
+        return nativeResourceContents(tile, checkEnergy, replacement, source, definition);
+    }
+    private String nativeResourceContents(TileEntity tile, boolean checkEnergy, ForgeBlockContent.RestoreContext replacement,
+        NBTTagCompound source, Definition definition) throws IOException {
         // 升级等量不是整机无损证明：没有Store只代表尚未承担迁移，未知能源非零也须保留。
         // 原生缺根按零；错误类型明确拒绝，避免getLong把不受支持的根资料当成零。
         for (String root : new String[] {"mStoredEnergy", "mStoredSteam"})
@@ -999,38 +1010,48 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
+        if (context.previous == null) return;
+        NBTTagCompound source = new NBTTagCompound(); context.previous.writeToNBT(source);
+        String canonical = GregTechCapture.basicMachineName(context.previous);
+        if (canonical == null) throw new ForgeBlockContent.HostEncodingGap("GT移除前无法确认旧载体命名身份");
+        String name = names.resolve(canonical, source);
+        String contract = contractBound(name);
+        ForgeGregTechMachines previous = from(context.content, contract);
+        Definition definition = previous.machines.get(name);
+        if (definition == null) throw new ForgeBlockContent.HostEncodingGap("GT移除前无法固定旧载体所属型号");
+        // 原生物理方块共用一个注册名，移除职责必须按旧主体合同选择，目标合同独立分派。
+        previous.checkRemoval(context, source, definition);
+    }
+    private void checkRemoval(ForgeBlockContent.RestoreContext context, NBTTagCompound source, Definition previousDefinition) throws IOException {
         // 待产物不进入蓝图或配置门禁；只有实际移除旧载体时按根存在保留原资料，不解释运行payload。
-        if (context.previous != null) {
-            NBTTagCompound source = new NBTTagCompound(); context.previous.writeToNBT(source);
-            String previousCanonical = GregTechCapture.basicMachineName(context.previous);
-            if (previousCanonical != null) {
-                String previousName = names.resolve(previousCanonical, source);
-                Definition previousDefinition = machines.get(previousName);
-                if (previousDefinition == null) throw new ForgeBlockContent.HostEncodingGap("GT移除前无法固定旧载体所属型号");
-                previousDefinition.profiles.preflightCarrierRemoval(previousDefinition, context.previous);
-            }
-            for (Object key : source.func_150296_c()) {
-                String root = (String) key;
-                if (!root.equals("mOutputItemsLength") && !root.equals("mOutputFluidsLength")
-                    && (root.startsWith("mOutputItem") || root.startsWith("mOutputFluid")))
-                    throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留现场待产物原资料，尚无迁移/返还能力：" + root);
-            }
+        previousDefinition.profiles.preflightCarrierRemoval(previousDefinition, context.previous);
+        for (Object key : source.func_150296_c()) {
+            String root = (String) key;
+            if (!root.equals("mOutputItemsLength") && !root.equals("mOutputFluidsLength")
+                && (root.startsWith("mOutputItem") || root.startsWith("mOutputFluid")))
+                throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留现场待产物原资料，尚无迁移/返还能力：" + root);
         }
-        String retained = nativeResourceContents(context.previous, true, context);
+        String retained = nativeResourceContents(context.previous, true, context, source, previousDefinition);
+        Definition target = targetDefinition(context);
         // 两阶段恢复会再次替换已带目标能源的主体；只允许同固定原型、正式声明且严格等量的守恒替换。
         if ((retained.equals("stored_energy") || retained.equals("stored_steam")) && sameRestoreEnergy(context))
-            retained = nativeResourceContents(context.previous, false, context); // 其它所属资源与待产物继续独立把关。
+            retained = nativeResourceContents(context.previous, false, context, source, previousDefinition); // 其它所属资源与待产物继续独立把关。
         boolean exactChestOverwrite = retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.RESOURCE)
-            && definition(context.target.state).digitalChest != null;
-        boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&definition(context.target.state).compressedInput!=null;
+            && target != null && target.digitalChest != null;
+        boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&target!=null&&target.compressedInput!=null;
         if (!retained.isEmpty() && !exactChestOverwrite && !exactCompressedOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
         GregTechCoverContent.checkReplacementRemoval(context, covers);
+    }
+    private Definition targetDefinition(ForgeBlockContent.RestoreContext context) throws IOException {
+        if (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(context.target.semanticIdentity)) return null;
+        ForgeGregTechMachines target = from(context.content, context.target.semanticIdentity);
+        return target.definition(context.target.state);
     }
     private boolean sameRestoreEnergy(ForgeBlockContent.RestoreContext context) throws IOException {
         // 空气或其它所属内容没有GT成品身份，不进入同原型能源回放例外。
         if (SemanticFields.text(context.target.state, "machine") == null) return false;
-        Definition target = definition(context.target.state);
-        if (target.energyStore == null || !target.energyStore.preservesRawEnergy() || context.previous == null) return false;
+        Definition target = targetDefinition(context);
+        if (target == null || target.energyStore == null || !target.energyStore.preservesRawEnergy() || context.previous == null) return false;
         try { if (!target.matches(context.previous)) return false; }
         catch (ReflectiveOperationException failure) { throw new IOException("等量能源恢复身份读取失败", cause(failure)); }
         boolean steam = target.energyStore.steamPowered();

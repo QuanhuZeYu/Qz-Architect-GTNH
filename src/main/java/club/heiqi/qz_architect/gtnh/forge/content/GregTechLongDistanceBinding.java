@@ -70,7 +70,7 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     static Facts bind(Object[] registry,int id,int metadata,Object prototype,String canonical,MaterialContainer.Key item){
         if(!supported(prototype))return null;
         try{return new Facts(registry,id,metadata,prototype,canonical,item);}
-        catch(ReflectiveOperationException|IOException|LinkageError unavailable){org.apache.logging.log4j.LogManager.getLogger(GregTechLongDistanceBinding.class).warn("长距端点固定事实准入失败："+canonical+" #"+id,unavailable);return null;}
+        catch(ReflectiveOperationException|IOException|LinkageError unavailable){ GregTechAbi.expectedFailure(unavailable);org.apache.logging.log4j.LogManager.getLogger(GregTechLongDistanceBinding.class).warn("长距端点固定事实准入失败："+canonical+" #"+id,unavailable);return null;}
     }
     static final class Facts {
         final Object[] registry;final Object prototype;final int id,metadata,itemId,pipeItemId,pipeMetadata;final String canonical,itemName,pipeItemName,medium;final SemanticValue value;final boolean itemMedium;

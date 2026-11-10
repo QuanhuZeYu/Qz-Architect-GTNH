@@ -124,7 +124,6 @@ public final class GregTechEffectAppearance {
     private static void wormhole(AppearanceMesh.Builder output, SemanticValue state, int[] basis, GregTechEffectContent adapter) {
         double radius = n(state, "radius");
         if (radius == 0) return;
-        if (radius > 128) throw new VanillaBlockAppearance.Unavailable("GT虫洞显示半径超过128格网格预算，正式DOUBLE值已保留");
         // 源renderer对外两层做负缩放形成内向表面，核心保持正向；静态采样角度为0。
         GregTechEffectGeometry.cube(output, icons(Blocks.quartz_block), new Matrix().scale(-radius), basis, 1);
         GregTechEffectGeometry.cube(output, icons(Blocks.coal_block), new Matrix().scale(-radius*.95), basis, .1f);

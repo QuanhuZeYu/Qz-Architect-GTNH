@@ -28,6 +28,8 @@ public final class GregTechFluidPipeBinding implements GregTechMetaBindings.Bind
         if (this.prototype == prototype) return this;
         try { return new GregTechFluidPipeBinding(prototype, new GregTechFluidPipeCodec.Facts(prototype), ""); }
         catch (ReflectiveOperationException | IOException | LinkageError | ArithmeticException unavailable) {
+            // 固定容量折算溢出是明确的规格缺口；原生调用异常仍保留执行失败归属。
+            if (!(unavailable instanceof ArithmeticException)) GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechFluidPipeBinding.class).warn("流体管固定原型 ABI 缺口", unavailable);
             return new GregTechFluidPipeBinding(prototype, null, "流体管固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

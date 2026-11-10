@@ -22,9 +22,9 @@ public final class GregTechTieredTankBinding implements GregTechMetaBindings.Bin
     public GregTechTieredTankBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "TieredTank尚未绑定固定原型"; }
     private GregTechTieredTankBinding(Object prototype) {
         this.prototype = prototype; GregTechTieredTankCodec.SourceFacts captured = null; String captureProblem = "";
-        try { captured = new GregTechTieredTankCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "TieredTank来源ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        try { captured = new GregTechTieredTankCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "TieredTank来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         source = captured; sourceProblem = captureProblem; GregTechTieredTankCodec.OperationFacts normal = null; String normalProblem = captureProblem;
-        if (captured != null) try { normal = new GregTechTieredTankCodec.OperationFacts(captured); normalProblem = ""; } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "TieredTanknormal操作ABI不可用：" + ForgeGregTechMachines.cause(failure); }
+        if (captured != null) try { normal = new GregTechTieredTankCodec.OperationFacts(captured); normalProblem = ""; } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "TieredTanknormal操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = normalProblem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

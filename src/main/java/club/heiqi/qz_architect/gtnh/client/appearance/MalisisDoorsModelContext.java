@@ -27,9 +27,12 @@ final class MalisisDoorsModelContext {
     final ModelContext context;
     final VanillaBlockAppearance models;
     private final int copyDepth;
+    private final int[] remainingFaces;
 
     MalisisDoorsModelContext(String identity, BlockAccess.State state, PreviewPart part, PreviewPart.Cell cell,
-        boolean terrain, VanillaBlockAppearance models) {
+        boolean terrain, VanillaBlockAppearance models, int maximumFaces) {
+        if (maximumFaces < 0) throw new VanillaBlockAppearance.BudgetUnavailable("MalisisDoors当前共享面预算不足");
+        remainingFaces = new int[] { maximumFaces };
         this.identity = identity;
         block = state.block;
         metadata = state.metadata;
@@ -49,6 +52,7 @@ final class MalisisDoorsModelContext {
         context = parent.context;
         models = parent.models;
         copyDepth = parent.copyDepth + 1;
+        remainingFaces = parent.remainingFaces;
         access = parent.access.carried(context, copied, metadata, fields);
     }
 
@@ -62,7 +66,12 @@ final class MalisisDoorsModelContext {
             MalisisDoorsModelContext child = new MalisisDoorsModelContext(this, copied, copiedMetadata, fields);
             return MalisisDoorsDoorModels.append(child, output) || MalisisDoorsSpecialModels.append(child, output);
         }
-        return new CarriedGhostModel(models, access).append(context, output, copied, copiedMetadata, fields);
+        int before = output.getVertexCount();
+        // 宿主接收此Builder的总上限；其他临时网格已消费的额度仍由共享remaining约束。
+        int maximumFaces = Math.addExact(before / 4, remainingFaces[0]);
+        boolean appended = new CarriedGhostModel(models, access).append(context, output, copied, copiedMetadata, fields, maximumFaces);
+        reserve((output.getVertexCount() - before) / 4);
+        return appended;
     }
 
     IIcon icon(String texture) {
@@ -88,11 +97,20 @@ final class MalisisDoorsModelContext {
 
     void box(AppearanceMesh.Builder output, IIcon icon, double minX, double minY, double minZ, double maxX, double maxY,
         double maxZ) {
+        reserve(6);
         VanillaGhostGeometry.box(context, output, icon, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     AppearanceMesh obj(String resource, String group, IIcon icon) {
-        return MalisisDoorsResources.obj(resource, group, icon);
+        return MalisisDoorsResources.obj(resource, group, icon, this::reserve);
+    }
+
+    /** 每个实际输出面只计一次；递归复制共用本次剩余额度，先准入再分配/复制对应顶点。 */
+    void reserve(int faces) {
+        if (faces < 0) throw new IllegalArgumentException("模型面数为负");
+        if (faces > remainingFaces[0]) throw new VanillaBlockAppearance.BudgetUnavailable(
+            "MalisisDoors模型超过当前共享面预算：需要" + faces + "面，可用" + remainingFaces[0] + "面");
+        remainingFaces[0] -= faces;
     }
 
     void requireModel(boolean available) {

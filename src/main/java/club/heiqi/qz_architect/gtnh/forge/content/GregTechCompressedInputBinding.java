@@ -89,7 +89,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){
         if(!supported(prototype))return null;
         try{return new Store(inputPrototype(prototype)?new InputFacts(registry,id,prototype,canonical):new OutputFacts(registry,id,prototype,canonical),profiles);}
-        catch(ReflectiveOperationException|IOException unavailable){
+        catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);
             // 只在事实发布失败处保留原异常；现场仍使用固定快照，不重探或以宽owner回退。
             org.apache.logging.log4j.LogManager.getLogger(GregTechCompressedInputBinding.class).warn("本机压缩总线原生事实准入失败："+canonical+" #"+id,unavailable);
             return null;

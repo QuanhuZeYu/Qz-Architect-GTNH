@@ -19,9 +19,9 @@ public final class GregTechGasTurbineBinding implements GregTechMetaBindings.Bin
         this.prototype = prototype; GregTechGasTurbineCodec.SourceFacts read = null;
         GregTechGasTurbineCodec.OperationFacts write = null; String readGap = "", writeGap = "";
         try { read = new GregTechGasTurbineCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { readGap = "原生来源ABI不可用：" + unavailable.getMessage(); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { readGap = "原生来源ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         if (read != null) try { write = new GregTechGasTurbineCodec.OperationFacts(read); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { writeGap = "原生正常操作ABI不可用：" + unavailable.getMessage(); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { writeGap = "原生正常操作ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = read; normal = write; sourceProblem = readGap; normalProblem = writeGap;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
@@ -72,7 +72,7 @@ public final class GregTechGasTurbineBinding implements GregTechMetaBindings.Bin
             GregTechGasTurbineBinding binding = bound(definition); binding.normal(definition).shape(binding.prototype);
             if (definition.energyStore == null || !definition.profiles.machineConfiguration().available()) return "燃气轮机缺固定EU或共同机器配置能力";
             return GregTechGasTurbineProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechGasTurbineProfile.ID), state);
-        } catch (IOException unavailable) { return unavailable.getMessage(); }
+        } catch (IOException unavailable) { GregTechAbi.expectedFailure(unavailable); return unavailable.getMessage(); }
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechGasTurbineProfile.ID) == this;

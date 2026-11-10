@@ -32,6 +32,7 @@ public final class GregTechAutoChiselBinding implements GregTechMetaBindings.Bin
         if (this.prototype == prototype) return this;
         try { return new GregTechAutoChiselBinding(prototype, new GregTechAutoChiselCodec.Facts(prototype), ""); }
         catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechAutoChiselBinding.class).warn("AutoChisel 固定原型 ABI 缺口", unavailable);
             return new GregTechAutoChiselBinding(prototype, null, "AutoChisel 固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

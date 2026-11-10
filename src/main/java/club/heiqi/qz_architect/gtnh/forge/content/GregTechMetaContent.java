@@ -86,7 +86,7 @@ public final class GregTechMetaContent {
             String invalid = GregTechMetaState.machineConfigurationProblem(state);
             if (!invalid.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(invalid);
             boolean declared = false;
-            for (String[] flag : GregTechMetaState.MACHINE_FLAGS) if (SemanticFields.get(state, flag[0]) != null) declared = true;
+            for (Map.Entry<String, String> flag : GregTechMetaState.MACHINE_FLAGS.entrySet()) if (SemanticFields.get(state, flag.getKey()) != null) declared = true;
             if (!declared) return;
             if (!machine) throw new ForgeBlockContent.HostEncodingGap("GT管线不承载机器共同开关");
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
@@ -129,8 +129,8 @@ public final class GregTechMetaContent {
         }
         void write(SemanticValue state, NBTTagCompound tag) throws IOException {
             preflight(state, null);
-            for (String[] flag : GregTechMetaState.MACHINE_FLAGS)
-                if (SemanticFields.get(state, flag[0]) != null) tag.setBoolean(flag[1], SemanticFields.flag(state, flag[0]));
+            for (Map.Entry<String, String> flag : GregTechMetaState.MACHINE_FLAGS.entrySet())
+                if (SemanticFields.get(state, flag.getKey()) != null) tag.setBoolean(flag.getValue(), SemanticFields.flag(state, flag.getKey()));
         }
     }
 
@@ -263,13 +263,28 @@ public final class GregTechMetaContent {
         return state;
     }
 
-    public static SemanticValue observe(TileEntity tile) throws IOException { return ForgeGregTechMachines.from(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.snapshot()).observeBound(tile); }
+    public static SemanticValue observe(TileEntity tile) throws IOException {
+        String canonical = GregTechCapture.basicMachineName(tile);
+        if (canonical == null || !(tile instanceof IInventory)) return null;
+        ForgeBlockContent content = ForgeBlockContent.snapshot();
+        NBTTagCompound data = new NBTTagCompound();
+        tile.writeToNBT(data);
+        // 来源命名表只负责确定合同，正式观察沿本用途对应adapter；同份NBT只读取一次。
+        ForgeGregTechMachines naming = ForgeGregTechMachines.from(content);
+        String contract = naming.contractBound(naming.sourceNameBound(canonical, data));
+        return contract == null ? null : ForgeGregTechMachines.from(content, contract).observeBound(tile, canonical, data);
+    }
 
     static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names) throws IOException {
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
+        return observe(tile, definitions, names, canonical, data);
+    }
+
+    static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names,
+        String canonical, NBTTagCompound data) throws IOException {
         String name = names.resolve(canonical, data);
         ForgeGregTechMachines.Definition definition = definitions.get(name);
         if (definition == null) return null;

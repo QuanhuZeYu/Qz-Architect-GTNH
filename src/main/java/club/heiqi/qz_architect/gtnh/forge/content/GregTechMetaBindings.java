@@ -25,6 +25,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 本仓宿主binding在loadComplete按实际类能力组合为不可变快照。 */
 public final class GregTechMetaBindings {
     public interface Binding {
+        /** 所属绑定声明已核的目标侧许可；null表示沿共同基类事实。 */
+        default GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) { return null; }
         /** 由所属模块声明已核的单格原生默认回调；普通物品放置仍负责执行。 */
         default boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) { return false; }
         /** 所属载体的正常移除资格；只读检查先于原生失效回调。 */
@@ -235,7 +237,15 @@ public final class GregTechMetaBindings {
                     declaration == null ? binding.generatorEnergyDeclaration(prototype) : declaration.generatorEnergyDeclaration(prototype),
                     declaration != null && declaration.requiresConfiguration() || binding.requiresConfiguration()));
             }
-            return new Snapshot(values, host.revision(), semantics, hatchContext, machineConfiguration);
+            GregTechCoverContent.SidePolicy policy = null;
+            for (Entry entry : values) {
+                GregTechCoverContent.SidePolicy own = entry.binding.coverSidePolicy(prototype);
+                if (own == null) continue;
+                if (policy != null && policy != own) throw new IllegalStateException("GT盖板侧许可被固定模块重复声明");
+                policy = own;
+            }
+            return new Snapshot(values, host.revision(), semantics, hatchContext, machineConfiguration,
+                policy == null ? GregTechCoverContent.bindCommonSidePolicy(prototype) : policy);
         }
     }
     private static final class Entry {
@@ -265,6 +275,7 @@ public final class GregTechMetaBindings {
         private final Set<String> sourceFields;
         private final GregTechFluidContent.SingleTank singleTank;
         private final boolean singleTankConflict;
+        final GregTechCoverContent.SidePolicy coverSidePolicy;
         public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
         GregTechFluidContent.SingleTank singleTank() {
             if (singleTankConflict) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
@@ -299,7 +310,8 @@ public final class GregTechMetaBindings {
         /** 有界来源：语义层声明消费的原生配置根。 */
         public Set<String> sourceFields() { return sourceFields; }
         public GregTechHatchContext hatchContext() { return hatchContext; }
-        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration) {
+        Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration, GregTechCoverContent.SidePolicy coverSidePolicy) {
+            this.coverSidePolicy = java.util.Objects.requireNonNull(coverSidePolicy);
             this.machineConfiguration = java.util.Objects.requireNonNull(machineConfiguration);
             Map<String, Entry> indexed = new LinkedHashMap<>();
             for (Entry entry : entries) indexed.put(entry.id, entry);
@@ -529,9 +541,11 @@ public final class GregTechMetaBindings {
         }
         /** 资源捕获不依赖用户配置是否可解释，完整替换也不能漏过带孤立关系的原成品。 */
         String nativeResourceContents(ForgeGregTechMachines.Definition definition, NBTTagCompound source, ForgeBlockContent.RestoreContext replacement) throws IOException {
+            GregTechResourceOperations fixed = replacement == null ? null : resourceOperations(definition);
+            if (fixed != null) fixed.checkReplacementRemoval(replacement);
             for (Entry entry : entries) {
-                GregTechResourceOperations owner = replacement == null ? null : entry.binding.resourceOperations(definition);
-                if (owner != null) owner.checkReplacementRemoval(replacement);
+                GregTechResourceOperations owner = fixed instanceof GregTechOptionalResources
+                    && ((GregTechOptionalResources) fixed).owns(entry.profile.resourceKeys()) ? fixed : null;
                 SemanticValue resources = entry.binding.captureResources(definition, source);
                 String problem = entry.profile.resourceProblem(resources); if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                 if (entry.profile.resourceMaterials(resources).isEmpty()) continue;

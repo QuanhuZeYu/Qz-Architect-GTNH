@@ -15,22 +15,36 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechPatternProviderBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gregtech.common.tileentities.machines.MTEHatchPatternProvider";
     private final Object prototype;
+    private final GregTechPatternProviderCodec.AppearanceFacts appearance;
     private final GregTechPatternProviderCodec.Facts facts;
     private final String problem;
-    public GregTechPatternProviderBinding() { this(null, null, "样板供应仓尚未绑定固定原型"); }
-    private GregTechPatternProviderBinding(Object prototype, GregTechPatternProviderCodec.Facts facts, String problem) {
-        this.prototype = prototype; this.facts = facts; this.problem = problem;
+    public GregTechPatternProviderBinding() { this(null, null, null, "样板供应仓尚未绑定固定原型"); }
+    private GregTechPatternProviderBinding(Object prototype, GregTechPatternProviderCodec.AppearanceFacts appearance, GregTechPatternProviderCodec.Facts facts, String problem) {
+        this.prototype = prototype; this.appearance = appearance; this.facts = facts; this.problem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
         if (this.prototype == prototype) return this;
-        try { return new GregTechPatternProviderBinding(prototype, new GregTechPatternProviderCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
-            org.apache.logging.log4j.LogManager.getLogger(GregTechPatternProviderBinding.class).warn("样板供应仓固定事实准入失败", unavailable);
-            return new GregTechPatternProviderBinding(prototype, null, "样板供应仓缺少已核固定原生事实：" + unavailable.getClass().getSimpleName());
+        GregTechPatternProviderCodec.AppearanceFacts appearance = null;
+        try {
+            appearance = new GregTechPatternProviderCodec.AppearanceFacts(prototype);
+            return new GregTechPatternProviderBinding(prototype, appearance, new GregTechPatternProviderCodec.Facts(appearance), "");
         }
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            GregTechAbi.expectedFailure(unavailable);
+            org.apache.logging.log4j.LogManager.getLogger(GregTechPatternProviderBinding.class).warn("样板供应仓固定事实准入失败", unavailable);
+            return new GregTechPatternProviderBinding(prototype, appearance, null, "样板供应仓缺少已核固定原生事实：" + unavailable.getClass().getSimpleName());
+        }
+    }
+    /** 外观沿所属固定 Facts 读取等级，不再另列型号表。 */
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechPatternProviderProfile.ID);
+        if (!(binding instanceof GregTechPatternProviderBinding)) throw GregTechPatternProviderCodec.gap("样板供应仓外观缺少本用途固定 Binding");
+        GregTechPatternProviderBinding owner = (GregTechPatternProviderBinding) binding;
+        if (owner.appearance == null) throw GregTechPatternProviderCodec.gap(owner.problem);
+        owner.appearance.definition(definition); return owner.appearance.tier;
     }
     private GregTechPatternProviderCodec.Facts require(ForgeGregTechMachines.Definition definition) throws IOException {
         if (facts == null) throw GregTechPatternProviderCodec.gap(problem);

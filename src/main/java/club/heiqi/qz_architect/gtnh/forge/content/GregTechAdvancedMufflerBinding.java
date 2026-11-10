@@ -29,6 +29,7 @@ public final class GregTechAdvancedMufflerBinding implements GregTechMetaBinding
         if (!supported(prototype)) return null;
         try { return new GregTechAdvancedMufflerBinding(prototype, new GregTechAdvancedMufflerCodec.Facts(prototype), ""); }
         catch (ReflectiveOperationException | IOException | LinkageError failure) {
+            GregTechAbi.expectedFailure(failure);
             org.apache.logging.log4j.LogManager.getLogger(GregTechAdvancedMufflerBinding.class).warn("高级消声器固定原型 ABI 缺口", failure);
             return new GregTechAdvancedMufflerBinding(prototype, null, "高级消声器固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
         }

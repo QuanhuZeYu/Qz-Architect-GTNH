@@ -32,6 +32,7 @@ public final class GregTechDataEndpointBinding implements GregTechMetaBindings.B
             source = new GregTechDataEndpointCodec.SourceFacts(prototype);
             return new GregTechDataEndpointBinding(prototype, source, new GregTechDataEndpointCodec.OperationFacts(source), "");
         } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechDataEndpointBinding.class).warn("数据端点固定事实缺口", unavailable);
             return new GregTechDataEndpointBinding(prototype, source, null, "数据端点固定正常操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

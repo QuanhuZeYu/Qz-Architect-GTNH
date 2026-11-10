@@ -20,10 +20,10 @@ public final class GregTechDiodeBinding implements GregTechMetaBindings.Binding 
     private GregTechDiodeBinding(Object prototype) {
         this.prototype = prototype; GregTechDiodeCodec.SourceFacts facts = null; String failed = "";
         try { facts = new GregTechDiodeCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "二极管来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "二极管来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = failed; GregTechDiodeCodec.OperationFacts normal = null; String normalFailed = failed;
         if (facts != null) try { normal = new GregTechDiodeCodec.OperationFacts(facts); normalFailed = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "二极管正常工具事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "二极管正常工具事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = normalFailed;
     }
     GregTechDiodeCodec.SourceFacts energyFacts() throws IOException {

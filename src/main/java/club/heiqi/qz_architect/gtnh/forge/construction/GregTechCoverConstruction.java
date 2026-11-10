@@ -53,7 +53,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         if (plan.action == null) return plan;
         try {
             SemanticValue state = plan.action.state;
-            GregTechCoverContent.preflightInstallation(ForgeGregTechMachines.from(content).definition(state).prototype(), state, covers);
+            GregTechCoverContent.preflightInstallation(ForgeGregTechMachines.from(content, plan.action.target.interpretation.identity).definition(state), state, covers);
             // 局部计划只保留原附件差量，不能再套新机安装的成品材料组合。
             return plan;
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unsupported(gap.getMessage()); }
@@ -66,7 +66,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             SemanticValue target = plan.action.state;
             if (SemanticFields.get(target, "covers") == null) return plan;
             GregTechCoverContent.encode(target, snapshot); // 正式字段可精确持久化后才受理预扣。
-            GregTechCoverContent.preflightInstallation(ForgeGregTechMachines.from(content).definition(target).prototype(), target, snapshot);
+            GregTechCoverContent.preflightInstallation(ForgeGregTechMachines.from(content, plan.action.target.interpretation.identity).definition(target), target, snapshot);
             List<Material> materials = mode == Mode.SURVIVAL && !plan.action.materials.isEmpty()
                 ? content.materials(plan.action.target.interpretation) : Collections.emptyList();
             return new Plan(plan.result, new Action(plan.action.operation, plan.action.placements, plan.action.force, materials, plan.action.returned));
@@ -75,6 +75,8 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
     }
     /** null表示交回原机器计划；只有主体/资源完整相同的既有单机才能转为盖板局部动作。 */
     public static Plan local(Actual actual, Mode mode, boolean force, GregTechCoverContent.Snapshot snapshot) {
+        // 创造模式由宿主已有的准确配置写入完整附件目标；生存仅补装或修改同物品配置。
+        if (mode != Mode.SURVIVAL) return null;
         Interpretation intent = actual.target.interpretation;
         if (intent == null || SemanticFields.get(intent.state, "covers") == null || !actual.tileEntity || !actual.identity.equals(intent.identity)) return null;
         if (!intent.semanticComplete) return unsupported(intent.problem);
@@ -125,8 +127,8 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         EntityPlayer player = GregTechConstructionSite.player(world, actor);
         if (player == null) return unchanged("盖板操作玩家已失效");
         try {
-            ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content).definition(action.state);
-            if (!machine.matches(tile) || !ownerMatches(tile, ForgeGregTechMachines.from(content).definition(action.state), actor)) return unchanged("机器身份或当前玩家归属不符");
+            ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state);
+            if (!machine.matches(tile) || !ownerMatches(tile, ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state), actor)) return unchanged("机器身份或当前玩家归属不符");
             Interpretation observed = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (observed == null || !observed.semanticComplete || !observed.problem.isEmpty()
                 || !action.expected.identity.equals(observed.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
@@ -145,7 +147,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !ownerMatches(tile, ForgeGregTechMachines.from(content).definition(action.state), actor)) return unknown("盖板应用后现场或授权变化", null);
+                || !ownerMatches(tile, ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state), actor)) return unknown("盖板应用后现场或授权变化", null);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty()
                 || !action.target.interpretation.identity.equals(after.identity)

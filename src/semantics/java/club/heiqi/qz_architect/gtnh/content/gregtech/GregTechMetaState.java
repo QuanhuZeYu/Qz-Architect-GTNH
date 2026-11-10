@@ -10,16 +10,23 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** GT 六侧状态使用命名方向；world NBT 编码仅归宿主。 */
 public final class GregTechMetaState {
-    public static final List<String> SIDES = Arrays.asList("down", "up", "north", "south", "west", "east");
-    public static final String[][] FLAGS = {{"work_allowed", "mWorks"}, {"auto_output_items", "mItemTransfer"},
-        {"auto_output_fluids", "mFluidTransfer"}, {"input_from_output_side", "mAllowInputFromOutputSide"},
-        {"filter_disabled", "mDisableFilter"}, {"multi_stack_disabled", "mDisableMultiStack"}};
+    public static final List<String> SIDES = java.util.Collections.unmodifiableList(Arrays.asList("down", "up", "north", "south", "west", "east"));
+    public static final java.util.Map<String, String> FLAGS = flagMappings("work_allowed", "mWorks", "auto_output_items", "mItemTransfer",
+        "auto_output_fluids", "mFluidTransfer", "input_from_output_side", "mAllowInputFromOutputSide",
+        "filter_disabled", "mDisableFilter", "multi_stack_disabled", "mDisableMultiStack");
     /** 载体机器的自动传输门与消音；管线 input_disabled 继续表示六面集合。 */
-    public static final String[][] MACHINE_FLAGS = {{"machine_input_disabled", "mInputDisabled"},
-        {"machine_output_disabled", "mOutputDisabled"}, {"machine_muffled", "mMuffler"}};
+    public static final java.util.Map<String, String> MACHINE_FLAGS = flagMappings("machine_input_disabled", "mInputDisabled",
+        "machine_output_disabled", "mOutputDisabled", "machine_muffled", "mMuffler");
     /** 包含三个新增布尔属性及规范化/变换暂存，随既有共同配置工作区在准入前报价。 */
     public static final long MACHINE_CONFIGURATION_WORKSPACE_BYTES = 4096;
     private GregTechMetaState() {}
+
+    // 顺序与字段身份均为固定合同，映射和entry都不提供外部写通道。
+    static java.util.Map<String, String> flagMappings(String... fields) {
+        java.util.Map<String, String> mappings = new java.util.LinkedHashMap<>();
+        for (int index = 0; index < fields.length; index += 2) mappings.put(fields[index], fields[index + 1]);
+        return java.util.Collections.unmodifiableMap(mappings);
+    }
 
     /** 旧basic只从未被本用途合法profile认领的来源提升共同配置，原properties树保持原样。 */
     public static SemanticValue normalize(SemanticValue state) { return normalize(state, GregTechMetaProfiles.defaults()); }
@@ -44,19 +51,19 @@ public final class GregTechMetaState {
                 state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(previous == null || previous.isEmpty() ? conflict : previous + ";" + conflict));
         }
         SemanticValue raw = SemanticFields.get(state, "properties");
-        for (String[] flag : FLAGS) {
-            if (claimed.contains(flag[1])) continue;
-            SemanticValue value = SemanticFields.get(raw, flag[1]);
-            if (SemanticFields.get(state, flag[0]) == null && value != null && value.type == SemanticValue.Type.BYTE
+        for (java.util.Map.Entry<String, String> flag : FLAGS.entrySet()) {
+            if (claimed.contains(flag.getValue())) continue;
+            SemanticValue value = SemanticFields.get(raw, flag.getValue());
+            if (SemanticFields.get(state, flag.getKey()) == null && value != null && value.type == SemanticValue.Type.BYTE
                 && (value.bits() == 0 || value.bits() == 1))
-                state = SemanticFields.with(state, flag[0], SemanticValue.bool((value.bits() != 0) ^ flag[0].equals("work_allowed")));
+                state = SemanticFields.with(state, flag.getKey(), SemanticValue.bool((value.bits() != 0) ^ flag.getKey().equals("work_allowed")));
         }
-        if (machine) for (String[] flag : MACHINE_FLAGS) {
-            if (claimed.contains(flag[1]) || SemanticFields.get(state, flag[0]) != null) continue;
-            SemanticValue value = SemanticFields.get(raw, flag[1]);
+        if (machine) for (java.util.Map.Entry<String, String> flag : MACHINE_FLAGS.entrySet()) {
+            if (claimed.contains(flag.getValue()) || SemanticFields.get(state, flag.getKey()) != null) continue;
+            SemanticValue value = SemanticFields.get(raw, flag.getValue());
             // 旧卡缺省与原生load一致为false；损坏来源保raw交由类型边界拒绝。
             if (value == null || value.type == SemanticValue.Type.BYTE && (value.bits() == 0 || value.bits() == 1))
-                state = SemanticFields.with(state, flag[0], SemanticValue.bool(value != null && value.bits() != 0));
+                state = SemanticFields.with(state, flag.getKey(), SemanticValue.bool(value != null && value.bits() != 0));
         }
         SemanticValue color = SemanticFields.get(raw, "mColor");
         if (!claimed.contains("mColor") && SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
@@ -79,10 +86,10 @@ public final class GregTechMetaState {
     }
 
     private static String commonOwnerProblem(SemanticValue state, java.util.Set<String> claimed) {
-        for (String[] flag : MACHINE_FLAGS) if (claimed.contains(flag[1]))
-            return "GT机器共同配置来源被profile重复认领：" + flag[0] + "/" + flag[1];
-        for (String[] flag : FLAGS) if (claimed.contains(flag[1]) && SemanticFields.get(state, flag[0]) != null)
-            return "GT共同配置与profile重复声明同一来源：" + flag[0] + "/" + flag[1];
+        for (java.util.Map.Entry<String, String> flag : MACHINE_FLAGS.entrySet()) if (claimed.contains(flag.getValue()))
+            return "GT机器共同配置来源被profile重复认领：" + flag.getKey() + "/" + flag.getValue();
+        for (java.util.Map.Entry<String, String> flag : FLAGS.entrySet()) if (claimed.contains(flag.getValue()) && SemanticFields.get(state, flag.getKey()) != null)
+            return "GT共同配置与profile重复声明同一来源：" + flag.getKey() + "/" + flag.getValue();
         for (String[] field : new String[][] {{"color", "mColor"}, {"redstone_outputs", "mRedstoneSided"},
             {"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
             if (claimed.contains(field[1]) && SemanticFields.get(state, field[0]) != null)
@@ -100,11 +107,11 @@ public final class GregTechMetaState {
     public static String machineConfigurationProblem(SemanticValue state) {
         String family = SemanticFields.text(state, "family");
         boolean machine = SemanticFields.get(state, "family") == null || "machine".equals(family);
-        for (String[] flag : MACHINE_FLAGS) {
-            SemanticValue value = SemanticFields.get(state, flag[0]);
+        for (java.util.Map.Entry<String, String> flag : MACHINE_FLAGS.entrySet()) {
+            SemanticValue value = SemanticFields.get(state, flag.getKey());
             if (value == null) continue;
-            if (!machine) return "GT机器共同配置超出当前能力族：" + family + "/" + flag[0];
-            if (value.type != SemanticValue.Type.BOOLEAN) return "GT机器共同配置不是BOOLEAN：" + flag[0];
+            if (!machine) return "GT机器共同配置超出当前能力族：" + family + "/" + flag.getKey();
+            if (value.type != SemanticValue.Type.BOOLEAN) return "GT机器共同配置不是BOOLEAN：" + flag.getKey();
         }
         return "";
     }

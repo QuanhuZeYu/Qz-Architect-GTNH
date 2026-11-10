@@ -11,10 +11,10 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 自动化筛选器只声明用户配置；phantom模板不产生实物材料，真实库存仍由共同库存负责。 */
 public final class GregTechAutomationFilterProfiles {
     public static final String FILTER_ID="gregtech:automation_filter", TYPE_ID="gregtech:automation_type_filter", RECIPE_ID="gregtech:automation_recipe_filter";
-    public static final String[][] BUFFER_FLAGS=GregTechBufferProfile.FLAGS;
+    public static final java.util.Map<String,String> BUFFER_FLAGS=GregTechBufferProfile.FLAGS;
     public static final int MAX_TEMPLATE_BYTES=65536, MAX_CACHE_BYTES=262144;
     public enum Kind { ITEM, TYPE, RECIPE }
-    // Fixed构造读取BUFFER_FLAGS；依赖声明必须先于实例，避免首次类加载空指针。
+    // Fixed构造复用Buffer来源声明；依赖表先完成初始化，实例不另建来源owner。
     public static final GregTechMetaProfiles.Profile FILTER=new Fixed(Kind.ITEM), TYPE=new Fixed(Kind.TYPE), RECIPE=new Fixed(Kind.RECIPE);
     private GregTechAutomationFilterProfiles() {}
     public static String itemProblem(SemanticValue item) {

@@ -20,10 +20,10 @@ public final class GregTechBuckBinding implements GregTechMetaBindings.Binding {
     private GregTechBuckBinding(Object prototype) {
         this.prototype = prototype; GregTechBuckCodec.SourceFacts fixed = null; String problem = "";
         try { fixed = new GregTechBuckCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck来源不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck来源不可用：" + GregTechAbi.expectedFailure(failure); }
         source = fixed; sourceProblem = problem; GregTechBuckCodec.OperationFacts normal = null;
         if (fixed != null) try { normal = new GregTechBuckCodec.OperationFacts(fixed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck正常工具不可用：" + ForgeGregTechMachines.cause(failure); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck正常工具不可用：" + GregTechAbi.expectedFailure(failure); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

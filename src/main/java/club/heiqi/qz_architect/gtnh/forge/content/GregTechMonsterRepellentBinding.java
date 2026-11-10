@@ -21,10 +21,10 @@ public final class GregTechMonsterRepellentBinding implements GregTechMetaBindin
     private GregTechMonsterRepellentBinding(Object prototype) {
         this.prototype = prototype; GregTechMonsterRepellentCodec.SourceFacts captured = null; String failed = "";
         try { captured = new GregTechMonsterRepellentCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "驱怪器来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "驱怪器来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = failed; GregTechMonsterRepellentCodec.OperationFacts normal = null; String normalFailed = failed;
         if (captured != null) try { normal = new GregTechMonsterRepellentCodec.OperationFacts(captured); normalFailed = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "驱怪器正常操作事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { normalFailed = "驱怪器正常操作事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = normalFailed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

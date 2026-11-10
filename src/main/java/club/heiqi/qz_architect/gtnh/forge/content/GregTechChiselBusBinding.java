@@ -25,6 +25,7 @@ public final class GregTechChiselBusBinding implements GregTechMetaBindings.Bind
         if (!supported(prototype)) return null;
         try { return new GregTechChiselBusBinding(prototype, new GregTechChiselBusCodec.Facts(prototype), ""); }
         catch (ReflectiveOperationException | IOException | LinkageError failure) {
+            GregTechAbi.expectedFailure(failure);
             org.apache.logging.log4j.LogManager.getLogger(GregTechChiselBusBinding.class).warn("ChiselBus 固定原型 ABI 缺口", failure);
             return new GregTechChiselBusBinding(prototype, null, "ChiselBus 固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
         }

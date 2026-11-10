@@ -34,7 +34,7 @@ public final class GregTechMEOutputConstruction {
         if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null || actual.state == null || !actual.tileEntity) return null;
         Interpretation target = actual.target.interpretation;
         if (!actual.identity.equals(target.identity) || !Objects.equals(SemanticFields.text(actual.state, "machine"), SemanticFields.text(target.state, "machine"))) return null;
-        ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
+        ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, target.identity).definition(target.state);
         if (GregTechMEOutputStore.resolve(definition) != store) return null;
         if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty() || !actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("ME输出cache动作需要完整单格目标与现场");
         store.require(target.state); store.require(actual.state);

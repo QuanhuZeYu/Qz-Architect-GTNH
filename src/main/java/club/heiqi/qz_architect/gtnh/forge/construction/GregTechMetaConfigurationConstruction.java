@@ -68,7 +68,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (mode == null || mode != Mode.SURVIVAL && mode != Mode.CREATIVE) return null;
         if (!actual.identity.equals(intent.identity)) return null;
         try {
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(intent.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, intent.identity).definition(intent.state);
             if (!changed(intent.state, actual.state, definition)) return null;
             if (!declared(intent.state,definition) || !declared(actual.state,definition)) return null;
             if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
@@ -94,7 +94,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     public static Outcome executeLocal(WorldServer world, int[] p, Action action, ForgeBlockContent content, UUID actor,
         BooleanSupplier live, Preflight preflight) throws IOException {
         if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity) return null;
-        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content);
+        ForgeGregTechMachines machines = ForgeGregTechMachines.from(content, action.target.interpretation.identity);
         ForgeGregTechMachines.Definition definition;
         try {
             definition = machines.definition(action.state);
@@ -185,8 +185,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         if(definition.profiles.localConfigurationChanged(definition,left,right))return true;
-        if (!definition.pipe) for (String[] flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS)
-            if (!Objects.equals(SemanticFields.get(left, flag[0]), SemanticFields.get(right, flag[0]))) return true;
+        if (!definition.pipe) for (java.util.Map.Entry<String, String> flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.entrySet())
+            if (!Objects.equals(SemanticFields.get(left, flag.getKey()), SemanticFields.get(right, flag.getKey()))) return true;
         for (String id : CONFIGURATION_PROFILES)
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
         if(commonConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
@@ -205,7 +205,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。
         if(commonConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
-        if (!definition.pipe) for (String[] flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS) state = SemanticFields.without(state, flag[0]);
+        if (!definition.pipe) for (java.util.Map.Entry<String, String> flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.entrySet()) state = SemanticFields.without(state, flag.getKey());
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;

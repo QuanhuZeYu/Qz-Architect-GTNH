@@ -87,9 +87,10 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             current = accesses.get(prototype.getClass());
             if (current == null) {
                 try { current = new Access(prototype); }
-                catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT/StructureLib姿态ABI不在精确准入域：" + unavailable.getClass().getSimpleName()); }
+                catch (ReflectiveOperationException | LinkageError unavailable) { throw GregTechAbi.expectedGap("GT/StructureLib姿态ABI不在精确准入域", unavailable); }
                 catch (IOException unavailable) {
-                    if (fixedPrototype != null) throw gap("GT标准控制器姿态能力缺口：" + unavailable.getMessage());
+                    GregTechAbi.expectedFailure(unavailable);
+                    if (fixedPrototype != null) throw GregTechAbi.expectedGap("GT标准控制器姿态能力缺口", unavailable);
                     throw unavailable;
                 }
                 Map<Class<?>, Access> next = new HashMap<>(accesses); next.put(prototype.getClass(), current); accesses = Collections.unmodifiableMap(next);

@@ -32,7 +32,7 @@ public final class GregTechMiningBinding implements GregTechMetaBindings.Binding
         if (!probe(prototype)) return null;
         if (this.prototype == prototype) return this;
         try { return new GregTechMiningBinding(pump, prototype, new GregTechMiningCodec.Facts(prototype, pump), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechMiningBinding.class).warn("采掘机固定原型 ABI 缺口", unavailable);
             return new GregTechMiningBinding(pump, prototype, null, "采掘机固定操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

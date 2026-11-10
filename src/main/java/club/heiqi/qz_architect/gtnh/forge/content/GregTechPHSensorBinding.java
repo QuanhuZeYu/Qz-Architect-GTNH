@@ -60,7 +60,7 @@ public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<Gre
     static Facts bind(Object[] registry, int id, int metadata, Object prototype, String canonical, MaterialContainer.Key item) {
         if (!supported(prototype)) return null;
         try { return new Facts(registry, id, metadata, prototype, canonical, item); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechPHSensorBinding.class).warn("pH Sensor固定事实准入失败：" + canonical + " #" + id, unavailable); return null;
         }
     }

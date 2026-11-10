@@ -64,7 +64,7 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
     }
     static void projectInventory(NBTTagCompound data){data.setTag("Inventory",new NBTTagList());}
     static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids){
-        if(!supported(prototype))return null;try{return new Store(new Facts(registry,id,prototype,canonical),profiles,fluids);}catch(ReflectiveOperationException|IOException unavailable){return null;}
+        if(!supported(prototype))return null;try{return new Store(new Facts(registry,id,prototype,canonical),profiles,fluids);}catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);return null;}
     }
     private static final class Facts {
         final Object[] registry;final Object prototype;final int id,tierValue,capacity;final String canonical;final Class<?> type,wrapperType;

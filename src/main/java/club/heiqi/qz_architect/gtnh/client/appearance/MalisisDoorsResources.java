@@ -226,13 +226,14 @@ public final class MalisisDoorsResources {
         return icon;
     }
 
-    static AppearanceMesh obj(String resource, String group, IIcon icon) {
+    static AppearanceMesh obj(String resource, String group, IIcon icon, java.util.function.IntConsumer reserve) {
         Map<String, float[]> model = models.get(resource);
         float[] vertices = model == null ? null : model.get(group.toLowerCase(Locale.ROOT));
         if (vertices == null || icon == null) throw new MalisisDoorsModelContext.ModelUnavailable(
             problems.getOrDefault(
                 resource,
                 model == null ? "外观模型资源正在后台准备：" + resource : "外观模型缺少组：" + resource + "#" + group));
+        reserve.accept(vertices.length / 20);
         AppearanceMesh.Builder output = AppearanceMesh.builder();
         for (int index = 0; index < vertices.length; index += 5) {
             output.vertex(
@@ -276,6 +277,8 @@ public final class MalisisDoorsResources {
                     case "f": {
                         if (words.length < 4 || words.length > 129) throw new IOException("OBJ 面顶点数超出可解释范围");
                         List<float[]> faces = groups.computeIfAbsent(group, key -> new ArrayList<>());
+                        int addedVertices = words.length == 5 ? 4 : Math.multiplyExact(words.length - 3, 4);
+                        if (addedVertices > 262144 - vertexCount) throw new IOException("OBJ 顶点超过单模型内存预算");
                         float[][] polygon = new float[words.length - 1][];
                         for (int index = 1; index < words.length; index++) {
                             String[] reference = words[index].split("/", -1);
@@ -290,7 +293,7 @@ public final class MalisisDoorsResources {
                             vertexCount += 4;
                         } else {
                             // 自有 backend 消费四边形；耳切保持简单凹面的形状，三角形重复末点。
-                            List<float[]> triangles = triangles(polygon, active);
+                            List<float[]> triangles = club.heiqi.qz_architect.gtnh.client.model.PolygonTriangulation.triangles(polygon, active);
                             faces.addAll(triangles);
                             vertexCount += triangles.size();
                         }
@@ -331,60 +334,6 @@ public final class MalisisDoorsResources {
             line.append((char) character);
         }
         return line.length() == 0 ? null : line.toString();
-    }
-
-    private static List<float[]> triangles(float[][] polygon, BooleanSupplier active) throws IOException {
-        double[] normal = new double[3];
-        for (int i = 0; i < polygon.length; i++) {
-            float[] a = polygon[i], b = polygon[(i + 1) % polygon.length];
-            normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
-            normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
-            normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
-        }
-        int drop = Math.abs(normal[0]) > Math.abs(normal[1]) ? 0 : 1;
-        if (Math.abs(normal[2]) > Math.abs(normal[drop])) drop = 2;
-        int u = (drop + 1) % 3, v = (drop + 2) % 3;
-        double sign = Math.signum(normal[drop]);
-        if (sign == 0) throw new IOException("OBJ 多边形没有可解释的平面");
-        List<Integer> ring = new ArrayList<>();
-        for (int i = 0; i < polygon.length; i++) ring.add(i);
-        List<float[]> result = new ArrayList<>();
-        while (ring.size() > 3) {
-            if (!active.getAsBoolean()) throw new CancellationException();
-            boolean clipped = false;
-            for (int i = 0; i < ring.size(); i++) {
-                int a = ring.get((i + ring.size() - 1) % ring.size()), b = ring.get(i),
-                    c = ring.get((i + 1) % ring.size());
-                if (sign * cross(polygon[a], polygon[b], polygon[c], u, v) <= 0) continue;
-                boolean contains = false;
-                for (int p : ring) if (p != a && p != b
-                    && p != c
-                    && sign * cross(polygon[a], polygon[b], polygon[p], u, v) >= 0
-                    && sign * cross(polygon[b], polygon[c], polygon[p], u, v) >= 0
-                    && sign * cross(polygon[c], polygon[a], polygon[p], u, v) >= 0) {
-                        contains = true;
-                        break;
-                    }
-                if (contains) continue;
-                result.add(polygon[a]);
-                result.add(polygon[b]);
-                result.add(polygon[c]);
-                result.add(polygon[c]);
-                ring.remove(i);
-                clipped = true;
-                break;
-            }
-            if (!clipped) throw new IOException("OBJ 多边形自交或退化，无法解释");
-        }
-        result.add(polygon[ring.get(0)]);
-        result.add(polygon[ring.get(1)]);
-        result.add(polygon[ring.get(2)]);
-        result.add(polygon[ring.get(2)]);
-        return result;
-    }
-
-    private static double cross(float[] a, float[] b, float[] c, int u, int v) {
-        return ((double) b[u] - a[u]) * ((double) c[v] - a[v]) - ((double) b[v] - a[v]) * ((double) c[u] - a[u]);
     }
 
     private static int index(String reference, int size) {

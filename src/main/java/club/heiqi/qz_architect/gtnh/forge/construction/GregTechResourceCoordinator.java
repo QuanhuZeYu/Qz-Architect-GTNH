@@ -51,7 +51,7 @@ public final class GregTechResourceCoordinator {
         if (failure instanceof Uncertain) return unknown("资源报价不确定，保留全部预扣", failure);
         try {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state);
             Interpretation observed = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (tile != null && definition.matches(tile) && live.getAsBoolean() && actor != null && ForgeGregTechConstruction.allowsAccess(tile, definition, actor)
                 && GregTechConstructionSite.player(world, actor) != null && observed != null && observed.semanticComplete && observed.problem.isEmpty()
@@ -84,7 +84,7 @@ public final class GregTechResourceCoordinator {
                 validateAction();
                 Interpretation before = observe();
                 if (!expected(before)) return unchanged("资源 expected 正式现场已变化", null);
-                ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
+                ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state);
                 Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 context = new LocalContext(definition, content, tile, meta, action, before, GregTechConstructionSite.player(world, actor));
                 check();

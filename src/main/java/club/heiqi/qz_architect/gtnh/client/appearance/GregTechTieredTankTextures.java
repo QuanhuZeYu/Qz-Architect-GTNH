@@ -29,6 +29,8 @@ public final class GregTechTieredTankTextures {
             if (!"gregtech.api.metatileentity.implementations.MTETieredMachineBlock".equals(tierField.getDeclaringClass().getName()) || tierField.getType() != byte.class || tierField.getByte(prototype) != tier
                 || !GregTechTieredTankBinding.TYPE.equals(type.getMethod("getTexture", gregtech.api.interfaces.tileentity.IGregTechTileEntity.class, net.minecraftforge.common.util.ForgeDirection.class, net.minecraftforge.common.util.ForgeDirection.class, int.class, boolean.class, boolean.class).getDeclaringClass().getName())
                 || !GregTechTieredTankProfile.machine(definition.id).equals(type.getMethod("getMetaName").invoke(prototype))) throw gap("原罐静止图层声明变化");
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            throw new IllegalStateException("GregTechTieredTankTextures原生材质事实执行失败：id=" + definition.id + "，type=" + type.getName(), failure.getCause());
         } catch (ReflectiveOperationException unavailable) { throw gap("静止材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS;
         if (casings == null || tier >= casings.length || casings[tier] == null || casings[tier].length != 17 || casings[tier][color + 1] == null) throw gap("固有等级/染色机壳未注册");

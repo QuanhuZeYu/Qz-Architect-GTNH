@@ -36,6 +36,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     private static final String BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output";
     private final boolean item;
     private final GregTechMEOutputProfile profile;
+    private volatile Map<Object, AppearanceFacts> appearances = Collections.emptyMap();
     private volatile Map<Object, Facts> published = Collections.emptyMap();
     private volatile Map<Object, GregTechMEOutputStore> stores = Collections.emptyMap();
     public GregTechMEOutputBinding(boolean item) { this.item = item; profile = item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID; }
@@ -45,17 +46,26 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         if (!owns(prototype)) return false;
         synchronized (this) {
             if (!published.containsKey(prototype)) {
-                Facts facts = null;
-                try { facts = new Facts(prototype, item); }
+                AppearanceFacts appearance = null;
+                try { appearance = new AppearanceFacts(prototype, item); }
                 catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    GregTechAbi.expectedFailure(unavailable);
+                    org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定外观事实缺口", unavailable);
+                }
+                Facts facts = null;
+                try { if (appearance != null) facts = new Facts(appearance); }
+                catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定原型能力缺口", unavailable);
                 }
                 GregTechMEOutputStore store = null;
                 try { store = GregTechMEOutputStore.bind(prototype, item, materialKey(prototype, item)); }
                 catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定资源能力缺口", unavailable);
                 }
                 Map<Object, GregTechMEOutputStore> nextStores = new IdentityHashMap<>(stores); nextStores.put(prototype, store); stores = Collections.unmodifiableMap(nextStores);
+                Map<Object, AppearanceFacts> nextAppearances = new IdentityHashMap<>(appearances); nextAppearances.put(prototype, appearance); appearances = Collections.unmodifiableMap(nextAppearances);
                 Map<Object, Facts> next = new IdentityHashMap<>(published); next.put(prototype, facts); published = Collections.unmodifiableMap(next);
             }
         }
@@ -86,6 +96,15 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     private SemanticValue resourceValue(SemanticValue cache) {
         return SemanticValue.properties(SemanticValue.property(GregTechMEOutputResources.resourceKey(item), cache));
+    }
+    /** 静态类型标志消费所属固定事实，缓存与网络活动不参与外观。 */
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition, boolean item) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding((item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID).id());
+        if (!(binding instanceof GregTechMEOutputBinding) || ((GregTechMEOutputBinding) binding).item != item)
+            throw gap("ME输出外观缺少本用途固定Binding");
+        AppearanceFacts fixed = ((GregTechMEOutputBinding) binding).appearances.get(definition.prototype());
+        if (fixed == null) throw gap("ME输出缺少固定外观事实");
+        fixed.definition(definition); return fixed.tierValue;
     }
     Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this)
@@ -190,22 +209,53 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null); resourceStore(definition).removeSourceCache(tag);
     }
-    static final class Facts {
-        final Object prototype; final Object[] registry; final Field registryField, tier, providerField, environment, fluid;
-        final Class<?> type, baseType, providerType; final int id, metadata; final boolean item; final String canonical;
-        final Item product; final String productName; final int productId;
-        final Method name, real, base, baseMeta, baseId, getProvider, getCell, energy, steam, accepts;
-        final Method getCache, setCache, getCheck, setCheck, getPriority, setPriority, getRefresh, setRefresh, getAllSides, setAllSides;
-        Facts(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
+    /** 外观身份独立固定，provider、缓存和配置 setter 缺口归操作能力。 */
+    private static class AppearanceFacts {
+        final Object prototype; final Object[] registry; final Field registryField, tier;
+        final Class<?> type; final int id, metadata, tierValue = 4; final boolean item; final String canonical;
+        final Item product; final String productName; final int productId; final Method name;
+        AppearanceFacts(Object prototype, boolean item) throws ReflectiveOperationException, IOException {
             this.prototype = prototype; this.item = item; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
-            String owner = item ? ITEM_TYPE : FLUID_TYPE;
-
             Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader); registryField = api.getField("METATILEENTITIES");
             if (registryField.getDeclaringClass() != api || !Modifier.isStatic(registryField.getModifiers()) || !Modifier.isFinal(registryField.getModifiers())) throw gap("ME输出注册表声明变化");
             registry = (Object[]) registryField.get(null); id = item ? 2710 : 2713; canonical = item ? "hatch.output_bus.me" : "hatch.output.me";
             if (registry.length <= id || registry[id] != prototype) throw gap("ME输出原型不属于固定成品注册");
             tier = field(type, "mTier", TIERED, byte.class);
+            if (!Modifier.isFinal(tier.getModifiers())) throw gap("ME输出等级不是 final 事实");
             metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            name = method(type, "getMetaName", COMMON, String.class);
+            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
+                || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME输出成品不符");
+            product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
+            if (productName == null) throw gap("ME输出成品无注册名"); identity(prototype);
+        }
+        AppearanceFacts(AppearanceFacts fixed) {
+            prototype = fixed.prototype; registry = fixed.registry; registryField = fixed.registryField; tier = fixed.tier; type = fixed.type;
+            id = fixed.id; metadata = fixed.metadata; item = fixed.item; canonical = fixed.canonical;
+            product = fixed.product; productName = fixed.productName; productId = fixed.productId; name = fixed.name;
+        }
+        void identity(Object meta) throws IOException {
+            try {
+                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
+                    || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product)
+                    throw gap("ME输出固定注册/原型/成品身份变化");
+            } catch (IllegalAccessException failure) { throw new IOException("ME输出固定外观事实读取失败", failure); }
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            if (definition.prototype() != prototype || definition.pipe || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
+                throw gap("ME输出外观与固定型号不符");
+            identity(prototype); ItemStack stack = definition.stack();
+            if (stack.getItem() != product || stack.getItemDamage() != id || stack.stackSize != 1 || stack.getTagCompound() != null) throw gap("ME输出固定成品引用变化");
+        }
+    }
+
+    static final class Facts extends AppearanceFacts {
+        final Field providerField, environment, fluid; final Class<?> baseType, providerType;
+        final Method real, base, baseMeta, baseId, getProvider, getCell, energy, steam, accepts;
+        final Method getCache, setCache, getCheck, setCheck, getPriority, setPriority, getRefresh, setRefresh, getAllSides, setAllSides;
+        Facts(AppearanceFacts fixed) throws ReflectiveOperationException, IOException {
+            super(fixed); ClassLoader loader = type.getClassLoader(); String owner = item ? ITEM_TYPE : FLUID_TYPE;
             fluid = field(type, "mFluid", TANK, FluidStack.class);
             Class<?> providerBase = Class.forName(PROVIDER, false, loader);
             if (providerBase != Class.forName(PROVIDER, false, GregTechMEOutputBinding.class.getClassLoader())) throw gap("ME输出provider classSpace变化");
@@ -213,7 +263,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
             if (providerType.getSuperclass() != providerBase) throw gap("ME输出provider原型派生变化");
             providerField = type.getDeclaredField("provider"); checkPrivateField(providerField, owner, providerBase); providerField.setAccessible(true);
             environment = providerBase.getDeclaredField("env"); checkPrivateField(environment, PROVIDER, Class.forName(PROVIDER + "$Environment", false, loader)); environment.setAccessible(true);
-            name = method(type, "getMetaName", COMMON, String.class); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
+            real = method(type, "getRealInventory", COMMON, ItemStack[].class);
 
             accepts = mapped(type, "isItemValidForSlot", "func_94041_b", owner, boolean.class, int.class, ItemStack.class);
 
@@ -229,11 +279,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
             getPriority = method(providerBase, "getPriority", PROVIDER, int.class); setPriority = method(providerBase, "setPriority", PROVIDER, void.class, int.class);
             getRefresh = method(providerBase, "getRefreshTime", PROVIDER, int.class); setRefresh = method(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
             getAllSides = method(providerBase, "getAdditionalConnection", PROVIDER, boolean.class); setAllSides = method(providerBase, "setAdditionalConnection", PROVIDER, void.class, boolean.class);
-            ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
-            if (stack == null || stack.getItem() == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null
-                || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("ME输出成品不符");
-            product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
-            if (productName == null) throw gap("ME输出成品无注册名"); shape(prototype, true);
+            shape(prototype, true);
         }
         Object provider(Object meta) throws IOException {
             try {
@@ -244,20 +290,16 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
             } catch (IllegalAccessException failure) { throw new IOException("ME输出provider固定事实读取失败", failure); }
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
-            try {
-                if (registryField.get(null) != registry || registry.length <= id || registry[id] != prototype || meta == null || meta.getClass() != type
-                    || tier.getByte(meta) != 4 || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product)
-                    throw gap("ME输出固定注册/原型/成品身份变化");
-                ItemStack[] slots = (ItemStack[]) call(real, meta);
-                if (slots == null || slots.length != 1 || call(getCell, meta) != slots[0]) throw gap("ME输出唯一真实drive布局变化");
-                provider(meta); Object carrier = call(base, meta);
-                if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("ME输出原MTE与载体引用变化");
-                TileEntity tile = (TileEntity) carrier;
-                if (tile.getWorldObj() == null) { if (!detached) throw gap("ME输出现场缺服务端世界"); }
-                else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
-                    || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("ME输出现场world/metadata引用变化");
-                return slots;
-            } catch (IllegalAccessException failure) { throw new IOException("ME输出固定事实读取失败", failure); }
+            identity(meta);
+            ItemStack[] slots = (ItemStack[]) call(real, meta);
+            if (slots == null || slots.length != 1 || call(getCell, meta) != slots[0]) throw gap("ME输出唯一真实drive布局变化");
+            provider(meta); Object carrier = call(base, meta);
+            if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != id) throw gap("ME输出原MTE与载体引用变化");
+            TileEntity tile = (TileEntity) carrier;
+            if (tile.getWorldObj() == null) { if (!detached) throw gap("ME输出现场缺服务端世界"); }
+            else if (tile.getWorldObj().isRemote || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile
+                || tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) != metadata) throw gap("ME输出现场world/metadata引用变化");
+            return slots;
         }
         SemanticValue configuration(Object meta) throws IOException {
             Object provider = provider(meta);

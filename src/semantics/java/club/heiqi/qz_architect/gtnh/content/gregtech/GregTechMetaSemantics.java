@@ -80,8 +80,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
                 publish(GregTechMetaProfiles.snapshot(), GregTechCoverProfiles.snapshot());
                 GregTechCoverProfiles.registerDependent("gregtech:meta_covers", "qz:gregtech-meta", null, next -> {
                     validatePublication();
-                    club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> fixedProfiles = published.profiles;
-                    return () -> publish(fixedProfiles, next);
+                    GregTechMetaSemantics prepared = new GregTechMetaSemantics(published.profiles, next);
+                    return () -> publish(prepared);
                 });
             }
         }
@@ -111,8 +111,10 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         return value == null ? GregTechMetaProfiles.snapshot() : value.profiles.snapshot();
     }
     private static void publish(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
+        publish(new GregTechMetaSemantics(profiles, covers));
+    }
+    private static void publish(GregTechMetaSemantics value) {
         boolean first = published == null;
-        GregTechMetaSemantics value = new GregTechMetaSemantics(profiles, covers);
         ContentSemantics.register(GregTechContracts.BASIC_MACHINE, "qz:gregtech-meta", first ? "qz:gregtech" : "qz:gregtech-meta", value);
         ContentSemantics.register(GregTechContracts.META_TILE, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);
         ContentSemantics.register(GregTechContracts.META_PIPE, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);

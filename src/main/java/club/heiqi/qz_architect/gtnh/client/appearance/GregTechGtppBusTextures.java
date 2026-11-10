@@ -37,6 +37,8 @@ public final class GregTechGtppBusTextures {
             if (!TIERED.equals(tierField.getDeclaringClass().getName()) || tierField.getType() != byte.class || tierField.getByte(prototype) != tier || !HATCH.equals(texture.getDeclaringClass().getName())
                 || !(input ? "gregtech.api.metatileentity.implementations.MTEHatchInputBus" : "gregtech.api.metatileentity.implementations.MTEHatchOutputBus").equals(inactive.getDeclaringClass().getName())
                 || !GregTechGtppBusProfile.machine(definition.id).equals(type.getMethod("getMetaName").invoke(prototype))) throw gap("原生Hatch静止图层声明变化");
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            throw new IllegalStateException("GregTechGtppBusTextures原生材质事实执行失败：id=" + definition.id + "，type=" + type.getName(), failure.getCause());
         } catch (ReflectiveOperationException unavailable) { throw gap("静止材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         final GregTechHatchContext contexts = definition.profiles.hatchContext(); final SemanticValue appearance = GregTechHatchAppearance.observed(state); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }

@@ -16,21 +16,35 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechDataAccessBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gregtech.api.metatileentity.implementations.MTEHatchDataAccess";
     private final Object prototype;
+    private final GregTechDataAccessCodec.AppearanceFacts appearance;
     private final GregTechDataAccessCodec.Facts facts;
     private final String problem;
-    public GregTechDataAccessBinding() { this(null, null, "Data Access 尚未绑定固定原型"); }
-    private GregTechDataAccessBinding(Object prototype, GregTechDataAccessCodec.Facts facts, String problem) {
-        this.prototype = prototype; this.facts = facts; this.problem = problem;
+    public GregTechDataAccessBinding() { this(null, null, null, "Data Access 尚未绑定固定原型"); }
+    private GregTechDataAccessBinding(Object prototype, GregTechDataAccessCodec.AppearanceFacts appearance, GregTechDataAccessCodec.Facts facts, String problem) {
+        this.prototype = prototype; this.appearance = appearance; this.facts = facts; this.problem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
-        try { return new GregTechDataAccessBinding(prototype, new GregTechDataAccessCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError failure) {
-            org.apache.logging.log4j.LogManager.getLogger(GregTechDataAccessBinding.class).warn("Data Access 固定原型 ABI 缺口", failure);
-            return new GregTechDataAccessBinding(prototype, null, "Data Access 固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
+        GregTechDataAccessCodec.AppearanceFacts appearance = null;
+        try {
+            appearance = new GregTechDataAccessCodec.AppearanceFacts(prototype);
+            return new GregTechDataAccessBinding(prototype, appearance, new GregTechDataAccessCodec.Facts(appearance), "");
         }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) {
+            GregTechAbi.expectedFailure(failure);
+            org.apache.logging.log4j.LogManager.getLogger(GregTechDataAccessBinding.class).warn("Data Access 固定原型 ABI 缺口", failure);
+            return new GregTechDataAccessBinding(prototype, appearance, null, "Data Access 固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
+        }
+    }
+    /** 型号、等级和原型身份统一消费本用途固定 Facts。 */
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechDataAccessProfile.ID);
+        if (!(binding instanceof GregTechDataAccessBinding)) throw GregTechDataAccessCodec.gap("Data Access 外观缺少本用途固定 Binding");
+        GregTechDataAccessBinding owner = (GregTechDataAccessBinding) binding;
+        if (owner.appearance == null) throw GregTechDataAccessCodec.gap(owner.problem);
+        owner.appearance.definition(definition); return owner.appearance.tierValue;
     }
     private GregTechDataAccessCodec.Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || definition.prototype() != prototype || definition.profiles.binding(GregTechDataAccessProfile.ID) != this)

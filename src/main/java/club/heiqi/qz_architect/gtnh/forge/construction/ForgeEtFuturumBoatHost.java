@@ -172,13 +172,17 @@ public final class ForgeEtFuturumBoatHost {
 
     /** 遇到seat时同一步保存owner，沿现有来源UUID持久去重；从不依赖未来tick才补出owner。 */
     public static Entity captureOwner(Entity entity, WorldServer world, Chunk chunk, CaptureRequest request) throws IOException {
+        return captureOwner(entity, world, chunk, request, ForgeVehicleHosts.snapshot());
+    }
+
+    public static Entity captureOwner(Entity entity, WorldServer world, Chunk chunk, CaptureRequest request, ForgeVehicleHosts.Snapshot hosts) throws IOException {
         if (!boat(entity) && !seat(entity) || !installationProblem().isEmpty()) return null;
         Entity owner;
         try { owner = boat(entity) ? entity : (Entity) api().getBoat.invoke(entity); }
         catch (ReflectiveOperationException failure) { throw new IOException("读取来源双座船归属失败", failure); }
         if (!boat(owner)) return null;
         Entity child = child(owner);
-        if (!derivedSeat(owner, child, world, ForgeVehicleHosts.snapshot()) || !inside(owner, request) || !inside(child, request)
+        if (!derivedSeat(owner, child, world, hosts) || !inside(owner, request) || !inside(child, request)
             || owner.chunkCoordX != chunk.xPosition || owner.chunkCoordZ != chunk.zPosition) return null;
         int visits = 0, seats = 0;
         for (java.util.List section : chunk.entityLists) for (Object value : section) {
@@ -218,7 +222,8 @@ public final class ForgeEtFuturumBoatHost {
     }
 
     static Outcome execute(WorldServer world, Action action, ForgeConstructionChunks chunks, BooleanSupplier live, ForgeVehicleHosts.Snapshot hosts) throws IOException {
-        if (!live.getAsBoolean()) return unknown("双座船执行用途已失效");
+        // 尚未构造或调用宿主写入，可明确确认本次执行未改变世界。
+        if (!live.getAsBoolean()) return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), "双座船执行用途已失效");
         Entity owner = create(world, action.target), seat;
         if (!live(owner, null, chunks, live)) return unknown("双座船构造后用途或区块占用已失效");
         try {

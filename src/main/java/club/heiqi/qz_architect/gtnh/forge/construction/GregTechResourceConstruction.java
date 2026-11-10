@@ -34,7 +34,7 @@ public final class GregTechResourceConstruction implements ConstructionCapabilit
     private static Plan local(Actual actual, Mode mode, boolean force, ForgeBlockContent content) {
         if (actual == null || actual.target == null || actual.target.interpretation == null) return null;
         try {
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(actual.target.interpretation.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, actual.target.interpretation.identity).definition(actual.target.interpretation.state);
             return select(definition, actual, mode, force, content).plan;
         } catch (ForgeBlockContent.HostEncodingGap gap) { return new Plan(Result.of(Status.UNSUPPORTED, gap.getMessage()), null); }
         catch (IOException failure) { throw new IllegalArgumentException("GT所属资源规划失败", failure); }
@@ -106,7 +106,7 @@ public final class GregTechResourceConstruction implements ConstructionCapabilit
     public static Outcome executeLocal(WorldServer world, int[] position, Action action, ForgeBlockContent content, UUID actor, BooleanSupplier live) throws IOException {
         if (action.operation != Operation.INSTALL || action.expected == null || !action.expected.tileEntity) return null;
         try {
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(action.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state);
             Selection selected = select(definition, action.expected, Mode.SURVIVAL, action.force, content);
             if (selected.conflict || selected.owner == null && selected.plan != null && selected.plan.result.status != Status.SATISFIED)
                 return GregTechResourceCoordinator.quoteFailure(world, position, action, content, actor, live, new IOException(selected.plan.result.reason));

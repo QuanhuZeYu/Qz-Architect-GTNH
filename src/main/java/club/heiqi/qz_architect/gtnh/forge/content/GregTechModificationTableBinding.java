@@ -26,11 +26,11 @@ public final class GregTechModificationTableBinding implements GregTechMetaBindi
     private GregTechModificationTableBinding(Object prototype) {
         this.prototype = prototype; GregTechModificationTableCodec.SourceFacts facts = null; String failed = "";
         try { facts = new GregTechModificationTableCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "改装台来源事实不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "改装台来源事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = failed;
         GregTechModificationTableCodec.OperationFacts normal = null; failed = "";
         if (facts != null) try { normal = new GregTechModificationTableCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "改装台正常操作不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failed = "改装台正常操作不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = failed;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

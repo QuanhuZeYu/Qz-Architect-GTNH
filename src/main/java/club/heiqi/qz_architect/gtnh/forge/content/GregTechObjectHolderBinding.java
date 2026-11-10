@@ -32,7 +32,7 @@ public final class GregTechObjectHolderBinding implements GregTechMetaBindings.B
         try {
             source = new GregTechObjectHolderCodec.SourceFacts(prototype);
             return new GregTechObjectHolderBinding(prototype, source, new GregTechObjectHolderCodec.OperationFacts(source), "");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechObjectHolderBinding.class).warn("物品容器固定事实缺口", unavailable);
             return new GregTechObjectHolderBinding(prototype, source, null, "物品容器固定正常操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

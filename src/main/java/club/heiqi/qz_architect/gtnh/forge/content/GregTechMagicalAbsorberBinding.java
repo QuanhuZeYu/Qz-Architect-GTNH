@@ -16,10 +16,10 @@ public final class GregTechMagicalAbsorberBinding implements GregTechMetaBinding
     private GregTechMagicalAbsorberBinding(Object prototype) {
         this.prototype = prototype; GregTechMagicalAbsorberCodec.SourceFacts facts = null; String problem = "";
         try { facts = new GregTechMagicalAbsorberCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "魔法吸能器来源不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "魔法吸能器来源不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = facts; sourceProblem = problem; GregTechMagicalAbsorberCodec.OperationFacts normal = null;
         if (facts != null) try { normal = new GregTechMagicalAbsorberCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "魔法吸能器正常配置不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "魔法吸能器正常配置不可用：" + GregTechAbi.expectedFailure(unavailable); }
         operations = normal; operationProblem = problem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }

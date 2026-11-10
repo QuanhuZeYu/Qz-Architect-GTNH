@@ -63,7 +63,7 @@ public interface GregTechResourceOperations {
         public SemanticValue target() { return action.state; }
         public void configure(SemanticValue state, WriteBoundary boundary) throws IOException {
             boundary.begin();
-            try { ForgeGregTechMachines.from(content).configureBound(tile, state, player); }
+            try { ForgeGregTechMachines.from(content, action.target.interpretation.identity).configureBound(tile, state, player); }
             catch (ReflectiveOperationException failure) { throw new IOException("资源依赖配置的原生操作失败", ForgeGregTechMachines.cause(failure)); }
         }
     }

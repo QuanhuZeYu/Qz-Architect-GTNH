@@ -201,7 +201,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
             || context.previousMetadata != definition.baseType || context.targetMetadata != definition.baseType
             || context.replacement.getWorldObj() != null || context.replacement.isInvalid()) return false;
         if (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(context.target.semanticIdentity)
-            || ForgeGregTechMachines.from(context.content).definition(context.target.state) != definition) return false;
+            || ForgeGregTechMachines.from(context.content, context.target.semanticIdentity).definition(context.target.state) != definition) return false;
         source.definition(definition);
         try { return definition.matches(context.previous) && definition.matches(context.replacement); }
         catch (ReflectiveOperationException unavailable) { throw new IOException("工业蜂房守恒替换原型读取失败", ForgeGregTechMachines.cause(unavailable)); }

@@ -32,7 +32,7 @@ public final class GregTechRackBinding implements GregTechMetaBindings.Binding {
         try {
             source = new GregTechRackCodec.SourceFacts(prototype);
             return new GregTechRackBinding(prototype, source, new GregTechRackCodec.OperationFacts(source), "");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechRackBinding.class).warn("机架固定事实缺口", unavailable);
             return new GregTechRackBinding(prototype, source, null, "机架固定正常操作事实不可用：" + unavailable.getClass().getSimpleName());
         }

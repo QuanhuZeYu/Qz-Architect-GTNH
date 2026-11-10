@@ -81,6 +81,7 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
                     Map<Object, P> next = new IdentityHashMap<>(published); next.put(prototype, fixed);
                     published = Collections.unmodifiableMap(next); return true;
                 } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                    GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(getClass()).warn(sensor.label + "固定原型ABI准入失败", unavailable); return false;
                 }
             }

@@ -11,8 +11,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 普通Buffer只有共同六字段；真实物品归共同库存，过滤族只内部复用帮助而不重复挂此owner。 */
 public final class GregTechBufferProfile implements GregTechMetaProfiles.Profile {
     public static final String ID="gregtech:buffer";
-    public static final String[][] FLAGS={{"emit_energy","bOutput"},{"emit_redstone","bRedstoneIfFull"},
-        {"invert_redstone","bInvert"},{"sort","bSortStacks"},{"stocking","bStockingMode"}};
+    public static final java.util.Map<String,String> FLAGS=GregTechMetaState.flagMappings("emit_energy","bOutput","emit_redstone","bRedstoneIfFull",
+        "invert_redstone","bInvert","sort","bSortStacks","stocking","bStockingMode");
     public static final Set<String> SOURCE_FIELDS=fields("bOutput","bRedstoneIfFull","bInvert","bSortStacks","bStockingMode","mTargetStackSize");
     private static final Set<String> VALUES=fields("emit_energy","emit_redstone","invert_redstone","sort","stocking","target_stack_size");
     // 构造依赖表先声明，实例不回读Filter或注册表，避免首次初始化顺序环。
@@ -26,7 +26,7 @@ public final class GregTechBufferProfile implements GregTechMetaProfiles.Profile
     }
     /** Filter既有payload内嵌相同六字段，内部委托而不新增第二来源owner。 */
     public static String commonProblem(SemanticValue value){
-        for(String[] mapping:FLAGS){SemanticValue flag=SemanticFields.get(value,mapping[0]);if(flag==null||flag.type!=SemanticValue.Type.BOOLEAN)return "Buffer开关不是BOOLEAN："+mapping[0];}
+        for(String key:FLAGS.keySet()){SemanticValue flag=SemanticFields.get(value,key);if(flag==null||flag.type!=SemanticValue.Type.BOOLEAN)return "Buffer开关不是BOOLEAN："+key;}
         SemanticValue target=SemanticFields.get(value,"target_stack_size");
         return target!=null&&target.type==SemanticValue.Type.INT&&target.bits()>=0&&target.bits()<=64?"":"Buffer目标堆叠量必须为0..64 INT";
     }

@@ -34,6 +34,9 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     public GregTechDroneBinding(boolean centre) { this.centre = centre; profile = centre ? GregTechDroneProfiles.CENTRE : GregTechDroneProfiles.DOWNLINK; }
     public static boolean isCentre(Object meta) { return meta != null && CENTRE.equals(meta.getClass().getName()); }
     public static boolean isDownlink(Object meta) { return meta != null && DOWNLINK.equals(meta.getClass().getName()); }
+    @Override public GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) {
+        return centre && isCentre(prototype) ? GregTechCoverContent.standardControllerSidePolicy(prototype) : null;
+    }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean requiredFor(Object prototype) { return centre ? isCentre(prototype) : isDownlink(prototype); }
     @Override public boolean probe(Object prototype) {
@@ -45,7 +48,7 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
                 Access access = new Access(prototype.getClass(), centre);
                 Map<Class<?>, Access> next = new HashMap<>(accesses); next.put(prototype.getClass(), access); accesses = Collections.unmodifiableMap(next);
                 return true;
-            } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { return false; }
+            } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable); return false; }
         }
     }
     private Access access(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -55,11 +58,20 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition);
-        if (!centre) return SemanticValue.properties(SemanticValue.property("key", SemanticValue.text(source.getString("key"))),
-            SemanticValue.property("rotation", SemanticValue.text(GregTechDroneProfiles.ROTATIONS.get(source.getByte("mRotation")))));
+        if (!centre) {
+            if (source.hasKey("mRotation") && !source.hasKey("mRotation", 1)) throw gap("GT Downlink来源rotation不是BYTE");
+            int rotation = source.getByte("mRotation");
+            if (rotation < 0 || rotation >= GregTechDroneProfiles.ROTATIONS.size()) throw gap("GT Downlink来源rotation越界");
+            return SemanticValue.properties(SemanticValue.property("key", SemanticValue.text(source.getString("key"))),
+                SemanticValue.property("rotation", SemanticValue.text(GregTechDroneProfiles.ROTATIONS.get(rotation))));
+        }
+        if (source.hasKey("Group") && !source.hasKey("Group", 10)) throw gap("GT中心来源Group不是compound");
         NBTTagCompound groups = source.getCompoundTag("Group");
+        if (groups.hasKey("size") && !groups.hasKey("size", 3)) throw gap("GT中心来源组数不是INT");
         int size = groups.getInteger("size"); if (size == 0) size = 8;
-        List<SemanticValue> names = new ArrayList<>();
+        // 缺席根沿原生零值默认；存在时严格核类型。size=0仍为八组，1..64与正式profile一致。
+        if (size < 1 || size > 64) throw gap("GT中心来源组数需要1..64");
+        List<SemanticValue> names = new ArrayList<>(size);
         for (int i = 0; i < size; i++) { String name = groups.getString(String.valueOf(i)); names.add(SemanticValue.text(name.isEmpty() ? String.valueOf(i) : name)); }
         return SemanticValue.properties(SemanticValue.property("standard", standard.capture(definition, source, physical, slots)),
             SemanticValue.property("key", SemanticValue.text(source.getString("key"))), SemanticValue.property("render", SemanticValue.bool(source.getBoolean("useRender"))),

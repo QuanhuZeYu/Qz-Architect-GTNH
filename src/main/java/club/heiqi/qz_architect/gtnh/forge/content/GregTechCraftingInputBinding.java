@@ -30,10 +30,10 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     private GregTechCraftingInputBinding(boolean slave, Object prototype) {
         this.slave = slave; this.prototype = prototype; GregTechCraftingInputCodec.SourceFacts captured = null; String decode = "";
         try { captured = new GregTechCraftingInputCodec.SourceFacts(prototype, slave); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { decode = "ME合成输入来源ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { decode = "ME合成输入来源ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         source = captured; sourceProblem = decode; GregTechCraftingInputCodec.OperationFacts installed = null; String problem = "";
         if (captured != null) try { installed = new GregTechCraftingInputCodec.OperationFacts(captured); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "ME合成输入normal操作ABI不可用：" + ForgeGregTechMachines.cause(unavailable); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "ME合成输入normal操作ABI不可用：" + GregTechAbi.expectedFailure(unavailable); }
         else problem = decode; operations = installed; operationProblem = problem;
     }
     public static boolean supported(Object prototype, boolean slave) { return prototype != null && (slave ? SLAVE_TYPE : MASTER_TYPE).equals(prototype.getClass().getName()); }

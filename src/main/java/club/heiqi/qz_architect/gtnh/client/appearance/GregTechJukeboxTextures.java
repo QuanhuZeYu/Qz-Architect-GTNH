@@ -91,6 +91,8 @@ final class GregTechJukeboxTextures {
             ABI.method(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
             ABI.method(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
             return tier;
+        } catch (java.lang.reflect.InvocationTargetException failure) {
+            throw new IllegalStateException("GregTechJukeboxTextures原生材质事实执行失败：id=" + definition.id + "，type=" + type.getName(), failure.getCause());
         } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
             throw gap("265 标准 cube 材质 ABI 不可用：" + unavailable.getClass().getSimpleName());
         }

@@ -237,6 +237,10 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
             } catch (ReflectiveOperationException error) {
                 throw new IOException("读取门配置失败：" + identity, error);
             }
+        } else if (tile != null && observed != null) {
+            // 复合块材质和结构配置与捕获共用正式来源投影，现场观察不能只保留metadata。
+            data = new NBTTagCompound();
+            tile.writeToNBT(data);
         }
         SemanticValue state = vanillaProjection ? observe(metadata, data)
             : sourceInput.observeContent(identity, metadata, data);

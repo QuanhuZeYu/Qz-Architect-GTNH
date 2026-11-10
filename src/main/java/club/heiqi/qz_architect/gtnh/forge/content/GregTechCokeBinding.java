@@ -26,9 +26,9 @@ public final class GregTechCokeBinding implements GregTechMetaBindings.Binding {
     public GregTechCokeBinding() { prototype = null; source = null; normal = null; sourceProblem = operationProblem = "焦炉尚未绑定固定原型"; }
     private GregTechCokeBinding(Object prototype) {
         this.prototype = prototype; GregTechCokeCodec.SourceFacts captured = null; String problem = "";
-        try { captured = new GregTechCokeCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "焦炉来源事实不可用：" + ForgeGregTechMachines.cause(failure); }
+        try { captured = new GregTechCokeCodec.SourceFacts(prototype); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "焦炉来源事实不可用：" + GregTechAbi.expectedFailure(failure); }
         source = captured; sourceProblem = problem; GregTechCokeCodec.OperationFacts operations = null;
-        if (captured != null) try { operations = new GregTechCokeCodec.OperationFacts(captured); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "焦炉正常操作事实不可用：" + ForgeGregTechMachines.cause(failure); }
+        if (captured != null) try { operations = new GregTechCokeCodec.OperationFacts(captured); } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "焦炉正常操作事实不可用：" + GregTechAbi.expectedFailure(failure); }
         normal = operations; operationProblem = problem;
     }
     public static boolean hatch(Object prototype) { return prototype != null && GregTechCokeCodec.HATCH.equals(prototype.getClass().getName()); }

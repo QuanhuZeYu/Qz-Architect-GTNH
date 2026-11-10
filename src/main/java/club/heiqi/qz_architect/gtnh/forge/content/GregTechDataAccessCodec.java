@@ -36,64 +36,73 @@ final class GregTechDataAccessCodec {
         }
         return "";
     }
-    static final class Facts {
-        final Object prototype;
-        final GregTechMetaFacts.Registry registry;
-        final GregTechMetaFacts.Carrier carrier;
-        final int id, tierValue, metadata, placedSlots, productId;
-        final String canonical, productName;
-        final Item product;
-        final Class<?> type;
-        final Field tier, fluid;
-        final Method base, name, size, real, get, energy, steam;
-
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass();
-            ClassLoader loader = type.getClassLoader();
-            if (!IInventory.class.isAssignableFrom(type)) throw gap("Data Access 缺少本地库存接口");
+    /** 型号与成品事实独立于本地库存、资源和操作 ABI。 */
+    static class AppearanceFacts {
+        final Object prototype; final GregTechMetaFacts.Registry registry; final Class<?> type;
+        final int id, tierValue, metadata, placedSlots, productId; final String canonical, productName;
+        final Item product; final Field tier; final Method name;
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
             tier = field(type, "mTier", TIERED, byte.class);
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers())) throw gap("Data Access 等级不是 final 事实");
             tierValue = tier.getByte(prototype);
             id = tierValue == 4 ? 145 : tierValue == 6 ? 146 : tierValue == 8 ? 147 : -1;
             if (id < 0) throw gap("Data Access 原型不属已核三款注册");
             canonical = id == 145 ? "hatch.dataaccess" : id == 146 ? "hatch.dataaccess.adv" : "hatch.dataaccess.auto";
             placedSlots = tierValue == 4 ? 4 : 16;
-            registry = GregTechMetaFacts.registry(prototype, GregTechDataAccessBinding.TYPE, id, canonical, "Data Access");
-            fluid = field(type, "mFluid", TANK, FluidStack.class);
-            name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
-            real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
-
-            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
+            registry = GregTechMetaFacts.registry(prototype, GregTechDataAccessBinding.TYPE, id, canonical, "Data Access"); name = registry.name;
             metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
-            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
             ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || stack.getTagCompound() != null || stack.getItem() == null
                 || stack.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("Data Access 成品身份变化");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product);
-            if (productName == null) throw gap("Data Access 成品缺少注册名");
-            shape(prototype, true);
+            if (productName == null) throw gap("Data Access 成品缺少注册名"); identity(prototype);
+        }
+        AppearanceFacts(AppearanceFacts fixed) {
+            prototype = fixed.prototype; registry = fixed.registry; type = fixed.type; id = fixed.id; tierValue = fixed.tierValue; metadata = fixed.metadata;
+            placedSlots = fixed.placedSlots; productId = fixed.productId; canonical = fixed.canonical; productName = fixed.productName;
+            product = fixed.product; tier = fixed.tier; name = fixed.name;
+        }
+        void identity(Object meta) throws IOException {
+            registry.published("Data Access");
+            try {
+                if (meta == null || meta.getClass() != type || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta))
+                    || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product
+                    || !productName.equals(Item.itemRegistry.getNameForObject(product))) throw gap("Data Access 固定原型、成品或现场身份变化");
+            } catch (IllegalAccessException failure) { throw new IOException("Data Access 固定外观事实读取失败", failure); }
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             if (definition.prototype() != prototype || definition.pipe || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
                 throw gap("Data Access Definition 与固定原型事实不符");
-            shape(prototype, true);
-            ItemStack stack = definition.stack();
+            identity(prototype); ItemStack stack = definition.stack();
             if (stack.getItem() != product || stack.getItemDamage() != id || stack.stackSize != 1 || stack.getTagCompound() != null) throw gap("Data Access 固定成品引用变化");
         }
+    }
+
+    static final class Facts extends AppearanceFacts {
+        final GregTechMetaFacts.Carrier carrier; final Field fluid; final Method base, size, real, get, energy, steam;
+        Facts(AppearanceFacts fixed) throws ReflectiveOperationException, IOException {
+            super(fixed);
+            if (!IInventory.class.isAssignableFrom(type)) throw gap("Data Access 缺少本地库存接口");
+            fluid = field(type, "mFluid", TANK, FluidStack.class);
+            size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
+            carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
+            energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
+            shape(prototype, true);
+        }
+        @Override void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            super.definition(definition); shape(prototype, true);
+        }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
-            registry.published("Data Access");
-            try {
-                if (meta == null || meta.getClass() != type
-                    || tier.getByte(meta) != tierValue || !canonical.equals(call(name, meta)) || Item.itemRegistry.getObject(productName) != product
-                    || Item.getItemById(productId) != product || !productName.equals(Item.itemRegistry.getNameForObject(product))) throw gap("Data Access 固定原型、成品或现场身份变化");
-                // 注册构造器统一 16 槽；newMetaEntity 的 tier4 构造器才生成正常四槽。
-                int expected = meta == prototype ? 16 : placedSlots;
-                ItemStack[] slots = (ItemStack[]) call(real, meta);
-                if (slots == null || slots.length != expected || (Integer) call(size, meta) != expected || ((IInventory) meta).getInventoryStackLimit() != 1)
-                    throw gap("Data Access 本地库存布局或单槽上限变化");
-                for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot]) throw gap("Data Access 公开槽与本地 backing 引用变化");
-                carrier.live(meta, id, metadata, detached, "Data Access");
-                return slots;
-            } catch (IllegalAccessException failure) { throw new IOException("Data Access 固定事实读取失败", failure); }
+            identity(meta);
+            // 注册构造器统一 16 槽；newMetaEntity 的 tier4 构造器才生成正常四槽。
+            int expected = meta == prototype ? 16 : placedSlots;
+            ItemStack[] slots = (ItemStack[]) call(real, meta);
+            if (slots == null || slots.length != expected || (Integer) call(size, meta) != expected || ((IInventory) meta).getInventoryStackLimit() != 1)
+                throw gap("Data Access 本地库存布局或单槽上限变化");
+            for (int slot = 0; slot < slots.length; slot++) if (call(get, meta, slot) != slots[slot]) throw gap("Data Access 公开槽与本地 backing 引用变化");
+            carrier.live(meta, id, metadata, detached, "Data Access");
+            return slots;
         }
         void resources(Object meta) throws IOException {
             try { if (fluid.get(meta) != null) throw gap("Data Access 继承持液缺少正常玩家恢复入口"); }

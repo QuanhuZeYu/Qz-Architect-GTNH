@@ -26,6 +26,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     public GregTechMultiblockBinding() { this(false); }
     GregTechMultiblockBinding(boolean centre) { this.centre = centre; fixedPrototype = null; }
     private GregTechMultiblockBinding(Object prototype) { centre = false; fixedPrototype = prototype; }
+    @Override public GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) {
+        return GregTechStandardController.supported(prototype) || GregTechAlignmentBinding.isVacuum(prototype)
+            ? GregTechCoverContent.standardControllerSidePolicy(prototype) : null;
+    }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean requiredFor(Object prototype) {
         return GregTechStandardController.supported(prototype) || GregTechCokeConfigurationBinding.supported(prototype) || (centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype));
@@ -132,9 +136,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         synchronized (this) {
             if (access == null) {
                 try { access = new Access(prototype, centre); }
-                catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT标准多方块公开ABI未准入：" + unavailable.getClass().getSimpleName()); }
+                catch (ReflectiveOperationException | LinkageError unavailable) { throw GregTechAbi.expectedGap("GT标准多方块公开ABI未准入", unavailable); }
                 catch (IOException unavailable) {
-                    if (fixedPrototype != null) throw gap("GT标准控制器模式能力缺口：" + unavailable.getMessage());
+                    GregTechAbi.expectedFailure(unavailable);
+                    if (fixedPrototype != null) throw GregTechAbi.expectedGap("GT标准控制器模式能力缺口", unavailable);
                     throw unavailable;
                 }
             }

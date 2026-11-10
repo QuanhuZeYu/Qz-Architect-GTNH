@@ -45,7 +45,7 @@ public final class GregTechCoverProfiles {
     private static final Snapshot DEFAULTS;
     private static final ContentRegistry<Dependent> DEPENDENTS = new ContentRegistry<>("gregtech:cover_dependents");
     private static final Set<String> DEPENDENT_NAMES = new LinkedHashSet<>();
-    private static final String LEGACY_CALLBACK = "legacy_callback", LEGACY_PROVIDER = "qz:gregtech-cover-legacy";
+    private static Consumer<Snapshot> changeListener;
     static {
         registry.register(DECORATIVE, "qz:gregtech", null, new Passage());
         registry.register(CRAFTING, "qz:gregtech", null, new Empty());
@@ -65,15 +65,17 @@ public final class GregTechCoverProfiles {
             DEPENDENT_NAMES.add(identity);
         }
     }
-    /** 兼容单个旧Consumer；新发布者使用named dependent，在prepare预验owner，提交只执行已准备纯注册。 */
+    /** 兼容单个提交后通知；监听器抛错时注册已完成，异常向调用方传播，不回滚已发布状态。
+     * 核心发布者使用named dependent，在prepare冻结全部能力，提交只执行已准备纯注册。 */
     public static void onChange(Consumer<Snapshot> listener) {
         Objects.requireNonNull(listener);
         synchronized (ContentSemantics.class) {
-            registerDependent(LEGACY_CALLBACK, LEGACY_PROVIDER, DEPENDENTS.provider(LEGACY_CALLBACK) == null ? null : LEGACY_PROVIDER,
-                next -> () -> listener.accept(next));
+            changeListener = listener;
         }
     }
     public static void register(String identity, String provider, String replaces, Profile profile) {
+        Snapshot committed;
+        Consumer<Snapshot> listener;
         synchronized (ContentSemantics.class) {
             ContentRegistry<Profile> next = registry.snapshot();
             next.register(identity, provider, replaces, profile);
@@ -91,7 +93,11 @@ public final class GregTechCoverProfiles {
             for (Runnable commit : commits) commit.run();
             registry = next;
             PROFILE_NAMES.add(identity);
+            committed = candidate;
+            listener = changeListener;
         }
+        // 外部回调只观察一致提交；不能参与核心commit，也不在Core锁内调用。
+        if (listener != null) listener.accept(committed);
     }
     private static final class Empty implements Profile {
         // 校验只读；变换复用配置，父能力原有固定工作区已覆盖常量包装。

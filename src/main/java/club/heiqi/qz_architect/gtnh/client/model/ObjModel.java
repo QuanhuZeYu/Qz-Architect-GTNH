@@ -81,7 +81,23 @@ public final class ObjModel {
                         if (ref.length == 3 && !ref[2].isEmpty()) index(ref[2], normals);
                     }
                     if (count <= 4) append(faces, material, refs, positions, textures);
-                    else for (int i = 1; i < count - 1; i++) append(faces, material, new int[][] { refs[0], refs[i], refs[i + 1] }, positions, textures);
+                    else {
+                        if (count - 2 > MAX_FACES - faces.size()) throw new IOException("OBJ输出面超过131072额度");
+                        float[][] polygon = new float[count][];
+                        for (int i = 0; i < count; i++) {
+                            float[] point = positions.get(refs[i][0]), uv = textures.get(refs[i][1]);
+                            polygon[i] = new float[] { point[0], point[1], point[2], uv[0], uv[1] };
+                        }
+                        List<float[]> triangles = PolygonTriangulation.triangles(polygon, () -> !Thread.currentThread().isInterrupted());
+                        for (int i = 0; i < triangles.size(); i += 4) {
+                            float[] points = new float[9], uv = new float[6];
+                            for (int v = 0; v < 3; v++) {
+                                System.arraycopy(triangles.get(i + v), 0, points, v * 3, 3);
+                                System.arraycopy(triangles.get(i + v), 3, uv, v * 2, 2);
+                            }
+                            faces.add(new Face(material, points, uv));
+                        }
+                    }
                     break;
                 case "l":
                     // 265 blackhole含三条建模辅助线；自有表面网格与原表面绘制只消费f。

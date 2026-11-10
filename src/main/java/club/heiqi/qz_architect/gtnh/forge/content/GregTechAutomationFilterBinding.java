@@ -59,7 +59,7 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     private Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{
         if(definition.filterFacts==null||definition.filterFacts.kind!=kind)throw gap("自动化筛选器缺少固定ABI/命名事实");return definition.filterFacts;
     }
-    static Facts bind(Object prototype,GregTechItemNames items){if(!supported(prototype))return null;try{return new Facts(prototype,items);}catch(ReflectiveOperationException|IOException unavailable){return null;}}
+    static Facts bind(Object prototype,GregTechItemNames items){if(!supported(prototype))return null;try{return new Facts(prototype,items);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         Facts facts=facts(definition);if(slots!=facts.slots)throw gap("筛选器原总槽数不符");
         ItemStack[] ghosts=facts.sourceGhosts(source);

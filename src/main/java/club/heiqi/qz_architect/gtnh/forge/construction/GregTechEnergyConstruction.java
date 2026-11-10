@@ -38,7 +38,7 @@ public final class GregTechEnergyConstruction {
             || !actual.identity.equals(target.identity)
             || !Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"))) return null;
         try {
-            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content).definition(target.state);
+            ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, target.identity).definition(target.state);
             if (definition.energyStore == null || !definition.energyStore.supports(target.identity)) return null;
             boolean steam = definition.energyStore.steamPowered();
             if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(target.state, steam ? "stored_steam" : "stored_energy") == null) return null;
