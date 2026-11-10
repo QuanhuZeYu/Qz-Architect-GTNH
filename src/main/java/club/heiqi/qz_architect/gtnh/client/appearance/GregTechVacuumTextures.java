@@ -1,25 +1,16 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.IntFunction;
-import net.minecraft.util.IIcon;
-import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Textures;
-import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
 /** MIT；精确GT265真空冷冻机的只读底纹与正式姿态，不委托原生材质或绘制回调。 */
@@ -27,7 +18,6 @@ import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 final class GregTechVacuumTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechVacuumTextures::gap);
     private static final String TYPE = "gregtech.common.tileentities.machines.multi.MTEVacuumFreezer";
-    private static final String COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     private GregTechVacuumTextures() {}
 
     static boolean matches(ForgeGregTechMachines.Definition definition) {
@@ -37,53 +27,9 @@ final class GregTechVacuumTextures {
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if (!matches(definition) || definition.id != 1002 || definition.pipe || !"multimachine.vacuumfreezer".equals(SemanticFields.text(state, "machine")))
             throw gap("不是已核1002命名原型");
-        if (!definition.profiles.has(GregTechAlignmentProfile.ID) || !definition.profiles.has(GregTechMultiblockProfile.ID))
-            throw gap("固定Definition缺少姿态或标准配置绑定");
-        SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID),
-            mode = GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID);
-        String problem = new GregTechAlignmentProfile().validate(pose);
-        if (!problem.isEmpty()) throw gap(problem);
-        problem = new GregTechMultiblockProfile().validate(mode);
-        if (!problem.isEmpty()) throw gap(problem);
         verify(definition.prototype().getClass());
-        int forward = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "forward")),
-            up = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "up"));
-        boolean horizontal = SemanticFields.flag(pose, "mirrored");
-        int rotation = rotation(forward, up, horizontal);
-        long revision = GregTechMachineResources.revision();
-        boolean fixedBottom = GregTechMachineResources.fixedBottom(), glow = GregTechMachineResources.glowEnabled();
-        Object[][] pages = Textures.BlockIcons.casingTexturePages;
-        if (pages == null || pages.length == 0 || pages[0] == null || pages[0].length <= 17 || pages[0][17] == null)
-            throw gap("FrostProof page0/index17实际底纹缺失");
-        Object background = pages[0][17];
-        @SuppressWarnings("unchecked")
-        List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
-        for (int side = 0; side < faces.length; side++) {
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
-            if (layers.isEmpty()) throw gap("FrostProof底纹不可见");
-            if (side == forward) {
-                GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, horizontal, fixedBottom);
-                add(layers, Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, uv, false);
-                if (glow) add(layers, Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW, uv, true);
-            }
-            faces[side] = Collections.unmodifiableList(layers);
-        }
-        return GregTechResourceModels.faces(revision, GregTechVacuumTextures::gap, side -> faces[side]);
-    }
-
-    private static void add(List<GregTechMachineTextures.Layer> layers, IIconContainer container, GregTechMachineTextures.Uv uv, boolean emissive) {
-        if (container == null) throw gap("正面图标容器缺失");
-        if (!TextureMap.locationBlocksTexture.equals(container.getTextureFile()) || container.getIconPasses() != 1
-            || container.getRenderIconPass() != 0 || !container.canRenderInPass(0) || container.canRenderInPass(1))
-            throw gap("正面图标要求非方块图集或额外pass");
-        // 原生builder默认RGB白色；container的独立overlay也固定白色，glow资格随所属层保留。
-        icon(layers, container.getIcon(), uv, emissive);
-        IIcon overlay = container.getOverlayIcon();
-        if (overlay != null) icon(layers, overlay, uv, emissive);
-    }
-    private static void icon(List<GregTechMachineTextures.Layer> layers, IIcon icon, GregTechMachineTextures.Uv uv, boolean emissive) {
-        if (icon == Textures.InvisibleIcon.INVISIBLE_ICON) return;
-        layers.add(new GregTechMachineTextures.Layer(GregTechMachineResources.icon(icon, "真空冷冻机正面"), 0xFFFFFF, emissive, uv));
+        return GregTechAlignedControllerCube.prepare(definition, state, 0, 17,
+            Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW);
     }
 
     /** 非verticalFlip的唯一物理姿态；right/up基底和quarter-turn均用独立整数向量表达。 */

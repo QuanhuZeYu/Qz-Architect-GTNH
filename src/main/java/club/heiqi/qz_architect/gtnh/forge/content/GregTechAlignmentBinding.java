@@ -19,8 +19,11 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     private static final String ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase";
     private static final GregTechAlignmentProfile PROFILE = new GregTechAlignmentProfile();
     private volatile Map<Class<?>, Access> accesses = Collections.emptyMap();
+    private final Object fixedPrototype;
+    public GregTechAlignmentBinding() { fixedPrototype = null; }
+    private GregTechAlignmentBinding(Object prototype) { fixedPrototype = prototype; }
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
-    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
+    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechStandardController.supported(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean requiredFor(Object prototype) { return supported(prototype) || GregTechMaintenanceBinding.supported(prototype); }
     @Override public boolean probe(Object prototype) {
@@ -29,11 +32,13 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        if (GregTechStandardController.supported(prototype)) return new GregTechAlignmentBinding(prototype);
         if (GregTechCokeConfigurationBinding.supported(prototype)) return GregTechCokeConfigurationBinding.alignment(prototype);
         return GregTechMaintenanceBinding.supported(prototype) ? GregTechMaintenanceBinding.alignment(prototype) : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());
+        if (abi.controller != null) abi.controller.require(definition, null);
         if (!source.hasKey("mFacing", 2) || !source.hasKey("eRotation", 1) || !source.hasKey("eFlip", 1)) throw gap("GT控制器来源缺少完整姿态编码");
         for (Native value : abi.poses.values()) if (value.forward.ordinal() == source.getShort("mFacing")
             && value.rotation == source.getByte("eRotation") && value.flip == source.getByte("eFlip")) return value.pose;
@@ -45,6 +50,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         Access abi = access(definition.prototype());
         Native desired = abi.poses.get(values);
         if (desired == null) throw gap("GT目标姿态没有唯一默认原生编码");
+        if (abi.controller != null) abi.controller.require(definition, meta);
         if (meta != null) {
             if (meta.getClass() != abi.type || call(abi.getAlignment, meta) != meta) throw gap("GT现场alignment提供者不在已核能力内");
             if (!Boolean.TRUE.equals(call(abi.allowed, meta, desired.value))) throw gap("GT现场limits不接受目标完整姿态");
@@ -74,7 +80,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         preflight(definition, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID), meta);
     }
     private Access access(Object prototype) throws IOException {
-        if (!supported(prototype)) throw gap("GT姿态只准入已核控制器");
+        if (!supported(prototype) || fixedPrototype != null && fixedPrototype != prototype) throw gap("GT姿态只准入同用途已核控制器");
         Access current = accesses.get(prototype.getClass());
         if (current != null) return current;
         synchronized (this) {
@@ -82,6 +88,10 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             if (current == null) {
                 try { current = new Access(prototype); }
                 catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT/StructureLib姿态ABI不在精确准入域：" + unavailable.getClass().getSimpleName()); }
+                catch (IOException unavailable) {
+                    if (fixedPrototype != null) throw gap("GT标准控制器姿态能力缺口：" + unavailable.getMessage());
+                    throw unavailable;
+                }
                 Map<Class<?>, Access> next = new HashMap<>(accesses); next.put(prototype.getClass(), current); accesses = Collections.unmodifiableMap(next);
             }
             return current;
@@ -96,11 +106,13 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     }
     private static final class Access {
         final Class<?> type, baseType;
+        final GregTechStandardController controller;
         final Method getAlignment, getExtended, allowed, checkedSet, getBase, getFront, setFront;
         final Method relativeForward, relativeUp, relativeRight;
         final Map<SemanticValue, Native> poses;
         Access(Object prototype) throws ReflectiveOperationException, IOException {
             type = prototype.getClass();
+            controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
             ClassLoader loader = type.getClassLoader();
             Class<?> alignment = Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignment", false, loader);
             Class<?> extended = Class.forName("com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing", false, loader);
@@ -112,6 +124,21 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             checkedSet = alignment.getMethod("checkedSetExtendedFacing", extended);
             getBase = type.getMethod("getBaseMetaTileEntity");
             getFront = baseType.getMethod("getFrontFacing"); setFront = baseType.getMethod("setFrontFacing", ForgeDirection.class);
+            if (controller != null) {
+                Class<?> tile = Class.forName(GregTechMetaFacts.TILE, false, loader);
+                method(type, "getAlignment", alignment.getName(), alignment);
+                method(type, "getExtendedFacing", ENHANCED, extended);
+                method(type, "isNewExtendedFacingValid", alignment.getName(), boolean.class, extended);
+                method(type, "checkedSetExtendedFacing", alignment.getName(), boolean.class, extended);
+                method(type, "getBaseMetaTileEntity", GregTechMetaFacts.META, tile);
+                method(type, "setExtendedFacing", ENHANCED, void.class, extended);
+                method(type, "onFacingChange", ENHANCED, void.class);
+                method(type, "isFacingValid", ENHANCED, boolean.class, ForgeDirection.class);
+                method(type, "onMachineBlockUpdate", GregTechStandardController.MULTI, void.class);
+                method(type, "shouldTriggerBlockUpdate", GregTechMetaFacts.META, boolean.class);
+                method(baseType, "getFrontFacing", GregTechMetaFacts.BASE, ForgeDirection.class);
+                method(baseType, "setFrontFacing", GregTechMetaFacts.BASE, void.class, ForgeDirection.class);
+            }
             relativeForward = extended.getMethod("getRelativeForwardInWorld"); relativeUp = extended.getMethod("getRelativeUpInWorld"); relativeRight = extended.getMethod("getRelativeRightInWorld");
             requireOwner(getExtended, ENHANCED); requireOwner(type.getMethod("setExtendedFacing", extended), ENHANCED);
             requireOwner(type.getMethod("getAlignmentLimits"), ENHANCED); requireOwner(type.getMethod("onFacingChange"), ENHANCED);
@@ -120,7 +147,13 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             requireOwner(type.getMethod("getAlignment"), alignment.getName()); requireOwner(type.getMethod("checkedSetExtendedFacing", extended), alignment.getName());
             Class<?> initial = type;
             while (initial != null) {
-                try { requireOwner(initial.getDeclaredMethod("getInitialAlignmentLimits"), GregTechDroneBinding.isCentre(prototype) ? GregTechDroneBinding.CENTRE : ENHANCED); break; }
+                try {
+                    Method limits = initial.getDeclaredMethod("getInitialAlignmentLimits");
+                    requireOwner(limits, GregTechDroneBinding.isCentre(prototype) ? GregTechDroneBinding.CENTRE : ENHANCED);
+                    if (controller != null && (limits.getReturnType() != Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignmentLimits", false, loader)
+                        || java.lang.reflect.Modifier.isStatic(limits.getModifiers()))) throw gap("GT标准控制器默认limits返回值或调用形态变化");
+                    break;
+                }
                 catch (NoSuchMethodException absent) { initial = initial.getSuperclass(); }
             }
             if (initial == null || call(getAlignment, prototype) != prototype) throw gap("GT姿态初始limits或provider不是已核默认");

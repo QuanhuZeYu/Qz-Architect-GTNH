@@ -22,18 +22,21 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents"};
     private volatile Access access;
     private final boolean centre;
+    private final Object fixedPrototype;
     public GregTechMultiblockBinding() { this(false); }
-    GregTechMultiblockBinding(boolean centre) { this.centre = centre; }
+    GregTechMultiblockBinding(boolean centre) { this.centre = centre; fixedPrototype = null; }
+    private GregTechMultiblockBinding(Object prototype) { centre = false; fixedPrototype = prototype; }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean requiredFor(Object prototype) {
-        return GregTechCokeConfigurationBinding.supported(prototype) || (centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype));
+        return GregTechStandardController.supported(prototype) || GregTechCokeConfigurationBinding.supported(prototype) || (centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype));
     }
     @Override public boolean probe(Object prototype) {
-        if (GregTechCokeConfigurationBinding.supported(prototype)) return true;
+        if (GregTechCokeConfigurationBinding.supported(prototype) || GregTechStandardController.supported(prototype)) return true;
         if (!(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) return false;
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        if (GregTechStandardController.supported(prototype)) return new GregTechMultiblockBinding(prototype);
         return GregTechCokeConfigurationBinding.supported(prototype) ? GregTechCokeConfigurationBinding.multiblock(prototype)
             : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
@@ -58,6 +61,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         String problem = PROFILE.validate(value);
         if (!problem.isEmpty()) throw gap(problem);
         Access abi = access(definition.prototype());
+        if (abi.controller != null) abi.controller.require(definition, meta);
         if (SemanticFields.flag(value, "input_separation")) throw gap("已核控制器未开放输入分离能力");
         if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
             || !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心只接受原公开能力支持的模式及固定默认voiding");
@@ -115,13 +119,18 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             SemanticValue.property("powerfail_events", SemanticValue.bool(events)));
     }
     private Access access(Object prototype) throws IOException {
-        if (!(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) throw gap("标准多方块未准入该精确原型");
+        if (fixedPrototype != null ? prototype != fixedPrototype || !GregTechStandardController.supported(prototype)
+            : !(centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype))) throw gap("标准多方块未准入该固定精确原型");
         Access current = access;
         if (current != null && current.type == prototype.getClass()) return current;
         synchronized (this) {
             if (access == null) {
                 try { access = new Access(prototype, centre); }
                 catch (ReflectiveOperationException | LinkageError unavailable) { throw gap("GT标准多方块公开ABI未准入：" + unavailable.getClass().getSimpleName()); }
+                catch (IOException unavailable) {
+                    if (fixedPrototype != null) throw gap("GT标准控制器模式能力缺口：" + unavailable.getMessage());
+                    throw unavailable;
+                }
             }
             if (access.type != prototype.getClass()) throw gap("GT控制器ClassLoader已变化，需要新binding快照");
             return access;
@@ -129,6 +138,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     }
     private static final class Access {
         final Class<?> type;
+        final GregTechStandardController controller;
         final Map<String, Method> methods;
         final Map<String, Object> voiding;
         final String defaultVoiding;
@@ -136,6 +146,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final boolean centre;
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
             type = prototype.getClass(); this.centre = centre;
+            controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
             Map<String, Method> entries = new HashMap<>();
             for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getMaxParallelRecipes", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
             for (String name : new String[] {"setInputSeparation", "setBatchMode", "setRecipeLocking", "setAlwaysMaxParallel", "setPowerfailEventCreationStatus"}) entries.put(name, type.getMethod(name, boolean.class));
@@ -144,8 +155,15 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             entries.put("setVoidingMode", type.getMethod("setVoidingMode", mode));
             for (Map.Entry<String, Method> entry : entries.entrySet()) {
                 String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
-                    : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection")) ? GregTechAlignmentBinding.VACUUM : MULTI;
+                    : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection")) ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
                 if (!entry.getValue().getDeclaringClass().getName().equals(expected)) throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
+                if (controller != null) {
+                    String name = entry.getKey();
+                    Class<?> result = name.startsWith("set") ? void.class : name.equals("getVoidingMode") ? mode
+                        : name.equals("getPowerPanelMaxParallel") || name.equals("getMaxParallelRecipes") ? int.class : boolean.class;
+                    if (entry.getValue().getReturnType() != result || java.lang.reflect.Modifier.isStatic(entry.getValue().getModifiers()))
+                        throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
+                }
             }
             methods = Collections.unmodifiableMap(entries);
             Map<String, Object> modes = new HashMap<>();
@@ -163,12 +181,14 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             if (defaultName == null) throw gap("GT控制器默认voiding不在固定命名域");
             defaultVoiding = defaultName;
             maxParallel = ((Number) call(methods.get("getMaxParallelRecipes"), prototype)).intValue();
-            if (maxParallel != 1) throw gap("首真空冷冻机并行能力变化");
+            if (controller == null ? maxParallel != 1 : maxParallel < 1) throw gap("GT控制器并行能力变化");
             requireFeatures(this, prototype);
         }
     }
     /** 仅核玩家配置的能力开关；维修、涡轮与消声运行字段不参与准入。 */
     private static void requireFeatures(Access abi, Object meta) throws IOException {
+        if (abi.controller != null && !Integer.valueOf(abi.maxParallel).equals(call(abi.methods.get("getMaxParallelRecipes"), meta)))
+            throw gap("GT控制器现场并行能力偏离固定原型");
         if (abi.centre) {
             for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsInputSeparation", "supportsMachineModeSwitch"})
                 if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);

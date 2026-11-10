@@ -1,0 +1,78 @@
+package club.heiqi.qz_architect.gtnh.client.appearance;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.IntFunction;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.util.IIcon;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.Textures;
+import gregtech.api.interfaces.IIconContainer;
+import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
+import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
+
+/** 标准控制器共享姿态UV和只读图层组装；身份、底纹和正面容器仍由所属族声明。 */
+@SideOnly(Side.CLIENT)
+final class GregTechAlignedControllerCube {
+    private GregTechAlignedControllerCube() {}
+    static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
+        SemanticValue state, int page, int index, IIconContainer front, IIconContainer light) {
+        if (!definition.profiles.has(GregTechAlignmentProfile.ID) || !definition.profiles.has(GregTechMultiblockProfile.ID))
+            throw gap("固定Definition缺少姿态或标准配置绑定");
+        SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID),
+            mode = GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID);
+        String problem = new GregTechAlignmentProfile().validate(pose);
+        if (!problem.isEmpty()) throw gap(problem);
+        problem = new GregTechMultiblockProfile().validate(mode);
+        if (!problem.isEmpty()) throw gap(problem);
+        int forward = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "forward")),
+            up = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "up"));
+        boolean mirrored = SemanticFields.flag(pose, "mirrored");
+        int rotation = GregTechVacuumTextures.rotation(forward, up, mirrored);
+        long revision = GregTechMachineResources.revision();
+        boolean fixedBottom = GregTechMachineResources.fixedBottom(), glow = GregTechMachineResources.glowEnabled();
+        Object[][] pages = Textures.BlockIcons.casingTexturePages;
+        if (pages == null || page < 0 || page >= pages.length || pages[page] == null || index < 0
+            || index >= pages[page].length || pages[page][index] == null) throw gap("声明页与索引的实际机壳底纹缺失");
+        Object background = pages[page][index];
+        @SuppressWarnings("unchecked")
+        List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
+        for (int side = 0; side < faces.length; side++) {
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
+            if (layers.isEmpty()) throw gap("机壳底纹不可见");
+            if (side == forward) {
+                GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, mirrored, fixedBottom);
+                add(layers, front, uv, false);
+                if (glow) add(layers, light, uv, true);
+            }
+            faces[side] = Collections.unmodifiableList(layers);
+        }
+        return GregTechResourceModels.faces(revision, GregTechAlignedControllerCube::gap, side -> faces[side]);
+    }
+    private static void add(List<GregTechMachineTextures.Layer> layers, IIconContainer container,
+        GregTechMachineTextures.Uv uv, boolean emissive) {
+        if (container == null) throw gap("正面图标容器缺失");
+        if (!TextureMap.locationBlocksTexture.equals(container.getTextureFile()) || container.getIconPasses() != 1
+            || container.getRenderIconPass() != 0 || !container.canRenderInPass(0) || container.canRenderInPass(1))
+            throw gap("正面图标要求非方块图集或额外pass");
+        icon(layers, container.getIcon(), uv, emissive);
+        IIcon overlay = container.getOverlayIcon();
+        if (overlay != null) icon(layers, overlay, uv, emissive);
+    }
+    private static void icon(List<GregTechMachineTextures.Layer> layers, IIcon icon,
+        GregTechMachineTextures.Uv uv, boolean emissive) {
+        if (icon == Textures.InvisibleIcon.INVISIBLE_ICON) return;
+        layers.add(new GregTechMachineTextures.Layer(GregTechMachineResources.icon(icon, "标准控制器正面"), 0xFFFFFF, emissive, uv));
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason) {
+        return new VanillaBlockAppearance.Unavailable("GT标准控制器cube：" + reason);
+    }
+}
