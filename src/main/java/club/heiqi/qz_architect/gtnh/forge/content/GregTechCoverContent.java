@@ -350,8 +350,9 @@ public final class GregTechCoverContent {
         }
     }
 
-    /** 旧主体fixed owner也检查离开意图，目标变成空气或原版时同样拒绝删除已有快门。 */
+    /** 旧主体先核所属盖板离开资格；已有管道快门另拒移除或主体替换。 */
     static void checkReplacementRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        preflightRetainedCarrier(context.previous, snapshot);
         if (!GregTechPipeCoverHandling.isPipe(context.previous) || !hasNativeShutter(context.previous, snapshot)) return;
         replacementContext(context, false);
         if (!GregTechPipeCoverHandling.isPipe(context.replacement)
@@ -368,6 +369,9 @@ public final class GregTechCoverContent {
     static ReplacementToken prepareReplacement(Object owner, ForgeBlockContent.RestoreContext context,
         Object prototype, Snapshot snapshot) throws IOException {
         if (!GregTechPipeCoverHandling.isPipe(prototype)) return null;
+        // 所有所属准入先于快门专属早返；缺席covers时仍检查候选保留的已知盖板。
+        preflightInstallation(prototype, context.target.state, snapshot);
+        preflightRetainedCarrier(context.replacement, snapshot);
         SemanticValue formal = covers(context.target.state, snapshot);
         GregTechCoverBindings.Prepared target = shutterBinding(formal, snapshot);
         if (target == null && !hasNativeShutter(context.previous, snapshot) && !hasNativeShutter(context.replacement, snapshot)) return null;
@@ -472,7 +476,7 @@ public final class GregTechCoverContent {
             if (bound == null || !exactClass(cover, bound)) throw gap("管道替换含未知盖板实现");
             String implementation = bound.prepared.implementation();
             boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation)
-                || GregTechTransportCoverBindings.transport(implementation),
+                || GregTechTransportCoverBindings.transport(implementation) || GregTechControlCoverBindings.ACTIVITY_TYPE.equals(implementation),
                 empty = "gregtech.common.covers.CoverCrafting".equals(implementation);
             if (!integer && !empty || 2L * bound.registration.identity.length() + 512L > 65536)
                 throw gap("管道替换盖板载荷或物品身份超过有限观察合同");
@@ -489,6 +493,19 @@ public final class GregTechCoverContent {
         }
         return result;
     }
+    /** 完整恢复也先消费已知固定模块的载体准入；仅看六面身份，不保存或推进原生盖板。 */
+    private static void preflightRetainedCarrier(Object host, Snapshot snapshot) throws IOException {
+        if (!GregTechPipeCoverHandling.isPipe(host) || !isCarrier(host)) return;
+        for (int side = 0; side < 6; side++) {
+            Object cover = invoke(host, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, ForgeDirection.getOrientation(side));
+            if (cover == null || !(Boolean) invoke(cover, "isValid", new Class<?>[0])) continue;
+            Bound bound = snapshot.find(((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue());
+            if (bound == null) continue; // 未知实现仍沿原有完整恢复能力判定，不在此增设通用准入。
+            if (!exactClass(cover, bound)) throw gap("保留盖板确切实现偏离固定注册");
+            bound.prepared.preflightCarrier(host);
+        }
+    }
+
     private static int coverInteger(Object cover, String name, String owner) throws IOException {
         try {
             java.lang.reflect.Method method = cover.getClass().getMethod(name);
@@ -519,6 +536,7 @@ public final class GregTechCoverContent {
     static RestoreToken prepareRestore(Object owner, TileEntity tile, Object prototype, SemanticValue state,
         int metadata, Snapshot snapshot) throws IOException {
         if (!GregTechPipeCoverHandling.isPipe(tile)) return null;
+        preflightInstallation(prototype, state, snapshot);
         SemanticValue desired = covers(state, snapshot), before = observe(tile, snapshot);
         // covers缺席表示保留fresh中的现场附件；显式空covers才是清除意图。
         SemanticValue expected = desired == null ? before : desired;

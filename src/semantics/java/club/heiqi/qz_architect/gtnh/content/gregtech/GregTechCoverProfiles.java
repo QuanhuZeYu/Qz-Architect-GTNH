@@ -41,7 +41,7 @@ public final class GregTechCoverProfiles {
         public long revision() { return profiles.revision(); }
     }
     private static ContentRegistry<Profile> registry = new ContentRegistry<>("gregtech:cover_configuration");
-    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(java.util.Arrays.asList(DECORATIVE, CRAFTING, GregTechCoverControlProfiles.SHUTTER, GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.PUMP));
+    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(java.util.Arrays.asList(DECORATIVE, CRAFTING, GregTechCoverControlProfiles.SHUTTER, GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.PUMP));
     private static final Snapshot DEFAULTS;
     private static final ContentRegistry<Dependent> DEPENDENTS = new ContentRegistry<>("gregtech:cover_dependents");
     private static final Set<String> DEPENDENT_NAMES = new LinkedHashSet<>();
@@ -50,6 +50,7 @@ public final class GregTechCoverProfiles {
         registry.register(DECORATIVE, "qz:gregtech", null, new Passage());
         registry.register(CRAFTING, "qz:gregtech", null, new Empty());
         registry.register(GregTechCoverControlProfiles.SHUTTER, "qz:gregtech", null, GregTechCoverControlProfiles.shutter());
+        registry.register(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, "qz:gregtech", null, GregTechCoverControlProfiles.activityDetector());
         registry.register(GregTechCoverTransportProfiles.CONVEYOR, "qz:gregtech", null, GregTechCoverTransportProfiles.transport());
         registry.register(GregTechCoverTransportProfiles.PUMP, "qz:gregtech", null, GregTechCoverTransportProfiles.transport());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。

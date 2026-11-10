@@ -137,6 +137,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverProfiles.DECORATIVE, standard("gregtech.common.covers.CoverDecorative", 0, false, new PassageData(), NO_HOOKS));
         builtin(GregTechCoverProfiles.CRAFTING, standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS));
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
+        builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
     }
