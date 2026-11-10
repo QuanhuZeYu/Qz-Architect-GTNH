@@ -39,7 +39,7 @@ final class GregTechBasicGeneratorTextures {
         if (family == null || color < -1 || color > 15 || facing < 0 || facing > 5) throw gap("缺固定身份、染色或六侧front");
         final int tier;
         try { tier = family.tier.read(definition); }
-        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         Model model = MODELS.get(definition, revision -> new Model(definition.prototype(), family.owner, tier, revision));
         int back = ForgeDirection.getOrientation(facing).getOpposite().ordinal();
         return side -> model.layers.layers(side == facing ? 0 : side == back ? 1 : side == 0 ? 2 : side == 1 ? 3 : 4, color + 1, side);
@@ -77,6 +77,9 @@ final class GregTechBasicGeneratorTextures {
                 layers = new GregTechMachineTextures.LayerMatrix(textures, revision, GregTechBasicGeneratorTextures::gap);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) { throw gap("原生材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         }
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT燃料发电机外观：" + reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT燃料发电机外观：" + reason); }
 }

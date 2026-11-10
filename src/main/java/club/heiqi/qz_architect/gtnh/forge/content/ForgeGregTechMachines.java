@@ -308,7 +308,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final GregTechHatchBindings.InputFacts inputFacts;
         final GregTechHatchBindings.MufflerFacts mufflerFacts;
         final GregTechLongDistanceBinding.Facts longDistanceFacts;
-        final GregTechPHSensorBinding.Facts phSensorFacts;
         private final GregTechFluidFacts fluidFacts;
         public final GregTechEnergyContent.Store energyStore;
         final GregTechEnergyModeBindings.Facts modeFacts;
@@ -330,7 +329,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             final GregTechItemNames itemNames;
             final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
             final GregTechHatchBindings.InputFacts input;final GregTechHatchBindings.MufflerFacts muffler;
-            final GregTechLongDistanceBinding.Facts longDistance;final GregTechPHSensorBinding.Facts phSensor;
+            final GregTechLongDistanceBinding.Facts longDistance;
             final GregTechBasicFluidStore.Publication basicFluid;
             final GregTechCompressedInputBinding.Store compressedInput;final GregTechMultiInputBinding.Store multiInput;
             final GregTechFluidContent.TankPublication tank;final GregTechEnergyModeBindings.Publication mode;
@@ -343,13 +342,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 this.item=item;this.itemNames=java.util.Objects.requireNonNull(itemNames);this.nativeEncoding=nativeEncoding;this.family=GregTechMetaContent.family(prototype);
                 this.pipe=inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity");this.circuitSlot=GregTechMetaCircuitBinding.slot(prototype);
                 this.machineConfiguration=profiles.machineConfiguration();
-                muffler=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,canonical,item);
+                muffler=GregTechHatchBindings.bindMuffler(registry,id,baseType,prototype,canonical,item,profiles);
                 longDistance=GregTechLongDistanceBinding.bind(registry,id,baseType,prototype,canonical,item);
-                phSensor=GregTechPHSensorBinding.bind(registry,id,baseType,prototype,canonical,item);
                 basicFluid=GregTechBasicFluidStore.publish(prototype,id,canonical);
                 compressedInput=GregTechCompressedInputBinding.bind(registry,id,prototype,canonical,profiles);
                 multiInput=GregTechMultiInputBinding.bind(registry,id,prototype,canonical,profiles,fluids);
-                input=GregTechHatchBindings.bindInput(registry,id,prototype,canonical);
+                input=GregTechHatchBindings.bindInput(registry,id,prototype,canonical,profiles);
                 tank=GregTechFluidContent.publish(prototype,id,canonical,profiles,input);
                 mode=GregTechEnergyModeBindings.publish(registry,id,prototype,canonical);
                 energy=GregTechEnergyContent.publish(registry,id,baseType,prototype,canonical,profiles.generatorEnergyDeclaration());
@@ -377,7 +375,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.prototype=publication.prototype;this.nativeCanonical=publication.nativeCanonical;this.item=publication.item;
             this.family=publication.family;this.pipe=publication.pipe;this.circuitSlot=publication.circuitSlot;this.nativeEncoding=publication.nativeEncoding;
             this.profiles=profiles;this.covers=covers;this.fluidFacts=fluids;
-            this.mufflerFacts=publication.muffler;this.longDistanceFacts=publication.longDistance;this.phSensorFacts=publication.phSensor;
+            this.mufflerFacts=publication.muffler;this.longDistanceFacts=publication.longDistance;
             this.inputFacts=publication.input;this.chestFacts=publication.chest;
             this.filterFacts=publication.filter;this.bufferFacts=publication.buffer;this.distributorFacts=publication.distributor;this.regulatorFacts=publication.regulator;
             this.basicFluid=publication.basicFluid==null?null:publication.basicFluid.withDefinition(this);

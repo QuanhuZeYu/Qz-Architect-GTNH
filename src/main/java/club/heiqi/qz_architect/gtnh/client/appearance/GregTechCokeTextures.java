@@ -29,7 +29,7 @@ public final class GregTechCokeTextures {
     public static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state, int color) {
         if (!matches(definition) || color < -1 || color > 15) throw gap("焦炉成品或正式染色不符");
         SemanticValue values = GregTechMetaProfiles.values(state, GregTechCokeProfile.ID); String invalid = GregTechCokeProfile.INSTANCE.validate(values, state); if (!invalid.isEmpty()) throw gap(invalid);
-        try { GregTechCokeBinding.requireAppearance(definition); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        try { GregTechCokeBinding.requireAppearance(definition); } catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         boolean controller = definition.id == 236; final int front; final GregTechMachineTextures.Pose pose; final int mode;
         if (controller) {
             SemanticValue alignment = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID); invalid = new GregTechAlignmentProfile().validate(alignment); if (!invalid.isEmpty()) throw gap(invalid);
@@ -55,6 +55,9 @@ public final class GregTechCokeTextures {
         }
 
         return GregTechResourceModels.faces(revision, GregTechCokeTextures::gap, side -> {  return faces[side]; });
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("焦炉外观：" + reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("焦炉外观：" + reason); }
 }

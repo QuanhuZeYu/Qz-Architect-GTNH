@@ -18,10 +18,21 @@ public final class GregTechHeatSensorBinding extends GregTechSensorBindingBase.P
     private static final Sensor SENSOR = new Sensor(TYPE, META_ID, "hatch.heatsensor", 7, GregTechHeatSensorProfile.ID, GregTechHeatSensorProfile.INSTANCE, "温度传感器");
     public GregTechHeatSensorBinding() { super(SENSOR, "mThreshold", "mInverted"); }
     public static boolean supported(Object prototype) { return SENSOR.supported(prototype); }
-    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) { return SENSOR.available(definition); }
+    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        return binding instanceof GregTechHeatSensorBinding && ((GregTechHeatSensorBinding) binding).available(definition);
+    }
+    public static boolean appearanceMatches(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.profiles.binding(SENSOR.profileId) instanceof GregTechHeatSensorBinding;
+    }
+    public static Source requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        if (!(binding instanceof GregTechHeatSensorBinding)) throw gap(SENSOR.label + "外观缺少本次固定Binding");
+        return ((GregTechHeatSensorBinding) binding).source(definition);
+    }
     public static String required(ForgeGregTechMachines.Definition definition, SemanticValue state) { return SENSOR.required(definition, state); }
     @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
-    @Override protected Facts bindPrototype(Object prototype) throws ReflectiveOperationException, IOException { return new Facts(prototype); }
+    @Override protected Facts bindPrototype(Source source) throws ReflectiveOperationException, IOException { return new Facts(source); }
     @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) throws IOException {
         return GregTechHeatSensorProfile.value((int) source.getDouble("mThreshold"), source.getBoolean("mInverted"));
     }
@@ -40,8 +51,8 @@ public final class GregTechHeatSensorBinding extends GregTechSensorBindingBase.P
     }
     static final class Facts extends ProbedFacts {
         final Method getThreshold, setThreshold, isInverted, setInverted;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            super(SENSOR, prototype);
+        Facts(Source source) throws ReflectiveOperationException, IOException {
+            super(source);
             getThreshold = method(type, "getThreshold", TYPE, double.class);
             setThreshold = method(type, "setThreshold", TYPE, void.class, double.class);
             isInverted = method(type, "isInverted", TYPE, boolean.class);

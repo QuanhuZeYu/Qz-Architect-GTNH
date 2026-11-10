@@ -18,25 +18,30 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
 /** BW两种单槽仓共享固定身份和真实本地布局；过滤/模式配置委托既有输入输出Profile。 */
-final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding {
-    static final String OUTPUT = "bartworks.common.tileentities.tiered.MTEGiantOutputHatch", INPUT = "bartworks.common.tileentities.tiered.MTECompressedFluidHatch";
+public final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding {
+    public static final String OUTPUT = "bartworks.common.tileentities.tiered.MTEGiantOutputHatch", INPUT = "bartworks.common.tileentities.tiered.MTECompressedFluidHatch";
     private final boolean input;
     private final String profile;
     private final Method inputAllowed;
     private final Object prototype;
     private final GregTechHatchBindings configuration;
+    private final AppearanceFacts appearance;
     private final GregTechMetaFacts.Registry registry;
     private final GregTechMetaFacts.Carrier carrier;
     private final Method inventory, metadata, stackDisplay, lockDisplay;
     private final Set<Integer> hidden;
     private final int slots, prototypeSlots, baseMetadata;
-    private final String problem;
+    private final Throwable sourceFailure, operationFailure;
     GregTechBwFluidHatchBinding(Object prototype, GregTechHatchBindings configuration) {
         this.prototype = prototype; this.configuration = configuration; input = INPUT.equals(prototype.getClass().getName());
         profile = input ? GregTechHatchProfiles.FLUID_INPUT_ID : GregTechHatchProfiles.FLUID_OUTPUT_ID;
-        GregTechMetaFacts.Registry fixed = null; GregTechMetaFacts.Carrier linked = null; Method items = null, block = null, display = null, locked = null, allowed = null; Set<Integer> excluded = new HashSet<>(); int count = 0, originalCount = 0, base = 0; String failure = "";
-        try {
-            Class<?> type = prototype.getClass(); fixed = GregTechMetaFacts.registry(prototype, input ? INPUT : OUTPUT, input ? 12736 : 12737, input ? "compressedfluidhatch" : "giantoutputhatch", "BW流体仓"); linked = GregTechMetaFacts.carrier(type);
+        AppearanceFacts captured = null; Throwable sourceProblem = null;
+        try { captured = new AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceProblem = GregTechAbi.expectedFailure(failure); }
+        appearance = captured; sourceFailure = sourceProblem;
+        GregTechMetaFacts.Registry fixed = null; GregTechMetaFacts.Carrier linked = null; Method items = null, block = null, display = null, locked = null, allowed = null; Set<Integer> excluded = new HashSet<>(); int count = 0, originalCount = 0, base = 0; Throwable failure = sourceProblem;
+        if (captured != null) try {
+            Class<?> type = prototype.getClass(); fixed = captured.registered; linked = GregTechMetaFacts.carrier(type);
             items = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
             block = method(type, "getTileEntityBaseType", "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", byte.class);
             ItemStack[] real = (ItemStack[]) call(items, prototype); if (real == null || !(prototype instanceof IInventory) || ((IInventory) prototype).getSizeInventory() != real.length) throw gap("BW流体仓公开与真实库存布局不符");
@@ -52,9 +57,18 @@ final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding 
             int displaySlot = (Integer) call(display, prototype), lockSlot = input ? -1 : (Integer) call(locked, prototype);
             if (displaySlot < 0 || displaySlot >= placed.length || !input && (lockSlot < 0 || lockSlot >= placed.length || displaySlot == lockSlot)) throw gap("BW流体仓原生显示槽无效");
             excluded.add(displaySlot); if (!input) excluded.add(lockSlot);
-            count = placed.length; originalCount = real.length; base = ((Number) call(block, prototype)).intValue();
-        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "BW流体仓本地事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
-        registry = fixed; carrier = linked; inventory = items; metadata = block; stackDisplay = display; lockDisplay = locked; inputAllowed = allowed; hidden = Collections.unmodifiableSet(excluded); slots = count; prototypeSlots = originalCount; baseMetadata = base; problem = failure;
+            count = placed.length; originalCount = real.length; base = captured.metadata;
+        } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedFailure(unavailable); }
+        registry = fixed; carrier = linked; inventory = items; metadata = block; stackDisplay = display; lockDisplay = locked; inputAllowed = allowed; hidden = Collections.unmodifiableSet(excluded); slots = count; prototypeSlots = originalCount; baseMetadata = base; operationFailure = failure;
+    }
+    private static final class AppearanceFacts extends GregTechHatchBindings.AppearanceFacts {
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype); boolean input = INPUT.equals(type.getName());
+            if (id != (input ? 12736 : 12737) || !(input ? "compressedfluidhatch" : "giantoutputhatch").equals(canonical)) throw gap("BW流体仓来源不属已核双型");
+        }
+    }
+    GregTechHatchBindings.AppearanceFacts appearance() throws IOException {
+        if (appearance == null) throw GregTechAbi.expectedGap("BW流体仓外观来源不可用", sourceFailure); return appearance;
     }
     static boolean supported(Object prototype) { return prototype != null && (INPUT.equals(prototype.getClass().getName()) || OUTPUT.equals(prototype.getClass().getName())); }
     GregTechHatchBindings delegate() { return configuration; }
@@ -64,7 +78,7 @@ final class GregTechBwFluidHatchBinding implements GregTechMetaBindings.Binding 
     }
     public boolean probe(Object prototype) { return prototype == this.prototype; }
     private void definition(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (!problem.isEmpty()) throw gap(problem); registry.published("BW流体仓");
+        if (operationFailure != null) throw GregTechAbi.expectedGap("BW流体仓本地事实不可用", operationFailure); registry.published("BW流体仓");
         if (definition.prototype() != prototype || definition.id != registry.id || definition.profiles.binding(profile) != this) throw gap("BW流体仓固定用途变化");
     }
     private ItemStack[] shape(Object meta) throws IOException {

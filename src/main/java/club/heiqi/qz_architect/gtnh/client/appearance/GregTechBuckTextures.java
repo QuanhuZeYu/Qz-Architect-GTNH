@@ -28,7 +28,7 @@ final class GregTechBuckTextures {
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,SemanticValue state,int color,int front){
         if(!matches(definition)||color < -1||color>15||front<0||front>5)throw gap("Buck身份、染色或front不符");
         String invalid=GregTechBuckProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechBuckProfile.ID),state);if(!invalid.isEmpty())throw gap(invalid);
-        final int tier;try{tier=GregTechBuckBinding.requireAppearance(definition);}catch(IOException unavailable){throw gap(unavailable.getMessage());}
+        final int tier;try{tier=GregTechBuckBinding.requireAppearance(definition);}catch(IOException unavailable){club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable);}
         SemanticValue allowed=SemanticFields.get(state,"work_allowed");if(allowed!=null&&allowed.type!=SemanticValue.Type.BOOLEAN)throw gap("Buck工作许可须为BOOLEAN");
         boolean work=allowed==null||allowed.bits()!=0;
         Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
@@ -63,6 +63,9 @@ final class GregTechBuckTextures {
     }
     private static Object own(Class<?> type,String name,Class<?> texture)throws ReflectiveOperationException{
         Field field=type.getDeclaredField(name);if(field.getType()!=texture||!Modifier.isPrivate(field.getModifiers())||!Modifier.isStatic(field.getModifiers()))throw gap("Buck静态图层声明变化");field.setAccessible(true);return field.get(null);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT Buck外观："+reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason){return new VanillaBlockAppearance.Unavailable("GT Buck外观："+reason);}
 }

@@ -47,7 +47,7 @@ public final class GregTechBrickedBlastFurnaceTextures {
             background = TextureFactory.of(icon("MACHINE_CASING_DENSEBRICKS"));
             front = TextureFactory.builder().addIcon(icon("MACHINE_CASING_BRICKEDBLASTFURNACE_INACTIVE")).extFacing().build();
             glow = TextureFactory.builder().addIcon(icon("MACHINE_CASING_BRICKEDBLASTFURNACE_INACTIVE_GLOW")).extFacing().glow().build();
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("砖高炉静态材质事实不可用：" + unavailable.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("砖高炉静态材质事实不可用：" + unavailable.getClass().getSimpleName(), unavailable); }
         // 临时UV姿态只由共同front导出；不新增Alignment目标、旋转或镜像存储。
         final GregTechMachineTextures.Pose pose = new GregTechMachineTextures.Pose(GregTechAlignmentProfile.pose(GregTechMetaState.SIDES.get(facing), "up", false));
 
@@ -71,6 +71,9 @@ public final class GregTechBrickedBlastFurnaceTextures {
         ABI.declaration(type.getMethod("getCasingTexture"), TYPE, ITexture.class);
         ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String detail, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(detail, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

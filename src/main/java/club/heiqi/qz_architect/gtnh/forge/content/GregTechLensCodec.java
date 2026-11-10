@@ -20,23 +20,43 @@ final class GregTechLensCodec {
     static final String INDICATOR = "gregtech.common.tileentities.machines.multi.purification.MTEHatchLensIndicator";
     static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     static boolean supported(Object value) { return value != null && (HOUSING.equals(value.getClass().getName()) || INDICATOR.equals(value.getClass().getName())); }
+    /** 静态外观只固定注册身份、等级与底座；库存、载体和新机工厂另行准入。 */
+    static final class SourceFacts {
+        final Object prototype; final Class<?> type; final boolean housing;
+        final GregTechMetaFacts.Registry registry; final Field tier; final Method metadata;
+        final int baseMetadata; final GregTechLensBinding.AppearanceFacts appearance;
+        SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass(); housing = HOUSING.equals(type.getName());
+            int id = housing ? 9410 : 9411;
+            registry = GregTechMetaFacts.registry(prototype, housing ? HOUSING : INDICATOR, id, GregTechLensProfile.machine(id), "透镜仓");
+            tier = field(type, "mTier", TIERED, byte.class);
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers()) || ((Number) read(tier, prototype)).intValue() != 8)
+                throw gap("透镜仓固定等级变化");
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class);
+            baseMetadata = ((Number) call(metadata, prototype)).intValue();
+            appearance = new GregTechLensBinding.AppearanceFacts(8, housing);
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            registry.published("透镜仓");
+            if (definition == null || definition.prototype() != prototype || definition.id != registry.id || definition.baseType != baseMetadata
+                || definition.pipe || !registry.canonical.equals(definition.nativeCanonical)) throw gap("透镜仓固定用途变化");
+        }
+    }
     static final class Facts {
+        final SourceFacts source;
         final Object prototype; final Class<?> type; final boolean housing;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final Method real, metadata, size; final Field tier;
         final int baseMetadata, prototypeSlots, slots;
         final Set<Integer> hidden;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); housing = HOUSING.equals(type.getName());
-            int id = housing ? 9410 : 9411;
-            registry = GregTechMetaFacts.registry(prototype, housing ? HOUSING : INDICATOR, id, GregTechLensProfile.machine(id), "透镜仓");
+        Facts(SourceFacts source) throws ReflectiveOperationException, IOException {
+            this.source = source; prototype = source.prototype; type = source.type; housing = source.housing;
+            registry = source.registry; tier = source.tier; metadata = source.metadata;
             carrier = GregTechMetaFacts.carrier(type);
-            tier = field(type, "mTier", TIERED, byte.class);
-            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class);
             real = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, housing ? HOUSING : GregTechMetaFacts.COMMON);
-            baseMetadata = ((Number) call(metadata, prototype)).intValue();
-            if (((Number) read(tier, prototype)).intValue() != 8 || !(prototype instanceof IInventory)) throw gap("透镜仓等级或库存接口变化");
+            baseMetadata = source.baseMetadata;
+            if (((Number) read(tier, prototype)).intValue() != source.appearance.tier || !(prototype instanceof IInventory)) throw gap("透镜仓等级或库存接口变化");
             Method create = method(type, "newMetaEntity", type.getName(), nativeClass(housing ? GregTechMetaFacts.META : GregTechMetaFacts.MTE), nativeClass(GregTechMetaFacts.TILE));
             // 已核两型工厂只new本类，不接世界；Housing的tier构造与原型单槽构造分开冻结。
             Object fresh = call(create, prototype, (Object) null);
@@ -53,8 +73,7 @@ final class GregTechLensCodec {
             if (!housing) method(type, "initDefaultModes", INDICATOR, void.class, NBTTagCompound.class);
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
-            registry.published("透镜仓");
-            if (definition == null || definition.prototype() != prototype || definition.id != registry.id || definition.baseType != baseMetadata || definition.pipe || !registry.canonical.equals(definition.nativeCanonical)) throw gap("透镜仓固定用途变化");
+            source.definition(definition);
         }
         IInventory shape(Object value) throws IOException {
             if (value == null || value.getClass() != type

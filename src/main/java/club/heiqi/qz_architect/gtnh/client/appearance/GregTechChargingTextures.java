@@ -36,7 +36,7 @@ final class GregTechChargingTextures {
             throw gap("缺少精确电池设备身份、正式染色或六侧front");
         final int tier;
         try { tier = GregTechChargingBinding.requireAppearance(definition); }
-        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
         return side -> fixed.layers(side == facing ? 1 : 0, color + 1, side);
     }
@@ -90,6 +90,9 @@ final class GregTechChargingTextures {
         return textures;
     }
 
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT电池设备外观：" + reason, cause);
+    }
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
         return new VanillaBlockAppearance.Unavailable("GT电池设备外观：" + reason);
     }

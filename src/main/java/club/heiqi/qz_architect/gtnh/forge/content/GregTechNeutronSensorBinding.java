@@ -19,10 +19,21 @@ public final class GregTechNeutronSensorBinding extends GregTechSensorBindingBas
     // 旧mBoxContext优先于新根；沿原清理范围移除旧配置，捕获时的legacy gap仍由Profile决定。
     public GregTechNeutronSensorBinding() { super(SENSOR, "mThreshold", "mInverted", "mBoxContext"); }
     public static boolean supported(Object prototype) { return SENSOR.supported(prototype); }
-    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) { return SENSOR.available(definition); }
+    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        return binding instanceof GregTechNeutronSensorBinding && ((GregTechNeutronSensorBinding) binding).available(definition);
+    }
+    public static boolean appearanceMatches(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.profiles.binding(SENSOR.profileId) instanceof GregTechNeutronSensorBinding;
+    }
+    public static Source requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        if (!(binding instanceof GregTechNeutronSensorBinding)) throw gap(SENSOR.label + "外观缺少本次固定Binding");
+        return ((GregTechNeutronSensorBinding) binding).source(definition);
+    }
     public static String required(ForgeGregTechMachines.Definition definition, SemanticValue state) { return SENSOR.required(definition, state); }
     @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
-    @Override protected Facts bindPrototype(Object prototype) throws ReflectiveOperationException, IOException { return new Facts(prototype); }
+    @Override protected Facts bindPrototype(Source source) throws ReflectiveOperationException, IOException { return new Facts(source); }
     @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) throws IOException {
         return GregTechNeutronSensorProfile.value(source.getInteger("mThreshold"), source.getBoolean("mInverted"));
     }
@@ -41,8 +52,8 @@ public final class GregTechNeutronSensorBinding extends GregTechSensorBindingBas
     }
     static final class Facts extends ProbedFacts {
         final Method getThreshold, setThreshold, isInverted, setInverted;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            super(SENSOR, prototype);
+        Facts(Source source) throws ReflectiveOperationException, IOException {
+            super(source);
             getThreshold = method(type, "getThreshold", TYPE, int.class);
             setThreshold = method(type, "setThreshold", TYPE, void.class, int.class);
             isInverted = method(type, "isInverted", TYPE, boolean.class);

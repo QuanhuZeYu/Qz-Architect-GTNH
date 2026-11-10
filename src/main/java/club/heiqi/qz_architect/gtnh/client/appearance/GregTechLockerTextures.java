@@ -38,7 +38,7 @@ public final class GregTechLockerTextures {
         String invalid = GregTechLockerProfile.INSTANCE.validate(values, state); if (!invalid.isEmpty()) throw gap(invalid);
         final int tier;
         try { tier = GregTechLockerBinding.requireAppearance(definition); requireAbi(definition.prototype().getClass()); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("盔甲柜静态材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("盔甲柜静态材质ABI不可用：" + unavailable.getClass().getSimpleName(), unavailable); }
         int style = (byte) SemanticFields.get(values, "style").bits();
         Object[][] casings = Textures.BlockIcons.MACHINE_CASINGS; Object[] lockers = Textures.BlockIcons.LOCKERS;
         if (tier < 0 || casings == null || tier >= casings.length || casings[tier] == null || casings[tier].length != 17 || casings[tier][color + 1] == null || lockers == null || lockers.length == 0) throw gap("盔甲柜等级底纹或外观图标缺失");
@@ -62,6 +62,9 @@ public final class GregTechLockerTextures {
         ABI.declaration(actual.getMethod("getTextureSet", ITexture[].class), TYPE, ITexture[][][].class);
         ABI.declaration(actual.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         ABI.declaration(actual.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String detail, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(detail, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

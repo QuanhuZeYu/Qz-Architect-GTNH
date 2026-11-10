@@ -35,7 +35,7 @@ public final class GregTechMaintenanceTextures {
         String invalid = GregTechMaintenanceProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechMaintenanceProfile.ID), state);
         if (!invalid.isEmpty()) throw gap(invalid);
         final int tier;
-        try { tier = GregTechMaintenanceBinding.requireAppearance(definition); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        try { tier = GregTechMaintenanceBinding.requireAppearance(definition); } catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         SemanticValue alignment = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID);
         final GregTechMachineTextures.Pose pose = new GregTechMachineTextures.Pose(alignment);
         final int front = GregTechMetaState.SIDES.indexOf(SemanticFields.text(alignment, "forward"));
@@ -80,6 +80,9 @@ public final class GregTechMaintenanceTextures {
             }
             return Collections.unmodifiableList(layers);
         });
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("维护仓外观：" + reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("维护仓外观：" + reason); }
 }

@@ -23,26 +23,42 @@ public final class GregTechSolidifierBinding implements GregTechMetaBindings.Bin
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchSolidifier";
     private static final Set<Integer> HIDDEN = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(2, 3)));
     private final Object prototype;
+    private final GregTechSolidifierCodec.SourceFacts source;
     private final GregTechSolidifierCodec.Facts facts;
-    private final String problem;
-    public GregTechSolidifierBinding() { this(null, null, "凝固仓尚未绑定固定原型"); }
-    private GregTechSolidifierBinding(Object prototype, GregTechSolidifierCodec.Facts facts, String problem) {
-        this.prototype = prototype; this.facts = facts; this.problem = problem;
+    private final IOException sourceProblem, problem;
+    public GregTechSolidifierBinding() { prototype = null; source = null; facts = null; sourceProblem = problem = GregTechSolidifierCodec.gap("凝固仓尚未绑定固定原型"); }
+    private GregTechSolidifierBinding(Object prototype) {
+        this.prototype = prototype; GregTechSolidifierCodec.SourceFacts origin = null; IOException failure = null;
+        try { origin = new GregTechSolidifierCodec.SourceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("凝固仓来源事实不可用", unavailable); }
+        source = origin; sourceProblem = failure; GregTechSolidifierCodec.Facts fixed = null;
+        if (origin != null) try { fixed = new GregTechSolidifierCodec.Facts(origin); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("凝固仓固定操作事实不可用", unavailable); }
+        facts = fixed; problem = failure;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
         if (this.prototype == prototype) return this;
-        try { return new GregTechSolidifierBinding(prototype, new GregTechSolidifierCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { GregTechAbi.expectedFailure(unavailable);
-            org.apache.logging.log4j.LogManager.getLogger(GregTechSolidifierBinding.class).warn("凝固仓固定原型 ABI 缺口", unavailable);
-            return new GregTechSolidifierBinding(prototype, null, "凝固仓固定操作事实不可用：" + unavailable.getClass().getSimpleName());
-        }
+        return new GregTechSolidifierBinding(prototype);
+    }
+    private GregTechSolidifierCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (!supportsLocalConfiguration(definition)) throw GregTechSolidifierCodec.gap("凝固仓来源不属本次固定 Binding");
+        if (source == null) throw sourceProblem;
+        source.definition(definition); return source;
+    }
+    public static boolean matchesAppearance(ForgeGregTechMachines.Definition definition) {
+        return definition != null && !definition.pipe && definition.profiles.binding(GregTechSolidifierProfile.ID) instanceof GregTechSolidifierBinding;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechSolidifierProfile.ID);
+        if (!(binding instanceof GregTechSolidifierBinding)) throw GregTechSolidifierCodec.gap("凝固仓缺少所属固定 Binding");
+        return ((GregTechSolidifierBinding) binding).source(definition).tierValue;
     }
     private GregTechSolidifierCodec.Facts require(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechSolidifierCodec.sourceSlots(definition, prototype, this);
-        if (facts == null) throw GregTechSolidifierCodec.gap(problem);
+        source(definition);
+        if (facts == null) throw problem;
         facts.definition(definition); return facts;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
@@ -75,19 +91,20 @@ public final class GregTechSolidifierBinding implements GregTechMetaBindings.Bin
         GregTechMetaBindings.Binding binding = profiles.binding(GregTechSolidifierProfile.ID);
         if (!(binding instanceof GregTechSolidifierBinding)) throw GregTechSolidifierCodec.gap("凝固仓缺少所属固定 Binding");
         GregTechSolidifierBinding fixed = (GregTechSolidifierBinding) binding;
-        if (fixed.prototype != prototype || fixed.facts == null) throw GregTechSolidifierCodec.gap(fixed.problem);
+        if (fixed.prototype != prototype) throw GregTechSolidifierCodec.gap("凝固仓固定原型不符");
+        if (fixed.facts == null) throw fixed.problem;
         fixed.facts.shape(meta, meta == prototype);
     }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         // decoder 只依 exact 注册身份；setter/选择器 ABI 缺口仍保留全部已知真实库存。
-        int slots = GregTechSolidifierCodec.sourceSlots(definition, prototype, this);
+        int slots = source(definition).placedSlots;
         if (meta != null && facts != null) facts.shape(meta, true);
         return slots;
     }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return HIDDEN; }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return "mFluid".equals(root); }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
-        if (slots != GregTechSolidifierCodec.sourceSlots(definition, prototype, this)) throw GregTechSolidifierCodec.gap("凝固仓来源未使用正常放置槽形状");
+        if (slots != source(definition).placedSlots) throw GregTechSolidifierCodec.gap("凝固仓来源未使用正常放置槽形状");
         SemanticValue value = GregTechSolidifierCodec.capture(source, slots);
         require(definition).stack(SemanticFields.get(value, "mold"));
         return value;

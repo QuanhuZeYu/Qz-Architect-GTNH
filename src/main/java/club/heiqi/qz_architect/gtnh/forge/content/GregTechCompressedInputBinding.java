@@ -31,6 +31,25 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 
 /** exact本机BusInventory；仅原insertAEItem定点付费，不借配方INT代理、全局ME或强制写。 */
 public final class GregTechCompressedInputBinding implements GregTechMetaBindings.Binding {
+    private final AppearanceFacts appearance;
+    private final Throwable appearanceFailure;
+    public GregTechCompressedInputBinding() { appearance = null; appearanceFailure = null; }
+    private GregTechCompressedInputBinding(Object prototype) {
+        AppearanceFacts fixed = null; Throwable sourceFailure = null;
+        try { fixed = new AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
+        appearance = fixed; appearanceFailure = sourceFailure;
+    }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechCompressedInputBinding(prototype) : null; }
+    private static AppearanceFacts source(GregTechMetaBindings.Snapshot profiles) throws IOException {
+        GregTechMetaBindings.Binding binding = profiles.binding(GregTechCompressedInputProfile.ID);
+        if (!(binding instanceof GregTechCompressedInputBinding)) throw gap("压缩总线缺少所属固定 Binding");
+        GregTechCompressedInputBinding own = (GregTechCompressedInputBinding) binding;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("压缩总线外观来源不可用", own.appearanceFailure); return own.appearance;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        AppearanceFacts fixed = source(definition.profiles); fixed.definition(definition); return fixed.tierValue;
+    }
     @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
         if (definition.compressedInput == null) return null;
         return club.heiqi.qz_architect.gtnh.forge.construction.GregTechCompressedInputConstruction.action();
@@ -88,7 +107,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     }
     static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){
         if(!supported(prototype))return null;
-        try{return new Store(inputPrototype(prototype)?new InputFacts(registry,id,prototype,canonical):new OutputFacts(registry,id,prototype,canonical),profiles);}
+        try{AppearanceFacts fixed=source(profiles);fixed.publication(registry,id,prototype,canonical);return new Store(fixed.policy==Policy.INPUT?new InputFacts(fixed):new OutputFacts(fixed),profiles);}
         catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);
             // 只在事实发布失败处保留原异常；现场仍使用固定快照，不重探或以宽owner回退。
             org.apache.logging.log4j.LogManager.getLogger(GregTechCompressedInputBinding.class).warn("本机压缩总线原生事实准入失败："+canonical+" #"+id,unavailable);
@@ -97,22 +116,28 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     }
     private enum Policy { INPUT, OUTPUT }
     /** 两族只共用本地AE存量ABI；布局、普通配置和原生声明分别由自己的事实子类核准。 */
-    private abstract static class Facts {
-        final Policy policy;final Object[] registry;final Object prototype;final int id,tierValue,slots;final long stackCapacity;final String canonical;final Class<?> type,aeType,busType;
-        final Field registryField,tier,slotCount,capacity,array;final Method ae,getLimit,setLimit,size,realInventory,getSlots,getAE,insert,slotLimit,save,serialize,aeCreate,aeCount,aeSetCount,aeSave,aeSameType,name,energy,steam,base,baseMeta,baseId,handler;
-        Facts(Object[] registry,int id,Object prototype,String canonical,Policy policy,String exact,String parentType,int firstId,String namePart)throws ReflectiveOperationException,IOException {
-            this.policy=policy;this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();int ordinal=id-firstId;
-            String expected=String.format(java.util.Locale.ROOT,ordinal<4?"hatch.comp-"+namePart+"-bus.tier.%02d":"hatch.quantum-"+namePart+"-bus.tier.%02d",ordinal<4?ordinal:ordinal-4);
-            if(ordinal<0||ordinal>=8||!expected.equals(canonical))throw gap("压缩总线不是本族八个已发布exact原型");
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");if(registryField.getDeclaringClass()!=api||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity")||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers()))throw gap("压缩总线注册表ABI不符");
-            tier=field(type,"mTier",TIERED,byte.class);tierValue=tier.getByte(prototype);if(tierValue!=ordinal+6)throw gap("压缩总线实际tier不符");
+    private static class AppearanceFacts extends GregTechHatchBindings.AppearanceFacts {
+        final Policy policy; final int ordinal;
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype); policy = inputPrototype(prototype) ? Policy.INPUT : Policy.OUTPUT;
+            ordinal = id - (policy == Policy.INPUT ? 2751 : 2743); String direction = policy == Policy.INPUT ? "input" : "output";
+            String expected = String.format(java.util.Locale.ROOT, ordinal < 4 ? "hatch.comp-" + direction + "-bus.tier.%02d" : "hatch.quantum-" + direction + "-bus.tier.%02d", ordinal < 4 ? ordinal : ordinal - 4);
+            if (ordinal < 0 || ordinal >= 8 || tierValue != ordinal + 6 || !expected.equals(canonical)) throw gap("压缩总线来源不属本族八个 exact 成品");
+        }
+        AppearanceFacts(AppearanceFacts fixed) { super(fixed); policy = fixed.policy; ordinal = fixed.ordinal; }
+    }
+    private abstract static class Facts extends AppearanceFacts {
+        final int slots; final long stackCapacity; final Class<?> aeType,busType;
+        final Field slotCount,capacity,array; final Method ae,getLimit,setLimit,size,realInventory,getSlots,getAE,insert,slotLimit,save,serialize,aeCreate,aeCount,aeSetCount,aeSave,aeSameType,energy,steam,base,baseMeta,baseId,handler;
+        Facts(AppearanceFacts source)throws ReflectiveOperationException,IOException {
+            super(source); String exact = type.getName();
             slotCount=field(type,"slotCount",exact,int.class);capacity=field(type,"stackCapacity",exact,long.class);slots=slotCount.getInt(prototype);stackCapacity=capacity.getLong(prototype);
             long[] specs={256L,2048L,16384L,131072L,2097152L,Integer.MAX_VALUE/64L,Integer.MAX_VALUE*64L,Long.MAX_VALUE/64L};if(slots!=(tierValue+1)*(tierValue+1)||stackCapacity!=specs[ordinal])throw gap("压缩总线槽数/额定堆数与发布规格不符");
             Class<?> inv=Class.forName(AEINV,false,type.getClassLoader());aeType=Class.forName("appeng.util.item.AEItemStack",false,type.getClassLoader());busType=Class.forName(exact+"$BusInventory",false,type.getClassLoader());if(busType.getSuperclass()!=inv)throw gap("压缩总线BusInventory父类变化");
             Class<?> iae=Class.forName("appeng.api.storage.data.IAEItemStack",false,type.getClassLoader()),aeStack=Class.forName("appeng.util.item.AEStack",false,type.getClassLoader()),stackInterface=Class.forName("appeng.api.storage.data.IAEStack",false,type.getClassLoader());
             ae=method(type, "getAEInventory", exact, inv);getLimit=method(type, "getStackLimitOverride", exact, long.class);setLimit=method(type, "setStackLimitOverride", exact, void.class, long.class);
              // 核各自声明；调用仍经public AEInventory虚分派。
-            size=GregTechInventoryAbi.size(type,policy==Policy.INPUT?exact:COMMON);realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);name=method(type, "getMetaName", COMMON, String.class);
+            size=GregTechInventoryAbi.size(type,policy==Policy.INPUT?exact:COMMON);realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);
             handler=method(type, "getInventoryHandler", exact, Class.forName("com.cleanroommc.modularui.utils.item.IItemHandlerModifiable",false,type.getClassLoader()));
             getSlots=method(inv, "getSlots", AEINV, int.class);getAE=method(inv, "getAEStackInSlot", AEINV, iae, int.class);
             insert=method(inv, "insertAEItem", AEINV, iae, int.class, iae, boolean.class, boolean.class);slotLimit=method(inv, "getAESlotLimit", AEINV, long.class, int.class, iae);
@@ -139,8 +164,8 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     }
     private static final class InputFacts extends Facts {
         final Class<?> proxyType;
-        InputFacts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
-            super(registry,id,prototype,canonical,Policy.INPUT,TYPE,INPUT,2751,"input");
+        InputFacts(AppearanceFacts source)throws ReflectiveOperationException,IOException {
+            super(source);
             proxyType=Class.forName(TYPE+"$1",false,type.getClassLoader());
             for(String field:new String[]{"disableSort","disableFilter","disableLimited"}){Field cfg=type.getField(field);if(!cfg.getDeclaringClass().getName().equals(INPUT)||cfg.getType()!=boolean.class||Modifier.isStatic(cfg.getModifiers())||Modifier.isFinal(cfg.getModifiers()))throw gap("压缩输入总线父配置字段ABI不符："+field);}
             Field recipe=type.getField("mRecipeMap");if(!recipe.getDeclaringClass().getName().equals(INPUT)||!recipe.getType().getName().equals("gregtech.api.recipe.RecipeMap")||Modifier.isStatic(recipe.getModifiers())||Modifier.isFinal(recipe.getModifiers()))throw gap("压缩输入总线父recipe字段ABI不符");
@@ -155,8 +180,8 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         }
     }
     private static final class OutputFacts extends Facts {
-        OutputFacts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
-            super(registry,id,prototype,canonical,Policy.OUTPUT,OUTPUT_TYPE,OUTPUT,2743,"output");
+        OutputFacts(AppearanceFacts source)throws ReflectiveOperationException,IOException {
+            super(source);
 
             // MetaTileEntity在Common之上覆写setter；反射getMethod按最近public声明者核，不按底层数组实现猜。
             GregTechInventoryAbi.set(type,META);

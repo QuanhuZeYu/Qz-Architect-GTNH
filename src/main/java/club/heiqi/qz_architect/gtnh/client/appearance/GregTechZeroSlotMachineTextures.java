@@ -64,7 +64,7 @@ final class GregTechZeroSlotMachineTextures {
                 overlay = TextureFactory.of(Textures.BlockIcons.OVERLAY_TELEPORTER);
                 glow = TextureFactory.builder().addIcon(Textures.BlockIcons.OVERLAY_TELEPORTER_GLOW).glow().build();
             }
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("零槽设备材质事实不可用：" + unavailable.getMessage()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw new VanillaBlockAppearance.Unavailable("零槽设备材质事实不可用：" + unavailable.getMessage(), unavailable); }
         final Object casing = Textures.BlockIcons.MACHINE_CASINGS[tier][color + 1];
         final long revision = GregTechMachineResources.revision();
         return GregTechResourceModels.faces(revision, GregTechZeroSlotMachineTextures::gap, side -> {

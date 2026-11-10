@@ -18,20 +18,31 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechLensBinding implements GregTechMetaBindings.Binding {
     public static final String HOUSING = GregTechLensCodec.HOUSING, INDICATOR = GregTechLensCodec.INDICATOR;
     private final Object prototype;
+    private final GregTechLensCodec.SourceFacts source;
     private final GregTechLensCodec.Facts facts;
-    private final String problem;
-    public GregTechLensBinding() { prototype = null; facts = null; problem = "透镜仓尚未绑定"; }
+    private final IOException sourceProblem, problem;
+    public GregTechLensBinding() { prototype = null; source = null; facts = null; sourceProblem = problem = GregTechLensCodec.gap("透镜仓尚未绑定"); }
+    /** 两款透镜仓共享同一来源事实，客户端仅取该不可变投影。 */
+    public static final class AppearanceFacts {
+        public final int tier; public final boolean housing;
+        AppearanceFacts(int tier, boolean housing) { this.tier = tier; this.housing = housing; }
+    }
     private GregTechLensBinding(Object prototype) {
-        this.prototype = prototype; GregTechLensCodec.Facts fixed = null; String failure = "";
-        try { fixed = new GregTechLensCodec.Facts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = "透镜仓固定事实不可用：" + GregTechAbi.expectedFailure(unavailable); }
+        this.prototype = prototype; GregTechLensCodec.SourceFacts origin = null; IOException sourceFailure = null;
+        try { origin = new GregTechLensCodec.SourceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { sourceFailure = GregTechAbi.expectedGap("透镜仓来源事实不可用", unavailable); }
+        source = origin; sourceProblem = sourceFailure;
+        GregTechLensCodec.Facts fixed = null; IOException failure = sourceFailure;
+        if (origin != null) try { fixed = new GregTechLensCodec.Facts(origin); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("透镜仓固定操作事实不可用", unavailable); }
         facts = fixed; problem = failure;
     }
     public static boolean supported(Object prototype) { return GregTechLensCodec.supported(prototype); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechLensBinding(prototype) : null; }
     private GregTechLensCodec.Facts require(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (facts == null) throw GregTechLensCodec.gap(problem);
+        requireSource(definition);
+        if (facts == null) throw problem;
         facts.definition(definition);
         if (definition.profiles.binding(GregTechLensProfile.ID) != this) throw GregTechLensCodec.gap("透镜仓缺少同用途所属marker");
         return facts;
@@ -41,9 +52,21 @@ public final class GregTechLensBinding implements GregTechMetaBindings.Binding {
         if (!(binding instanceof GregTechLensBinding)) throw GregTechLensCodec.gap("透镜仓缺少固定所属binding");
         return (GregTechLensBinding) binding;
     }
+    private GregTechLensCodec.SourceFacts requireSource(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (definition == null || definition.prototype() != prototype || definition.profiles.binding(GregTechLensProfile.ID) != this)
+            throw GregTechLensCodec.gap("透镜仓缺少同用途所属 Binding");
+        if (source == null) throw sourceProblem;
+        source.definition(definition); return source;
+    }
+    public static boolean matchesAppearance(ForgeGregTechMachines.Definition definition) {
+        return definition != null && !definition.pipe && definition.profiles.binding(GregTechLensProfile.ID) instanceof GregTechLensBinding;
+    }
+    public static AppearanceFacts requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        return bound(definition).requireSource(definition).appearance;
+    }
     public static String requiredAppearance(ForgeGregTechMachines.Definition definition) {
-        try { GregTechLensCodec.Facts fixed = bound(definition).require(definition); fixed.present(fixed.prototype); return ""; }
-        catch (IOException unavailable) { return unavailable.getMessage(); }
+        try { requireAppearance(definition); return ""; }
+        catch (IOException unavailable) { GregTechAbi.expectedFailure(unavailable); return unavailable.getMessage(); }
     }
     static boolean parentConfigurationAvailable(ForgeGregTechMachines.Definition definition) {
         return definition != null && HOUSING.equals(definition.prototype().getClass().getName()) && definition.profiles.binding(GregTechLensProfile.ID) instanceof GregTechLensBinding;

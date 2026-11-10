@@ -33,7 +33,7 @@ final class GregTechOwnerDetectorTextures {
         if (!invalid.isEmpty()) throw gap(invalid);
         final int tier;
         try { tier = GregTechOwnerDetectorBinding.requireAppearance(definition); }
-        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         SemanticValue online = GregTechOwnerDetectorProfile.observedOnline(state);
         if (online == null || online.type != SemanticValue.Type.BOOLEAN) throw gap("缺少命名在线观察");
         int row = online.bits() != 0 ? 1 : 0;
@@ -69,6 +69,9 @@ final class GregTechOwnerDetectorTextures {
         Field field = type.getDeclaredField(name); int flags = field.getModifiers();
         if (field.getType() != ITexture.class || !Modifier.isPrivate(flags) || !Modifier.isStatic(flags)) throw gap("静态图层声明变化：" + name);
         field.setAccessible(true); return field.get(null);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT玩家检测器外观：" + reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT玩家检测器外观：" + reason); }
 }

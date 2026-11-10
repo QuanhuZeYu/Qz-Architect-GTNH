@@ -57,8 +57,25 @@ final class GregTechMachineStrategies {
         dedicated("MEOutput", Scope.META, false, GregTechMEOutputTextures::matches, i -> GregTechMEOutputTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("DataAccess", Scope.META, false, GregTechDataAccessTextures::matches, i -> GregTechDataAccessTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("PatternProvider", Scope.META, false, GregTechPatternProviderTextures::matches, i -> GregTechPatternProviderTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
-        fallback("BasicMachine", Scope.BASIC, GregTechBasicMachineTextures::prepare),
-        fallback("Hatch", Scope.META, i -> GregTechHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content))
+        dedicated("StandardItemInput", Scope.META, false, GregTechStandardHatchTextures::matchesItemInput, i -> GregTechStandardHatchTextures.prepareItemInput(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("StandardFluidInput", Scope.META, false, GregTechStandardHatchTextures::matchesFluidInput, i -> GregTechStandardHatchTextures.prepareFluidInput(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("StandardItemOutput", Scope.META, false, GregTechStandardHatchTextures::matchesItemOutput, i -> GregTechStandardHatchTextures.prepareItemOutput(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("StandardFluidOutput", Scope.META, false, GregTechStandardHatchTextures::matchesFluidOutput, i -> GregTechStandardHatchTextures.prepareFluidOutput(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("CompressedHatch", Scope.META, false, GregTechCompressedHatchTextures::matches, i -> GregTechCompressedHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("MultiInput", Scope.META, false, GregTechMultiInputTextures::matches, i -> GregTechMultiInputTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("VoidHatch", Scope.META, false, GregTechVoidHatchTextures::matches, i -> GregTechVoidHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("LockedFluidHatch", Scope.META, false, GregTechLockedFluidHatchTextures::matches, i -> GregTechLockedFluidHatchTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("Muffler", Scope.META, false, GregTechMufflerTextures::matches, i -> GregTechMufflerTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("Lens", Scope.META, false, GregTechLensTextures::matches, i -> GregTechLensTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("ChiselBus", Scope.META, false, GregTechChiselBusTextures::matches, i -> GregTechChiselBusTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("Solidifier", Scope.META, false, GregTechSolidifierTextures::matches, i -> GregTechSolidifierTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("AdvancedMuffler", Scope.META, false, GregTechAdvancedMufflerTextures::matches, i -> GregTechAdvancedMufflerTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("Extrusion", Scope.META, false, GregTechExtrusionTextures::matches, i -> GregTechExtrusionTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("HeatSensor", Scope.META, false, GregTechSensorHatchTextures.Heat::matches, i -> GregTechSensorHatchTextures.Heat.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("PHSensor", Scope.META, false, GregTechSensorHatchTextures.PH::matches, i -> GregTechSensorHatchTextures.PH.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("ToxicSensor", Scope.META, false, GregTechSensorHatchTextures.Toxic::matches, i -> GregTechSensorHatchTextures.Toxic.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("NeutronSensor", Scope.META, false, GregTechSensorHatchTextures.Neutron::matches, i -> GregTechSensorHatchTextures.Neutron.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        fallback("BasicMachine", Scope.BASIC, GregTechBasicMachineTextures::prepare)
     };
     private static final Map<ForgeGregTechMachines.Definition, Strategy[]> FIXED = new WeakHashMap<>();
     private GregTechMachineStrategies() {}

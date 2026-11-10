@@ -29,13 +29,6 @@ final class GregTechSolidifierCodec {
 
     private GregTechSolidifierCodec() {}
 
-    static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechMetaBindings.Binding binding) throws IOException {
-        if (definition == null || definition.prototype() != prototype || !GregTechSolidifierBinding.supported(prototype)
-            || definition.profiles.binding(GregTechSolidifierProfile.ID) != binding || definition.pipe) throw gap("凝固仓来源不属本次固定 Binding");
-        int tier = GregTechSolidifierProfile.tier(definition.nativeCanonical);
-        if (tier < 0 || definition.id != GregTechSolidifierProfile.nativeId(tier)) throw gap("凝固仓来源缺少已核 exact 注册身份");
-        return GregTechSolidifierProfile.slots(tier);
-    }
     static SemanticValue capture(NBTTagCompound source, int slots) throws IOException {
         if (source.hasKey("Inventory") && !source.hasKey("Inventory", 9)) throw gap("凝固仓 Inventory 须为 compound 列表");
         NBTTagList inventory = source.getTagList("Inventory", 10);
@@ -91,21 +84,38 @@ final class GregTechSolidifierCodec {
             if (Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item) throw gap("凝固仓模具注册代际变化，需重发 Binding");
         }
     }
+    /** 静态身份不依赖模具选择器、handler 或库存形状。 */
+    static final class SourceFacts {
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry;
+        final Field tier; final int tierValue, id, placedSlots, metadata; final String canonical;
+        SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = ((Number) read(tier, prototype)).intValue();
+            id = GregTechSolidifierProfile.nativeId(tierValue);
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers()) || id < 0) throw gap("凝固仓原型不属固定四款注册");
+            canonical = GregTechSolidifierProfile.machine(tierValue); placedSlots = GregTechSolidifierProfile.slots(tierValue);
+            registry = GregTechMetaFacts.registry(prototype, GregTechSolidifierBinding.TYPE, id, canonical, "凝固仓");
+            metadata = ((Number) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            registry.published("凝固仓");
+            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != id
+                || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical)) throw gap("凝固仓来源与固定用途不符");
+        }
+    }
     static final class Facts {
+        final SourceFacts source;
         final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final int id, tierValue, placedSlots, metadata, productId; final String canonical, productName;
         final Item product;
         final Field tier, molds, handler;
         final Method name, size, real, get, base, setMold, matching, handlerGet;
         final List<Mold> choices;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
+        Facts(SourceFacts source) throws ReflectiveOperationException, IOException {
+            this.source = source; prototype = source.prototype; type = source.type; ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("凝固仓缺少本地 IInventory");
-            tier = field(type, "mTier", TIERED, byte.class);
-            tierValue = tier.getByte(prototype); id = GregTechSolidifierProfile.nativeId(tierValue);
-            if (id < 0) throw gap("凝固仓原型不属已核四款注册");
-            canonical = GregTechSolidifierProfile.machine(tierValue); placedSlots = GregTechSolidifierProfile.slots(tierValue);
-            registry = GregTechMetaFacts.registry(prototype, GregTechSolidifierBinding.TYPE, id, canonical, "凝固仓");
+            tier = source.tier; tierValue = source.tierValue; id = source.id;
+            canonical = source.canonical; placedSlots = source.placedSlots; registry = source.registry;
             Field moldSlot = staticField(type, "moldSlot", GregTechSolidifierBinding.TYPE, int.class), circuitSlot = staticField(type, "circuitSlot", GregTechSolidifierBinding.TYPE, int.class);
 
             if (moldSlot.getInt(null) != 2 || circuitSlot.getInt(null) != 3) throw gap("凝固仓 phantom/配置槽号变化");
@@ -113,7 +123,7 @@ final class GregTechSolidifierCodec {
             real = method(type, "getRealInventory", COMMON, ItemStack[].class); get = GregTechInventoryAbi.get(type, COMMON);
 
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            metadata = source.metadata;
             ItemStack body = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
             if (body == null || body.stackSize != 1 || body.getItemDamage() != id || body.getTagCompound() != null || body.getItem() == null
                 || body.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, loader)) throw gap("凝固仓成品身份变化");
@@ -138,6 +148,7 @@ final class GregTechSolidifierCodec {
             choices = Collections.unmodifiableList(frozen); shape(prototype, true);
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            source.definition(definition);
             if (definition.prototype() != prototype || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
                 throw gap("凝固仓 Definition 与固定原型事实不符");
             ItemStack body = definition.stack();

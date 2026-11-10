@@ -38,7 +38,26 @@ final class GregTechAdvancedMufflerCodec {
             if (amount != null && (amount.type != SemanticValue.Type.LONG || amount.bits() != 0)) throw gap("高级消声器没有正常能源恢复入口：" + key);
         }
     }
+    /** 滤芯目录、资源和库存 ABI 缺口不改变已固定的机壳身份。 */
+    static final class SourceFacts {
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry;
+        final Field tier; final int tierValue, id, metadata; final String canonical;
+        SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = ((Number) read(tier, prototype)).intValue();
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers()) || tierValue < 1 || tierValue > 9) throw gap("高级消声器原型不属固定 30001..30009 注册");
+            id = 30000 + tierValue; canonical = canonical(id);
+            registry = GregTechMetaFacts.registry(prototype, GregTechAdvancedMufflerBinding.TYPE, id, canonical, "高级消声器");
+            metadata = ((Number) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            registry.published("高级消声器");
+            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != id
+                || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical)) throw gap("高级消声器来源与固定用途不符");
+        }
+    }
     static final class Facts {
+        final SourceFacts source;
         final Object prototype;
         final GregTechMetaFacts.Registry registry;
         final GregTechMetaFacts.Carrier carrier;
@@ -49,14 +68,10 @@ final class GregTechAdvancedMufflerCodec {
         final Field tier, fluid, backing;
         final Method base, name, size, real, get, energy, steam, capacity, euCapacity, steamCapacity, stackLimit, slotLimit;
         final Method[] containerModes;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
+        Facts(SourceFacts source) throws ReflectiveOperationException, IOException {
+            this.source = source; prototype = source.prototype; type = source.type; ClassLoader loader = type.getClassLoader();
             if (!IInventory.class.isAssignableFrom(type)) throw gap("高级消声器缺少本地库存接口");
-            tier = field(type, "mTier", TIERED, byte.class);
-            tierValue = tier.getByte(prototype);
-            if (tierValue < 1 || tierValue > 9) throw gap("高级消声器原型不属已核 30001..30009 注册");
-            id = 30000 + tierValue; canonical = canonical(id);
-            registry = GregTechMetaFacts.registry(prototype, GregTechAdvancedMufflerBinding.TYPE, id, canonical, "高级消声器");
+            tier = source.tier; tierValue = source.tierValue; id = source.id; canonical = source.canonical; registry = source.registry;
             fluid = field(type, "mFluid", TANK, FluidStack.class);
             backing = field(type, "mInventory", COMMON, ItemStack[].class);
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
@@ -66,7 +81,7 @@ final class GregTechAdvancedMufflerCodec {
             slotLimit = method(type, "getSlotLimit", INTERFACE, int.class, int.class);
 
             carrier = GregTechMetaFacts.carrier(type); base = carrier.base;
-            metadata = ((Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype)).intValue();
+            metadata = source.metadata;
             capacity = method(type, "getCapacity", COMMON, int.class); euCapacity = method(type, "maxEUStore", META, long.class); steamCapacity = method(type, "maxSteamStore", META, long.class);
             energy = method(type, "getEUVar", META, long.class); steam = method(type, "getSteamVar", META, long.class);
             containerModes = new Method[] {method(type, "doesFillContainers", HATCH, boolean.class), method(type, "doesEmptyContainers", HATCH, boolean.class),
@@ -89,6 +104,7 @@ final class GregTechAdvancedMufflerCodec {
             shape(prototype, true); resources(prototype);
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            source.definition(definition);
             if (definition.prototype() != prototype || definition.pipe || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
                 throw gap("高级消声器 Definition 与固定原型事实不符");
             shape(prototype, true); ItemStack stack = definition.stack();

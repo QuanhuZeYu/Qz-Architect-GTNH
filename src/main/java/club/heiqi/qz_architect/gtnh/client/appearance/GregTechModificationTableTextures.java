@@ -29,7 +29,7 @@ final class GregTechModificationTableTextures {
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, int color) {
         if (!matches(definition) || color < -1 || color > 15) throw gap("缺少固定身份或合法染色");
         try { GregTechModificationTableBinding.requireAppearance(definition); }
-        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         Model model = MODELS.get(definition, revision -> new Model(definition.prototype(), revision));
         return side -> {
             if (side < 0 || side > 5) throw gap("材质面超出六侧");
@@ -57,6 +57,9 @@ final class GregTechModificationTableTextures {
                     result -> { if (result.isEmpty()) throw gap("改装台可见图层失效"); });
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) { throw gap("原生材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
         }
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String detail, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT改装台外观：" + detail, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable("GT改装台外观：" + detail); }
 }

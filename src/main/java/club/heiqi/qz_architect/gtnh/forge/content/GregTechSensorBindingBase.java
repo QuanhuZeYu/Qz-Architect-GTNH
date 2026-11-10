@@ -19,13 +19,14 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 单格传感器共享配置流程；叶决定身份、编码和原setter，额外现场/保留资料门禁由各自Facts补足。 */
-abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Facts> implements GregTechMetaBindings.Binding {
+public abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Facts> implements GregTechMetaBindings.Binding {
     static final String HATCH = "gregtech.api.metatileentity.implementations.MTEHatch";
     static final String TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank";
     static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     static final String META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity";
     final Sensor sensor;
     private final String[] configurationRoots;
+    private volatile Map<Object, SourceState> sources = Collections.emptyMap();
 
     GregTechSensorBindingBase(Sensor sensor, String... configurationRoots) {
         this.sensor = sensor; this.configurationRoots = configurationRoots.clone();
@@ -39,7 +40,10 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
     protected abstract void encode(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException;
     protected boolean hasFacts(ForgeGregTechMachines.Definition definition) { return true; }
     @Override public final boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return available(definition); }
-    @Override public final String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredState(definition, state); }
+    @Override public final String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if (!hasFacts(definition)) return sensor.label + "缺少固定操作事实";
+        return requiredState(definition, state);
+    }
     @Override public final boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
         return sensor.type.equals(declaringOwner) && available(definition) && definition.profiles.binding(sensor.profileId) == this && hasFacts(definition);
     }
@@ -66,36 +70,121 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
     }
     interface ApplyGuard { void verify() throws IOException; }
 
-    /** 三个原型probe型模块共用发布方式；identity复制后只读，已发布Facts从不替换。 */
+    /** 认领与操作准入分开；失败状态同原型一起固定，profile不会因setter或库存ABI缺口消失。 */
     abstract static class Probed<P extends ProbedFacts> extends GregTechSensorBindingBase<P> {
-        private volatile Map<Object, P> published = Collections.emptyMap();
+        private volatile Map<Object, Operation<P>> published = Collections.emptyMap();
         Probed(Sensor sensor, String... roots) { super(sensor, roots); }
-        protected abstract P bindPrototype(Object prototype) throws ReflectiveOperationException, IOException;
+        protected abstract P bindPrototype(Source source) throws ReflectiveOperationException, IOException;
         @Override public final boolean probe(Object prototype) {
             if (!sensor.supported(prototype)) return false;
             synchronized (this) {
-                try {
-                    P fixed = published.get(prototype);
-                    if (fixed != null) { fixed.shape(prototype, true); return true; }
-                    fixed = bindPrototype(prototype);
-                    Map<Object, P> next = new IdentityHashMap<>(published); next.put(prototype, fixed);
-                    published = Collections.unmodifiableMap(next); return true;
-                } catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
-                    GregTechAbi.expectedFailure(unavailable);
-                    org.apache.logging.log4j.LogManager.getLogger(getClass()).warn(sensor.label + "固定原型ABI准入失败", unavailable); return false;
+                if (!published.containsKey(prototype)) {
+                    SourceState entry = sourceEntry(prototype);
+                    P fixed = null; Throwable failure = entry.failure;
+                    if (entry.source != null) {
+                        try { fixed = bindPrototype(entry.source); }
+                        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+                            failure = expectedFailure(unavailable);
+                            org.apache.logging.log4j.LogManager.getLogger(getClass()).warn(sensor.label + "固定操作ABI缺口", unavailable);
+                        }
+                    }
+                    Map<Object, Operation<P>> next = new IdentityHashMap<>(published);
+                    next.put(prototype, new Operation<>(fixed, failure)); published = Collections.unmodifiableMap(next);
                 }
             }
+            return true;
         }
-        @Override protected final boolean available(ForgeGregTechMachines.Definition definition) { return sensor.available(definition); }
-        @Override protected final boolean hasFacts(ForgeGregTechMachines.Definition definition) { return published.containsKey(definition.prototype()); }
+        @Override protected final boolean available(ForgeGregTechMachines.Definition definition) {
+            return sensor.available(definition) && definition.profiles.binding(sensor.profileId) == this && hasFacts(definition);
+        }
+        @Override protected final boolean hasFacts(ForgeGregTechMachines.Definition definition) {
+            Operation<P> entry = definition == null ? null : published.get(definition.prototype());
+            return entry != null && entry.facts != null;
+        }
         @Override protected final P facts(ForgeGregTechMachines.Definition definition) throws IOException {
-            if (!available(definition) || definition.profiles.binding(sensor.profileId) != this) throw gap(sensor.label + "Definition不属于本次固定Binding");
-            P fixed = published.get(definition.prototype()); if (fixed == null) throw gap(sensor.label + "缺少固定原型事实");
-            fixed.shape(definition.prototype(), true);
-            ItemStack item = definition.stack();
-            if (item.getItem() != fixed.item || item.getItemDamage() != sensor.id || item.stackSize != 1 || item.getTagCompound() != null)
-                throw gap(sensor.label + "原成品身份变化");
-            return fixed;
+            source(definition);
+            Operation<P> entry = published.get(definition.prototype());
+            if (entry == null) throw gap(sensor.label + "缺少固定操作准入状态");
+            if (entry.facts == null) throw expectedGap(sensor.label + "固定操作ABI不可用", entry.failure);
+            entry.facts.shape(definition.prototype(), true); return entry.facts;
+        }
+    }
+    private static final class Operation<P> {
+        final P facts; final Throwable failure;
+        Operation(P facts, Throwable failure) { this.facts = facts; this.failure = failure; }
+    }
+    private static final class SourceState {
+        final Source source; final Throwable failure;
+        SourceState(Source source, Throwable failure) { this.source = source; this.failure = failure; }
+    }
+    final synchronized SourceState sourceEntry(Object prototype) {
+        SourceState entry = sources.get(prototype);
+        if (entry != null) return entry;
+        Source fixed = null; Throwable failure = null;
+        try { fixed = new Source(sensor, prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
+            failure = expectedFailure(unavailable);
+            org.apache.logging.log4j.LogManager.getLogger(getClass()).warn(sensor.label + "固定来源ABI缺口", unavailable);
+        }
+        entry = new SourceState(fixed, failure);
+        Map<Object, SourceState> next = new IdentityHashMap<>(sources); next.put(prototype, entry);
+        sources = Collections.unmodifiableMap(next); return entry;
+    }
+    /** 只从本次Definition固定Binding取来源；客户端与操作Facts共用这一个已发布对象。 */
+    final Source source(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (!sensor.available(definition) || definition.profiles.binding(sensor.profileId) != this)
+            throw gap(sensor.label + "Definition不属于本次固定Binding");
+        Source fixed = preparedSource(definition.prototype());
+        fixed.definition(definition); return fixed;
+    }
+    final Source preparedSource(Object prototype) throws IOException {
+        SourceState entry = sources.get(prototype);
+        if (entry == null) throw gap(sensor.label + "缺少固定来源准入状态");
+        if (entry.source == null) throw expectedGap(sensor.label + "固定来源ABI不可用", entry.failure);
+        return entry.source;
+    }
+    /** 最小注册、等级与成品来源；不解析setter、库存、载体、world或客户端图标。 */
+    public static final class Source {
+        private final Sensor sensor;
+        final Object prototype;
+        final Object[] registry;
+        public final Class<?> type;
+        public final int tierValue;
+        final Field registryField, tier;
+        final Method name;
+        final Item item;
+        final String itemName;
+        final int itemId;
+        Source(Sensor sensor, Object prototype) throws ReflectiveOperationException, IOException {
+            this.sensor = sensor; this.prototype = prototype; type = prototype.getClass(); tierValue = sensor.tier;
+            if (!sensor.supported(prototype)) throw gap(sensor.label + "来源exact类型变化");
+            registryField = registryField(type); registry = (Object[]) registryField.get(null);
+            tier = field(type, "mTier", TIERED, byte.class);
+            if (!Modifier.isFinal(tier.getModifiers())) throw gap(sensor.label + "等级字段不再为final");
+            name = method(type, "getMetaName", COMMON, String.class);
+            Method stack = method(type, "getStackForm", META, ItemStack.class, long.class);
+            ItemStack product = (ItemStack) call(stack, prototype, 1L);
+            if (product == null || product.stackSize != 1 || product.getItemDamage() != sensor.id || product.getTagCompound() != null
+                || product.getItem() == null || product.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, type.getClassLoader()))
+                throw gap(sensor.label + "成品不是原机器物品");
+            item = product.getItem(); itemName = Item.itemRegistry.getNameForObject(item); itemId = Item.getIdFromItem(item);
+            published();
+        }
+        void published() throws IOException {
+            try {
+                if (registryField.get(null) != registry || registry == null || registry.length <= sensor.id || registry[sensor.id] != prototype
+                    || prototype.getClass() != type || tier.getByte(prototype) != tierValue || !sensor.canonical.equals(call(name, prototype))
+                    || itemName == null || Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item
+                    || !itemName.equals(Item.itemRegistry.getNameForObject(item)))
+                    throw gap(sensor.label + "固定注册、原型、等级或成品引用变化");
+            } catch (IllegalAccessException failure) { throw new IOException(sensor.label + "来源事实读取失败", failure); }
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            published();
+            if (!sensor.available(definition) || definition.prototype() != prototype) throw gap(sensor.label + "Definition来源不符");
+            ItemStack product = definition.stack();
+            if (product.getItem() != item || product.getItemDamage() != sensor.id || product.stackSize != 1 || product.getTagCompound() != null)
+                throw gap(sensor.label + "Definition成品身份变化");
         }
     }
     static final class Sensor {
@@ -132,22 +221,19 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         final Class<?> type, baseType;
         final Field registryField, tier;
         final Method name, size, real, base, baseMeta, baseId;
-        Facts(Sensor sensor, Object prototype) throws ReflectiveOperationException, IOException {
-            this(sensor, prototype, (Object[]) registryField(prototype.getClass()).get(null));
-        }
-        Facts(Sensor sensor, Object prototype, Object[] registry) throws ReflectiveOperationException, IOException {
-            this.sensor = sensor; this.prototype = prototype; this.registry = registry; type = prototype.getClass();
+        final Source source;
+        Facts(Source source) throws ReflectiveOperationException, IOException {
+            this.source = source; sensor = source.sensor; prototype = source.prototype; registry = source.registry; type = source.type;
+            registryField = source.registryField; tier = source.tier; name = source.name;
             ClassLoader loader = type.getClassLoader();
-
-            registryField = registryField(type); tier = field(type, "mTier", TIERED, byte.class);
-            name = method(type, "getMetaName", COMMON, String.class); size = GregTechInventoryAbi.size(type, COMMON);
+            size = GregTechInventoryAbi.size(type, COMMON);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             base = method(type, "getBaseMetaTileEntity", META, Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, loader));
             baseType = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
             baseMeta = method(baseType, "getMetaTileEntity", baseType.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
             baseId = method(baseType, "getMetaTileID", baseType.getName(), int.class);
         }
-        void published() throws IOException {}
+        void published() throws IOException { source.published(); }
         void resources(Object meta) throws IOException {}
         void carrier(Object meta, Object carrier, boolean detached) throws IOException {
             if (carrier == null || call(baseMeta, carrier) != meta || (Integer) call(baseId, carrier) != sensor.id)
@@ -177,16 +263,7 @@ abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingBase.Fac
         }
     }
     static class ProbedFacts extends Facts {
-        final Item item;
-        ProbedFacts(Sensor sensor, Object prototype) throws ReflectiveOperationException, IOException {
-            super(sensor, prototype);
-            Method stack = method(type, "getStackForm", META, ItemStack.class, long.class);
-            ItemStack product = (ItemStack) call(stack, prototype, 1L);
-            if (product == null || product.stackSize != 1 || product.getItemDamage() != sensor.id || product.getTagCompound() != null
-                || product.getItem() == null || product.getItem().getClass() != Class.forName("gregtech.common.blocks.ItemMachines", false, type.getClassLoader()))
-                throw gap(sensor.label + "成品不是原机器物品");
-            item = product.getItem();
-        }
+        ProbedFacts(Source source) throws ReflectiveOperationException, IOException { super(source); }
     }
     /** 只由原先具备这些门禁的叶组合；不把其它型号升级为未验证的零资源/world合同。 */
     static final class ZeroResources {

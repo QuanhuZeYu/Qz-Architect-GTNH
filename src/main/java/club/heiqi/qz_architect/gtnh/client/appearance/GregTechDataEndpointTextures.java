@@ -54,7 +54,7 @@ public final class GregTechDataEndpointTextures {
             int flags = textures.getModifiers();
             // 原Hatch纹理集为空，背景由同用途观察解析。
             if (!textures.getDeclaringClass().getName().equals(TIERED) || textures.getType() != ITexture[][][].class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags) || !(value instanceof ITexture[][][]) || ((ITexture[][][]) value).length != 0) throw gap("数据端点原Hatch静态纹理布局变化");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("数据端点静态材质事实不可用：" + unavailable.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("数据端点静态材质事实不可用：" + unavailable.getClass().getSimpleName(), unavailable); }
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext();
         final int texture; try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         final Object sideTexture = TextureFactory.of(sideIcon, Dyes.getModulation(color, Dyes.MACHINE_METAL.getRGBA()).clone());
@@ -84,6 +84,9 @@ public final class GregTechDataEndpointTextures {
         ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
         ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String detail, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(detail, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

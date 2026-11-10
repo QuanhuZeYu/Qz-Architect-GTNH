@@ -47,7 +47,7 @@ public final class GregTechAirIntakeTextures {
             ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class); ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
             Field textures = type.getField("mTextures"); Object value = textures.get(definition.prototype()); int flags = textures.getModifiers();
             if (!textures.getDeclaringClass().getName().equals(TIERED) || textures.getType() != ITexture[][][].class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags) || !(value instanceof ITexture[][][]) || ((ITexture[][][]) value).length != 0) throw gap("进气仓原Hatch背景纹理布局变化");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("进气仓静态材质事实不可用：" + unavailable.getMessage()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("进气仓静态材质事实不可用：" + unavailable.getMessage(), unavailable); }
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext(); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         final Object overlay = TextureFactory.of(Textures.BlockIcons.OVERLAY_MUFFLER); final long revision = GregTechMachineResources.revision();
@@ -58,6 +58,9 @@ public final class GregTechAirIntakeTextures {
             if (side == facing) layers.addAll(GregTechMachineTextures.layers(new Object[] {overlay}, side));
              return Collections.unmodifiableList(layers);
         });
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable(reason); }
 }

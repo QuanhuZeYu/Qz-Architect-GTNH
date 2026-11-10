@@ -13,36 +13,46 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 public final class GregTechChiselBusBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchChiselBus";
     private final Object prototype;
+    private final GregTechChiselBusCodec.SourceFacts source;
     private final GregTechChiselBusCodec.Facts facts;
-    private final String problem;
-    public GregTechChiselBusBinding() { this(null, null, "ChiselBus 尚未绑定固定原型"); }
-    private GregTechChiselBusBinding(Object prototype, GregTechChiselBusCodec.Facts facts, String problem) {
-        this.prototype = prototype; this.facts = facts; this.problem = problem;
+    private final IOException sourceProblem, problem;
+    public GregTechChiselBusBinding() { prototype = null; source = null; facts = null; sourceProblem = problem = GregTechChiselBusCodec.gap("ChiselBus 尚未绑定固定原型"); }
+    private GregTechChiselBusBinding(Object prototype) {
+        this.prototype = prototype; GregTechChiselBusCodec.SourceFacts origin = null; IOException failure = null;
+        try { origin = new GregTechChiselBusCodec.SourceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("ChiselBus 来源事实不可用", unavailable); }
+        source = origin; sourceProblem = failure; GregTechChiselBusCodec.Facts fixed = null;
+        if (origin != null) try { fixed = new GregTechChiselBusCodec.Facts(origin); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("ChiselBus 固定操作事实不可用", unavailable); }
+        facts = fixed; problem = failure;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
-        try { return new GregTechChiselBusBinding(prototype, new GregTechChiselBusCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError failure) {
-            GregTechAbi.expectedFailure(failure);
-            org.apache.logging.log4j.LogManager.getLogger(GregTechChiselBusBinding.class).warn("ChiselBus 固定原型 ABI 缺口", failure);
-            return new GregTechChiselBusBinding(prototype, null, "ChiselBus 固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
-        }
+        return new GregTechChiselBusBinding(prototype);
     }
     private boolean bound(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && supported(prototype)
             && definition.profiles.binding(GregTechChiselBusProfile.ID) == this;
     }
-    private int sourceTier(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (!bound(definition) || definition.pipe) throw GregTechChiselBusCodec.gap("ChiselBus 来源不属于本次固定 Binding");
-        int tier = GregTechChiselBusProfile.tier(definition.nativeCanonical);
-        if (tier < 0 || definition.id != GregTechChiselBusProfile.nativeId(tier)) throw GregTechChiselBusCodec.gap("ChiselBus 来源缺少已核 exact 注册身份");
-        return tier;
+    private GregTechChiselBusCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (!bound(definition)) throw GregTechChiselBusCodec.gap("ChiselBus 来源不属于本次固定 Binding");
+        if (source == null) throw sourceProblem;
+        source.definition(definition); return source;
+    }
+    private int sourceTier(ForgeGregTechMachines.Definition definition) throws IOException { return source(definition).tierValue; }
+    public static boolean matchesAppearance(ForgeGregTechMachines.Definition definition) {
+        return definition != null && !definition.pipe && definition.profiles.binding(GregTechChiselBusProfile.ID) instanceof GregTechChiselBusBinding;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechChiselBusProfile.ID);
+        if (!(binding instanceof GregTechChiselBusBinding)) throw GregTechChiselBusCodec.gap("ChiselBus 缺少所属固定 Binding");
+        return ((GregTechChiselBusBinding) binding).source(definition).tierValue;
     }
     private GregTechChiselBusCodec.Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         sourceTier(definition);
-        if (facts == null) throw GregTechChiselBusCodec.gap(problem);
+        if (facts == null) throw problem;
         facts.definition(definition); return facts;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return bound(definition); }

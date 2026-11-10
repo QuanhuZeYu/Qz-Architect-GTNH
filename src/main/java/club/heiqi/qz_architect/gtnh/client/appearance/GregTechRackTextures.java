@@ -46,7 +46,7 @@ public final class GregTechRackTextures {
             front = (IIconContainer) registered;
             Field textures = type.getField("mTextures"); Object value = textures.get(definition.prototype()); flags = textures.getModifiers();
             if (!TIERED.equals(textures.getDeclaringClass().getName()) || textures.getType() != ITexture[][][].class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags) || !(value instanceof ITexture[][][]) || ((ITexture[][][]) value).length != 0) throw gap("机架原Hatch静态纹理布局变化");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("机架静态材质事实不可用：" + unavailable.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("机架静态材质事实不可用：" + unavailable.getClass().getSimpleName(), unavailable); }
         return GregTechHatchTextures.preparePort(definition.profiles.hatchContext(), GregTechHatchAppearance.observed(state),
             tier, color, facing, front, source, revision, "机架");
     }
@@ -58,6 +58,9 @@ public final class GregTechRackTextures {
         ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
         ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String detail, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(detail, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String detail) { return new VanillaBlockAppearance.Unavailable(detail); }
 }

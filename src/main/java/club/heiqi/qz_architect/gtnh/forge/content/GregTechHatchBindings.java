@@ -44,8 +44,15 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private enum Kind { APPEARANCE, FLUID, ITEM, INPUT }
     private final Kind kind;
     private final GregTechMetaProfiles.Profile profile;
+    private final AppearanceFacts appearance;
+    private final Throwable appearanceFailure;
     private volatile Map<Class<?>, Access> accesses = Collections.emptyMap();
-    private GregTechHatchBindings(Kind kind, GregTechMetaProfiles.Profile profile) { this.kind = kind; this.profile = profile; }
+    private GregTechHatchBindings(Kind kind, GregTechMetaProfiles.Profile profile) {
+        this.kind = kind; this.profile = profile; appearance = null; appearanceFailure = null;
+    }
+    private GregTechHatchBindings(GregTechHatchBindings root, AppearanceFacts appearance, Throwable failure) {
+        kind = root.kind; profile = root.profile; accesses = root.accesses; this.appearance = appearance; appearanceFailure = failure;
+    }
     public static GregTechHatchBindings appearance() { return new GregTechHatchBindings(Kind.APPEARANCE, GregTechHatchProfiles.APPEARANCE); }
     public static GregTechHatchBindings fluidOutput() { return new GregTechHatchBindings(Kind.FLUID, GregTechHatchProfiles.FLUID_OUTPUT); }
     public static GregTechHatchBindings itemOutput() { return new GregTechHatchBindings(Kind.ITEM, GregTechHatchProfiles.ITEM_OUTPUT); }
@@ -74,9 +81,42 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         return kind == Kind.FLUID ? fluidType(name) : kind == Kind.ITEM ? itemType(name) : kind == Kind.INPUT ? inputType(name)
             : inputType(name) || fluidType(name) || itemType(name) || GregTechDroneBinding.DOWNLINK.equals(name) || energyType(name) || MUFFLER.equals(name);
     }
+    public static boolean standardFluidInput(Object prototype) {
+        return prototype != null && (INPUT.equals(prototype.getClass().getName()) || humongous(prototype) || GregTechBwFluidHatchBinding.INPUT.equals(prototype.getClass().getName()));
+    }
+    public static boolean standardFluidOutput(Object prototype) {
+        return prototype != null && (OUTPUT.equals(prototype.getClass().getName()) || GregTechBwFluidHatchBinding.OUTPUT.equals(prototype.getClass().getName()));
+    }
+    public static boolean standardItemOutput(Object prototype) { return prototype != null && OUTPUT_BUS.equals(prototype.getClass().getName()); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
-        if (!probe(prototype)) return null;
-        return (kind == Kind.FLUID || kind == Kind.INPUT) && GregTechBwFluidHatchBinding.supported(prototype) ? new GregTechBwFluidHatchBinding(prototype, this) : this;
+        if (prototype == null) return null;
+        if (kind == Kind.APPEARANCE) {
+            if (!probe(prototype)) return null;
+            if (!mufflerPrototype(prototype)) return this;
+        } else if (!accepts(prototype.getClass())) return null;
+        if ((kind == Kind.FLUID || kind == Kind.INPUT) && GregTechBwFluidHatchBinding.supported(prototype)) {
+            probe(prototype); return new GregTechBwFluidHatchBinding(prototype, this);
+        }
+        boolean fixed = kind == Kind.APPEARANCE ? mufflerPrototype(prototype) : kind == Kind.INPUT ? standardFluidInput(prototype)
+            : kind == Kind.FLUID ? standardFluidOutput(prototype) : standardItemOutput(prototype);
+        if (!fixed) return probe(prototype) ? this : null;
+        // 最小来源先固定；配置 Access 的失败保留为所属操作能力缺口。
+        AppearanceFacts source = null; Throwable sourceFailure = null;
+        try { source = mufflerPrototype(prototype) ? new MufflerAppearance(prototype) : humongous(prototype) ? new HumongousAppearance(prototype) : new AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
+        if (kind != Kind.APPEARANCE) probe(prototype);
+        return new GregTechHatchBindings(this, source, sourceFailure);
+    }
+    static AppearanceFacts appearance(GregTechMetaBindings.Snapshot profiles, String profile) throws IOException {
+        GregTechMetaBindings.Binding binding = profiles.binding(profile);
+        if (binding instanceof GregTechBwFluidHatchBinding) return ((GregTechBwFluidHatchBinding) binding).appearance();
+        if (!(binding instanceof GregTechHatchBindings)) throw gap("标准仓缺少本用途外观来源 Binding");
+        GregTechHatchBindings fixed = (GregTechHatchBindings) binding;
+        if (fixed.appearance == null) throw GregTechAbi.expectedGap("标准仓固定外观事实不可用", fixed.appearanceFailure);
+        return fixed.appearance;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition, String profile) throws IOException {
+        AppearanceFacts fixed = appearance(definition.profiles, profile); fixed.definition(definition); return fixed.tierValue;
     }
     @Override public java.util.Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) {
         return humongous(definition.prototype())?Collections.singleton(2):Collections.emptySet();
@@ -99,7 +139,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             Access published = accesses.get(prototype.getClass());
             if (published != null) {
                 try { published.nativeAvailable(prototype); return true; }
-                catch (IOException unavailable) { return false; }
+                catch (IOException unavailable) { GregTechAbi.expectedFailure(unavailable); return false; }
             }
             try {
                 Access access = new Access(prototype.getClass(), kind);
@@ -108,7 +148,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
                 next.put(prototype.getClass(), access);
                 accesses = Collections.unmodifiableMap(next);
                 return true;
-            } catch (ReflectiveOperationException | LinkageError | IOException unavailable) { return false; }
+            } catch (ReflectiveOperationException | LinkageError | IOException unavailable) { GregTechAbi.expectedFailure(unavailable); return false; }
         }
     }
     private Access access(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -313,22 +353,75 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         for (byte index = 0; index < NATIVE_MODES.length; index++) if (NATIVE_MODES[index].equals(mode)) return index;
         throw gap("GT输出仓没有目标命名模式的原生编码");
     }
+    /** 共同身份值只固定注册、等级与成品；型号规则由所属叶来源补充。 */
+    static class AppearanceFacts {
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registered; final Object[] registry; final Field registryField, tier;
+        final Method name; final int id, metadata, tierValue, itemId; final String canonical, itemName; final Item item;
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class);
+            if (!Modifier.isFinal(tier.getModifiers())) throw gap("标准仓等级不是 final 来源事实");
+            tierValue = tier.getByte(prototype); if (tierValue < 0 || tierValue >= 15) throw gap("标准仓等级超出纹理资料域");
+            name = method(type, "getMetaName", COMMON, String.class); canonical = (String) call(name, prototype);
+            ItemStack form = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), prototype, 1L);
+            if (form == null || form.getItem() == null || form.stackSize != 1 || form.hasTagCompound()
+                || form.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("标准仓缺少原注册成品");
+            id = form.getItemDamage(); item = form.getItem(); itemName = (String) Item.itemRegistry.getNameForObject(item); itemId = Item.getIdFromItem(item);
+            if (itemName == null || canonical == null) throw gap("标准仓成品或原型缺命名身份");
+            GregTechMetaFacts.Registry fixed = GregTechMetaFacts.registry(prototype, type.getName(), id, canonical, "标准仓");
+            registered = fixed; registry = fixed.table; registryField = fixed.field;
+            if (!Modifier.isFinal(registryField.getModifiers())) throw gap("标准仓注册表不是 final 声明");
+            metadata = (Byte) call(method(type, "getTileEntityBaseType", TIERED, byte.class), prototype);
+            identity();
+        }
+        AppearanceFacts(AppearanceFacts fixed) {
+            prototype = fixed.prototype; type = fixed.type; registered = fixed.registered; registry = fixed.registry; registryField = fixed.registryField; tier = fixed.tier; name = fixed.name;
+            id = fixed.id; metadata = fixed.metadata; tierValue = fixed.tierValue; itemId = fixed.itemId; canonical = fixed.canonical; itemName = fixed.itemName; item = fixed.item;
+        }
+        final void identity() throws IOException {
+            if (read(registryField, null) != registry || id < 0 || id >= registry.length || registry[id] != prototype || prototype.getClass() != type
+                || ((Byte) read(tier, prototype)).intValue() != tierValue || !canonical.equals(call(name, prototype))
+                || Item.itemRegistry.getObject(itemName) != item || Item.getItemById(itemId) != item || !itemName.equals(Item.itemRegistry.getNameForObject(item)))
+                throw gap("标准仓固定注册、等级或成品身份变化");
+        }
+        void published() throws IOException { identity(); }
+        final void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            identity();
+            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != id || definition.baseType != metadata || !canonical.equals(definition.nativeCanonical))
+                throw gap("标准仓外观不属于本用途固定 Definition");
+            ItemStack form = definition.stack();
+            if (form.getItem() != item || form.getItemDamage() != id || form.stackSize != 1 || form.hasTagCompound()) throw gap("标准仓固定成品引用变化");
+        }
+        final void publication(Object[] registry, int id, Object prototype, String canonical) throws IOException {
+            if (this.registry != registry || this.id != id || this.prototype != prototype || !this.canonical.equals(canonical)) throw gap("标准仓操作事实未消费同用途来源");
+            identity();
+        }
+    }
+    private static final class MufflerAppearance extends AppearanceFacts {
+        MufflerAppearance(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype);
+            if (id < 91 || id > 99 || tierValue != id - 90 || !String.format(java.util.Locale.ROOT, "hatch.muffler.tier.%02d", tierValue).equals(canonical))
+                throw gap("Muffler仅接已发布九型");
+        }
+    }
+    private static final class HumongousAppearance extends AppearanceFacts {
+        HumongousAppearance(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype);
+            if (id != 12799 || tierValue != 13 || !"humongousinputhatch".equals(canonical)) throw gap("Humongous仅接已发布单型");
+        }
+    }
+
     /** 仅初次发布绑定本机成品与原型身份；普通profile/盖板重组直接沿用。 */
-    static final class MufflerFacts {
-        final Object[] registry;final Object prototype;final int id,metadata,tierValue,itemId;final String canonical,itemName;final Item item;final Class<?> type,baseType;
-        final Field registryField,tier,fluid;final Method name,realInventory,capacity,euCapacity,steamCapacity,energy,steam,base,baseMeta,baseId;final Method[] containerModes;
-        MufflerFacts(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key itemKey)throws ReflectiveOperationException,IOException {
-            this.registry=registry;this.id=id;this.metadata=metadata;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();tierValue=id-90;
-            if(id<91||id>99||!String.format(java.util.Locale.ROOT,"hatch.muffler.tier.%02d",tierValue).equals(canonical))throw gap("Muffler仅接91..99及已发布canonical");
+    static final class MufflerFacts extends AppearanceFacts {
+        final Class<?> baseType; final Field fluid;
+        final Method realInventory,capacity,euCapacity,steamCapacity,energy,steam,base,baseMeta,baseId;final Method[] containerModes;
+        MufflerFacts(AppearanceFacts source,club.heiqi.qz_architect.core.instance.MaterialContainer.Key itemKey)throws ReflectiveOperationException,IOException {
+            super(source);
             Class<?> parent=type;for(String expected:new String[]{MUFFLER,HATCH,TANK,TIERED,META,COMMON}){
                 if(parent!=Class.forName(expected,false,type.getClassLoader()))throw gap("Muffler原父链/classSpace变化");parent=parent.getSuperclass();
             }
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
-            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()
-                ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Muffler注册表ABI不符");
-            tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Muffler tier ABI不符");
             fluid=mutable(type,"mFluid",TANK,net.minecraftforge.fluids.FluidStack.class);
-            name=method(type,"getMetaName",COMMON,String.class);realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);
+            realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);
             GregTechInventoryAbi.size(type,COMMON);GregTechInventoryAbi.get(type,COMMON);GregTechInventoryAbi.set(type,META); // setter最近声明者是Meta，不能按底层数组猜Common。
             capacity=method(type,"getCapacity",COMMON,int.class);euCapacity=method(type,"maxEUStore",META,long.class);steamCapacity=method(type,"maxSteamStore",META,long.class);
             energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
@@ -336,14 +429,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             base=method(type,"getBaseMetaTileEntity",META,Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity",false,type.getClassLoader()));
             baseType=Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity",false,type.getClassLoader());
             baseMeta=method(baseType,"getMetaTileEntity",baseType.getName(),Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity",false,type.getClassLoader()));baseId=method(baseType,"getMetaTileID",baseType.getName(),int.class);
-            itemName=itemKey.identity;Object nativeItem=Item.itemRegistry.getObject(itemName);
-            if(!(nativeItem instanceof Item)||nativeItem.getClass()!=Class.forName("gregtech.common.blocks.ItemMachines",false,type.getClassLoader())||itemKey.damage!=id)throw gap("Muffler成品不是本次发布ItemMachines/id");
-            item=(Item)nativeItem;itemId=Item.getIdFromItem(item);shape(prototype);
-        }
-        void published()throws IOException {
-            try{if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||prototype.getClass()!=type||tier.getByte(prototype)!=tierValue||!canonical.equals(call(name,prototype))
-                ||Item.itemRegistry.getObject(itemName)!=item||Item.getItemById(itemId)!=item||!itemName.equals(Item.itemRegistry.getNameForObject(item)))throw gap("Muffler固定注册、原型或成品引用变化");}
-            catch(IllegalAccessException failure){throw new IOException("Muffler发布事实读取失败",failure);}
+            if (!itemName.equals(itemKey.identity) || itemKey.damage != id) throw gap("Muffler操作成品与固定来源不符");
+            shape(prototype);
         }
         void shape(Object value)throws IOException {
             published();try {
@@ -379,28 +466,22 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             return "";
         }
     }
-    static MufflerFacts bindMuffler(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key item) {
+    static MufflerFacts bindMuffler(Object[] registry,int id,int metadata,Object prototype,String canonical,club.heiqi.qz_architect.core.instance.MaterialContainer.Key item,GregTechMetaBindings.Snapshot profiles) {
         if(!mufflerPrototype(prototype))return null;
-        try{return new MufflerFacts(registry,id,metadata,prototype,canonical,item);}catch(ReflectiveOperationException|IOException unavailable){
+        try{AppearanceFacts source=appearance(profiles,GregTechHatchProfiles.APPEARANCE_ID);source.publication(registry,id,prototype,canonical);if(!(source instanceof MufflerAppearance)||source.metadata!=metadata)throw gap("Muffler缺少同用途来源");return new MufflerFacts(source,item);}catch(ReflectiveOperationException|IOException unavailable){
             GregTechAbi.expectedFailure(unavailable);
             org.apache.logging.log4j.LogManager.getLogger(GregTechHatchBindings.class).warn("Muffler固定原生事实准入失败："+canonical+" #"+id,unavailable);return null;
         }
     }
     /** 原型构造4槽，newMetaEntity经Input(String...)创建3槽；只0/1是真实库存。 */
-    static final class InputFacts {
-        final Object[] registry; final Object prototype; final int id; final Class<?> type;
-        final Field tier,registryField; final Method realInventory,name; final Item display; final int displayId; final String displayName;
-        InputFacts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
-            this.registry=registry;this.id=id;this.prototype=prototype;type=prototype.getClass();
-            if(id!=12799||!"humongousinputhatch".equals(canonical))throw gap("Humongous仅绑定已发布12799/canonical");
+    static final class InputFacts extends AppearanceFacts {
+        final Method realInventory; final Item display; final int displayId; final String displayName;
+        InputFacts(AppearanceFacts source)throws ReflectiveOperationException,IOException {
+            super(source);
             Class<?> root=type;for(String expected:new String[]{HUMONGOUS,INPUT,HATCH,TANK,TIERED,META,COMMON}) {
                 if(root==null||root!=Class.forName(expected,false,type.getClassLoader()))throw gap("Humongous父链或classSpace变化");root=root.getSuperclass();
             }
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
-            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()
-                ||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("Humongous原注册表ABI变化");
-            tier=type.getField("mTier");if(tier.getType()!=byte.class||!tier.getDeclaringClass().getName().equals(TIERED)||!Modifier.isFinal(tier.getModifiers())||Modifier.isStatic(tier.getModifiers()))throw gap("Humongous tier公开ABI变化");
-            realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);name=method(type,"getMetaName",COMMON,String.class);
+            realInventory=method(type,"getRealInventory",COMMON,ItemStack[].class);
             GregTechInventoryAbi.size(type,COMMON);
             for(String method:new String[]{"getInputSlot","getOutputSlot","getStackDisplaySlot"})method(type,method,TANK,int.class);
             method(type,"isValidSlot",TANK,boolean.class,int.class);
@@ -415,13 +496,12 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             shape(prototype);
         }
         void published()throws IOException {
-            try {if(registryField.get(null)!=registry||id<0||id>=registry.length||registry[id]!=prototype||prototype.getClass()!=type
-                ||tier.getByte(prototype)!=13||!"humongousinputhatch".equals(call(name,prototype))||Item.getItemById(displayId)!=display||Item.itemRegistry.getObject(displayName)!=display)throw gap("Humongous固定原型或派生显示物品引用变化");}
-            catch(IllegalAccessException failure){throw new IOException("Humongous原型发布事实读取失败",failure);}
+            super.published();
+            if(Item.getItemById(displayId)!=display||Item.itemRegistry.getObject(displayName)!=display)throw gap("Humongous派生显示物品引用变化");
         }
         void shape(Object meta)throws IOException {
             published();try {
-                if(meta==null||meta.getClass()!=type||tier.getByte(meta)!=13||!"humongousinputhatch".equals(call(name,meta))||!(meta instanceof net.minecraft.inventory.IInventory))throw gap("Humongous现场身份/tier不是固定原型");
+                if(meta==null||meta.getClass()!=type||tier.getByte(meta)!=tierValue||!canonical.equals(call(name,meta))||!(meta instanceof net.minecraft.inventory.IInventory))throw gap("Humongous现场身份/tier不是固定原型");
                 int slots=meta==prototype?4:3;ItemStack[] items=(ItemStack[])call(realInventory,meta);
                 if(((net.minecraft.inventory.IInventory)meta).getSizeInventory()!=slots||items==null||items.length!=slots)throw gap("Humongous原型须4槽、现场须3槽，不能互套布局");
                 for(int slot=0;slot<2;slot++)if(items[slot]!=null&&items[slot].getItem()==display)throw gap("Humongous真槽含原load会丢弃的显示物品，保留原资料");
@@ -459,9 +539,9 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             physical.setTag("Inventory",output);
         }
     }
-    static InputFacts bindInput(Object[] registry,int id,Object prototype,String canonical) {
+    static InputFacts bindInput(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles) {
         if(!humongous(prototype))return null;
-        try{return new InputFacts(registry,id,prototype,canonical);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
+        try{AppearanceFacts source=appearance(profiles,GregTechHatchProfiles.FLUID_INPUT_ID);source.publication(registry,id,prototype,canonical);if(!(source instanceof HumongousAppearance))throw gap("Humongous缺少同用途来源");return new InputFacts(source);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
     }
     private static final class Access {
         final Class<?> type;

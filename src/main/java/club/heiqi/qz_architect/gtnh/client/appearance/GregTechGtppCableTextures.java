@@ -56,7 +56,7 @@ final class GregTechGtppCableTextures {
             return new Facts(cable.mThickNess, cable.mInsulated, textureSet.mTextures[index], rgba);
         } catch (java.lang.reflect.InvocationTargetException failure) {
             throw new IllegalStateException("GregTechGtppCableTextures原生材质事实执行失败：id=" + definition.id + "，type=" + definition.prototype().getClass().getName(), failure.getCause());
-        } catch (ReflectiveOperationException | IOException | LinkageError invalid) { throw gap("GT++ Cable固定材质事实不可用：" + invalid.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError invalid) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(invalid); throw new VanillaBlockAppearance.Unavailable("GT++ Cable固定材质事实不可用：" + invalid.getClass().getSimpleName(), invalid); }
     }
     private static void requireAbi(Class<?> actual) throws ReflectiveOperationException {
         ABI.declaration(actual.getMethod("renderInWorld", ISBRWorldContext.class), PIPE, boolean.class);

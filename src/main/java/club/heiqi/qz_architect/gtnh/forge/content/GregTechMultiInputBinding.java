@@ -30,6 +30,24 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 四个持久槽是一份布局和一个INSTALL；只经原GUI逐槽wrapper填入已预扣正差量。 */
 public final class GregTechMultiInputBinding implements GregTechMetaBindings.Binding {
+    private final AppearanceFacts appearance; private final Throwable appearanceFailure;
+    public GregTechMultiInputBinding() { appearance = null; appearanceFailure = null; }
+    private GregTechMultiInputBinding(Object prototype) {
+        AppearanceFacts fixed = null; Throwable sourceFailure = null;
+        try { fixed = new AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
+        appearance = fixed; appearanceFailure = sourceFailure;
+    }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechMultiInputBinding(prototype) : null; }
+    private static AppearanceFacts source(GregTechMetaBindings.Snapshot profiles) throws IOException {
+        GregTechMetaBindings.Binding binding = profiles.binding(GregTechMultiInputProfile.ID);
+        if (!(binding instanceof GregTechMultiInputBinding)) throw gap("MultiInput缺少所属固定 Binding");
+        GregTechMultiInputBinding own = (GregTechMultiInputBinding) binding;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("MultiInput外观来源不可用", own.appearanceFailure); return own.appearance;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        AppearanceFacts fixed = source(definition.profiles); fixed.definition(definition); return fixed.tierValue;
+    }
     @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
         if (definition.multiInput == null) return null;
         return club.heiqi.qz_architect.gtnh.forge.construction.GregTechMultiFluidConstruction.action();
@@ -64,27 +82,29 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
     }
     static void projectInventory(NBTTagCompound data){data.setTag("Inventory",new NBTTagList());}
     static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles,GregTechFluidFacts fluids){
-        if(!supported(prototype))return null;try{return new Store(new Facts(registry,id,prototype,canonical),profiles,fluids);}catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);return null;}
+        if(!supported(prototype))return null;try{AppearanceFacts fixed=source(profiles);fixed.publication(registry,id,prototype,canonical);return new Store(new Facts(fixed),profiles,fluids);}catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);return null;}
     }
-    private static final class Facts {
-        final Object[] registry;final Object prototype;final int id,tierValue,capacity;final String canonical;final Class<?> type,wrapperType;
-        final Field registryField,tier,capacityField;final Item display;final int displayId;final String displayName;
-        final Method stored,at,tanks,size,realInventory,save,name,cap,capacityPerTank,maxType,wrapperFluid,wrapperCapacity,wrapperFill,base,baseMeta,baseId,canFill,steam,energy;
-        Facts(Object[] registry,int id,Object prototype,String canonical)throws ReflectiveOperationException,IOException {
-            this.registry=registry;this.id=id;this.prototype=prototype;this.canonical=canonical;type=prototype.getClass();
-            boolean humongous=HUMONGOUS.equals(type.getName());
-            int ordinal=id==200?1:id>=710&&id<=718?id-708:id==719?11:-1;
-            if(ordinal<1||humongous!=(id==719)||!String.format(java.util.Locale.ROOT,"hatch.multi.input.tier.%02d",ordinal).equals(canonical))throw gap("MultiInput不是已发布的精确四槽原型");
-            Class<?> api=Class.forName("gregtech.api.GregTechAPI",false,type.getClassLoader());registryField=api.getField("METATILEENTITIES");
-            if(registryField.getDeclaringClass()!=api||!Modifier.isStatic(registryField.getModifiers())||!Modifier.isFinal(registryField.getModifiers())||!registryField.getType().isArray()||!registryField.getType().getComponentType().getName().equals("gregtech.api.interfaces.metatileentity.IMetaTileEntity"))throw gap("MultiInput注册表ABI不符");
-            tier=field(type,"mTier",TIERED,byte.class);tierValue=tier.getByte(prototype);
-            // 巨量仓canonical尾数11对应原生tier13，不能套用普通仓的尾数+3或容量公式。
-            if(tierValue!=(humongous?13:ordinal+3))throw gap("MultiInput实际tier不符，不能由命名尾数代替");
+    private static class AppearanceFacts extends GregTechHatchBindings.AppearanceFacts {
+        final boolean humongous;
+        AppearanceFacts(Object prototype)throws ReflectiveOperationException,IOException {
+            super(prototype); humongous = HUMONGOUS.equals(type.getName());
+            int ordinal = id == 200 ? 1 : id >= 710 && id <= 718 ? id - 708 : id == 719 ? 11 : -1;
+            if (ordinal < 1 || humongous != (id == 719) || !String.format(java.util.Locale.ROOT, "hatch.multi.input.tier.%02d", ordinal).equals(canonical)
+                || tierValue != (humongous ? 13 : ordinal + 3)) throw gap("MultiInput来源不属已核四槽成品");
+        }
+        AppearanceFacts(AppearanceFacts fixed) { super(fixed); humongous = fixed.humongous; }
+    }
+    private static final class Facts extends AppearanceFacts {
+        final int capacity; final Class<?> wrapperType; final Field capacityField;
+        final Item display;final int displayId;final String displayName;
+        final Method stored,at,tanks,size,realInventory,save,cap,capacityPerTank,maxType,wrapperFluid,wrapperCapacity,wrapperFill,base,baseMeta,baseId,canFill,steam,energy;
+        Facts(AppearanceFacts source)throws ReflectiveOperationException,IOException {
+            super(source);
             capacityPerTank=method(type,"getCapacityPerTank",humongous?HUMONGOUS:INPUT,int.class,int.class,int.class);
             capacityField=field(type,"mCapacityPer",TYPE,int.class);capacity=capacityField.getInt(prototype);
             if(capacity<=0||capacity!=(Integer)call(capacityPerTank,prototype,tierValue,4))throw gap("MultiInput每槽容量与所属原生方法不符");
             stored=method(type, "getStoredFluid", TYPE, FluidStack[].class);at=method(type, "getFluid", TYPE, FluidStack.class, int.class);
-            cap=method(type, "getCapacity", TYPE, int.class);maxType=method(type, "getMaxType", TYPE, int.class);name=method(type, "getMetaName", COMMON, String.class);
+            cap=method(type, "getCapacity", TYPE, int.class);maxType=method(type, "getMaxType", TYPE, int.class);
             save=method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             realInventory=method(type, "getRealInventory", COMMON, ItemStack[].class);size=GregTechInventoryAbi.size(type,COMMON);
             steam=method(type, "getSteamVar", META, long.class);energy=method(type, "getEUVar", META, long.class);canFill=method(type, "canTankBeFilled", INPUT, boolean.class);

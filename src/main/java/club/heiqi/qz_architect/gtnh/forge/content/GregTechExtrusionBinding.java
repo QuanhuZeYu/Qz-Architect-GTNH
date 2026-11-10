@@ -18,25 +18,30 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechExtrusionBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchExtrusion";
     private final Object prototype;
+    private final GregTechExtrusionCodec.AppearanceFacts appearance;
     private final GregTechExtrusionCodec.SourceFacts source;
     private final GregTechExtrusionCodec.ShapeFacts shapes;
     private final GregTechExtrusionCodec.OperationFacts operations;
-    private final String sourceProblem, shapeProblem, operationProblem;
+    private final IOException appearanceProblem, sourceProblem, shapeProblem, operationProblem;
     public GregTechExtrusionBinding() {
-        prototype = null; source = null; shapes = null; operations = null; sourceProblem = shapeProblem = operationProblem = "挤压总线尚未绑定固定原型";
+        prototype = null; appearance = null; source = null; shapes = null; operations = null; appearanceProblem = sourceProblem = shapeProblem = operationProblem = GregTechExtrusionCodec.gap("挤压总线尚未绑定固定原型");
     }
     private GregTechExtrusionBinding(Object prototype) {
-        this.prototype = prototype; GregTechExtrusionCodec.SourceFacts fixed = null; String sourceFailure = "";
-        try { fixed = new GregTechExtrusionCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { sourceFailure = "挤压总线来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
+        this.prototype = prototype; GregTechExtrusionCodec.AppearanceFacts origin = null; IOException originFailure = null;
+        try { origin = new GregTechExtrusionCodec.AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { originFailure = GregTechAbi.expectedGap("挤压总线静态来源不可用", failure); }
+        appearance = origin; appearanceProblem = originFailure;
+        GregTechExtrusionCodec.SourceFacts fixed = null; IOException sourceFailure = originFailure;
+        if (origin != null) try { fixed = new GregTechExtrusionCodec.SourceFacts(origin); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { sourceFailure = GregTechAbi.expectedGap("挤压总线来源ABI不可用", failure); }
         source = fixed; sourceProblem = sourceFailure;
-        GregTechExtrusionCodec.ShapeFacts catalog = null; String shapeFailure = sourceFailure;
-        if (fixed != null) try { catalog = new GregTechExtrusionCodec.ShapeFacts(fixed); shapeFailure = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { shapeFailure = "挤压总线模板目录ABI不可用：" + GregTechAbi.expectedFailure(failure); }
+        GregTechExtrusionCodec.ShapeFacts catalog = null; IOException shapeFailure = sourceFailure;
+        if (fixed != null) try { catalog = new GregTechExtrusionCodec.ShapeFacts(fixed); shapeFailure = null; }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { shapeFailure = GregTechAbi.expectedGap("挤压总线模板目录ABI不可用", failure); }
         shapes = catalog; shapeProblem = shapeFailure;
-        GregTechExtrusionCodec.OperationFacts normal = null; String operationFailure = shapeFailure;
-        if (fixed != null && catalog != null) try { normal = new GregTechExtrusionCodec.OperationFacts(fixed, catalog); operationFailure = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { operationFailure = "挤压总线正常操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
+        GregTechExtrusionCodec.OperationFacts normal = null; IOException operationFailure = shapeFailure;
+        if (fixed != null && catalog != null) try { normal = new GregTechExtrusionCodec.OperationFacts(fixed, catalog); operationFailure = null; }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { operationFailure = GregTechAbi.expectedGap("挤压总线正常操作ABI不可用", failure); }
         operations = normal; operationProblem = operationFailure;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
@@ -45,11 +50,11 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
     private GregTechExtrusionCodec.SourceFacts require(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || definition.prototype() != prototype || !supported(prototype) || definition.profiles.binding(GregTechExtrusionProfile.ID) != this)
             throw GregTechExtrusionCodec.gap("挤压总线不属于固定Definition与所属模块");
-        if (source == null) throw GregTechExtrusionCodec.gap(sourceProblem);
+        if (source == null) throw sourceProblem;
         source.definition(definition); return source;
     }
     private GregTechExtrusionCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
-        require(definition); if (operations == null) throw GregTechExtrusionCodec.gap(operationProblem); return operations;
+        require(definition); if (operations == null) throw operationProblem; return operations;
     }
     private static GregTechExtrusionBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechExtrusionProfile.ID);
@@ -70,9 +75,14 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
         GregTechExtrusionBinding fixed = bound(definition);
         fixed.normal(definition).shape(meta == null ? fixed.prototype : meta, meta == null || meta == fixed.prototype);
     }
+    public static boolean matchesAppearance(ForgeGregTechMachines.Definition definition) {
+        return definition != null && !definition.pipe && definition.profiles.binding(GregTechExtrusionProfile.ID) instanceof GregTechExtrusionBinding;
+    }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechExtrusionCodec.SourceFacts fixed = bound(definition).require(definition); fixed.shape(fixed.prototype);
-        fixed.carrier.present(fixed.prototype, fixed.registry.id, fixed.baseMetadata, true, "挤压总线"); return fixed.tierValue;
+        GregTechExtrusionBinding fixed = bound(definition);
+        if (definition.prototype() != fixed.prototype) throw GregTechExtrusionCodec.gap("挤压总线静态来源不属固定 Binding");
+        if (fixed.appearance == null) throw fixed.appearanceProblem;
+        fixed.appearance.definition(definition); return fixed.appearance.tierValue;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechExtrusionProfile.ID) == this;
@@ -127,7 +137,7 @@ public final class GregTechExtrusionBinding implements GregTechMetaBindings.Bind
         requireEmptyResources(raw);
         GregTechExtrusionCodec.SourceFacts fixed = require(definition);
         SemanticValue value = GregTechExtrusionCodec.capture(raw, slots, fixed.shapeSlot);
-        if (shapes == null) throw GregTechExtrusionCodec.gap(shapeProblem);
+        if (shapes == null) throw shapeProblem;
         shapes.stack(SemanticFields.get(value, "shape")); return value;
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {

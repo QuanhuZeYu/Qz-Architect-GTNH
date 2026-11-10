@@ -12,16 +12,36 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 三个玩家开关；原配方上下文只读核命名事实，背景与recipe原资料由共同观察正规化保留。 */
-final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding {
-    private static final String TYPE = "gregtech.api.metatileentity.implementations.MTEHatchInputBus";
+public final class GregTechMetaInputBusBinding implements GregTechMetaBindings.Binding {
+    public static final String TYPE = "gregtech.api.metatileentity.implementations.MTEHatchInputBus";
     private final Map<String, Object> recipes;
+    private final GregTechHatchBindings.AppearanceFacts appearance;
+    private final Throwable appearanceFailure;
     GregTechMetaInputBusBinding() {
+        appearance = null; appearanceFailure = null;
         try {
             Map<?, ?> registered = (Map<?, ?>) Class.forName("gregtech.api.recipe.RecipeMap").getField("ALL_RECIPE_MAPS").get(null);
             Map<String, Object> values = new HashMap<>();
             for (Map.Entry<?, ?> entry : registered.entrySet()) values.put((String) entry.getKey(), entry.getValue());
             recipes = Collections.unmodifiableMap(values);
         } catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT命名配方表失败", error); }
+    }
+    private GregTechMetaInputBusBinding(GregTechMetaInputBusBinding root, Object prototype) {
+        recipes = root.recipes; GregTechHatchBindings.AppearanceFacts fixed = null; Throwable sourceFailure = null;
+        try { fixed = new GregTechHatchBindings.AppearanceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
+        appearance = fixed; appearanceFailure = sourceFailure;
+    }
+    public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        return supported(prototype) ? new GregTechMetaInputBusBinding(this, prototype) : probe(prototype) ? this : null;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.INPUT_BUS);
+        if (!(binding instanceof GregTechMetaInputBusBinding) || !supported(definition.prototype())) throw new ForgeBlockContent.HostEncodingGap("输入总线外观缺少所属固定 Binding");
+        GregTechMetaInputBusBinding own = (GregTechMetaInputBusBinding) binding;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("输入总线固定外观事实不可用", own.appearanceFailure);
+        own.appearance.definition(definition); return own.appearance.tierValue;
     }
     public boolean probe(Object prototype) {
         // 模式供应器只有真实编码模式槽，正常GUI没有输入总线的排序/过滤/限堆开关。

@@ -18,40 +18,49 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechLockedFluidHatchBinding implements GregTechMetaBindings.Binding, GregTechFluidContent.SingleTank {
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTEHatchCustomFluidBase";
     private final Object prototype;
+    private final GregTechLockedFluidHatchCodec.AppearanceFacts appearance;
     private final GregTechLockedFluidHatchCodec.SourceFacts source;
     private final GregTechLockedFluidHatchCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
-    public GregTechLockedFluidHatchBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "锁定流体仓尚未绑定固定原型"; }
+    private final Throwable sourceFailure, operationFailure;
+    public GregTechLockedFluidHatchBinding() { prototype = null; appearance = null; source = null; operations = null; sourceFailure = operationFailure = null; }
     private GregTechLockedFluidHatchBinding(Object prototype) {
-        this.prototype = prototype; GregTechLockedFluidHatchCodec.SourceFacts captured = null; String captureProblem = "";
-        try { captured = new GregTechLockedFluidHatchCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = "锁定流体仓来源ABI不可用：" + GregTechAbi.expectedFailure(failure); }
-        source = captured; sourceProblem = captureProblem; GregTechLockedFluidHatchCodec.OperationFacts normal = null; String normalProblem = captureProblem;
-        if (captured != null) try { normal = new GregTechLockedFluidHatchCodec.OperationFacts(captured); normalProblem = ""; }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = "锁定流体仓操作ABI不可用：" + GregTechAbi.expectedFailure(failure); }
-        operations = normal; operationProblem = normalProblem;
+        this.prototype = prototype; GregTechLockedFluidHatchCodec.AppearanceFacts fixed = null;
+        GregTechLockedFluidHatchCodec.SourceFacts captured = null; Throwable captureProblem = null;
+        try { fixed = new GregTechLockedFluidHatchCodec.AppearanceFacts(prototype); captured = new GregTechLockedFluidHatchCodec.SourceFacts(fixed); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { captureProblem = GregTechAbi.expectedFailure(failure); }
+        appearance = fixed; source = captured; sourceFailure = captureProblem; GregTechLockedFluidHatchCodec.OperationFacts normal = null; Throwable normalProblem = captureProblem;
+        if (captured != null) try { normal = new GregTechLockedFluidHatchCodec.OperationFacts(captured); normalProblem = null; }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = GregTechAbi.expectedFailure(failure); }
+        operations = normal; operationFailure = normalProblem;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechLockedFluidHatchBinding(prototype) : null; }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechLockedFluidHatchProfile.ID);
+        if (!(binding instanceof GregTechLockedFluidHatchBinding)) throw GregTechLockedFluidHatchCodec.gap("锁定流体仓外观缺少所属 Binding");
+        GregTechLockedFluidHatchBinding own = (GregTechLockedFluidHatchBinding) binding;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("锁定流体仓外观来源不可用", own.sourceFailure);
+        own.appearance.definition(definition); return own.appearance.tierValue;
+    }
     private GregTechLockedFluidHatchCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || definition.prototype() != prototype || !supported(prototype) || definition.profiles.binding(profileId()) != this) throw GregTechLockedFluidHatchCodec.gap("锁定流体仓不属于固定Definition与所属模块");
-        if (source == null) throw GregTechLockedFluidHatchCodec.gap(sourceProblem); source.definition(definition); return source;
+        if (source == null) throw GregTechAbi.expectedGap("锁定流体仓来源ABI不可用", sourceFailure); source.definition(definition); source.shape(prototype); return source;
     }
     private GregTechLockedFluidHatchCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
-        source(definition); if (operations == null) throw GregTechLockedFluidHatchCodec.gap(operationProblem); return operations;
+        source(definition); if (operations == null) throw GregTechAbi.expectedGap("锁定流体仓操作ABI不可用", operationFailure); return operations;
     }
     @Override public GregTechFluidContent.SingleTank singleTank() { return prototype == null ? null : this; }
     @Override public GregTechFluidContent.SingleTank singleTankDeclaration(Object prototype) { return supported(prototype) ? this : null; }
     @Override public String profileId() { return GregTechLockedFluidHatchProfile.ID; }
     @Override public String capacityOwner() { return TYPE; }
     @Override public void nativeAvailable(Object meta) throws IOException {
-        if (source == null) throw GregTechLockedFluidHatchCodec.gap(sourceProblem);
-        if (operations == null) throw GregTechLockedFluidHatchCodec.gap(operationProblem);
+        if (source == null) throw GregTechAbi.expectedGap("锁定流体仓来源ABI不可用", sourceFailure);
+        if (operations == null) throw GregTechAbi.expectedGap("锁定流体仓操作ABI不可用", operationFailure);
         operations.shape(prototype); operations.shape(meta);
     }
     @Override public void require(SemanticValue state) throws IOException {
-        if (source == null) throw GregTechLockedFluidHatchCodec.gap(sourceProblem);
+        if (source == null) throw GregTechAbi.expectedGap("锁定流体仓来源ABI不可用", sourceFailure);
         source.shape(prototype);
         SemanticValue value = GregTechMetaProfiles.values(state, profileId());
         String problem = GregTechLockedFluidHatchProfile.INSTANCE.validate(value, state);

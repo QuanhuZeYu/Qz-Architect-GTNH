@@ -17,29 +17,44 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechAdvancedMufflerBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchMufflerAdvanced";
     private final Object prototype;
+    private final GregTechAdvancedMufflerCodec.SourceFacts source;
     private final GregTechAdvancedMufflerCodec.Facts facts;
-    private final String problem;
-    public GregTechAdvancedMufflerBinding() { this(null, null, "高级消声器尚未绑定固定原型"); }
-    private GregTechAdvancedMufflerBinding(Object prototype, GregTechAdvancedMufflerCodec.Facts facts, String problem) {
-        this.prototype = prototype; this.facts = facts; this.problem = problem;
+    private final IOException sourceProblem, problem;
+    public GregTechAdvancedMufflerBinding() { prototype = null; source = null; facts = null; sourceProblem = problem = GregTechAdvancedMufflerCodec.gap("高级消声器尚未绑定固定原型"); }
+    private GregTechAdvancedMufflerBinding(Object prototype) {
+        this.prototype = prototype; GregTechAdvancedMufflerCodec.SourceFacts origin = null; IOException failure = null;
+        try { origin = new GregTechAdvancedMufflerCodec.SourceFacts(prototype); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("高级消声器来源事实不可用", unavailable); }
+        source = origin; sourceProblem = failure; GregTechAdvancedMufflerCodec.Facts fixed = null;
+        if (origin != null) try { fixed = new GregTechAdvancedMufflerCodec.Facts(origin); }
+        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { failure = GregTechAbi.expectedGap("高级消声器固定操作事实不可用", unavailable); }
+        facts = fixed; problem = failure;
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
-        try { return new GregTechAdvancedMufflerBinding(prototype, new GregTechAdvancedMufflerCodec.Facts(prototype), ""); }
-        catch (ReflectiveOperationException | IOException | LinkageError failure) {
-            GregTechAbi.expectedFailure(failure);
-            org.apache.logging.log4j.LogManager.getLogger(GregTechAdvancedMufflerBinding.class).warn("高级消声器固定原型 ABI 缺口", failure);
-            return new GregTechAdvancedMufflerBinding(prototype, null, "高级消声器固定原型 ABI 不可用：" + failure.getClass().getSimpleName());
-        }
+        return new GregTechAdvancedMufflerBinding(prototype);
     }
     private boolean bound(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechAdvancedMufflerProfile.ID) == this;
     }
+    private GregTechAdvancedMufflerCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (!bound(definition)) throw GregTechAdvancedMufflerCodec.gap("高级消声器来源不属本次固定 Binding");
+        if (source == null) throw sourceProblem;
+        source.definition(definition); return source;
+    }
+    public static boolean matchesAppearance(ForgeGregTechMachines.Definition definition) {
+        return definition != null && !definition.pipe && definition.profiles.binding(GregTechAdvancedMufflerProfile.ID) instanceof GregTechAdvancedMufflerBinding;
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechAdvancedMufflerProfile.ID);
+        if (!(binding instanceof GregTechAdvancedMufflerBinding)) throw GregTechAdvancedMufflerCodec.gap("高级消声器缺少所属固定 Binding");
+        return ((GregTechAdvancedMufflerBinding) binding).source(definition).tierValue;
+    }
     private GregTechAdvancedMufflerCodec.Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (!bound(definition)) throw GregTechAdvancedMufflerCodec.gap("高级消声器 Definition 不属于本次固定 Binding");
-        if (facts == null) throw GregTechAdvancedMufflerCodec.gap(problem);
+        source(definition);
+        if (facts == null) throw problem;
         facts.definition(definition); return facts;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return bound(definition); }
@@ -52,10 +67,7 @@ public final class GregTechAdvancedMufflerBinding implements GregTechMetaBinding
         catch (IOException failure) { return failure.getMessage(); }
     }
     private int sourceSlots(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (!bound(definition) || definition.pipe || !supported(prototype) || definition.id < 30001 || definition.id > 30009
-            || !GregTechAdvancedMufflerCodec.canonical(definition.id).equals(definition.nativeCanonical))
-            throw GregTechAdvancedMufflerCodec.gap("高级消声器来源缺少已核注册身份与单槽布局");
-        return 1;
+        source(definition); return 1;
     }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         // 来源 shape 独立于 setter 等操作 Facts；旧 ABI 缺口仍保留完整滤芯材料与 raw。

@@ -35,7 +35,7 @@ final class GregTechDiodeTextures {
             throw gap("缺少精确二极管身份、正式染色或六侧front");
         final int tier;
         try { tier = GregTechDiodeBinding.requireAppearance(definition); }
-        catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
         Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
         return side -> fixed.layers(Math.min(2, side) + (side == facing ? 3 : 0), color + 1, side);
     }
@@ -78,6 +78,9 @@ final class GregTechDiodeTextures {
         return textures;
     }
 
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT二极管外观：" + reason, cause);
+    }
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
         return new VanillaBlockAppearance.Unavailable("GT二极管外观：" + reason);
     }

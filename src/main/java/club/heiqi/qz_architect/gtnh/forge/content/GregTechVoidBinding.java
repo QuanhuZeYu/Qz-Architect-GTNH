@@ -26,21 +26,22 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
     public static final String FLUID = "gregtech.api.metatileentity.implementations.MTEHatchVoid", ITEM = "gregtech.api.metatileentity.implementations.MTEHatchVoidBus";
     private final Object prototype;
+    private final AppearanceFacts appearance;
     private final GregTechMetaFacts.Registry registry;
     private final GregTechMetaFacts.Carrier carrier;
     private final Method inventory, metadata, copy, paste;
     private final int slots, baseMetadata;
     private final Set<Integer> hidden;
-    private final String problem;
-    public GregTechVoidBinding() { prototype = null; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = baseMetadata = 0; hidden = hidden(slots); problem = "虚空仓尚未绑定"; }
-    private GregTechVoidBinding(Object prototype, String problem) { this.prototype = prototype; this.problem = problem; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = ITEM.equals(prototype.getClass().getName()) ? 4 : 1; hidden = hidden(slots); baseMetadata = 0; }
-    private GregTechVoidBinding(Object prototype) throws ReflectiveOperationException, IOException {
-        this.prototype = prototype; problem = ""; Class<?> type = prototype.getClass(); boolean item = ITEM.equals(type.getName()); slots = item ? 4 : 1; hidden = hidden(slots);
-        registry = GregTechMetaFacts.registry(prototype, item ? ITEM : FLUID, item ? 12110 : 12109, item ? "hatch.void_bus.tier.00" : "hatch.void.tier.00", "虚空仓");
+    private final Throwable failure;
+    public GregTechVoidBinding() { appearance = null; prototype = null; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = baseMetadata = 0; hidden = hidden(slots); failure = null; }
+    private GregTechVoidBinding(Object prototype, AppearanceFacts appearance, Throwable failure) { this.appearance = appearance; this.prototype = prototype; this.failure = failure; registry = null; carrier = null; inventory = metadata = copy = paste = null; slots = ITEM.equals(prototype.getClass().getName()) ? 4 : 1; hidden = hidden(slots); baseMetadata = 0; }
+    private GregTechVoidBinding(AppearanceFacts appearance) throws ReflectiveOperationException, IOException {
+        this.appearance = appearance; this.prototype = appearance.prototype; Object prototype = appearance.prototype; failure = null; Class<?> type = prototype.getClass(); boolean item = ITEM.equals(type.getName()); slots = item ? 4 : 1; hidden = hidden(slots);
+        registry = appearance.registered;
         carrier = GregTechMetaFacts.carrier(type);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         metadata = method(type, "getTileEntityBaseType", "gregtech.api.metatileentity.implementations.MTETieredMachineBlock", byte.class);
-        baseMetadata = ((Number) call(metadata, prototype)).intValue();
+        baseMetadata = appearance.metadata;
         copy = item ? method(type, "getCopiedData", ITEM, NBTTagCompound.class, EntityPlayer.class) : null;
         paste = item ? method(type, "pasteCopiedData", ITEM, boolean.class, EntityPlayer.class, NBTTagCompound.class) : null;
         shape(prototype);
@@ -49,10 +50,25 @@ public final class GregTechVoidBinding implements GregTechMetaBindings.Binding {
     public boolean probe(Object prototype) { return supported(prototype); }
     public GregTechMetaBindings.Binding bindEntry(Object prototype) {
         if (!supported(prototype)) return null;
-        try { return new GregTechVoidBinding(prototype); } catch (ReflectiveOperationException | IOException failure) { GregTechAbi.expectedFailure(failure); return new GregTechVoidBinding(prototype, "虚空仓配置ABI不可用：" + ForgeGregTechMachines.cause(failure)); }
+        AppearanceFacts fixed = null;
+        try { fixed = new AppearanceFacts(prototype); return new GregTechVoidBinding(fixed); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) { return new GregTechVoidBinding(prototype, fixed, GregTechAbi.expectedFailure(failure)); }
+    }
+    private static final class AppearanceFacts extends GregTechHatchBindings.AppearanceFacts {
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype); boolean item = ITEM.equals(type.getName());
+            if (id != (item ? 12110 : 12109) || !(item ? "hatch.void_bus.tier.00" : "hatch.void.tier.00").equals(canonical)) throw new ForgeBlockContent.HostEncodingGap("虚空仓不属已核双型");
+        }
+    }
+    public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechVoidProfile.ID);
+        if (!(binding instanceof GregTechVoidBinding)) throw new ForgeBlockContent.HostEncodingGap("虚空仓外观缺少所属 Binding");
+        GregTechVoidBinding own = (GregTechVoidBinding) binding;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("虚空仓外观来源不可用", own.failure);
+        own.appearance.definition(definition); return own.appearance.tierValue;
     }
     private void definition(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (registry == null) throw new ForgeBlockContent.HostEncodingGap(problem);
+        if (registry == null) throw GregTechAbi.expectedGap("虚空仓配置ABI不可用", failure);
         registry.published("虚空仓");
         if (definition.prototype() != prototype || definition.id != registry.id || definition.profiles.binding(GregTechVoidProfile.ID) != this) throw new ForgeBlockContent.HostEncodingGap("虚空仓不属于固定用途");
     }

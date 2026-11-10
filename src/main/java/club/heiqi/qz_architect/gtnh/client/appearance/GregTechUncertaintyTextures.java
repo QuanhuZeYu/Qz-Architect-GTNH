@@ -48,7 +48,7 @@ public final class GregTechUncertaintyTextures {
             Field textures = actual.getField("mTextures"); Object value = textures.get(definition.prototype()); flags = textures.getModifiers();
             if (!textures.getDeclaringClass().getName().equals(TIERED) || textures.getType() != ITexture[][][].class || !Modifier.isPublic(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags)
                 || !(value instanceof ITexture[][][]) || ((ITexture[][][]) value).length != 0) throw gap("Uncertainty原Hatch纹理集不再为空");
-        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { throw gap("Uncertainty静止材质ABI不可用：" + unavailable.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("Uncertainty静止材质ABI不可用：" + unavailable.getClass().getSimpleName(), unavailable); }
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext();
         return GregTechHatchTextures.preparePort(contexts, appearance, tier, color, facing, screen, source,
             GregTechMachineResources.revision(), "Uncertainty");
@@ -60,6 +60,9 @@ public final class GregTechUncertaintyTextures {
         ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
         ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class);
         ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable(reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable(reason); }
 }

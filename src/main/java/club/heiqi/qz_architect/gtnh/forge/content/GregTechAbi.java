@@ -5,7 +5,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /** GT固定版本的反射入口：只解析符号，版本变化由构造期身份检查发现。 */
-final class GregTechAbi {
+public final class GregTechAbi {
     private GregTechAbi() {}
     static Class<?> nativeClass(String name) throws ClassNotFoundException {
         return Class.forName(name, false, GregTechAbi.class.getClassLoader());
@@ -43,7 +43,7 @@ final class GregTechAbi {
         return field;
     }
     /** 固定事实只能把预期ABI缺口保存成状态；已准入回调失败和程序错误保留完整异常链。 */
-    static Throwable expectedFailure(Throwable failure) {
+    public static Throwable expectedFailure(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof java.lang.reflect.InvocationTargetException || cause instanceof RuntimeException)
                 throw new IllegalStateException("GT固定事实准备时发生意外失败", failure);

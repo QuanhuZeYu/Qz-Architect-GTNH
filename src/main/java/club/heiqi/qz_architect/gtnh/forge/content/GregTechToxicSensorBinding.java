@@ -18,10 +18,21 @@ public final class GregTechToxicSensorBinding extends GregTechSensorBindingBase.
     private static final Sensor SENSOR = new Sensor(TYPE, META_ID, "hatch.toxicresiduesensor", 7, GregTechToxicSensorProfile.ID, GregTechToxicSensorProfile.INSTANCE, "毒性残留传感器");
     public GregTechToxicSensorBinding() { super(SENSOR, "mThreshold", "mInverted", "thresholdType"); }
     public static boolean supported(Object prototype) { return SENSOR.supported(prototype); }
-    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) { return SENSOR.available(definition); }
+    public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        return binding instanceof GregTechToxicSensorBinding && ((GregTechToxicSensorBinding) binding).available(definition);
+    }
+    public static boolean appearanceMatches(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.profiles.binding(SENSOR.profileId) instanceof GregTechToxicSensorBinding;
+    }
+    public static Source requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        if (!(binding instanceof GregTechToxicSensorBinding)) throw gap(SENSOR.label + "外观缺少本次固定Binding");
+        return ((GregTechToxicSensorBinding) binding).source(definition);
+    }
     public static String required(ForgeGregTechMachines.Definition definition, SemanticValue state) { return SENSOR.required(definition, state); }
     @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
-    @Override protected Facts bindPrototype(Object prototype) throws ReflectiveOperationException, IOException { return new Facts(prototype); }
+    @Override protected Facts bindPrototype(Source source) throws ReflectiveOperationException, IOException { return new Facts(source); }
     @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) throws IOException {
         return GregTechToxicSensorProfile.value(source.getInteger("mThreshold"), source.getBoolean("mInverted"), facts.semanticType(source.getInteger("thresholdType")));
     }
@@ -47,8 +58,8 @@ public final class GregTechToxicSensorBinding extends GregTechSensorBindingBase.
         final Object flat, percentage;
         final Method getThresholdType, setThresholdType;
         final ZeroResources resources;
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            super(SENSOR, prototype);
+        Facts(Source source) throws ReflectiveOperationException, IOException {
+            super(source);
             ClassLoader loader = type.getClassLoader();
             getThreshold = method(type, "getThreshold", TYPE, int.class);
             setThreshold = method(type, "setThreshold", TYPE, void.class, int.class);

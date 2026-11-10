@@ -33,7 +33,7 @@ final class GregTechEnergyModeTextures {
         if (!matches(definition) || definition.pipe) throw gap("不是精确已核能源模式原型");
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.supported(definition.prototype())) {
             try { club.heiqi.qz_architect.gtnh.forge.content.GregTechHiAmpBinding.requireAppearance(definition); }
-            catch (java.io.IOException unavailable) { throw gap(unavailable.getMessage()); }
+            catch (java.io.IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
             String invalid = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE.validate(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.ID), state);
             if (!invalid.isEmpty()) throw gap(invalid);
         }
@@ -100,6 +100,9 @@ final class GregTechEnergyModeTextures {
             ABI.method(type, "get" + face + "Active", BUFFER, array, byte.class);
         }
         return textures;
+    }
+    private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
+        return new VanillaBlockAppearance.Unavailable("GT能源模式外观：" + reason, cause);
     }
     private static VanillaBlockAppearance.Unavailable gap(String reason) { return new VanillaBlockAppearance.Unavailable("GT能源模式外观：" + reason); }
 }

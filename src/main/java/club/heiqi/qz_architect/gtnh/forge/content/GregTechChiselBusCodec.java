@@ -64,7 +64,27 @@ final class GregTechChiselBusCodec {
         ghosts.setInteger("Size", targets.length); ghosts.setTag("Items", items); return ghosts;
     }
 
+    /** 来源身份先于 handler、库存和目标物品目录准备。 */
+    static final class SourceFacts {
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry;
+        final Field tier; final Method metadata; final int tierValue, id, placedSlots, targetSlots, baseMetadata; final String canonical;
+        SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = ((Number) read(tier, prototype)).intValue();
+            id = GregTechChiselBusProfile.nativeId(tierValue); canonical = GregTechChiselBusProfile.machine(tierValue);
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers()) || id < 0) throw gap("ChiselBus 只接受固定 LV/MV/HV 三型");
+            placedSlots = GregTechChiselBusProfile.inventorySlots(tierValue); targetSlots = GregTechChiselBusProfile.targetSlots(tierValue);
+            registry = GregTechMetaFacts.registry(prototype, GregTechChiselBusBinding.TYPE, id, canonical, "ChiselBus");
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = ((Number) call(metadata, prototype)).intValue();
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            registry.published("ChiselBus");
+            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != id
+                || definition.baseType != baseMetadata || !canonical.equals(definition.nativeCanonical)) throw gap("ChiselBus 来源与固定用途不符");
+        }
+    }
     static final class Facts {
+        final SourceFacts source;
         final Object prototype;
         final GregTechMetaFacts.Registry registry;
         final GregTechMetaFacts.Carrier carrier;
@@ -77,15 +97,13 @@ final class GregTechChiselBusCodec {
         final Item product;
         final Map<String, Item> items;
 
-        Facts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); ClassLoader loader = type.getClassLoader();
-            tier = field(type, "mTier", TIERED, byte.class); tierValue = tier.getByte(prototype);
-            canonical = GregTechChiselBusProfile.machine(tierValue); id = GregTechChiselBusProfile.nativeId(tierValue);
-            placedSlots = GregTechChiselBusProfile.inventorySlots(tierValue); targetSlots = GregTechChiselBusProfile.targetSlots(tierValue);
-            if (id < 0) throw gap("ChiselBus 只接受已核 LV/MV/HV 三型");
+        Facts(SourceFacts source) throws ReflectiveOperationException, IOException {
+            this.source = source; prototype = source.prototype; type = source.type; ClassLoader loader = type.getClassLoader();
+            tier = source.tier; tierValue = source.tierValue; canonical = source.canonical; id = source.id;
+            placedSlots = source.placedSlots; targetSlots = source.targetSlots;
             // ID 构造调用父 getSlots+1；newMetaEntity 则显式传入 ChiselBus 的真实槽数。
             prototypeSlots = (tierValue + 1) * (tierValue + 1) + 1;
-            registry = GregTechMetaFacts.registry(prototype, GregTechChiselBusBinding.TYPE, id, canonical, "ChiselBus");
+            registry = source.registry;
             name = registry.name; size = GregTechInventoryAbi.size(type, COMMON);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             select = method(type, "allowSelectCircuit", GregTechChiselBusBinding.TYPE, boolean.class);
@@ -97,7 +115,7 @@ final class GregTechChiselBusCodec {
                 throw gap("ChiselBus 原生槽规格变化");
 
             carrier = GregTechMetaFacts.carrier(type);
-            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = (Byte) call(metadata, prototype);
+            metadata = source.metadata; baseMetadata = source.baseMetadata;
             Class<?> declaredHandler = nativeClass(HANDLER, loader); handlerType = nativeClass(LIMITED, loader);
             if (handlerType.getSuperclass() != declaredHandler) throw gap("ChiselBus handler 父链变化");
             ghosts = field(type, "ghostTargets", GregTechChiselBusBinding.TYPE, declaredHandler);
@@ -127,7 +145,7 @@ final class GregTechChiselBusCodec {
             } catch (IllegalAccessException failure) { throw new IOException("ChiselBus 固定事实读取失败", failure); }
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
-            published();
+            source.definition(definition); published();
             if (definition.prototype() != prototype || definition.id != id || !canonical.equals(definition.nativeCanonical)
                 || definition.baseType != baseMetadata || definition.pipe || definition.circuitSlot != -1 || definition.stack().getItem() != product)
                 throw gap("ChiselBus Definition 与固定原型不符");

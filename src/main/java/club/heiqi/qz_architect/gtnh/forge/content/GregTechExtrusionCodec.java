@@ -76,25 +76,42 @@ final class GregTechExtrusionCodec {
         }
         source.setTag("Inventory", result);
     }
+    /** 外观先固定最小注册身份；N+1/N+2库存和工厂属于后续来源操作事实。 */
+    static final class AppearanceFacts {
+        final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry;
+        final Field tier; final Method metadata; final int tierValue, baseMetadata;
+        AppearanceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            this.prototype = prototype; type = prototype.getClass();
+            tier = field(type, "mTier", TIERED, byte.class); tierValue = ((Number) read(tier, prototype)).intValue();
+            int id = GregTechExtrusionProfile.nativeId(tierValue);
+            if (!java.lang.reflect.Modifier.isFinal(tier.getModifiers()) || id < 0) throw gap("挤压总线原型不属于固定四款等级");
+            registry = GregTechMetaFacts.registry(prototype, GregTechExtrusionBinding.TYPE, id, GregTechExtrusionProfile.machine(tierValue), "挤压总线");
+            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = ((Number) call(metadata, prototype)).intValue();
+        }
+        void definition(ForgeGregTechMachines.Definition definition) throws IOException {
+            registry.published("挤压总线");
+            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != registry.id
+                || definition.baseType != baseMetadata || !registry.canonical.equals(definition.nativeCanonical)) throw gap("挤压总线静态来源与固定用途不符");
+        }
+    }
     static final class SourceFacts {
+        final AppearanceFacts appearance;
         final Object prototype; final Class<?> type;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final Field tier, shapeField, circuitField; final Method real, size, get, metadata;
         final int tierValue, ordinarySlots, prototypeSlots, slots, shapeSlot, circuitSlot, baseMetadata;
         final Item product; final int productId; final String productName;
-        SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass();
+        SourceFacts(AppearanceFacts appearance) throws ReflectiveOperationException, IOException {
+            this.appearance = appearance; prototype = appearance.prototype; type = appearance.type;
             if (!(prototype instanceof IInventory)) throw gap("挤压总线缺少本地IInventory");
-            tier = field(type, "mTier", TIERED, byte.class); tierValue = ((Number) read(tier, prototype)).intValue();
-            int id = GregTechExtrusionProfile.nativeId(tierValue); if (id < 0) throw gap("挤压总线原型不属于已核四款等级");
-            registry = GregTechMetaFacts.registry(prototype, GregTechExtrusionBinding.TYPE, id, GregTechExtrusionProfile.machine(tierValue), "挤压总线");
+            tier = appearance.tier; tierValue = appearance.tierValue; int id = appearance.registry.id; registry = appearance.registry;
             carrier = GregTechMetaFacts.carrier(type);
             ordinarySlots = GregTechExtrusionProfile.ordinarySlots(tierValue); shapeSlot = ordinarySlots; circuitSlot = ordinarySlots + 1;
             prototypeSlots = ordinarySlots + 1; slots = GregTechExtrusionProfile.slots(tierValue);
             shapeField = field(type, "shapeSlot", GregTechExtrusionBinding.TYPE, int.class);
             circuitField = field(type, "circuitSlot", GregTechExtrusionBinding.TYPE, int.class);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class); size = GregTechInventoryAbi.size(type, COMMON); get = GregTechInventoryAbi.get(type, COMMON);
-            metadata = method(type, "getTileEntityBaseType", TIERED, byte.class); baseMetadata = ((Number) call(metadata, prototype)).intValue();
+            metadata = appearance.metadata; baseMetadata = appearance.baseMetadata;
             if (((Number) call(method(type, "getCircuitSlot", GregTechExtrusionBinding.TYPE, int.class), prototype)).intValue() != circuitSlot
                 || !Boolean.TRUE.equals(call(method(type, "allowSelectCircuit", INPUT, boolean.class), prototype))) throw gap("挤压总线原生电路槽或选择能力变化");
             // 已核工厂只new本类；原型父构造少一个电路backing，不把原型数组当现场布局。
@@ -107,9 +124,7 @@ final class GregTechExtrusionCodec {
             if (productName == null) throw gap("挤压总线成品缺少命名注册身份");
         }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
-            registry.published("挤压总线");
-            if (definition == null || definition.prototype() != prototype || definition.pipe || definition.id != registry.id
-                || definition.baseType != baseMetadata || !registry.canonical.equals(definition.nativeCanonical)) throw gap("挤压总线Definition与固定原型不符");
+            appearance.definition(definition);
             ItemStack body = definition.stack();
             if (body.getItem() != product || body.getItemDamage() != registry.id || body.stackSize != 1 || body.getTagCompound() != null
                 || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product) throw gap("挤压总线固定成品引用变化");
