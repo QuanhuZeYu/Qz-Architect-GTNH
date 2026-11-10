@@ -22,6 +22,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverTransportProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -30,6 +31,8 @@ public final class GregTechCoverBindings {
     public interface Binding {
         String implementation();
         Prepared prepare(RegistrationFacts facts) throws IOException;
+        /** 仅原生注册发布时观察一次；返回的事实不得持有cover、factory、world或tile。 */
+        default RegistrationFacts capture(RegistrationFacts facts, Object observedNative) throws IOException { return facts; }
     }
     public interface Data {
         SemanticValue decode(NBTBase data) throws IOException;
@@ -58,9 +61,28 @@ public final class GregTechCoverBindings {
         public final int minimumTickRate, defaultTickRate;
         public final boolean allowsAddition, builtinPlacer;
         public final Object overlay;
+        public final Map<String, Integer> constructorIntegers;
         RegistrationFacts(Class<?> type, int minimum, int initial, boolean allowsAddition, boolean builtinPlacer, Object overlay) {
+            this(type, minimum, initial, allowsAddition, builtinPlacer, overlay, Collections.emptyMap());
+        }
+        private RegistrationFacts(Class<?> type, int minimum, int initial, boolean allowsAddition, boolean builtinPlacer, Object overlay, Map<String, Integer> integers) {
+            if (integers.size() > 16) throw new IllegalArgumentException("盖板构造整数事实超过16项");
+            Map<String, Integer> copy = new LinkedHashMap<>();
+            for (Map.Entry<String, Integer> entry : integers.entrySet()) {
+                String key = Objects.requireNonNull(entry.getKey());
+                if (key.isEmpty() || key.length() > 64) throw new IllegalArgumentException("盖板构造事实键超过有限命名合同");
+                copy.put(key, Objects.requireNonNull(entry.getValue()));
+            }
+            constructorIntegers = Collections.unmodifiableMap(copy);
             this.nativeType = type; this.implementation = type.getName(); this.minimumTickRate = minimum;
             this.defaultTickRate = initial; this.allowsAddition = allowsAddition; this.builtinPlacer = builtinPlacer; this.overlay = overlay;
+        }
+        public RegistrationFacts withConstructorIntegers(Map<String, Integer> integers) throws IOException {
+            if (integers == null || integers.size() > 16) throw gap("盖板构造整数事实须为至多16项的命名表");
+            for (Map.Entry<String, Integer> entry : integers.entrySet())
+                if (entry.getKey() == null || entry.getKey().isEmpty() || entry.getKey().length() > 64 || entry.getValue() == null)
+                    throw gap("盖板构造事实键值须非空且命名有界");
+            return new RegistrationFacts(nativeType, minimumTickRate, defaultTickRate, allowsAddition, builtinPlacer, overlay, integers);
         }
     }
     public static final class Entry {
@@ -81,6 +103,19 @@ public final class GregTechCoverBindings {
             this.implementations = Collections.unmodifiableMap(classes);
         }
         public long revision() { return registry.revision(); }
+        public RegistrationFacts capture(RegistrationFacts facts, Object observedNative) throws IOException {
+            if (observedNative == null || observedNative.getClass() != facts.nativeType) throw gap("盖板发布观察类型与注册事实不符");
+            String profile = implementations.get(facts.implementation);
+            if (profile == null) return facts;
+            final RegistrationFacts captured;
+            try { captured = registry.find(profile).capture(facts, observedNative); }
+            catch (IllegalArgumentException | SecurityException invalid) { throw new IOException("盖板所属构造事实不可用：" + profile, invalid); }
+            if (captured == null || captured.nativeType != facts.nativeType || !captured.implementation.equals(facts.implementation)
+                || captured.minimumTickRate != facts.minimumTickRate || captured.defaultTickRate != facts.defaultTickRate
+                || captured.allowsAddition != facts.allowsAddition || captured.builtinPlacer != facts.builtinPlacer || captured.overlay != facts.overlay)
+                throw gap("盖板所属capture改变共同注册事实：" + profile);
+            return captured;
+        }
         public Entry prepare(RegistrationFacts facts) throws IOException {
             String profile = implementations.get(facts.implementation);
             if (profile == null) return null;
@@ -102,6 +137,8 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverProfiles.DECORATIVE, standard("gregtech.common.covers.CoverDecorative", 0, false, new PassageData(), NO_HOOKS));
         builtin(GregTechCoverProfiles.CRAFTING, standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS));
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
+        builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
+        builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
     }
     private GregTechCoverBindings() {}
     private static void builtin(String profile, Binding binding) { registry.register(profile, "qz:gregtech", null, binding); names.add(profile); }

@@ -154,6 +154,7 @@ public final class GregTechCoverContent {
                         GregTechCoverBindings.RegistrationFacts facts = new GregTechCoverBindings.RegistrationFacts(cover.getClass(),
                             ((Number) invoke(cover, "getMinimumTickRate", new Class<?>[0])).intValue(), ((Number) invoke(cover, "getDefaultTickRate", new Class<?>[0])).intValue(),
                             (Boolean) invoke(cover, "allowsTickRateAddition", new Class<?>[0]), builtin, overlay);
+                        facts = bindings.capture(facts, cover);
                         registrations.put(key, new Registration(name, item.getItem(), numeric, overlay == null ? base : overlay, pipe == null ? base : pipe, placer,
                             (Boolean) invoke(placer, "isGuiClickable", new Class<?>[0]), (Boolean) invoke(placer, "allowOnPrimitiveBlock", new Class<?>[0]), facts));
                     } catch (IOException | LinkageError unprobeable) { /* 生命周期探测不到事实的exact仍保留阻断项。 */ }
@@ -470,7 +471,8 @@ public final class GregTechCoverContent {
             Bound bound = snapshot.find(id);
             if (bound == null || !exactClass(cover, bound)) throw gap("管道替换含未知盖板实现");
             String implementation = bound.prepared.implementation();
-            boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation),
+            boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation)
+                || GregTechTransportCoverBindings.transport(implementation),
                 empty = "gregtech.common.covers.CoverCrafting".equals(implementation);
             if (!integer && !empty || 2L * bound.registration.identity.length() + 512L > 65536)
                 throw gap("管道替换盖板载荷或物品身份超过有限观察合同");

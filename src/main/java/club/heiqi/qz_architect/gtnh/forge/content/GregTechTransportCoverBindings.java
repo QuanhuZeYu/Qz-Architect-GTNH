@@ -1,0 +1,138 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagInt;
+import net.minecraftforge.common.util.ForgeDirection;
+import club.heiqi.qz_architect.core.content.SemanticFields;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverTransportProfiles;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+
+/** 原生发布时冻结有限构造整数；重组与施工只消费固定事实，不缓存原生cover或注册factory。 */
+public final class GregTechTransportCoverBindings {
+    private static final String CONVEYOR = "gregtech.common.covers.CoverConveyor", PUMP = "gregtech.common.covers.CoverPump",
+        COVER = "gregtech.common.covers.Cover", LEGACY = "gregtech.common.covers.CoverLegacyData", IO = "gregtech.common.covers.CoverIOBase";
+    private static final GregTechCoverBindings.Data DATA = new TransportData();
+    private GregTechTransportCoverBindings() {}
+    public static GregTechCoverBindings.Binding conveyor() { return new TransportBinding(CONVEYOR); }
+    public static GregTechCoverBindings.Binding pump() { return new TransportBinding(PUMP); }
+    static boolean transport(String type) { return CONVEYOR.equals(type) || PUMP.equals(type); }
+    private static String[] constructorFields(String type) {
+        return CONVEYOR.equals(type) ? new String[] {"tickRate", "stacksPerTransfer", "itemsPerStack"} : new String[] {"mTransferRate"};
+    }
+    private static final class TransportBinding implements GregTechCoverBindings.Binding {
+        private final String implementation;
+        TransportBinding(String implementation) { this.implementation = implementation; }
+        @Override public String implementation() { return implementation; }
+        @Override public GregTechCoverBindings.RegistrationFacts capture(GregTechCoverBindings.RegistrationFacts facts, Object cover) throws IOException {
+            if (!implementation.equals(facts.implementation) || cover == null || cover.getClass() != facts.nativeType) throw gap("发布原生类型不符");
+            Map<String, Integer> integers = new LinkedHashMap<>();
+            try {
+                for (String name : constructorFields(implementation)) {
+                    Field field = constructorField(facts.nativeType, name);
+                    int value = field.getInt(cover); if (value <= 0) throw gap("构造整数须为正INT：" + name);
+                    integers.put(name, value);
+                }
+            } catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("传输盖板发布构造事实不可读", failure); }
+            return facts.withConstructorIntegers(integers);
+        }
+        @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
+            if (!implementation.equals(facts.implementation) || !facts.allowsAddition || !facts.builtinPlacer) return null;
+            String[] names = constructorFields(implementation);
+            if (facts.constructorIntegers.size() != names.length) throw gap("缺固定原生构造整数事实");
+            int[] values = new int[names.length];
+            for (int i = 0; i < names.length; i++) {
+                Integer value = facts.constructorIntegers.get(names[i]);
+                if (value == null || value <= 0) throw gap("固定构造整数缺席或越域：" + names[i]); values[i] = value;
+            }
+            int minimum = CONVEYOR.equals(implementation) ? values[0] : 1;
+            if (facts.minimumTickRate != minimum || facts.defaultTickRate != minimum) throw gap("发布调度与固定构造事实不符");
+            try { return new TransportPrepared(facts, names, values); }
+            catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("传输盖板固定构造ABI不可用", failure); }
+        }
+    }
+    private static Field constructorField(Class<?> type, String name) throws ReflectiveOperationException, IOException {
+        Field field = type.getDeclaredField(name); int modifiers = field.getModifiers();
+        if (field.getDeclaringClass() != type || field.getType() != int.class || !Modifier.isFinal(modifiers) || Modifier.isStatic(modifiers))
+            throw gap("构造字段owner、类型或final资格不符：" + name);
+        try { field.setAccessible(true); }
+        catch (RuntimeException denied) { throw new IOException("传输盖板构造字段不可访问：" + name, denied); }
+        return field;
+    }
+    private static final class TransportPrepared implements GregTechCoverBindings.Prepared {
+        private final GregTechCoverBindings.RegistrationFacts facts;
+        private final Constructor<?> constructor, context;
+        private final Field[] parameters;
+        private final int[] values;
+        TransportPrepared(GregTechCoverBindings.RegistrationFacts facts, String[] names, int[] values) throws ReflectiveOperationException, IOException {
+            this.facts = facts; this.values = values.clone(); parameters = new Field[names.length];
+            Class<?> type = facts.nativeType;
+            for (int i = 0; i < names.length; i++) parameters[i] = constructorField(type, names[i]);
+            Class<?> contextType = nativeClass("gregtech.api.covers.CoverContext"), host = nativeClass("gregtech.api.interfaces.tileentity.ICoverable");
+            context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, host);
+            Class<?>[] arguments = new Class<?>[values.length + 2]; arguments[0] = contextType;
+            for (int i = 1; i < arguments.length - 1; i++) arguments[i] = int.class;
+            arguments[arguments.length - 1] = nativeClass("gregtech.api.interfaces.ITexture");
+            constructor = type.getConstructor(arguments);
+            method(type, "getMinimumTickRate", facts.implementation, int.class);
+            method(type, "getDefaultTickRate", COVER, int.class); method(type, "allowsTickRateAddition", COVER, boolean.class);
+            method(type, "getVariable", LEGACY, int.class); method(type, "readFromNbt", COVER, void.class, NBTTagCompound.class);
+            method(type, "onPlayerAttach", COVER, void.class, net.minecraft.entity.player.EntityPlayer.class, ItemStack.class);
+            method(type, "onCoverRemoval", COVER, void.class);
+            method(type, "onCoverScrewdriverClick", IO, void.class, net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class);
+            method(type, "letsEnergyIn", facts.implementation, boolean.class); method(type, "letsEnergyOut", facts.implementation, boolean.class);
+        }
+        @Override public String implementation() { return facts.implementation; }
+        @Override public int minimumTickRate() { return facts.minimumTickRate; }
+        @Override public SemanticValue decode(NBTBase data) throws IOException { return DATA.decode(data); }
+        @Override public NBTBase encode(SemanticValue configuration) throws IOException { return DATA.encode(configuration); }
+        @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException {
+            try {
+                Object[] arguments = new Object[values.length + 2]; arguments[0] = context.newInstance(item.copy(), side, host);
+                for (int i = 0; i < values.length; i++) arguments[i + 1] = values[i]; arguments[arguments.length - 1] = facts.overlay;
+                Object cover = constructor.newInstance(arguments);
+                if (cover.getClass() != facts.nativeType) throw gap("构造结果确切类型不符");
+                for (int i = 0; i < parameters.length; i++) if (parameters[i].getInt(cover) != values[i]) throw gap("构造结果参数与发布事实不符");
+                if (!Integer.valueOf(facts.minimumTickRate).equals(call(facts.nativeType.getMethod("getMinimumTickRate"), cover))
+                    || !Integer.valueOf(facts.defaultTickRate).equals(call(facts.nativeType.getMethod("getDefaultTickRate"), cover))
+                    || !Boolean.valueOf(facts.allowsAddition).equals(call(facts.nativeType.getMethod("allowsTickRateAddition"), cover)))
+                    throw gap("构造结果调度与发布事实不符");
+                return cover;
+            } catch (InvocationTargetException failure) { throw new IOException("传输盖板正常构造失败", failure.getCause()); }
+            catch (ReflectiveOperationException failure) { throw new IOException("传输盖板构造ABI不可调用", failure); }
+        }
+        // 265的电缆reloadLocks只看letsEnergyIn/Out；两族都恒true，配置不改变电缆锁。
+        // Item/FluidPipe沿MetaPipe空reloadLocks，传输现场直接读取letsItems/letsFluid；无需借快门专属刷新。
+        @Override public void preflightPrototype(Object prototype) {}
+        @Override public void preflightCarrier(Object host) {}
+        @Override public void afterApply(Object host) {}
+    }
+    private static final class TransportData implements GregTechCoverBindings.Data {
+        @Override public SemanticValue decode(NBTBase data) throws IOException {
+            if (!(data instanceof NBTTagInt)) throw gap("来源d需要INT");
+            int value = ((NBTTagInt) data).func_150287_d(); if (value < 0 || value > 11) throw gap("来源d超出十二项正常策略，保留原资料");
+            return SemanticValue.properties(
+                SemanticValue.property("direction", SemanticValue.text(GregTechCoverTransportProfiles.DIRECTIONS.get(value % 2))),
+                SemanticValue.property("condition", SemanticValue.text(GregTechCoverTransportProfiles.CONDITIONS.get(value % 6 / 2))),
+                SemanticValue.property("opposite_flow", SemanticValue.text(GregTechCoverTransportProfiles.OPPOSITE_FLOWS.get(value / 6))));
+        }
+        @Override public NBTBase encode(SemanticValue configuration) throws IOException {
+            String problem = GregTechCoverTransportProfiles.transport().problem(configuration); if (!problem.isEmpty()) throw gap(problem);
+            int direction = GregTechCoverTransportProfiles.DIRECTIONS.indexOf(SemanticFields.text(configuration, "direction"));
+            int condition = GregTechCoverTransportProfiles.CONDITIONS.indexOf(SemanticFields.text(configuration, "condition"));
+            int opposite = GregTechCoverTransportProfiles.OPPOSITE_FLOWS.indexOf(SemanticFields.text(configuration, "opposite_flow"));
+            return new NBTTagInt(direction + condition * 2 + opposite * 6);
+        }
+    }
+    private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap("GT传输盖板：" + problem); }
+}
