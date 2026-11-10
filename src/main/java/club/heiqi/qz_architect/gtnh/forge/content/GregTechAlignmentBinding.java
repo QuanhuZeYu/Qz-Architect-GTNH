@@ -150,7 +150,8 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             while (initial != null) {
                 try {
                     Method limits = initial.getDeclaredMethod("getInitialAlignmentLimits");
-                    requireOwner(limits, GregTechDroneBinding.isCentre(prototype) ? GregTechDroneBinding.CENTRE : ENHANCED);
+                    requireOwner(limits, GregTechDroneBinding.isCentre(prototype) ? GregTechDroneBinding.CENTRE
+                        : controller == null ? ENHANCED : controller.initialAlignmentOwner());
                     if (controller != null && (limits.getReturnType() != Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignmentLimits", false, loader)
                         || java.lang.reflect.Modifier.isStatic(limits.getModifiers()))) throw gap("GT标准控制器默认limits返回值或调用形态变化");
                     break;
@@ -160,6 +161,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             if (initial == null || call(getAlignment, prototype) != prototype) throw gap("GT姿态初始limits或provider不是已核默认");
             Method rotation = extended.getMethod("getRotation"), flip = extended.getMethod("getFlip");
             Method rotationIndex = rotation.getReturnType().getMethod("getIndex"), flipIndex = flip.getReturnType().getMethod("getIndex");
+            boolean horizontalOnly = GregTechDroneBinding.isCentre(prototype) || controller != null && controller.horizontalAlignment();
             Map<SemanticValue, Native> entries = new HashMap<>();
             Object[] enums = extended.getEnumConstants();
             if (enums == null || enums.length != 96) throw gap("StructureLib原生姿态枚举数量变化");
@@ -167,7 +169,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 int ri = ((Number) call(rotationIndex, call(rotation, value))).intValue(), fi = ((Number) call(flipIndex, call(flip, value))).intValue();
                 boolean supported = Boolean.TRUE.equals(call(allowed, prototype, value));
                 ForgeDirection forward = (ForgeDirection) call(relativeForward, value);
-                boolean expected = (fi == 0 || fi == 1) && (!GregTechDroneBinding.isCentre(prototype) || forward.ordinal() >= 2 && ri == 0);
+                boolean expected = (fi == 0 || fi == 1) && (!horizontalOnly || forward.ordinal() >= 2 && ri == 0);
                 if (supported != expected) throw gap("GT控制器默认limits已变化");
                 if (!supported) continue;
                 if (ri < 0 || ri > 3) throw gap("StructureLib旋转编码超出四向范围");
@@ -175,7 +177,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 Native previous = entries.put(pose, new Native(value, pose, (ForgeDirection) call(relativeForward, value), ri, fi));
                 if (previous != null) throw gap("GT默认limits中出现重复物理姿态");
             }
-            if (entries.size() != (GregTechDroneBinding.isCentre(prototype) ? 8 : 48)) throw gap("GT固定姿态域未完整覆盖物理基底");
+            if (entries.size() != (horizontalOnly ? 8 : 48)) throw gap("GT固定姿态域未完整覆盖物理基底");
             poses = Collections.unmodifiableMap(entries);
         }
         SemanticValue pose(Object value) throws IOException {

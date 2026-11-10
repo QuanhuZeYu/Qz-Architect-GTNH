@@ -133,7 +133,8 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
-            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechRackBinding.supported(prototype)||GregTechObjectHolderBinding.supported(prototype)||GregTechUncertaintyBinding.supported(prototype)||GregTechCokeBinding.hatch(prototype)||GregTechAdvancedMufflerBinding.supported(prototype)||GregTechLensBinding.supported(prototype)||GregTechLockedFluidHatchBinding.supported(prototype));
+            ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)
+            ||GregTechElectrodeDetectorBinding.supported(prototype)||GregTechMagnetBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechRackBinding.supported(prototype)||GregTechObjectHolderBinding.supported(prototype)||GregTechUncertaintyBinding.supported(prototype)||GregTechCokeBinding.hatch(prototype)||GregTechAdvancedMufflerBinding.supported(prototype)||GregTechLensBinding.supported(prototype)||GregTechLockedFluidHatchBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
         synchronized (this) {
             Access published = accesses.get(prototype.getClass());
@@ -177,6 +178,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, null);
             if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, null);
             if (GregTechCokeBinding.hatch(definition.prototype())) GregTechCokeBinding.requireHatchShape(definition, null);
+            if (GregTechMagnetBinding.supported(definition.prototype())) GregTechMagnetBinding.requireHatchShape(definition, null);
             return definition.profiles.hatchContext().capture(source);
         }
         if (kind == Kind.FLUID) {
@@ -212,6 +214,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, meta);
             if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, meta);
             if (GregTechCokeBinding.hatch(definition.prototype())) GregTechCokeBinding.requireHatchShape(definition, meta);
+            if (GregTechMagnetBinding.supported(definition.prototype())) GregTechMagnetBinding.requireHatchShape(definition, meta);
             if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("背景观察现场类与固定原型不符");
             return; // 观察不借配置setter或实物容量取得资格，也不触发运行行为。
         }

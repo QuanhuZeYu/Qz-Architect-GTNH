@@ -75,6 +75,8 @@ final class GregTechMachineStrategies {
         dedicated("PHSensor", Scope.META, false, GregTechSensorHatchTextures.PH::matches, i -> GregTechSensorHatchTextures.PH.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("ToxicSensor", Scope.META, false, GregTechSensorHatchTextures.Toxic::matches, i -> GregTechSensorHatchTextures.Toxic.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("NeutronSensor", Scope.META, false, GregTechSensorHatchTextures.Neutron::matches, i -> GregTechSensorHatchTextures.Neutron.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("ElectrodeDetector", Scope.META, false, GregTechElectrodeDetectorTextures::matches, i -> GregTechElectrodeDetectorTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("Magnet", Scope.META, false, GregTechMagnetTextures::matches, i -> GregTechMagnetTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         fallback("BasicMachine", Scope.BASIC, GregTechBasicMachineTextures::prepare)
     };
     private static final Map<ForgeGregTechMachines.Definition, Strategy[]> FIXED = new WeakHashMap<>();

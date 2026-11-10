@@ -175,6 +175,8 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWorldAcceleratorProfile.ID, new GregTechWorldAcceleratorBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMonsterRepellentProfile.ID, new GregTechMonsterRepellentBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChargingProfile.ID, new GregTechChargingBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechElectrodeDetectorProfile.ID, new GregTechElectrodeDetectorBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagnetProfile.ID, new GregTechMagnetBinding());
     }
     private GregTechMetaBindings() {}
     private static void builtin(String id, Binding binding) {

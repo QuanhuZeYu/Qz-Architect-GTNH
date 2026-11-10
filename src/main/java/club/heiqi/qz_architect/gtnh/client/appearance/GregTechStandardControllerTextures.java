@@ -10,7 +10,6 @@ import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
-import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 
@@ -22,17 +21,25 @@ final class GregTechStandardControllerTextures {
         EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
-        new Descriptor(ROOT + "MTELargeChemicalReactor", ENHANCED, 1169, "multimachine.chemicalreactor", 1, 48,
+        new Descriptor(ROOT + "MTELargeChemicalReactor", ENHANCED, 1169, 1, 48,
             Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
-        new Descriptor(ROOT + "MTEImplosionCompressor", EXTENDED, 1001, "multimachine.implosioncompressor", 0, 16,
-            Textures.BlockIcons.OVERLAY_FRONT_IMPLOSION_COMPRESSOR, Textures.BlockIcons.OVERLAY_FRONT_IMPLOSION_COMPRESSOR_GLOW)
+        new Descriptor(ROOT + "MTEImplosionCompressor", EXTENDED, 1001, 0, 16,
+            Textures.BlockIcons.OVERLAY_FRONT_IMPLOSION_COMPRESSOR, Textures.BlockIcons.OVERLAY_FRONT_IMPLOSION_COMPRESSOR_GLOW),
+        new Descriptor(ROOT + "MTEOilCracker", ENHANCED, 1160, 0, 49,
+            Textures.BlockIcons.OVERLAY_FRONT_OIL_CRACKER, Textures.BlockIcons.OVERLAY_FRONT_OIL_CRACKER_GLOW),
+        new Descriptor(ROOT + "MTEElectricBlastFurnace", ROOT + "MTEAbstractMultiFurnace", 1000, 0, 11,
+            Textures.BlockIcons.OVERLAY_FRONT_ELECTRIC_BLAST_FURNACE, Textures.BlockIcons.OVERLAY_FRONT_ELECTRIC_BLAST_FURNACE_GLOW),
+        new Descriptor(ROOT + "MTEPyrolyseOven", EXTENDED, 15546, 8, 66,
+            Textures.BlockIcons.OVERLAY_FRONT_PYROLYSE_OVEN, Textures.BlockIcons.OVERLAY_FRONT_PYROLYSE_OVEN_GLOW),
+        new Descriptor(ROOT + "MTEDistillationTower", ENHANCED, 1126, 0, 49,
+            Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER, Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         Descriptor descriptor = find(definition);
-        if (descriptor == null || definition.pipe || definition.id != descriptor.id
-            || !descriptor.machine.equals(SemanticFields.text(state, "machine"))) throw gap("不是已核命名注册原型");
+        // Definition已由所属固定命名表按正式身份选出；重名热解炉的语义别名不等于原生构造名。
+        if (descriptor == null || definition.pipe || definition.id != descriptor.id) throw gap("不是已核命名注册原型");
         descriptor.verify(definition.prototype().getClass());
         return GregTechAlignedControllerCube.prepare(definition, state, descriptor.page, descriptor.index,
             descriptor.front, descriptor.glow);
@@ -44,11 +51,11 @@ final class GregTechStandardControllerTextures {
         return null;
     }
     private static final class Descriptor {
-        final String type, parent, machine;
+        final String type, parent;
         final int id, page, index;
         final IIconContainer front, glow;
-        Descriptor(String type, String parent, int id, String machine, int page, int index, IIconContainer front, IIconContainer glow) {
-            this.type = type; this.parent = parent; this.id = id; this.machine = machine;
+        Descriptor(String type, String parent, int id, int page, int index, IIconContainer front, IIconContainer glow) {
+            this.type = type; this.parent = parent; this.id = id;
             this.page = page; this.index = index; this.front = front; this.glow = glow;
         }
         void verify(Class<?> nativeType) {
@@ -59,7 +66,8 @@ final class GregTechStandardControllerTextures {
                 ABI.method(nativeType, "getCasingTexture", type, ITexture.class);
                 ABI.geometry(nativeType, true);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
-                throw gap("精确265控制器cube ABI不可用：" + unavailable.getClass().getSimpleName());
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);
+                throw new VanillaBlockAppearance.Unavailable("精确265控制器cube ABI不可用：" + unavailable.getMessage(), unavailable);
             }
         }
     }

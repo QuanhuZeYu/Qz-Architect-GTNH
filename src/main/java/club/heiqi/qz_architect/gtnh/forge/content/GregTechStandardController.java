@@ -11,30 +11,56 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraftforge.common.util.ForgeDirection;
 
-/** 第二批标准控制器只声明两个精确原型；配置与姿态仍由已有所属绑定承担。 */
+/** 标准控制器的精确来源与生命周期事实；配置与姿态复用已有所属绑定。 */
 final class GregTechStandardController {
     static final String ROOT = "gregtech.common.tileentities.machines.multi.",
         CHEMICAL = ROOT + "MTELargeChemicalReactor", IMPLOSION = ROOT + "MTEImplosionCompressor",
+        CRACKER = ROOT + "MTEOilCracker", BLAST = ROOT + "MTEElectricBlastFurnace", PYROLYSE = ROOT + "MTEPyrolyseOven",
+        DISTILLATION = ROOT + "MTEDistillationTower",
         MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase",
         ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
+    private static final Descriptor[] TYPES = {
+        new Descriptor(CHEMICAL, ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
+        new Descriptor(IMPLOSION, EXTENDED, EXTENDED, EXTENDED, 1001, "multimachine.implosioncompressor", false),
+        new Descriptor(CRACKER, ENHANCED, ENHANCED, ENHANCED, 1160, "multimachine.cracker", false),
+        new Descriptor(BLAST, ROOT + "MTEAbstractMultiFurnace", EXTENDED, BLAST, 1000, "multimachine.blastfurnace", true),
+        new Descriptor(PYROLYSE, EXTENDED, EXTENDED, EXTENDED, 15546, "multimachine.pyro", true),
+        new Descriptor(DISTILLATION, ENHANCED, ENHANCED, ENHANCED, 1126, "multimachine.distillationtower", false)
+    };
     final Object prototype;
+    private final Descriptor descriptor;
     private final Class<?> type;
     private final GregTechMetaFacts.Registry registry;
     private final Method slots, inventory, ownerName, ownerUuid, setOwnerName, setOwnerUuid;
     private final GregTechMetaFacts.Carrier carrier;
 
-    static boolean supported(Object prototype) {
-        return prototype != null && (CHEMICAL.equals(prototype.getClass().getName()) || IMPLOSION.equals(prototype.getClass().getName()));
+    static boolean supported(Object prototype) { return descriptor(prototype) != null; }
+    private static Descriptor descriptor(Object prototype) {
+        if (prototype != null) for (Descriptor value : TYPES)
+            if (value.type.equals(prototype.getClass().getName())) return value;
+        return null;
+    }
+    boolean horizontalAlignment() { return DISTILLATION.equals(descriptor.type); }
+    String initialAlignmentOwner() { return horizontalAlignment() ? descriptor.type : ENHANCED; }
+    boolean supportsInputSeparation() { return descriptor.inputSeparation; }
+    String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
+    boolean inputSeparation(NBTTagCompound source) throws IOException {
+        // EBF的旧字段在原生load中后写覆盖inputSeparation；捕获遵循同一优先级，写出只保正式根。
+        if (BLAST.equals(descriptor.type) && source.hasKey("isBussesSeparate")) {
+            if (!source.hasKey("isBussesSeparate", 1)) throw gap("电力高炉历史输入分离开关不是BYTE");
+            return source.getBoolean("isBussesSeparate");
+        }
+        return source.getBoolean("inputSeparation");
     }
     GregTechStandardController(Object prototype) throws ReflectiveOperationException, IOException {
         if (!supported(prototype)) throw gap("未声明该精确原型");
         this.prototype = prototype; type = prototype.getClass();
-        boolean chemical = CHEMICAL.equals(type.getName());
-        String parent = chemical ? ENHANCED : EXTENDED;
-        if (!parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
-        registry = GregTechMetaFacts.registry(prototype, type.getName(), chemical ? 1169 : 1001,
-            chemical ? "multimachine.chemicalreactor" : "multimachine.implosioncompressor", "标准控制器");
+        descriptor = descriptor(prototype);
+        if (!descriptor.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
+        if (BLAST.equals(descriptor.type) && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
+            throw gap("电力高炉公共炉体父链变化");
+        registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
@@ -42,8 +68,8 @@ final class GregTechStandardController {
         method(type, "initDefaultModes", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "setItemNBT", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
-        method(type, "saveNBTData", parent, void.class, NBTTagCompound.class);
-        method(type, "loadNBTData", parent, void.class, NBTTagCompound.class);
+        method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
+        method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         carrier = GregTechMetaFacts.carrier(type);
         Class<?> base = carrier.carrierType;
         ownerName = method(base, "getOwnerName", GregTechMetaFacts.BASE, String.class);
@@ -91,6 +117,15 @@ final class GregTechStandardController {
         if (meta == null || meta.getClass() != type || !Integer.valueOf(2).equals(call(slots, meta))) throw gap("精确类或两槽布局变化");
         Object items = call(inventory, meta);
         if (!(items instanceof ItemStack[]) || ((ItemStack[]) items).length != 2) throw gap("两槽backing变化");
+    }
+    private static final class Descriptor {
+        final String type, parent, saveOwner, loadOwner, machine;
+        final int id;
+        final boolean inputSeparation;
+        Descriptor(String type, String parent, String saveOwner, String loadOwner, int id, String machine, boolean inputSeparation) {
+            this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
+            this.id = id; this.machine = machine; this.inputSeparation = inputSeparation;
+        }
     }
     private static IOException gap(String detail) { return GregTechMetaFacts.gap("GT标准控制器：" + detail); }
 }
