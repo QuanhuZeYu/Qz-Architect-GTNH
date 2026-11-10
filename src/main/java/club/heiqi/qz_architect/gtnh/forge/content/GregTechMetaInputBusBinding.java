@@ -50,7 +50,7 @@ public final class GregTechMetaInputBusBinding implements GregTechMetaBindings.B
             && ForgeGregTechMachines.inherits(prototype.getClass(), TYPE);
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
-        return GregTechChiselBusBinding.parentConfigurationAvailable(definition) || GregTechGtppBusBinding.parentConfigurationAvailable(definition) || GregTechLensBinding.parentConfigurationAvailable(definition) || GregTechExtrusionBinding.parentConfigurationAvailable(definition);
+        return GregTechChiselBusBinding.parentConfigurationAvailable(definition) || GregTechGtppBusBinding.parentConfigurationAvailable(definition) || GregTechLensBinding.parentConfigurationAvailable(definition) || GregTechExtrusionBinding.parentConfigurationAvailable(definition) || GregTechElectrodeBinding.parentConfigurationAvailable(definition);
     }
     public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         for (String key : new String[] {"disableSort", "disableFilter", "disableLimited"})
@@ -66,6 +66,7 @@ public final class GregTechMetaInputBusBinding implements GregTechMetaBindings.B
         if (GregTechGtppBusBinding.supported(definition.prototype())) GregTechGtppBusBinding.nativeAvailable(definition, meta == null ? definition.prototype() : meta);
         if (GregTechLensBinding.supported(definition.prototype())) GregTechLensBinding.nativeAvailable(definition, meta);
         if (GregTechExtrusionBinding.supported(definition.prototype())) GregTechExtrusionBinding.nativeAvailable(definition, meta);
+        if (GregTechElectrodeBinding.supported(definition.prototype())) GregTechElectrodeBinding.nativeAvailable(definition, meta);
     }
     public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);

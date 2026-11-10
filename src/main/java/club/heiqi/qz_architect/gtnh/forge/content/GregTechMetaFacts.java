@@ -166,11 +166,12 @@ final class GregTechMetaFacts {
     static final class ZeroSlotTiered {
         private static final String TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
         private final Field tier, inventory; private final Method size, real, baseType; final int level, metadata;
-        ZeroSlotTiered(Object prototype) throws ReflectiveOperationException, IOException {
+        ZeroSlotTiered(Object prototype) throws ReflectiveOperationException, IOException { this(prototype, COMMON); }
+        ZeroSlotTiered(Object prototype, String sizeOwner) throws ReflectiveOperationException, IOException {
             Class<?> type = prototype.getClass();
             tier = field(type, "mTier", TIERED, byte.class);
             inventory = field(type, "mInventory", COMMON, ItemStack[].class);
-            size = GregTechInventoryAbi.size(type, COMMON);
+            size = GregTechInventoryAbi.size(type, sizeOwner);
             real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
             level = ((Byte) read(tier, prototype)).intValue(); metadata = ((Byte) call(baseType, prototype)).intValue();

@@ -117,6 +117,8 @@ public final class GregTechMetaProfiles {
         builtin(GregTechChargingProfile.ID, GregTechChargingProfile.INSTANCE);
         builtin(GregTechElectrodeDetectorProfile.ID, GregTechElectrodeDetectorProfile.INSTANCE);
         builtin(GregTechMagnetProfile.ID, GregTechMagnetProfile.INSTANCE);
+        builtin(GregTechPollutionDetectorProfile.ID, GregTechPollutionDetectorProfile.INSTANCE);
+        builtin(GregTechElectrodeProfile.ID, GregTechElectrodeProfile.INSTANCE);
         PROFILE_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(PROFILE_NAMES));
         DEFAULTS = REGISTRY.snapshot();
     }
