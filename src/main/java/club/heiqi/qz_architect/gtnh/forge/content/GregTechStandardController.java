@@ -31,7 +31,8 @@ final class GregTechStandardController {
         if (!parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), chemical ? 1169 : 1001,
             chemical ? "multimachine.chemicalreactor" : "multimachine.implosioncompressor", "标准控制器");
-        slots = method(type, "getSizeInventory", GregTechMetaFacts.COMMON, int.class);
+        // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
+        slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", MULTI, boolean.class, int.class);
         method(type, "initDefaultModes", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
