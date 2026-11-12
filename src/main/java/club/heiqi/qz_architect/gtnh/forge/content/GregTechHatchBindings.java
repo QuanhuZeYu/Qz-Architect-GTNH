@@ -182,9 +182,13 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             return definition.profiles.hatchContext().capture(source);
         }
         if (kind == Kind.FLUID) {
+            // 来源损坏交单项gap保留原根，缺根沿原生默认模式0。
+            if (source.hasKey("mMode") && !source.hasKey("mMode", 1)) throw gap("GT输出仓来源mMode必须是BYTE");
+            int mode = source.getByte("mMode");
+            if (mode < 0 || mode >= NATIVE_MODES.length) throw gap("GT输出仓来源mMode超出固定模式域：" + mode);
             String fluid = source.hasKey("lockedFluidName") ? source.getString("lockedFluidName") : "";
             access.fluid(fluid, definition);
-            return GregTechHatchProfiles.fluidOutput(NATIVE_MODES[source.getByte("mMode")], fluid);
+            return GregTechHatchProfiles.fluidOutput(NATIVE_MODES[mode], fluid);
         }
         if (kind == Kind.INPUT) {
             // 历史 recipeMap 不作为配置或资源门槛；实际供液仍核现场原对象与目标过滤。
