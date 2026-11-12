@@ -52,9 +52,32 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
     }
     public static SemanticValue slot(SemanticValue value,int index){if(value==null)return null;SemanticValue list=SemanticFields.get(value,"slots");if(list==null||list.type!=SemanticValue.Type.LIST)return null;for(SemanticValue entry:list.list())if(SemanticFields.integer(entry,"slot",-1)==index)return entry;return null;}
     public static Map<SemanticValue,Long> delta(SemanticValue target,SemanticValue before){
-        totals(target);totals(before);Map<SemanticValue,Long> totals=new LinkedHashMap<>();
-        for(int i=0;i<196;i++){SemanticValue wanted=slot(target,i),held=slot(before,i);if(held!=null&&(wanted==null||!SemanticFields.get(held,"item").equals(SemanticFields.get(wanted,"item"))))throw bad("压缩库生存保留换key/删除/迁位的原槽");long delta=Math.subtractExact(amount(wanted),amount(held));if(delta<0)throw bad("压缩库生存不得减少任一槽");if(delta>0){SemanticValue item=SemanticFields.get(wanted,"item");totals.put(item,Math.addExact(totals.getOrDefault(item,0L),delta));}}
+        totals(target);
+        totals(before);
+        SemanticValue[] targetSlots=indexedSlots(target),beforeSlots=indexedSlots(before);
+        Map<SemanticValue,Long> totals=new LinkedHashMap<>();
+        for(int i=0;i<196;i++){
+            SemanticValue wanted=targetSlots[i],held=beforeSlots[i];
+            if(held!=null&&(wanted==null
+                ||!SemanticFields.get(held,"item").equals(SemanticFields.get(wanted,"item")))){
+                throw bad("压缩库生存保留换key/删除/迁位的原槽");
+            }
+            long delta=Math.subtractExact(amount(wanted),amount(held));
+            if(delta<0)throw bad("压缩库生存不得减少任一槽");
+            if(delta>0){
+                SemanticValue item=SemanticFields.get(wanted,"item");
+                totals.put(item,Math.addExact(totals.getOrDefault(item,0L),delta));
+            }
+        }
         return totals;
+    }
+    // 仅消费totals已验证的唯一升序布局，保留零数量槽的物品身份。
+    private static SemanticValue[] indexedSlots(SemanticValue value){
+        SemanticValue[] slots=new SemanticValue[196];
+        for(SemanticValue entry:SemanticFields.get(value,"slots").list()){
+            slots[SemanticFields.integer(entry,"slot",-1)]=entry;
+        }
+        return slots;
     }
     public static long amount(SemanticValue entry){SemanticValue count=SemanticFields.get(entry,"count");return count==null?0:count.bits();}
     public static boolean addsZero(SemanticValue target,SemanticValue before){for(int i=0;i<196;i++){SemanticValue wanted=slot(target,i);if(wanted!=null&&amount(wanted)==0&&slot(before,i)==null)return true;}return false;}
