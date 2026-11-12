@@ -195,6 +195,8 @@ final class MalisisDoorsSpecialModels {
         c.reserve(5);
         int color = block.colorMultiplier(c.access, x(c), y(c), z(c));
         float red = ((color >> 16) & 255) / 255F, green = ((color >> 8) & 255) / 255F, blue = (color & 255) / 255F;
+        int cutAxis = removed < 2 ? 1 : removed < 4 ? 2 : 0;
+        int cutCoordinate = removed % 2 == 0 ? 0 : 1;
         for (int face = 0; face < 6; face++) {
             if (face == removed) continue;
             AppearanceMesh.Builder builder = AppearanceMesh.builder();
@@ -204,10 +206,9 @@ final class MalisisDoorsSpecialModels {
             boolean tint = !(block instanceof BlockGrass) || face == 1;
             for (int v = 0; v < 4; v++) {
                 double[] p = { mesh.get(v, 0), mesh.get(v, 1), mesh.get(v, 2) };
-                int axis = removed < 2 ? 1 : removed < 4 ? 2 : 0;
-                boolean edge = p[axis] == (removed % 2 == 0 ? 0 : 1);
+                boolean edge = p[cutAxis] == cutCoordinate;
                 float alpha = fade && edge ? 0 : 1;
-                if (shrink && edge) for (int i = 0; i < 3; i++) if (i != axis) p[i] = .5 + (p[i] - .5) * .999;
+                if (shrink && edge) for (int i = 0; i < 3; i++) if (i != cutAxis) p[i] = .5 + (p[i] - .5) * .999;
                 double u = face < 4 ? p[0] : p[2];
                 if (face == 2 || face == 5) u = 1 - u;
                 double w = face < 2 ? p[2] : 1 - p[1];
