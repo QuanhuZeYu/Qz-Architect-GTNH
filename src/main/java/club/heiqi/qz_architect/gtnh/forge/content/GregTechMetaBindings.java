@@ -35,6 +35,8 @@ public final class GregTechMetaBindings {
         default void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {}
         /** 本地玩家配置由所属固定模块声明，共同施工不维护具体型号名单。 */
         default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
+        /** 仅配置所属profile不隐含共同字段或空载体初始化资格；既有完整配置模块自动具备此资格。 */
+        default boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) { return supportsLocalConfiguration(definition); }
         default String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
         /** -1表示未接管；meta为null时只给来源的固定布局，现场只读本地形状。接管失败须交付缺口。 */
         default int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { return -1; }
@@ -475,6 +477,10 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;
             return false;
         }
+        public boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) {
+            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)) return true;
+            return false;
+        }
         public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
             // 可用性只决定路由；事实缺失也必须让所属模块交付缺口。
             for (Entry entry : entries) {
@@ -497,12 +503,12 @@ public final class GregTechMetaBindings {
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         }
         public boolean localConfigurationChanged(ForgeGregTechMachines.Definition definition, SemanticValue left, SemanticValue right) {
-            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)
+            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)
                 && !java.util.Objects.equals(GregTechMetaProfiles.values(left, entry.id), GregTechMetaProfiles.values(right, entry.id))) return true;
             return false;
         }
         public SemanticValue localConfigurationRemainder(ForgeGregTechMachines.Definition definition, SemanticValue values) {
-            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) values = SemanticFields.without(values, entry.id);
+            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)) values = SemanticFields.without(values, entry.id);
             return values;
         }
         Binding binding(String id) { Entry entry = entriesById.get(id); return entry == null ? null : entry.binding; }

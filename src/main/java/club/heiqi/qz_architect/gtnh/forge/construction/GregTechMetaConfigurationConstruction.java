@@ -37,9 +37,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
@@ -149,12 +146,9 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         return !definition.pipe && definition.profiles.machineConfiguration().available()
-            || definition.profiles.supportsLocalConfiguration(definition)
+            || definition.profiles.supportsProfileConfiguration(definition)
             || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRegulatorProfile.ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDistributorProfile.ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBufferProfile.ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
@@ -164,12 +158,10 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 && definition.profiles.has(GregTechHatchProfiles.APPEARANCE_ID);
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        if(definition.profiles.supportsLocalConfiguration(definition))return definition.profiles.localConfigurationProblem(definition,state);
+        if(definition.profiles.supportsProfileConfiguration(definition))return definition.profiles.localConfigurationProblem(definition,state);
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
-        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.supported(definition.prototype()))
-            return club.heiqi.qz_architect.gtnh.forge.content.GregTechBufferBinding.requiredProfiles(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.requiredProfiles(definition,state);
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";

@@ -26,6 +26,11 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
     static {Set<Integer> slots=new LinkedHashSet<>();for(int index=9;index<=17;index++)slots.add(index);HIDDEN=Collections.unmodifiableSet(slots);}
     public static boolean supported(Object prototype){return prototype!=null&&prototype.getClass().getName().equals(TYPE);}
     @Override public boolean probe(Object prototype){return supported(prototype);}
+    @Override public boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && supported(definition.prototype()) && definition.profiles.binding(GregTechRegulatorProfile.ID) == this;
+    }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredStateProblem(definition, state); }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition){return HIDDEN;}
     static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer,GregTechItemNames items){
         if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer,items);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}

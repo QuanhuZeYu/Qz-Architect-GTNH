@@ -740,7 +740,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     private static boolean ordinaryLocalConfiguration(Definition definition) {
         Object prototype=definition.prototype();
-        return definition.basicFluid != null || definition.profiles.supportsLocalConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || GregTechBufferBinding.supported(prototype) || definition.energyStore != null && definition.energyStore.localConfiguration() || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
+        return definition.basicFluid != null || definition.profiles.supportsProfileConfiguration(definition) || GregTechAutomationFilterBinding.supported(prototype) || definition.energyStore != null && definition.energyStore.localConfiguration() || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     private static boolean restoreConfiguration(Definition definition) {
         return ordinaryLocalConfiguration(definition) || !definition.pipe && definition.profiles.machineConfiguration().available();

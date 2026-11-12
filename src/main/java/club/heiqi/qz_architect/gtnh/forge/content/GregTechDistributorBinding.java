@@ -19,6 +19,11 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
     private static final String TYPE="gregtech.common.tileentities.automation.MTEItemDistributor";
     public static boolean supported(Object prototype){return prototype!=null&&prototype.getClass().getName().equals(TYPE);}
     @Override public boolean probe(Object prototype){return supported(prototype);}
+    @Override public boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && supported(definition.prototype()) && definition.profiles.binding(GregTechDistributorProfile.ID) == this;
+    }
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
+    @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredStateProblem(definition, state); }
     static Facts bind(Object prototype,GregTechBufferBinding.Facts buffer){
         if(!supported(prototype)||buffer==null)return null;try{return new Facts(prototype,buffer);}catch(ReflectiveOperationException|IOException unavailable){GregTechAbi.expectedFailure(unavailable);return null;}
     }
