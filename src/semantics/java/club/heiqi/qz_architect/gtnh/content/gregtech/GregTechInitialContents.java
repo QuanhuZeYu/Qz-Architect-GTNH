@@ -32,8 +32,8 @@ final class GregTechInitialContents {
             if (source != null && (SemanticFields.get(resources, owner.getKey()) != null || configuredOwners.contains(owner.getValue())))
                 for (String root : owner.getValue().resourceSourceFields()) source = SemanticFields.without(source, root);
         }
-        if (resources != null && resources.type == SemanticValue.Type.PROPERTIES)
-            for (String key : removed) resources = SemanticFields.without(resources, key);
+        if (resources != null && resources.type == SemanticValue.Type.PROPERTIES && !removed.isEmpty())
+            resources = SemanticFields.without(resources, removed.toArray(new String[0]));
         if (!contents.inventory && !configurationInventory) {
             state = SemanticFields.without(state, "inventory", "ordinary_inventory", "record_item");
             SemanticValue inventory = SemanticFields.get(source, "Inventory");
@@ -44,10 +44,12 @@ final class GregTechInitialContents {
                 source = SemanticFields.with(source, "Inventory", SemanticValue.list(java.util.Collections.emptyList()));
         }
         if (source != null && source.type == SemanticValue.Type.PROPERTIES) {
-            for (String root : new java.util.ArrayList<>(source.propertyValues().keySet())) {
+            Set<String> sourceRemoved = new LinkedHashSet<>();
+            for (String root : source.propertyValues().keySet()) {
                 if (!contents.fluids && (GregTechFluidPipeProfile.sourceIndex(root) >= 0 || root.equals("mFluid0") || root.equals("mFluidOut") || root.equals("mOutputFluid"))
-                    || !contents.energy && (root.equals("mStoredEnergy") || root.equals("mStoredSteam"))) source = SemanticFields.without(source, root);
+                    || !contents.energy && (root.equals("mStoredEnergy") || root.equals("mStoredSteam"))) sourceRemoved.add(root);
             }
+            if (!sourceRemoved.isEmpty()) source = SemanticFields.without(source, sourceRemoved.toArray(new String[0]));
             state = SemanticFields.with(state, "properties", source);
         }
         // 显式空 resources 是“未声明任何资源目标”，阻止旧原根在下一次 normalize 重新提升。
