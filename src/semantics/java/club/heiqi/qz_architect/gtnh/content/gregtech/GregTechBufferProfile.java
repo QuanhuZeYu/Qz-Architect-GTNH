@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 普通Buffer只有共同六字段；真实物品归共同库存，过滤族只内部复用帮助而不重复挂此owner。 */
-public final class GregTechBufferProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechBufferProfile implements GregTechInvariantProfile {
     public static final String ID="gregtech:buffer";
     public static final java.util.Map<String,String> FLAGS=GregTechMetaState.flagMappings("emit_energy","bOutput","emit_redstone","bRedstoneIfFull",
         "invert_redstone","bInvert","sort","bSortStacks","stocking","bStockingMode");
@@ -30,7 +29,6 @@ public final class GregTechBufferProfile implements GregTechMetaProfiles.Profile
         SemanticValue target=SemanticFields.get(value,"target_stack_size");
         return target!=null&&target.type==SemanticValue.Type.INT&&target.bits()>=0&&target.bits()<=64?"":"Buffer目标堆叠量必须为0..64 INT";
     }
-    @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     public static String commonSourceProblem(SemanticValue source){
         if(source==null)return "";if(source.type!=SemanticValue.Type.PROPERTIES)return "Buffer来源不是compound";
         for(String key:SOURCE_FIELDS){SemanticValue value=SemanticFields.get(source,key);if(value==null)continue;

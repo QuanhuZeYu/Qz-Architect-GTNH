@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 毒性残留传感器只表达GUI阈值、反转及命名模式；isOn仅归属raw，不解析运行读数或输出。 */
-public final class GregTechToxicSensorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechToxicSensorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:toxic_residue_sensor";
     public static final GregTechToxicSensorProfile INSTANCE = new GregTechToxicSensorProfile();
     public static final String FLAT = "flat", PERCENTAGE = "percentage";
@@ -28,9 +27,6 @@ public final class GregTechToxicSensorProfile implements GregTechMetaProfiles.Pr
         if (inverted.type != SemanticValue.Type.BOOLEAN) return "毒性残留传感器反转须为BOOLEAN";
         String type = SemanticFields.text(value, "threshold_type");
         return FLAT.equals(type) || PERCENTAGE.equals(type) ? "" : "毒性残留传感器模式须为命名flat/percentage";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        return validate(value).isEmpty() ? value : null;
     }
     public static SemanticValue value(int threshold, boolean inverted, String type) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.intValue(threshold)),

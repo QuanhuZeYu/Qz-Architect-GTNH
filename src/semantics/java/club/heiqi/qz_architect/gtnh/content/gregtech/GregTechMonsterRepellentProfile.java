@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 驱怪器只声明零槽电气主体资格；范围和powered由原生tick派生，储能归既有EU Store。 */
-public final class GregTechMonsterRepellentProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMonsterRepellentProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:monster_repellent";
     public static final GregTechMonsterRepellentProfile INSTANCE = new GregTechMonsterRepellentProfile();
     private GregTechMonsterRepellentProfile() {}
@@ -45,5 +44,4 @@ public final class GregTechMonsterRepellentProfile implements GregTechMetaProfil
         SemanticValue fluids = SemanticFields.get(resources, "fluids");
         return fluids == null || fluids.type == SemanticValue.Type.PROPERTIES && fluids.propertyValues().isEmpty() ? "" : "驱怪器不承担流体身份";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

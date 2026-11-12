@@ -6,10 +6,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 机架仅声明正常真实库存；运行根保持来源解释，不提升为配置或资源。 */
-public final class GregTechRackProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechRackProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:rack", CANONICAL = "hatch.rack.tier.08";
     public static final int NATIVE_ID = 15450, SLOTS = 4, TIER = 8;
     public static final GregTechRackProfile INSTANCE = new GregTechRackProfile();
@@ -37,5 +36,4 @@ public final class GregTechRackProfile implements GregTechMetaProfiles.Profile {
         String invalid = validate(value); if (!invalid.isEmpty()) return invalid;
         return CANONICAL.equals(SemanticFields.text(state, "machine")) ? inventoryProblem(SemanticFields.get(state, "inventory")) : "机架配置不属于已核成品";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

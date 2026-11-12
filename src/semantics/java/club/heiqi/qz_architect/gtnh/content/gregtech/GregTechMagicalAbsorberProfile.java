@@ -6,10 +6,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 魔法吸能器的用户范围等级；水晶订阅、可用源与发电显示由原生生命周期重建。 */
-public final class GregTechMagicalAbsorberProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMagicalAbsorberProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:magical_absorber";
     public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(false, REAL, REAL, DISPLAY);
     public static final int SLOTS = LAYOUT.backingSlots();
@@ -45,5 +44,4 @@ public final class GregTechMagicalAbsorberProfile implements GregTechMetaProfile
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "魔法吸能器资源须为compound", "魔法吸能器不承担蒸汽", "魔法吸能器没有可接纳的流体燃料");
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

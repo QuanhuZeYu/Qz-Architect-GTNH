@@ -7,10 +7,9 @@ import java.util.List;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** ME补货意图独立于AE镜像；模板仅为命名配置，不贡献物品或流体材料。 */
-public final class GregTechMEInputProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMEInputProfile implements GregTechInvariantProfile {
     public static final String ITEM_ID = "gregtech:me_item_input", FLUID_ID = "gregtech:me_fluid_input";
     public static final GregTechMEInputProfile ITEM = new GregTechMEInputProfile(true), FLUID = new GregTechMEInputProfile(false);
     public static final int TEMPLATE_SLOTS = 16;
@@ -70,7 +69,6 @@ public final class GregTechMEInputProfile implements GregTechMetaProfiles.Profil
             return "ME物品模板标签形状无效";
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static SemanticValue value(String medium, boolean automatic, int minimum, int refresh, boolean allSides, List<SemanticValue> templates) {
         return SemanticValue.properties(SemanticValue.property("medium", SemanticValue.text(medium)),
             SemanticValue.property("automatic", SemanticValue.bool(automatic)), SemanticValue.property("minimum", SemanticValue.intValue(minimum)),

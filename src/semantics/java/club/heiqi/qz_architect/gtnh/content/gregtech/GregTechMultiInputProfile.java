@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 四槽来源布局只声明位置权威；资源和价格始终由共同fluids负责。 */
-public final class GregTechMultiInputProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMultiInputProfile implements GregTechInvariantProfile {
     public static final String ID="gregtech:multi_input_layout";
     private static final Set<String> SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluid0","mFluid1","mFluid2","mFluid3")));
     // 原265逐槽持久根与父类首正量镜像均须在正常配置的原生 load 前保留。
@@ -21,7 +20,6 @@ public final class GregTechMultiInputProfile implements GregTechMetaProfiles.Pro
     @Override public Set<String> sourceFields(){return SOURCE;}
     @Override public Set<String> resourceSourceFields(){return RESOURCE_SOURCE;}
     @Override public String validate(SemanticValue value){return values().equals(value)?"":"MultiInput布局必须明确slot_count INT4";}
-    @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     /** 固定snapshot中同一布局声明有效才解释旧编号根，不能按机器命名前缀猜。 */
     public static boolean active(SemanticValue state,ContentRegistry<GregTechMetaProfiles.Profile> snapshot){
         GregTechMetaProfiles.Profile profile=snapshot.find(ID);SemanticValue value=GregTechMetaProfiles.values(state,ID);

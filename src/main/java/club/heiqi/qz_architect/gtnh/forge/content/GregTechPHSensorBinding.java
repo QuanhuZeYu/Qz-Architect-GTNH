@@ -14,14 +14,9 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPHSensorProfile;
 
 /** pH叶在本次Binding固定完整world/source/target/retained事实；最小Source独立供静态外观消费。 */
-public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<GregTechPHSensorBinding.Facts> {
+public final class GregTechPHSensorBinding extends GregTechSensorBindingBase.Probed<GregTechPHSensorBinding.Facts> {
     public static final String TYPE = "gregtech.common.tileentities.machines.multi.purification.MTEHatchPHSensor";
     private static final Sensor SENSOR = new Sensor(TYPE, 9407, "hatch.phsensor", 7, GregTechPHSensorProfile.ID, GregTechPHSensorProfile.INSTANCE, "pH Sensor");
-    private volatile Map<Object, Operation> operations = java.util.Collections.emptyMap();
-    private static final class Operation {
-        final Facts facts; final Throwable failure;
-        Operation(Facts facts, Throwable failure) { this.facts = facts; this.failure = failure; }
-    }
     public GregTechPHSensorBinding() { super(SENSOR, "mThreshold", "mInverted"); }
     public static boolean supported(Object prototype) { return SENSOR.supported(prototype); }
     public static boolean appearanceMatches(ForgeGregTechMachines.Definition definition) {
@@ -33,51 +28,34 @@ public final class GregTechPHSensorBinding extends GregTechSensorBindingBase<Gre
         return ((GregTechPHSensorBinding) binding).source(definition);
     }
     public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition) {
-        if (!SENSOR.available(definition) || !(definition.profiles.binding(SENSOR.profileId) instanceof GregTechPHSensorBinding)) return false;
-        Operation entry = ((GregTechPHSensorBinding) definition.profiles.binding(SENSOR.profileId)).operations.get(definition.prototype());
-        return entry != null && entry.facts != null && entry.facts.metadata == definition.baseType;
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        return binding instanceof GregTechPHSensorBinding && ((GregTechPHSensorBinding) binding).available(definition);
     }
     public static String required(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if (definition == null || !supported(definition.prototype())) return "";
         if (!configurationAvailable(definition)) return "pH Sensor缺少固定配置事实或profile";
         String problem = GregTechPHSensorProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechPHSensorProfile.ID));
-        return problem.isEmpty() ? ((GregTechPHSensorBinding) definition.profiles.binding(SENSOR.profileId)).operations.get(definition.prototype()).facts.targetProblem(state) : problem;
+        if (!problem.isEmpty()) return problem;
+        try { return ((GregTechPHSensorBinding) definition.profiles.binding(SENSOR.profileId)).cachedFacts(definition).targetProblem(state); }
+        catch (IOException unavailable) { return unavailable.getMessage(); }
     }
-    @Override public boolean probe(Object prototype) {
-        if (!supported(prototype)) return false;
-        synchronized (this) {
-            if (!operations.containsKey(prototype)) {
-                sourceEntry(prototype);
-                Facts facts = null; Throwable failure = null;
-                try { facts = new Facts(preparedSource(prototype)); }
-                catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
-                    failure = expectedFailure(unavailable);
-                    org.apache.logging.log4j.LogManager.getLogger(GregTechPHSensorBinding.class).warn("pH Sensor固定操作事实缺口", unavailable);
-                }
-                Map<Object, Operation> next = new java.util.IdentityHashMap<>(operations);
-                next.put(prototype, new Operation(facts, failure)); operations = java.util.Collections.unmodifiableMap(next);
-            }
-        }
-        return true;
+    @Override protected Facts bindPrototype(Source source) throws ReflectiveOperationException, IOException { return new Facts(source); }
+    @Override protected boolean factsMatchDefinition(ForgeGregTechMachines.Definition definition, Facts fixed) {
+        return SENSOR.available(definition) && definition.profiles.binding(SENSOR.profileId) == this && fixed.metadata == definition.baseType;
     }
-    @Override protected boolean hasFacts(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
-    @Override protected boolean available(ForgeGregTechMachines.Definition definition) { return configurationAvailable(definition); }
     @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
-    private static Facts fixedFacts(ForgeGregTechMachines.Definition definition) throws IOException {
-        Source source = requireAppearance(definition);
-        GregTechPHSensorBinding binding = (GregTechPHSensorBinding) definition.profiles.binding(SENSOR.profileId);
-        Facts facts = binding.preparedFacts(definition.prototype());
-        if (facts.source != source || facts.metadata != definition.baseType) throw gap("pH Sensor固定操作来源或metadata不符");
-        return facts;
+    @Override protected Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
+        Source source = source(definition);
+        Facts fixed = cachedFacts(definition);
+        if (fixed.source != source || !factsMatchDefinition(definition, fixed)) throw gap("pH Sensor固定操作来源或metadata不符");
+        // 捕获沿原来源NBT准入；prototype现场shape仍只在preflight和正常操作边界核对。
+        return fixed;
     }
-    private Facts preparedFacts(Object prototype) throws IOException {
-        Operation entry = operations.get(prototype);
-        if (entry == null) throw gap("pH Sensor缺固定操作准入状态");
-        if (entry.facts == null) throw expectedGap("pH Sensor固定操作ABI不可用", entry.failure);
-        return entry.facts;
+    public static void nativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(SENSOR.profileId);
+        if (!(binding instanceof GregTechPHSensorBinding)) throw gap("pH Sensor外观缺少本次固定Binding");
+        ((GregTechPHSensorBinding) binding).facts(definition).shape(meta, false);
     }
-    @Override protected Facts facts(ForgeGregTechMachines.Definition definition) throws IOException { return fixedFacts(definition); }
-    public static void nativeAvailable(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { fixedFacts(definition).shape(meta, false); }
     @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) {
         return GregTechPHSensorProfile.values(source.getDouble("mThreshold"), source.getBoolean("mInverted"));
     }

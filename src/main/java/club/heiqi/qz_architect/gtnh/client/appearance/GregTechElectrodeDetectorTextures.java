@@ -3,8 +3,6 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.IntFunction;
 import cpw.mods.fml.relauncher.Side;
@@ -12,7 +10,6 @@ import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
-import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi;
@@ -44,14 +41,7 @@ public final class GregTechElectrodeDetectorTextures {
         IntFunction<List<GregTechMachineTextures.Layer>> normal = GregTechHatchTextures.preparePort(definition, state,
             fixed.tierValue, color, facing, model.front, source, model.revision, "电极检测舱");
         // 激活只属于来源观察；正式配置不回放mActive，也不借红石输出mIsOn决定外观。
-        SemanticValue observed = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
-        if (observed != null && observed.type != SemanticValue.Type.BYTE) throw gap("来源激活观察须为BYTE");
-        boolean active = observed != null && observed.bits() != 0;
-        return GregTechResourceModels.faces(model.revision, GregTechElectrodeDetectorTextures::gap, side -> {
-            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(normal.apply(side));
-            if (active && side == facing) layers.addAll(GregTechMachineTextures.iconLayers(model.glow, side, 0xFFFFFF, true));
-            return Collections.unmodifiableList(layers);
-        });
+        return GregTechHatchTextures.withActiveFront(normal, state, facing, model.glow, model.revision, "电极检测舱");
     }
     /** 缓存值只持有资源和代次，不反向持有Definition快照。 */
     private static final class Model {

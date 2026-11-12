@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 三个自产进气仓的固定本地布局；过滤由父Input唯一持有，液体仍由既有singleTank计料。 */
-public final class GregTechAirIntakeProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechAirIntakeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:air_intake";
     public static final GregTechAirIntakeProfile INSTANCE = new GregTechAirIntakeProfile();
     private static final Set<String> SOURCE = Collections.emptySet();
@@ -29,5 +28,4 @@ public final class GregTechAirIntakeProfile implements GregTechMetaProfiles.Prof
         for (SemanticValue item : items.list()) { int slot = SemanticFields.integer(item, "slot", -1); if (slot < 0 || slot > 1) return "进气仓显示2不是物理材料槽"; }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

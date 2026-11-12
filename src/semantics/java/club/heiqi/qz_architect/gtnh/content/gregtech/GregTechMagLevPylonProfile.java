@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** MagLev 只声明零槽主体资格；玩家连接和覆盖范围由原生 tick 重建，储能归既有 EU Store。 */
-public final class GregTechMagLevPylonProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMagLevPylonProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:maglev_pylon";
     public static final GregTechMagLevPylonProfile INSTANCE = new GregTechMagLevPylonProfile();
     private GregTechMagLevPylonProfile() {}
@@ -39,5 +38,4 @@ public final class GregTechMagLevPylonProfile implements GregTechMetaProfiles.Pr
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "MagLev 资源须为 compound", "MagLev 不承担蒸汽资源", "MagLev 不承担流体身份");
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

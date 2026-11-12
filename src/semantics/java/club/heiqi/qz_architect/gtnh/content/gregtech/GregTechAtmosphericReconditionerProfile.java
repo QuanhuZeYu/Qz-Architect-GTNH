@@ -8,10 +8,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 大气净化器只配置转子保护；传送带、转子与滤芯归普通实物库存。 */
-public final class GregTechAtmosphericReconditionerProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechAtmosphericReconditionerProfile implements GregTechInvariantProfile {
     public static final String ID = "gtpp:atmospheric_reconditioner";
     public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(true,
         RESERVED, REAL, DISPLAY, REAL, RESERVED, REAL, REAL, REAL, RESERVED);
@@ -47,5 +46,4 @@ public final class GregTechAtmosphericReconditionerProfile implements GregTechMe
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "大气净化器资源须为compound", "大气净化器不接纳蒸汽", "大气净化器没有流体库存");
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

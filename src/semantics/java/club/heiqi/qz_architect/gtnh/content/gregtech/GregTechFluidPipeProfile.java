@@ -5,10 +5,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 通道布局只声明位置；真实流体及完整 tag 报价仍归共同 fluids。 */
-public final class GregTechFluidPipeProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechFluidPipeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:fluid_pipe_layout";
     public static final int MAX_CHANNELS = 9;
     public static final GregTechFluidPipeProfile INSTANCE = new GregTechFluidPipeProfile();
@@ -46,7 +45,6 @@ public final class GregTechFluidPipeProfile implements GregTechMetaProfiles.Prof
             && count != null && count.type == SemanticValue.Type.INT && (count.bits() == 0 || normalCount((int) count.bits()))
             && (marker == null || marker.type == SemanticValue.Type.BOOLEAN) ? "" : "流体管布局须为原型默认0或正常单/四/九通道 INT 数量及可选BOOLEAN manual_connections";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static String slot(int index) { return "channel_" + index; }
     public static String root(int index) { return index == 0 ? "mFluid" : "mFluid" + index; }
     public static int index(String slot) {

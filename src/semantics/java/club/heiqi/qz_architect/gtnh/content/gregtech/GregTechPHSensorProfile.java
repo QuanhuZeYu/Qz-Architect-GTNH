@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** pH Sensor GUI的阈值和反相；pH读数及红石输出由正常运行派生。 */
-public final class GregTechPHSensorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechPHSensorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:ph_sensor";
     public static final GregTechPHSensorProfile INSTANCE = new GregTechPHSensorProfile();
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("threshold", "inverted")));
@@ -24,7 +23,6 @@ public final class GregTechPHSensorProfile implements GregTechMetaProfiles.Profi
         SemanticValue inverted = SemanticFields.get(value, "inverted");
         return inverted != null && inverted.type == SemanticValue.Type.BOOLEAN ? "" : "pH Sensor反相需要BOOLEAN";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static SemanticValue values(double threshold, boolean inverted) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.doubleBits(Double.doubleToRawLongBits(threshold))),
             SemanticValue.property("inverted", SemanticValue.bool(inverted)));

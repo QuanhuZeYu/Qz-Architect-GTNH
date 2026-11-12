@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 多方块只声明玩家六项配置；运行、诊断与维修资料保留raw，待产物由资源边界拒绝丢弃。 */
-public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMultiblockProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:multiblock_standard";
     @Override public long maximumInterpretationBytes() { return 0; }
     /** 只声明玩家可配置项；进度、配额、记忆与维修资料交原生命周期。 */
@@ -29,6 +28,5 @@ public final class GregTechMultiblockProfile implements GregTechMetaProfiles.Pro
             && maximum != null && maximum.type == SemanticValue.Type.BOOLEAN && limit != null && limit.type == SemanticValue.Type.INT && limit.bits() >= 1
             ? "" : "GT并行配置需要use_maximum与正INT limit";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     @Override public Set<String> sourceFields() { return SOURCE; }
 }

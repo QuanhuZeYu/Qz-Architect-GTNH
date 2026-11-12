@@ -6,10 +6,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 五型固体硅岩反应堆的完整主体资格；燃料、产物和EU分别沿已有库存与能源合同。 */
-public final class GregTechNaquadahReactorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechNaquadahReactorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:naquadah_reactor";
     public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(false, REAL, REAL, DISPLAY);
     public static final int SLOTS = LAYOUT.backingSlots();
@@ -44,5 +43,4 @@ public final class GregTechNaquadahReactorProfile implements GregTechMetaProfile
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "硅岩反应堆资源须为compound", "固体硅岩反应堆不承担蒸汽", "固体硅岩反应堆不承担流体燃料");
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

@@ -4,7 +4,6 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 能源模式只拥有所属用户选择；普通Transformer为空资格，工作开关、朝向和EU余额仍沿原owner。 */
 public final class GregTechEnergyModeProfiles {
@@ -21,7 +20,7 @@ public final class GregTechEnergyModeProfiles {
     public static String transformerMachine(int tier){return tier<0||tier>13?null:"transformer.tier."+(tier<10?"0":"")+tier;}
     public static int transformerId(String machine){for(int tier=0;tier<14;tier++)if(transformerMachine(tier).equals(machine))return tier<9?20+tier:11211+tier;return -1;}
     public static int transformerMetadata(int tier){return tier==0?0:tier<=4?1:tier<=8?2:3;}
-    private static final class Fixed implements GregTechMetaProfiles.Profile {
+    private static final class Fixed implements GregTechInvariantProfile {
         private final Kind kind;
         Fixed(Kind kind){this.kind=kind;}
         @Override public Set<String> sourceFields(){return kind==Kind.TRANSFORMER?Collections.emptySet():Collections.singleton(sourceField(kind));}
@@ -42,6 +41,5 @@ public final class GregTechEnergyModeProfiles {
             return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
                 "普通Transformer资源须为compound", "普通Transformer不承担蒸汽资源", "普通Transformer不承担流体身份");
         }
-        @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     }
 }

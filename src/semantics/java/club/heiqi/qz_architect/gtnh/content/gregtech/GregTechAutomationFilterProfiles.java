@@ -6,7 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 自动化筛选器只声明用户配置；phantom模板不产生实物材料，真实库存仍由共同库存负责。 */
 public final class GregTechAutomationFilterProfiles {
@@ -29,7 +28,7 @@ public final class GregTechAutomationFilterProfiles {
         return "";
     }
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(keys)));}
-    private static final class Fixed implements GregTechMetaProfiles.Profile {
+    private static final class Fixed implements GregTechInvariantProfile {
         private final Kind kind;
         private final Set<String> source;
         Fixed(Kind kind){this.kind=kind;Set<String> fields=new LinkedHashSet<>(GregTechBufferProfile.SOURCE_FIELDS);
@@ -55,6 +54,5 @@ public final class GregTechAutomationFilterProfiles {
                 String problem=itemProblem(SemanticFields.get(entry,"item"));if(!problem.isEmpty())return problem;}
             return "";
         }
-        @Override public SemanticValue transform(SemanticValue values,SpatialTransform transform){return validate(values).isEmpty()?values:null;}
     }
 }

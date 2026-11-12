@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 挤压总线 shape 是原生选择器的单件模板；普通库存沿父 InputBus，电路沿既有 CIRCUIT，shape 不计材料。 */
-public final class GregTechExtrusionProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechExtrusionProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:extrusion";
     public static final GregTechExtrusionProfile INSTANCE = new GregTechExtrusionProfile();
     private GregTechExtrusionProfile() {}
@@ -47,5 +46,4 @@ public final class GregTechExtrusionProfile implements GregTechMetaProfiles.Prof
         return GregTechInventoryLayout.problem(inventory, slots(tier), slot -> slot >= 0 && slot < physical,
             "挤压总线库存须保持正常放置 backing 槽数", "挤压总线真实物品仅由普通格承载；shape 与电路归配置");
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

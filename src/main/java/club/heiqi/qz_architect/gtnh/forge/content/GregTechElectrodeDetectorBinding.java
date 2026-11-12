@@ -64,7 +64,7 @@ public final class GregTechElectrodeDetectorBinding extends GregTechSensorBindin
         tag.setBoolean("mInverted", SemanticFields.flag(value, "inverted"));
         tag.setInteger("mThresholdType", ((Enum<?>) facts(definition).nativeType(SemanticFields.text(value, "threshold_type"))).ordinal());
     }
-    static final class Facts extends ProbedFacts {
+    static final class Facts extends GregTechSensorBindingBase.Facts {
         final Method getThreshold, setThreshold, isInverted, setInverted;
         final Object durability, percentage;
         final Method getThresholdType, setThresholdType, defaults, active;

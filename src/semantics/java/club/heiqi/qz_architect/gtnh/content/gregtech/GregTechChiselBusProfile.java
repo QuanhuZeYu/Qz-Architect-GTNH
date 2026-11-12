@@ -6,10 +6,10 @@ import java.util.HashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 独立幽灵目标按 GUI 索引保存完整物品资料；真实库存和 InputBus 开关各归原 owner。 */
-public final class GregTechChiselBusProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechChiselBusProfile implements GregTechInvariantProfile {
+    // GUI 索引不是空间槽；任意物品 tag 由物品自身保留，目标次序不随总线朝向变化。
     public static final String ID = "gregtech:chisel_bus";
     public static final GregTechChiselBusProfile INSTANCE = new GregTechChiselBusProfile();
     // ModularUI2 2.3.94 的空槽 phantomScroll 直接恢复修饰步长，最大 4*16*64；递减可达全部正数量。
@@ -56,10 +56,6 @@ public final class GregTechChiselBusProfile implements GregTechMetaProfiles.Prof
             String problem = itemProblem(item); if (!problem.isEmpty()) return problem;
         }
         return "";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        // GUI 索引不是空间槽；任意物品 tag 由物品自身保留，目标次序不随总线朝向变化。
-        return validate(value).isEmpty() ? value : null;
     }
     private static boolean normalSize(int size) { return size == 1 || size == 4 || size == 9; }
     private static boolean only(SemanticValue value, String... keys) {

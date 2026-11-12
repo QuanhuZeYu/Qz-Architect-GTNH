@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 二十个GT++本机总线的固有布局；玩家输入开关和输出锁由已有父profile唯一解释。 */
-public final class GregTechGtppBusProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechGtppBusProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:gtpp_bus";
     public static final GregTechGtppBusProfile INSTANCE = new GregTechGtppBusProfile();
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("kind", "tier")));
@@ -44,5 +43,4 @@ public final class GregTechGtppBusProfile implements GregTechMetaProfiles.Profil
         for (SemanticValue entry : items.list()) { int slot = SemanticFields.integer(entry, "slot", -1); if (slot < 0 || slot >= ordinarySlots(id)) return "GT++总线普通库存不能占用phantom电路位"; }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

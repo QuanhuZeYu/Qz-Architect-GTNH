@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 四个维护成品的本地布局。物理姿态由既有alignment唯一表达，维修与vis缓冲沿正常生命周期。 */
-public final class GregTechMaintenanceProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMaintenanceProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:maintenance";
     public static final GregTechMaintenanceProfile INSTANCE = new GregTechMaintenanceProfile();
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
@@ -38,5 +37,4 @@ public final class GregTechMaintenanceProfile implements GregTechMetaProfiles.Pr
         }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

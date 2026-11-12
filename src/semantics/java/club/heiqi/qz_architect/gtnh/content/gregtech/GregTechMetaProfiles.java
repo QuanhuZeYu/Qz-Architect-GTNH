@@ -290,7 +290,7 @@ public final class GregTechMetaProfiles {
         return SemanticFields.with(observed, "profiles", SemanticFields.value(fields));
     }
 
-    private static final class Circuit implements Profile {
+    private static final class Circuit implements GregTechInvariantProfile {
         // 内建配置校验只读、变换复用值；已有父固定项及 Core 线性包络覆盖包装。
         @Override public long maximumInterpretationBytes() { return 0; }
         public String validate(SemanticValue value) {
@@ -301,7 +301,6 @@ public final class GregTechMetaProfiles {
                 && item != null && SemanticFields.text(item, "identity") != null && SemanticFields.integer(item, "count", -1) == 1
                 ? "" : "电路配置必须为明确槽位和单件命名物品";
         }
-        public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return Collections.emptySet(); }
     }
     /** 旧五字段必须确为原背景别名；其它额外字段不能借迁移被删掉。 */
@@ -324,7 +323,7 @@ public final class GregTechMetaProfiles {
             return "输入总线旧默认背景必须为TEXT tier_default";
         return GregTechHatchAppearance.validate(appearance);
     }
-    private static final class InputBus implements Profile {
+    private static final class InputBus implements GregTechInvariantProfile {
         @Override public long maximumInterpretationBytes() { return 0; }
         private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot")));
         public String validate(SemanticValue value) {
@@ -332,7 +331,6 @@ public final class GregTechMetaProfiles {
             if (!problem.isEmpty()) return problem;
             return value.propertyValues().size() == 3 ? "" : "输入总线正式配置只含三个玩家开关";
         }
-        public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
         public Set<String> sourceFields() { return SOURCE; }
     }
 }

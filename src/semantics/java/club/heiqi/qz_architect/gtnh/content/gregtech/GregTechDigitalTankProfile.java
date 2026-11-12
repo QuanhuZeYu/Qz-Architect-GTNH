@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 数字储罐的用户配置独立于mFluid资源；原tick暂态也保留为完整配置事实。 */
-public final class GregTechDigitalTankProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechDigitalTankProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:digital_tank";
     private static final String[] FLAGS = {"output", "void_partial", "void_all", "lock", "allow_input_output_side", "filter_enabled"};
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
@@ -27,5 +26,4 @@ public final class GregTechDigitalTankProfile implements GregTechMetaProfiles.Pr
         }
         return SemanticFields.text(values, "locked_fluid") == null ? "数字罐锁定流体必须为TEXT，空文本表示未指定" : "";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

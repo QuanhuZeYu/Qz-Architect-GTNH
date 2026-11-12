@@ -5,10 +5,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 原始砖高炉的真实六槽；进度与等待产物只认领来源，不成为初装目标。 */
-public final class GregTechBrickedBlastFurnaceProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechBrickedBlastFurnaceProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:bricked_blast_furnace", CANONICAL = "multimachine.brickedblastfurnace";
     public static final int NATIVE_ID = 140, INPUT_SLOTS = 3, SLOTS = 6;
     public static final GregTechBrickedBlastFurnaceProfile INSTANCE = new GregTechBrickedBlastFurnaceProfile();
@@ -38,5 +37,4 @@ public final class GregTechBrickedBlastFurnaceProfile implements GregTechMetaPro
         if (!Arrays.asList("north", "south", "west", "east").contains(SemanticFields.text(state, "facing"))) return "砖高炉正式front仅支持水平四向";
         return inventoryProblem(SemanticFields.get(state, "inventory"));
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

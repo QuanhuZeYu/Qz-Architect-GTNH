@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 已核非电NameRemover资格；九槽保持普通库存下标，raw6电路是真实材料，不声明ghost。 */
-public final class GregTechNameRemoverProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechNameRemoverProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:name_remover", MACHINE = "fix.name.remover";
     public static final int NATIVE_ID = 12070, SLOTS = 9;
     public static final GregTechNameRemoverProfile INSTANCE = new GregTechNameRemoverProfile();
@@ -46,5 +45,4 @@ public final class GregTechNameRemoverProfile implements GregTechMetaProfiles.Pr
         // 原机容量为零；即使零量也不能把持液身份伪装为本机可承担资源。
         return fluids == null || fluids.propertyValues().isEmpty() ? "" : "NameRemover不承担持液身份或流体资源";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

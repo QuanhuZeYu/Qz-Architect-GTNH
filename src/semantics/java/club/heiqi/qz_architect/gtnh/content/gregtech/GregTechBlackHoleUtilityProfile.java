@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 黑洞工具舱只表达玩家选择的静态/脉冲模式；输出与激活属于来源观察。 */
-public final class GregTechBlackHoleUtilityProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechBlackHoleUtilityProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:black_hole_utility";
     public static final GregTechBlackHoleUtilityProfile INSTANCE = new GregTechBlackHoleUtilityProfile();
     public static final String STATIC = "static", PULSE = "pulse";
@@ -26,9 +25,6 @@ public final class GregTechBlackHoleUtilityProfile implements GregTechMetaProfil
             return "黑洞工具舱配置只含mode";
         String mode = SemanticFields.text(value, "mode");
         return STATIC.equals(mode) || PULSE.equals(mode) ? "" : "黑洞工具舱模式须为命名static/pulse";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        return validate(value).isEmpty() ? value : null;
     }
     public static SemanticValue value(String mode) {
         return SemanticValue.properties(SemanticValue.property("mode", SemanticValue.text(mode)));

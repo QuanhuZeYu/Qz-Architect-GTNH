@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 锁定流体是成品固有身份；真实持液归资源，容器归宿主库存。 */
-public final class GregTechLockedFluidHatchProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechLockedFluidHatchProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:locked_fluid_hatch";
     public static final GregTechLockedFluidHatchProfile INSTANCE = new GregTechLockedFluidHatchProfile();
     private GregTechLockedFluidHatchProfile() {}
@@ -39,5 +38,4 @@ public final class GregTechLockedFluidHatchProfile implements GregTechMetaProfil
         for (SemanticValue entry : items.list()) { int slot = SemanticFields.integer(entry, "slot", -1); if (slot < 0 || slot > 1) return "锁定流体仓显示位2不属于实物库存"; }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

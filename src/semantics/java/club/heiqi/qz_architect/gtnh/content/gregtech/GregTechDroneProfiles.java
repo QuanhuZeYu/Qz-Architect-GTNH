@@ -50,7 +50,7 @@ public final class GregTechDroneProfiles {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "GT中心缺少记录开关来源";
         return flag(value, "Active", SemanticValue.Type.BYTE);
     }
-    private static final class Centre implements GregTechMetaProfiles.Profile {
+    private static final class Centre implements GregTechInvariantProfile {
         private final Set<String> source;
         Centre() {
             Set<String> fields = new LinkedHashSet<>(STANDARD.sourceFields());
@@ -77,7 +77,6 @@ public final class GregTechDroneProfiles {
             for (SemanticValue name : groups.list()) if (name.type != SemanticValue.Type.TEXT || name.text().isEmpty()) return "GT中心组名需要非空TEXT，重名合法";
             return active != null && active.type == SemanticValue.Type.INT && active.bits() >= 0 && active.bits() < groups.list().size() ? "" : "GT中心active_group越界";
         }
-        @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     }
     private static final class Downlink implements GregTechMetaProfiles.Profile {
         @Override public Set<String> sourceFields() { return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("key", "mRotation"))); }

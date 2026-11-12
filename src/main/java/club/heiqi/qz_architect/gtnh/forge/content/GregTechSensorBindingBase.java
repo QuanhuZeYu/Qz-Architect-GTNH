@@ -71,7 +71,7 @@ public abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingB
     interface ApplyGuard { void verify() throws IOException; }
 
     /** 认领与操作准入分开；失败状态同原型一起固定，profile不会因setter或库存ABI缺口消失。 */
-    abstract static class Probed<P extends ProbedFacts> extends GregTechSensorBindingBase<P> {
+    abstract static class Probed<P extends Facts> extends GregTechSensorBindingBase<P> {
         private volatile Map<Object, Operation<P>> published = Collections.emptyMap();
         Probed(Sensor sensor, String... roots) { super(sensor, roots); }
         protected abstract P bindPrototype(Source source) throws ReflectiveOperationException, IOException;
@@ -97,16 +97,22 @@ public abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingB
         @Override protected final boolean available(ForgeGregTechMachines.Definition definition) {
             return sensor.available(definition) && definition.profiles.binding(sensor.profileId) == this && hasFacts(definition);
         }
+        /** 只比较已固定的用途资格；原型或现场形状仍由消费边界核对。 */
+        protected boolean factsMatchDefinition(ForgeGregTechMachines.Definition definition, P fixed) { return true; }
         @Override protected final boolean hasFacts(ForgeGregTechMachines.Definition definition) {
             Operation<P> entry = definition == null ? null : published.get(definition.prototype());
-            return entry != null && entry.facts != null;
+            return entry != null && entry.facts != null && factsMatchDefinition(definition, entry.facts);
         }
-        @Override protected final P facts(ForgeGregTechMachines.Definition definition) throws IOException {
-            source(definition);
+        protected final P cachedFacts(ForgeGregTechMachines.Definition definition) throws IOException {
             Operation<P> entry = published.get(definition.prototype());
             if (entry == null) throw gap(sensor.label + "缺少固定操作准入状态");
             if (entry.facts == null) throw expectedGap(sensor.label + "固定操作ABI不可用", entry.failure);
-            entry.facts.shape(definition.prototype(), true); return entry.facts;
+            return entry.facts;
+        }
+        @Override protected P facts(ForgeGregTechMachines.Definition definition) throws IOException {
+            source(definition);
+            P fixed = cachedFacts(definition);
+            fixed.shape(definition.prototype(), true); return fixed;
         }
     }
     private static final class Operation<P> {
@@ -261,9 +267,6 @@ public abstract class GregTechSensorBindingBase<F extends GregTechSensorBindingB
                 shape(meta, false);
             };
         }
-    }
-    static class ProbedFacts extends Facts {
-        ProbedFacts(Source source) throws ReflectiveOperationException, IOException { super(source); }
     }
     /** 只由原先具备这些门禁的叶组合；不把其它型号升级为未验证的零资源/world合同。 */
     static final class ZeroResources {

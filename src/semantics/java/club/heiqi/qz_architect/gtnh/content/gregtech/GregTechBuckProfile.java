@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** Buck四项GUI配置独立保存，未启用的raw/tier也属于完整意图。 */
-public final class GregTechBuckProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechBuckProfile implements GregTechInvariantProfile {
     public static final String ID = "tectech:buck_converter";
     public static final GregTechBuckProfile INSTANCE = new GregTechBuckProfile();
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("raw_voltage", "voltage_tier", "using_tiers", "amperage")));
@@ -45,5 +44,4 @@ public final class GregTechBuckProfile implements GregTechMetaProfiles.Profile {
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "Buck资源须为compound", "Buck不承担蒸汽", "Buck不承担流体身份");
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

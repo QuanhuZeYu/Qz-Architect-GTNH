@@ -50,7 +50,7 @@ public final class GregTechNeutronSensorBinding extends GregTechSensorBindingBas
         tag.setInteger("mThreshold", GregTechNeutronSensorProfile.threshold(value));
         tag.setBoolean("mInverted", SemanticFields.flag(value, "inverted"));
     }
-    static final class Facts extends ProbedFacts {
+    static final class Facts extends GregTechSensorBindingBase.Facts {
         final Method getThreshold, setThreshold, isInverted, setInverted;
         Facts(Source source) throws ReflectiveOperationException, IOException {
             super(source);

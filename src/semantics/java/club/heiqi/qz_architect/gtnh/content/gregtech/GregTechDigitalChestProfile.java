@@ -11,10 +11,9 @@ import java.util.Set;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 整个数字箱tick搬运图为单一资源owner；布局只存一份，总量由小collector派生。 */
-public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechDigitalChestProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:digital_chest", RESOURCE = "digital_items";
     private static final int MAX_RESOURCE_BYTES = 262144, MAX_ITEM_BYTES = 65536;
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter")));
@@ -32,7 +31,6 @@ public final class GregTechDigitalChestProfile implements GregTechMetaProfiles.P
         }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
     @Override public String resourceProblem(SemanticValue resources) {
         SemanticValue value = SemanticFields.get(resources, RESOURCE);
         if (value == null) return "数字箱缺少完整布局资源";

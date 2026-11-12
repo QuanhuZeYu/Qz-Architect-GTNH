@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 电极检测舱仅表达GUI配置；样本和输出归属原raw，原机负责后续回算。 */
-public final class GregTechElectrodeDetectorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechElectrodeDetectorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:electrode_detector";
     public static final GregTechElectrodeDetectorProfile INSTANCE = new GregTechElectrodeDetectorProfile();
     public static final String DURABILITY = "durability", PERCENTAGE = "percentage";
@@ -31,9 +30,6 @@ public final class GregTechElectrodeDetectorProfile implements GregTechMetaProfi
         if (threshold.type != SemanticValue.Type.INT || threshold.bits() < 0 || threshold.bits() > maximum)
             return "电极检测舱阈值须为模式范围内的非负INT";
         return inverted.type == SemanticValue.Type.BOOLEAN ? "" : "电极检测舱反转须为BOOLEAN";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        return validate(value).isEmpty() ? value : null;
     }
     public static SemanticValue value(int threshold, boolean inverted, String type) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.intValue(threshold)),

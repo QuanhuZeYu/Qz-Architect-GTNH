@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 高安培Transformer只拥有半倍率；升降压工作许可与EU仍归共同owner。 */
-public final class GregTechHiAmpProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechHiAmpProfile implements GregTechInvariantProfile {
     public static final String ID = "gtplusplus:hi_amp_transformer";
     public static final GregTechHiAmpProfile INSTANCE = new GregTechHiAmpProfile();
     private GregTechHiAmpProfile() {}
@@ -30,5 +29,4 @@ public final class GregTechHiAmpProfile implements GregTechMetaProfiles.Profile 
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "高安培Transformer资源须为compound", "高安培Transformer不承担蒸汽", "高安培Transformer不承担流体身份");
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

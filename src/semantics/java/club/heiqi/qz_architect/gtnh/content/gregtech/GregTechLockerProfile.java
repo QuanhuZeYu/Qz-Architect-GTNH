@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 盔甲柜的完整工具循环配置；四个真实物品槽仍由普通库存角色单计。 */
-public final class GregTechLockerProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechLockerProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:locker";
     public static final GregTechLockerProfile INSTANCE = new GregTechLockerProfile();
     public static final int SLOTS = 4;
@@ -38,5 +37,4 @@ public final class GregTechLockerProfile implements GregTechMetaProfiles.Profile
         for (int id = 150; id <= 159; id++) if (canonical(id).equals(machine)) known = true;
         return known ? inventoryProblem(SemanticFields.get(state, "inventory")) : "盔甲柜配置不属于已核成品";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

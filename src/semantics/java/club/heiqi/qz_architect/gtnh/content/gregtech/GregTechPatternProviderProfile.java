@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 样板供应仓只有真实编码物品；父InputBus字段不是本族玩家开关。 */
-public final class GregTechPatternProviderProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechPatternProviderProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:crafting_pattern_provider";
     public static final GregTechPatternProviderProfile INSTANCE = new GregTechPatternProviderProfile();
     private static final String[] MACHINES = {"hatch.pattern_provider.crafting.tier.05", "hatch.pattern_provider.crafting.tier.06",
@@ -32,7 +31,6 @@ public final class GregTechPatternProviderProfile implements GregTechMetaProfile
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty()
             ? "" : "样板供应仓配置为空，真实编码样板归共同库存";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static String inventoryProblem(SemanticValue inventory, int slots) {
         if (inventory == null) return "";
         SemanticValue items = SemanticFields.get(inventory, "items");

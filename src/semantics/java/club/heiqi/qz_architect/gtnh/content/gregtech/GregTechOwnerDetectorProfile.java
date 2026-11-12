@@ -7,10 +7,9 @@ import java.util.Set;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 玩家检测器只复制扫描模式；身份缓存和在线红石输出由目标载体形成。 */
-public final class GregTechOwnerDetectorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechOwnerDetectorProfile implements GregTechInvariantProfile {
     public static final String ID = "tectech:owner_detector", MACHINE = "machine.tt.ownerdetector";
     public static final String ONLINE = "tectech:owner_online";
     public static final int NATIVE_ID = 15480, TIER = 3, METADATA = 1;
@@ -48,7 +47,6 @@ public final class GregTechOwnerDetectorProfile implements GregTechMetaProfiles.
         if (fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty())) return "玩家检测器不承载流体";
         return observationProblem(state);
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static SemanticValue observedOnline(SemanticValue state) {
         return SemanticFields.get(SemanticFields.get(SemanticFields.get(state, "properties"), OBSERVATIONS), ONLINE);
     }

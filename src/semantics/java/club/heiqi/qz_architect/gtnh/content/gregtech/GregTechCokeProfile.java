@@ -10,10 +10,9 @@ import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 标准焦炉与本地零槽焦炉仓；公共多方块模式/姿态另有所属，coke_fluid是唯一私有存量。 */
-public final class GregTechCokeProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechCokeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:coke", RESOURCE = "coke_fluid", CONTROLLER = "multimachine.cokeoven", HATCH = "hatch.cokeoven";
     public static final GregTechCokeProfile INSTANCE = new GregTechCokeProfile();
     public static final List<String> MODES = Collections.unmodifiableList(Arrays.asList("input", "output_items", "output_fluids"));
@@ -60,5 +59,4 @@ public final class GregTechCokeProfile implements GregTechMetaProfiles.Profile {
         try { return Collections.singletonList(GregTechFluidMaterials.material(target, missing)); } catch (IOException invalid) { throw new IllegalArgumentException("焦炉流体材料无法完整编码", invalid); }
     }
     @Override public List<Material> resourceMaterials(SemanticValue resources) { return materials(SemanticFields.get(resources, RESOURCE), null); }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

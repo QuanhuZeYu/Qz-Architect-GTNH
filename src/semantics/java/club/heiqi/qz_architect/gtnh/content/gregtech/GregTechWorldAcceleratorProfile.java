@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 世界加速器仅表达原生工具可达的模式、速度及半径等级。 */
-public final class GregTechWorldAcceleratorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechWorldAcceleratorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:world_accelerator";
     public static final GregTechWorldAcceleratorProfile INSTANCE = new GregTechWorldAcceleratorProfile();
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mAccelMode", "mSpeed", "mRadius")));
@@ -60,5 +59,4 @@ public final class GregTechWorldAcceleratorProfile implements GregTechMetaProfil
         return inventory.type == SemanticValue.Type.PROPERTIES && SemanticFields.integer(inventory, "slots", -1) == 0
             && items != null && items.type == SemanticValue.Type.LIST && items.list().isEmpty() ? "" : "世界加速器须保持零槽空库存";
     }
-    public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

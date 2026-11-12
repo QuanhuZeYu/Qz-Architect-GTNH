@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 温度传感器只配置GUI整数阈值与反转开关；heat是原生读数，保留raw且不解析。 */
-public final class GregTechHeatSensorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechHeatSensorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:heat_sensor";
     public static final GregTechHeatSensorProfile INSTANCE = new GregTechHeatSensorProfile();
     public static final int MIN_THRESHOLD = 0, MAX_THRESHOLD = 100;
@@ -26,9 +25,6 @@ public final class GregTechHeatSensorProfile implements GregTechMetaProfiles.Pro
         if (threshold.type != SemanticValue.Type.INT || threshold.bits() < MIN_THRESHOLD || threshold.bits() > MAX_THRESHOLD)
             return "温度传感器阈值须为GUI整数0..100";
         return inverted.type == SemanticValue.Type.BOOLEAN ? "" : "温度传感器反转开关须为BOOLEAN";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        return validate(value).isEmpty() ? value : null;
     }
     public static boolean guiThreshold(double threshold) {
         return Double.isFinite(threshold) && threshold >= MIN_THRESHOLD && threshold <= MAX_THRESHOLD && threshold == Math.rint(threshold);

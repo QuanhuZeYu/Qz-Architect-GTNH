@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** GT265 基础矿机与泵只持有工具配置；矿管及产物归普通库存，采掘进度归原生命周期。 */
-public final class GregTechMiningProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMiningProfile implements GregTechInvariantProfile {
     public static final String MINER_ID = "gregtech:miner", PUMP_ID = "gregtech:pump";
     public static final int INVENTORY_SLOTS = 10;
     public static final GregTechMiningProfile MINER = new GregTechMiningProfile(false), PUMP = new GregTechMiningProfile(true);
@@ -49,7 +48,6 @@ public final class GregTechMiningProfile implements GregTechMetaProfiles.Profile
         SemanticValue retract = SemanticFields.get(value, "disallow_retract");
         return pump && (retract == null || retract.type != SemanticValue.Type.BOOLEAN) ? "泵自动回缩配置须为 BOOLEAN" : "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static boolean realSlot(int slot) { return slot == 1 || slot >= 5 && slot <= 8; }
     public static String inventoryProblem(SemanticValue inventory) {
         return GregTechInventoryLayout.problem(inventory, INVENTORY_SLOTS, GregTechMiningProfile::realSlot,

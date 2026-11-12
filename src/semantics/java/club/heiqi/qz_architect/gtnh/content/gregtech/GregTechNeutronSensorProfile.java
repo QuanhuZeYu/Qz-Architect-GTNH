@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** Neutron Sensor的GUI整数阈值与反转；读数、输出与运行对象由原机派生。 */
-public final class GregTechNeutronSensorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechNeutronSensorProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:neutron_sensor";
     public static final GregTechNeutronSensorProfile INSTANCE = new GregTechNeutronSensorProfile();
     public static final int MIN_THRESHOLD = 0, MAX_THRESHOLD = 1_200_000_000;
@@ -27,7 +26,6 @@ public final class GregTechNeutronSensorProfile implements GregTechMetaProfiles.
             return "中子传感器阈值须为GUI整数0..1200000000";
         return inverted.type == SemanticValue.Type.BOOLEAN ? "" : "中子传感器反转开关须为BOOLEAN";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
     public static SemanticValue value(int threshold, boolean inverted) {
         return SemanticValue.properties(SemanticValue.property("threshold", SemanticValue.intValue(threshold)),
             SemanticValue.property("inverted", SemanticValue.bool(inverted)));

@@ -16,6 +16,7 @@ import gregtech.api.interfaces.IIconContainer;
 import gregtech.api.interfaces.IBlockContainer;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
+import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchAppearance;
@@ -66,6 +67,21 @@ final class GregTechHatchTextures {
         SemanticValue appearance = appearance(definition, state, tier, color, facing, family);
         return preparePort(definition.profiles.hatchContext(), appearance, tier, color, facing, fronts.clone(), source,
             revision, family);
+    }
+
+    /** 来源激活观察只决定前口发光；配置、正常初始化与所属图标 ABI 仍由各叶负责。 */
+    static IntFunction<List<GregTechMachineTextures.Layer>> withActiveFront(
+        IntFunction<List<GregTechMachineTextures.Layer>> normal, SemanticValue state, int facing,
+        IIconContainer glow, long revision, String family) {
+        SemanticValue observed = SemanticFields.get(SemanticFields.get(state, "properties"), "mActive");
+        if (observed != null && observed.type != SemanticValue.Type.BYTE)
+            throw new VanillaBlockAppearance.Unavailable(family + "来源激活观察须为BYTE");
+        boolean active = observed != null && observed.bits() != 0;
+        return GregTechResourceModels.faces(revision, reason -> new VanillaBlockAppearance.Unavailable(family + reason), side -> {
+            List<GregTechMachineTextures.Layer> layers = new ArrayList<>(normal.apply(side));
+            if (active && side == facing) layers.addAll(GregTechMachineTextures.iconLayers(glow, side, 0xFFFFFF, true));
+            return Collections.unmodifiableList(layers);
+        });
     }
 
     /** 各族共用正式六侧、染色和已冻结背景观察的资格。 */

@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 来源LONG完整保留；正常GUI的可达集合由宿主操作边界核对，不把已知来源改判未知。 */
-public final class GregTechDataEndpointProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechDataEndpointProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:data_endpoint";
     public static final GregTechDataEndpointProfile INSTANCE = new GregTechDataEndpointProfile();
     public static final String REQUIRED = "required_computation", REQUESTED = "requested_computation";
@@ -44,5 +43,4 @@ public final class GregTechDataEndpointProfile implements GregTechMetaProfiles.P
         if (key == null ? !value.propertyValues().isEmpty() : value.propertyValues().size() != 1 || SemanticFields.get(value, key) == null) return "数据端点请求不属于此成品型号";
         return inventoryProblem(SemanticFields.get(state, "inventory"));
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

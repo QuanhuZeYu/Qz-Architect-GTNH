@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 电极舱标记固定唯一真实槽；电极及完整损耗标签由Host库存付款和回执持有。 */
-public final class GregTechElectrodeProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechElectrodeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:electrode_hatch", CANONICAL = "electrodehatch";
     public static final int NATIVE_ID = 14203, TIER = 5, SLOTS = 1;
     public static final GregTechElectrodeProfile INSTANCE = new GregTechElectrodeProfile();
@@ -46,5 +45,4 @@ public final class GregTechElectrodeProfile implements GregTechMetaProfiles.Prof
         SemanticValue fluids = SemanticFields.get(resources, "fluids");
         return fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty()) ? "电极舱没有本地流体槽" : "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

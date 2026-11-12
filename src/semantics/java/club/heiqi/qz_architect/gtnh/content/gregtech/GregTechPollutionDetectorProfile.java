@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 污染探测器只配置红石阈值；污染读数保留为来源观察，采样状态归原机生命周期。 */
-public final class GregTechPollutionDetectorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechPollutionDetectorProfile implements GregTechInvariantProfile {
     public static final String ID = "gtpp:pollution_detector", MACHINE = "pollutiondetector.01.tier.single";
     public static final int NATIVE_ID = 756, TIER = 0, METADATA = 0;
     public static final GregTechPollutionDetectorProfile INSTANCE = new GregTechPollutionDetectorProfile();
@@ -48,5 +47,4 @@ public final class GregTechPollutionDetectorProfile implements GregTechMetaProfi
         SemanticValue fluids = SemanticFields.get(resources, "fluids");
         return fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty()) ? "污染探测器不承载流体" : "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

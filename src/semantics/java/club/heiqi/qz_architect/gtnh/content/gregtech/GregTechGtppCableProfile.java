@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** GT265 已核 GT++ Cable 身份标记；连接、颜色、工作许可与盖板沿共同管线合同。 */
-public final class GregTechGtppCableProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechGtppCableProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:gtpp_cable";
     public static final GregTechGtppCableProfile INSTANCE = new GregTechGtppCableProfile();
     private static final SemanticValue VALUE = SemanticValue.properties();
@@ -36,5 +35,4 @@ public final class GregTechGtppCableProfile implements GregTechMetaProfiles.Prof
         return !invalid.isEmpty() ? invalid : knownMachine(SemanticFields.text(state, "machine")) && "cable".equals(SemanticFields.text(state, "family"))
             ? "" : "GT++ Cable 配置不属于已核电缆身份";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

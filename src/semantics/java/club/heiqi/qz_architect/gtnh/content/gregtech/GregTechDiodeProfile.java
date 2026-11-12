@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 二极管表达玩家允许的安培；额定上限由固定成品身份决定，EU归共同资源。 */
-public final class GregTechDiodeProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechDiodeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:diode";
     public static final GregTechDiodeProfile INSTANCE = new GregTechDiodeProfile();
     private static final int[] STARTS = {12617, 12633, 12649, 12665, 12681}, AMPS = {2, 4, 8, 12, 16};
@@ -45,5 +44,4 @@ public final class GregTechDiodeProfile implements GregTechMetaProfiles.Profile 
         return GregTechMetaResources.pureElectricProblem(SemanticFields.get(state, "resources"),
             "二极管资源须为compound", "二极管不承担蒸汽资源", "二极管不承担流体身份");
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

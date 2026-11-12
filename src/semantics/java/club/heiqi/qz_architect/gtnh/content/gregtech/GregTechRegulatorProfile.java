@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** Regulator每个目标槽及模板数量均为配置；模板不是物品材料，电池19仍是普通真实库存。 */
-public final class GregTechRegulatorProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechRegulatorProfile implements GregTechInvariantProfile {
     public static final String ID="gregtech:item_regulator";
     private static final Set<String> SOURCE;
     static {Set<String> fields=new LinkedHashSet<>();for(int index=1;index<=9;index++)fields.add("mTargetSlot"+index);SOURCE=Collections.unmodifiableSet(fields);}
@@ -32,6 +31,5 @@ public final class GregTechRegulatorProfile implements GregTechMetaProfiles.Prof
         // target_slot描述邻库存索引而非世界面；负值也能原生持久回证，不按GUI0..99夹取。
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value,SpatialTransform transform){return validate(value).isEmpty()?value:null;}
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(keys)));}
 }

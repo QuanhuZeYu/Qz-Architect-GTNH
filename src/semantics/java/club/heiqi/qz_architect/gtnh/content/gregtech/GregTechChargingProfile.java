@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 电池充放设备只声明固定成品与真实库存资格；模式和计数由tick派生，EU归共同Store。 */
-public final class GregTechChargingProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechChargingProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:charging";
     // 既有Charger/Turbo的canonical保留.16命名；265根类与MR17注册均传4，保留此常量兼容旧消费。
     public static final int INVENTORY_SLOTS = 4;
@@ -96,5 +95,4 @@ public final class GregTechChargingProfile implements GregTechMetaProfiles.Profi
     private static boolean integer(SemanticValue value) {
         return value != null && (value.type == SemanticValue.Type.INT || value.type == SemanticValue.Type.LONG);
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

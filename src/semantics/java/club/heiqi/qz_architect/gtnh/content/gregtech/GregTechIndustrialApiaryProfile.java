@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 265 工业蜂房玩家配置；升级是配置实物，蜂与产物沿同一 Host 稀疏库存付料。 */
-public final class GregTechIndustrialApiaryProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechIndustrialApiaryProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:industrial_apiary", MACHINE = "basicmachine.industrialapiary", RESOURCE = "apiary_upgrades";
     public static final int META_ID = 9399, TIER = 8, INVENTORY_SLOTS = 21, UPGRADE_FIRST = 7, UPGRADE_LAST = 10;
     public static final GregTechIndustrialApiaryProfile INSTANCE = new GregTechIndustrialApiaryProfile();
@@ -82,5 +81,4 @@ public final class GregTechIndustrialApiaryProfile implements GregTechMetaProfil
         }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

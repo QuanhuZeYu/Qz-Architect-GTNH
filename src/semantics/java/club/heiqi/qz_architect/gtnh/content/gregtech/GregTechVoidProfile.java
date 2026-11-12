@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 虚空仓不持有实物；总线四个有序ghost仅表达玩家过滤配置。 */
-public final class GregTechVoidProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechVoidProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:void_hatch";
     public static final GregTechVoidProfile INSTANCE = new GregTechVoidProfile();
     private GregTechVoidProfile() {}
@@ -23,5 +22,4 @@ public final class GregTechVoidProfile implements GregTechMetaProfiles.Profile {
         }
         return "";
     }
-    public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

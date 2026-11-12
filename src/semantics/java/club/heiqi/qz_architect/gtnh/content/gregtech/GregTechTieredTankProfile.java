@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 四个TieredTank的固有等级；mFluid沿共用单罐资源与contents.fluids，容器沿Host库存。 */
-public final class GregTechTieredTankProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechTieredTankProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:tiered_tank";
     public static final GregTechTieredTankProfile INSTANCE = new GregTechTieredTankProfile();
     private GregTechTieredTankProfile() {}
@@ -32,5 +31,4 @@ public final class GregTechTieredTankProfile implements GregTechMetaProfiles.Pro
         for (SemanticValue entry : items.list()) { int slot = SemanticFields.integer(entry, "slot", -1); if (slot < 0 || slot > 1) return "TieredTank显示位2不属于真实容器库存"; }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

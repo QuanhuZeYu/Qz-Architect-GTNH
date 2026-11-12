@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 凝固仓模具是原生选择器的单件模板；真实容器与单槽流体仍由既有 owner 计费。 */
-public final class GregTechSolidifierProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechSolidifierProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:solidifier";
     public static final GregTechSolidifierProfile INSTANCE = new GregTechSolidifierProfile();
     public static final int MOLD_SLOT = 2, CIRCUIT_SLOT = 3;
@@ -38,5 +37,4 @@ public final class GregTechSolidifierProfile implements GregTechMetaProfiles.Pro
         return GregTechInventoryLayout.problem(inventory, slots, slot -> slot >= 0 && slot <= 1,
             "凝固仓库存须保持正常放置 backing 槽数", "凝固仓真实物品仅由容器槽 0、1 承载；模具与电路归配置");
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

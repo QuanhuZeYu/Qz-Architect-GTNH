@@ -6,10 +6,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 五档燃气轮机资格；库存、EU与唯一燃料罐各沿所属资源合同。 */
-public final class GregTechGasTurbineProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechGasTurbineProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:gas_turbine";
     public static final GregTechInventoryLayout LAYOUT = new GregTechInventoryLayout(false, REAL, REAL, DISPLAY);
     public static final int SLOTS = LAYOUT.backingSlots(), CAPACITY = 16000;
@@ -49,5 +48,4 @@ public final class GregTechGasTurbineProfile implements GregTechMetaProfiles.Pro
         }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

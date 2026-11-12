@@ -98,7 +98,7 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
         if (mode == 2) return GregTechBlackHoleUtilityProfile.PULSE;
         throw gap(LABEL + "原模式须为已核编码1/2");
     }
-    static final class Facts extends ProbedFacts {
+    static final class Facts extends GregTechSensorBindingBase.Facts {
         final GregTechMetaFacts.ZeroSlotTiered layout;
         final GregTechMetaFacts.Carrier linked;
         final ZeroResources resources;

@@ -8,10 +8,10 @@ import java.util.Set;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** ME输出仓的玩家投递策略；缓存产物与drive各由其资源owner持有。 */
-public final class GregTechMEOutputProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMEOutputProfile implements GregTechInvariantProfile {
+    // 连接策略为前面或全部面，不含绝对方向；共同facing由机器语义变换。
     public static final String ITEM_ID = "gregtech:me_item_output", FLUID_ID = "gregtech:me_fluid_output";
     public static final GregTechMEOutputProfile ITEM = new GregTechMEOutputProfile(true), FLUID = new GregTechMEOutputProfile(false);
     public static final int MIN_REFRESH_TICKS = 40, MAX_REFRESH_TICKS = Integer.MAX_VALUE / 20 * 20;
@@ -58,10 +58,6 @@ public final class GregTechMEOutputProfile implements GregTechMetaProfiles.Profi
         return refresh == null || refresh.type != SemanticValue.Type.INT || refresh.bits() < MIN_REFRESH_TICKS
             || refresh.bits() > MAX_REFRESH_TICKS || refresh.bits() % 20 != 0
             ? "ME输出刷新间隔必须为40..2147483640内的20倍INT ticks" : "";
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        // 连接策略为前面或全部面，不含绝对方向；共同facing由机器语义变换。
-        return validate(value).isEmpty() ? value : null;
     }
     private static boolean only(SemanticValue value, String... names) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES

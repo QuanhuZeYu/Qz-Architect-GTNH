@@ -5,10 +5,9 @@ import java.util.Set;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 改装台没有独立玩家配置；资格固定单件装甲布局，部件与电量随完整物品单计。 */
-public final class GregTechModificationTableProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechModificationTableProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:modification_table";
     public static final String MACHINE = "modificationtable";
     public static final int NATIVE_ID = 12071, SLOTS = 1;
@@ -49,5 +48,4 @@ public final class GregTechModificationTableProfile implements GregTechMetaProfi
         }
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return validate(values).isEmpty() ? values : null; }
 }

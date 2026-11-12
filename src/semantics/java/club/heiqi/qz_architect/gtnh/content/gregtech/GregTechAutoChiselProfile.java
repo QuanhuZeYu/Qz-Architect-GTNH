@@ -4,10 +4,10 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 自动凿刻机只拥有 special 幽灵模板；真实库存、父配置与资源沿既有 owner。 */
-public final class GregTechAutoChiselProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechAutoChiselProfile implements GregTechInvariantProfile {
+    // special 是 GUI 索引；完整物品 tag 随模板原样保留。
     public static final String ID = "gregtech:auto_chisel";
     public static final GregTechAutoChiselProfile INSTANCE = new GregTechAutoChiselProfile();
     public static final int SPECIAL_SLOT = 3, INVENTORY_SLOTS = 8;
@@ -39,9 +39,5 @@ public final class GregTechAutoChiselProfile implements GregTechMetaProfiles.Pro
     public static String inventoryProblem(SemanticValue inventory) {
         return GregTechInventoryLayout.problem(inventory, INVENTORY_SLOTS, GregTechAutoChiselProfile::realSlot,
             "AutoChisel 真实库存须保持八槽 backing 投影", "AutoChisel 真实物品仅在充电槽1、输入5、输出6；special3 归零材料配置");
-    }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) {
-        // special 是 GUI 索引；完整物品 tag 随模板原样保留。
-        return validate(value).isEmpty() ? value : null;
     }
 }

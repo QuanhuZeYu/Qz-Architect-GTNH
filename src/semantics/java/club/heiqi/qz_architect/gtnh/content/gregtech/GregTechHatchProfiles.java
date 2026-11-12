@@ -6,7 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 标准仓室配置与机壳上下文独立于实物库存和流体资源，原生模式编码仅归宿主。 */
 public final class GregTechHatchProfiles {
@@ -55,14 +54,11 @@ public final class GregTechHatchProfiles {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().size() == count
             && Arrays.asList(names).containsAll(value.propertyValues().keySet());
     }
-    private abstract static class Fixed implements GregTechMetaProfiles.Profile {
+    private abstract static class Fixed implements GregTechInvariantProfile {
         @Override public long maximumInterpretationBytes() { return 0; }
         private final Set<String> source;
         Fixed(String... fields) { source = fields(fields); }
         @Override public Set<String> sourceFields() { return source; }
-        @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) {
-            return validate(values).isEmpty() ? values : null;
-        }
     }
     private static final class Appearance extends Fixed {
         Appearance() { super(GregTechHatchAppearance.SOURCE_FIELDS.toArray(new String[0])); }

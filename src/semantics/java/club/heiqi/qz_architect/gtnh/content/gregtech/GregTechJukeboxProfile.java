@@ -6,10 +6,9 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 265 唱片机的四项 GUI 玩家配置；播放身份、游标和时钟由新生命周期产生。 */
-public final class GregTechJukeboxProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechJukeboxProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:jukebox";
     public static final GregTechJukeboxProfile INSTANCE = new GregTechJukeboxProfile();
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
@@ -54,5 +53,4 @@ public final class GregTechJukeboxProfile implements GregTechMetaProfiles.Profil
                 return "唱片机范围须为本等级 GUI 闭区间内的有限 DOUBLE：" + key;
         return "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }

@@ -4,10 +4,9 @@ import java.util.Collections;
 import java.util.Set;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 磁体舱标记只固定所属单件实物槽；磁体及完整物品标签归 Host 库存，背景归父观察。 */
-public final class GregTechMagnetProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechMagnetProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:magnet_hatch", CANONICAL = "hatch.mag_hatch";
     public static final int NATIVE_ID = 359, TIER = 5, SLOTS = 1;
     public static final GregTechMagnetProfile INSTANCE = new GregTechMagnetProfile();
@@ -46,5 +45,4 @@ public final class GregTechMagnetProfile implements GregTechMetaProfiles.Profile
         SemanticValue fluids = SemanticFields.get(resources, "fluids");
         return fluids != null && (fluids.type != SemanticValue.Type.PROPERTIES || !fluids.propertyValues().isEmpty()) ? "磁体舱没有本地流体槽" : "";
     }
-    @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return validate(value).isEmpty() ? value : null; }
 }
