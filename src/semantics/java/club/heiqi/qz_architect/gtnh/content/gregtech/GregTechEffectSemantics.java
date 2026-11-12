@@ -117,18 +117,8 @@ public final class GregTechEffectSemantics implements ContentSemanticsProvider {
         if (!sourceProblem.isEmpty()) return sourceProblem;
         Map<String, SemanticValue.Type> fields = fields(identity);
         for (Map.Entry<String, SemanticValue.Type> field : fields.entrySet()) {
-            SemanticValue value = SemanticFields.get(state, field.getKey());
-            if (value == null || value.type != field.getValue()) return "GT特效正式字段缺席或类型不符：" + field.getKey();
-            if (value.type == SemanticValue.Type.FLOAT || value.type == SemanticValue.Type.DOUBLE) {
-                double number = number(state, field.getKey());
-                if (!Double.isFinite(number)) return "GT特效浮点字段不是有限数：" + field.getKey();
-                if ((field.getKey().startsWith("beam_") || field.getKey().startsWith("core_")
-                    || field.getKey().equals("stability")) && (number < 0 || number > 1))
-                    return "GT特效颜色或稳定性超出0..1：" + field.getKey();
-                if ((field.getKey().equals("radius") || field.getKey().equals("animation_seconds")) && number < 0)
-                    return "GT特效半径或动画时间为负：" + field.getKey();
-            }
-            if (value.type == SemanticValue.Type.TEXT && value.text().isEmpty()) return "GT特效命名字段为空：" + field.getKey();
+            String problem = requiredFieldProblem(state, field);
+            if (!problem.isEmpty()) return problem;
         }
         if (basis(state) == null) return "GT特效基底不是带符号轴置换";
         if (!lifecycle(identity).equals(SemanticFields.text(state, "lifecycle"))
@@ -139,6 +129,26 @@ public final class GregTechEffectSemantics implements ContentSemanticsProvider {
             && number(state, "rotation_axis_z") == 0) return "GT光束非零旋转缺少旋转轴";
         if (BLACKHOLE.equals(identity) && SemanticFields.get(state, "scale_start_world_tick").bits() < 0)
             return "GT黑洞缩放起始世界tick为负";
+        return extraFieldsProblem(state, fields);
+    }
+
+    private static String requiredFieldProblem(SemanticValue state, Map.Entry<String, SemanticValue.Type> field) {
+        SemanticValue value = SemanticFields.get(state, field.getKey());
+        if (value == null || value.type != field.getValue()) return "GT特效正式字段缺席或类型不符：" + field.getKey();
+        if (value.type == SemanticValue.Type.FLOAT || value.type == SemanticValue.Type.DOUBLE) {
+            double number = number(state, field.getKey());
+            if (!Double.isFinite(number)) return "GT特效浮点字段不是有限数：" + field.getKey();
+            if ((field.getKey().startsWith("beam_") || field.getKey().startsWith("core_")
+                || field.getKey().equals("stability")) && (number < 0 || number > 1))
+                return "GT特效颜色或稳定性超出0..1：" + field.getKey();
+            if ((field.getKey().equals("radius") || field.getKey().equals("animation_seconds")) && number < 0)
+                return "GT特效半径或动画时间为负：" + field.getKey();
+        }
+        if (value.type == SemanticValue.Type.TEXT && value.text().isEmpty()) return "GT特效命名字段为空：" + field.getKey();
+        return "";
+    }
+
+    private static String extraFieldsProblem(SemanticValue state, Map<String, SemanticValue.Type> fields) {
         for (Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
             if (fields.containsKey(field.getKey())) continue;
             SemanticValue.Type type = field.getValue().type;
