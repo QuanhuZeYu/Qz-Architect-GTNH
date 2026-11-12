@@ -19,6 +19,9 @@ public final class GregTechMetaState {
     /** 载体机器的自动传输门与消音；管线 input_disabled 继续表示六面集合。 */
     public static final java.util.Map<String, String> MACHINE_FLAGS = flagMappings("machine_input_disabled", "mInputDisabled",
         "machine_output_disabled", "mOutputDisabled", "machine_muffled", "mMuffler");
+    private static final Map<String, String> SIDE_FIELDS = flagMappings("strong_redstone", "mStrongRedstone",
+        "connections", "mConnections", "input_disabled", "mDisableInput");
+    private static final Map<String, String> COMMON_SOURCE_FIELDS = commonSourceFields();
     /** 包含三个新增布尔属性及规范化/变换暂存，随既有共同配置工作区在准入前报价。 */
     public static final long MACHINE_CONFIGURATION_WORKSPACE_BYTES = 4096;
     private GregTechMetaState() {}
@@ -28,6 +31,14 @@ public final class GregTechMetaState {
         java.util.Map<String, String> mappings = new java.util.LinkedHashMap<>();
         for (int index = 0; index < fields.length; index += 2) mappings.put(fields[index], fields[index + 1]);
         return java.util.Collections.unmodifiableMap(mappings);
+    }
+
+    private static Map<String, String> commonSourceFields() {
+        Map<String, String> fields = new java.util.LinkedHashMap<>();
+        fields.put("color", "mColor");
+        fields.put("redstone_outputs", "mRedstoneSided");
+        fields.putAll(SIDE_FIELDS);
+        return java.util.Collections.unmodifiableMap(fields);
     }
 
     /** 旧basic只从未被本用途合法profile认领的来源提升共同配置，原properties树保持原样。 */
@@ -84,12 +95,12 @@ public final class GregTechMetaState {
             for (int i = 0; i < 6; i++) fields.add(SemanticValue.property(SIDES.get(i), SemanticValue.intValue(values[i])));
             promoted = putPromoted(promoted, state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
         }
-        for (String[] mapping : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}}) {
-            if (mapping[0].equals("connections") && GregTechFluidPipeProfile.automaticTopology(state)) continue;
-            if (claimed.contains(mapping[1])) continue;
-            SemanticValue value = SemanticFields.get(raw, mapping[1]);
-            if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
-                promoted = putPromoted(promoted, state, mapping[0], mask((int) value.bits() & 63));
+        for (Map.Entry<String, String> sideField : SIDE_FIELDS.entrySet()) {
+            if (sideField.getKey().equals("connections") && GregTechFluidPipeProfile.automaticTopology(state)) continue;
+            if (claimed.contains(sideField.getValue())) continue;
+            SemanticValue value = SemanticFields.get(raw, sideField.getValue());
+            if (SemanticFields.get(state, sideField.getKey()) == null && value != null && value.type == SemanticValue.Type.BYTE)
+                promoted = putPromoted(promoted, state, sideField.getKey(), mask((int) value.bits() & 63));
         }
         return promoted == null ? state : SemanticFields.value(promoted);
     }
@@ -108,10 +119,9 @@ public final class GregTechMetaState {
             return "GT机器共同配置来源被profile重复认领：" + flag.getKey() + "/" + flag.getValue();
         for (java.util.Map.Entry<String, String> flag : FLAGS.entrySet()) if (claimed.contains(flag.getValue()) && SemanticFields.get(state, flag.getKey()) != null)
             return "GT共同配置与profile重复声明同一来源：" + flag.getKey() + "/" + flag.getValue();
-        for (String[] field : new String[][] {{"color", "mColor"}, {"redstone_outputs", "mRedstoneSided"},
-            {"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
-            if (claimed.contains(field[1]) && SemanticFields.get(state, field[0]) != null)
-                return "GT共同配置与profile重复声明同一来源：" + field[0] + "/" + field[1];
+        for (Map.Entry<String, String> sourceField : COMMON_SOURCE_FIELDS.entrySet())
+            if (claimed.contains(sourceField.getValue()) && SemanticFields.get(state, sourceField.getKey()) != null)
+                return "GT共同配置与profile重复声明同一来源：" + sourceField.getKey() + "/" + sourceField.getValue();
         return "";
     }
 
