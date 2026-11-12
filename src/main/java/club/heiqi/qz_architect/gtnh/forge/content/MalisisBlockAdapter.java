@@ -66,36 +66,42 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         private String propertiesProblem(SemanticValue state, SemanticValue properties) {
             if (properties.type != SemanticValue.Type.PROPERTIES) return "目标门来源属性不是正式字段集";
             for (Map.Entry<String, SemanticValue> field : properties.propertyValues().entrySet()) {
-                String key = field.getKey();
-                // block/item 是历史宿主数字身份，id/坐标是容器边界；动画与供电属于目标现场。
-                if (key.equals("id")) {
-                    String expected = VanillaSpatialContracts.kind(identity) == VanillaSpatialContracts.Kind.DOOR
-                        ? "doorTileEntity" : "trapDoorTileEntity";
-                    if (field.getValue().type != SemanticValue.Type.TEXT || !expected.equals(field.getValue().text()))
-                        return "目标门来源实体类型尚未声明";
-                    continue;
-                }
-                if (key.equals("x") || key.equals("y") || key.equals("z") || key.equals("block")
-                    || key.equals("item") || key.equals("state")) {
-                    if (field.getValue().type != SemanticValue.Type.INT) return "目标门来源字段类型不符：" + key;
-                    continue;
-                }
-                if (key.equals("powered")) {
-                    if (field.getValue().type != SemanticValue.Type.BYTE) return "目标门供电来源类型不符";
-                    continue;
-                }
-                String formal = key.equals("centered") ? "door_centered" : key.equals("movement") ? "door_movement"
-                    : key.equals("openingTime") ? "door_opening_time" : key.equals("sound") ? "door_sound"
-                    : key.equals("redstone") ? "door_redstone" : key.equals("doubleDoor") ? "door_double_door"
-                    : key.equals("autoCloseTime") ? "door_auto_close_time" : null;
-                if (formal == null) return "目标门来源配置尚无安装声明：" + key;
-                SemanticValue value = field.getValue(), declared = SemanticFields.get(state, formal);
-                if (key.equals("centered") || key.equals("redstone") || key.equals("doubleDoor")) {
-                    if (value.type != SemanticValue.Type.BYTE) return "目标门布尔来源类型不符：" + key;
-                    value = SemanticValue.bool(value.bits() != 0);
-                }
-                if (!value.equals(declared)) return "目标门来源配置尚未归入正式语义：" + key;
+                String problem = sourcePropertyProblem(state, field);
+                if (!problem.isEmpty()) return problem;
             }
+            return "";
+        }
+
+        private String sourcePropertyProblem(SemanticValue state, Map.Entry<String, SemanticValue> field) {
+            String key = field.getKey();
+            // block/item 是历史宿主数字身份，id/坐标是容器边界；动画与供电属于目标现场。
+            if (key.equals("id")) {
+                String expected = VanillaSpatialContracts.kind(identity) == VanillaSpatialContracts.Kind.DOOR
+                    ? "doorTileEntity" : "trapDoorTileEntity";
+                if (field.getValue().type != SemanticValue.Type.TEXT || !expected.equals(field.getValue().text()))
+                    return "目标门来源实体类型尚未声明";
+                return "";
+            }
+            if (key.equals("x") || key.equals("y") || key.equals("z") || key.equals("block")
+                || key.equals("item") || key.equals("state")) {
+                if (field.getValue().type != SemanticValue.Type.INT) return "目标门来源字段类型不符：" + key;
+                return "";
+            }
+            if (key.equals("powered")) {
+                if (field.getValue().type != SemanticValue.Type.BYTE) return "目标门供电来源类型不符";
+                return "";
+            }
+            String formal = key.equals("centered") ? "door_centered" : key.equals("movement") ? "door_movement"
+                : key.equals("openingTime") ? "door_opening_time" : key.equals("sound") ? "door_sound"
+                : key.equals("redstone") ? "door_redstone" : key.equals("doubleDoor") ? "door_double_door"
+                : key.equals("autoCloseTime") ? "door_auto_close_time" : null;
+            if (formal == null) return "目标门来源配置尚无安装声明：" + key;
+            SemanticValue value = field.getValue(), declared = SemanticFields.get(state, formal);
+            if (key.equals("centered") || key.equals("redstone") || key.equals("doubleDoor")) {
+                if (value.type != SemanticValue.Type.BYTE) return "目标门布尔来源类型不符：" + key;
+                value = SemanticValue.bool(value.bits() != 0);
+            }
+            if (!value.equals(declared)) return "目标门来源配置尚未归入正式语义：" + key;
             return "";
         }
 
