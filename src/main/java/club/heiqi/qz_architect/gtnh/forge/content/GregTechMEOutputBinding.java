@@ -78,6 +78,10 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         if (store == null) throw gap("ME输出缺少固定资源Store能力");
         return store;
     }
+    // 两种媒介的decoder均拒绝这三种旧缓存根；保留原文供原机迁移，不扩展资源writer的根。
+    @Override public boolean retainsSourceEvidence(String root) {
+        return "cachedStack".equals(root) || "cachedItems".equals(root) || "cachedFluids".equals(root);
+    }
     @Override public GregTechResourceOperations resourceOperations(ForgeGregTechMachines.Definition definition) throws IOException { return resourceStore(definition); }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
         return resourceValue(resourceStore(definition).decode(source).value);

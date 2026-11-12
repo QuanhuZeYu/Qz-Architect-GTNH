@@ -106,6 +106,8 @@ public final class GregTechFluidPipeBinding implements GregTechMetaBindings.Bind
             public void set(int slot, ItemStack stack) { throw new IndexOutOfBoundsException("流体管无实物格"); }
         };
     }
+    // decoder逐根检查所有mFluid前缀，越界编号及坏类型同样保留完整原文。
+    @Override public boolean retainsSourceEvidence(String root) { return root.startsWith("mFluid"); }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return false; }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         sourceIdentity(definition); if (slots != 0) throw GregTechFluidPipeCodec.gap("流体管来源零库存形状不符");

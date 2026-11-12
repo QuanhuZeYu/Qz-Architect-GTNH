@@ -18,10 +18,8 @@ import club.heiqi.qz_architect.core.construction.ConstructionData.Status;
 import club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
-import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
-import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidStore;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.LocalAction;
@@ -47,8 +45,10 @@ final class GregTechFluidResourceAction implements LocalAction {
             return result(Status.UNSUPPORTED, name + "资源需要完整目标与现场");
         if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return result(Status.UNSUPPORTED, name + "资源动作只受理本格");
         boolean fluidChanged = !fluids(target.state).equals(fluids(actual.state));
-        boolean energy = fluidChanged && energyChanged(target.state, actual.state);
-        if (!Objects.equals(remainder(target.comparisonState(), energy), remainder(actual.state, energy))) return null;
+        GregTechEnergyConstruction.EnergyDifference difference = fluidChanged
+            ? GregTechEnergyConstruction.difference(store.definition(), target.state, actual.state) : null;
+        boolean energy = difference != null && difference.changed();
+        if (!Objects.equals(remainder(target.comparisonState(), energy ? difference : null), remainder(actual.state, energy ? difference : null))) return null;
         store.require(target.state); store.require(actual.state);
         SemanticValue held = fluids(actual.state);
         if (!preserves(held, fluids(target.state))) return result(Status.CONFLICT, name + "保留空目标、超量或不同完整流体/tag的现场");
@@ -56,8 +56,11 @@ final class GregTechFluidResourceAction implements LocalAction {
         try {
             materials = new ArrayList<>(store.materials(target.state, held));
             if (energy) {
-                Plan invalid = energyMaterials(target.state, actual.state, materials);
-                if (invalid != null) return invalid;
+                store.definition().energyStore.require(target.state);
+                GregTechEnergyConstruction.EnergyQuote quote = difference.quote(store.definition());
+                if (quote.status == Status.CONFLICT) return result(Status.CONFLICT, "同格资源保留现场多余能源");
+                if (quote.status == Status.UNSUPPORTED) return result(Status.UNSUPPORTED, "能源写前余额已达额定，原增量拒绝");
+                if (quote.status == Status.NEEDED) materials.add(quote.material);
             }
         } catch (ForgeBlockContent.HostEncodingGap boundary) { return result(Status.UNSUPPORTED, boundary.getMessage()); }
         // 是否有步骤由语义决定；零量身份等步骤也持有 INSTALL，不能用材料非空作标记。
@@ -74,25 +77,6 @@ final class GregTechFluidResourceAction implements LocalAction {
         }
         return true;
     }
-    private boolean energyChanged(SemanticValue target, SemanticValue before) throws IOException {
-        ForgeGregTechMachines.Definition definition = store.definition();
-        if (definition.energyStore == null) return false;
-        boolean steam = definition.energyStore.steamPowered();
-        return GregTechMetaResources.resource(target, steam ? "stored_steam" : "stored_energy") != null
-            && GregTechEnergyMaterials.amount(target, steam) != GregTechEnergyMaterials.amount(before, steam);
-    }
-    private Plan energyMaterials(SemanticValue target, SemanticValue before, List<Material> materials) throws IOException {
-        ForgeGregTechMachines.Definition definition = store.definition();
-        definition.energyStore.require(target);
-        boolean steam = definition.energyStore.steamPowered();
-        long wanted = GregTechEnergyMaterials.amount(target, steam), held = GregTechEnergyMaterials.amount(before, steam);
-        if (wanted < held) return result(Status.CONFLICT, "同格资源保留现场多余能源");
-        long capacity = steam ? definition.energyStore.nominalSteamCapacity() : definition.energyStore.nominalCapacity();
-        if (wanted > held && held >= capacity) return result(Status.UNSUPPORTED, "能源写前余额已达额定，原增量拒绝");
-        if (wanted > held) materials.add(GregTechEnergyMaterials.material(Math.subtractExact(wanted, held), steam));
-        return null;
-    }
-
     @Override public List<Session> prepare(LocalContext context) throws IOException {
         List<Session> sessions = new ArrayList<>();
         GregTechFluidStore.FillSession fill = store.prepareFill(context.meta, context.target());
@@ -104,18 +88,19 @@ final class GregTechFluidResourceAction implements LocalAction {
                 boundary.check(); return fill.write(() -> { try { boundary.check(); return true; } catch (IOException failure) { return false; } }, boundary);
             }
         });
-        if (energyChanged(context.target(), context.before.comparisonState())) sessions.add(GregTechEnergyConstruction.session(context));
+        if (GregTechEnergyConstruction.changed(store.definition(), context.target(), context.before.comparisonState()))
+            sessions.add(GregTechEnergyConstruction.session(context));
         return sessions;
     }
     private static boolean sameMachine(Actual actual, Interpretation target) {
         return actual.tileEntity && actual.state != null && actual.identity.equals(target.identity)
             && Objects.equals(SemanticFields.text(target.state, "machine"), SemanticFields.text(actual.state, "machine"));
     }
-    private SemanticValue remainder(SemanticValue state, boolean energy) {
+    private SemanticValue remainder(SemanticValue state, GregTechEnergyConstruction.EnergyDifference energy) {
         SemanticValue resources = SemanticFields.get(state, "resources");
         if (resources == null) return state;
         resources = SemanticFields.without(resources, "fluids");
-        if (energy) resources = SemanticFields.without(resources, store.definition().energyStore.steamPowered() ? "stored_steam" : "stored_energy");
+        if (energy != null) resources = energy.without(resources);
         return resources.propertyValues().isEmpty() ? SemanticFields.without(state, "resources") : SemanticFields.with(state, "resources", resources);
     }
     static SemanticValue fluids(SemanticValue state) {

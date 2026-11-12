@@ -164,14 +164,14 @@ public final class GregTechMetaContent {
             : ((ForgeGregTechMachines) adapter).captureBound(resolved, data, slots, false);
     }
 
-    /** 只投影语义层声明的配置根与真实资源根；进度、待产物、诊断和缓存交原生命周期。 */
+    /** 投影已声明的配置/资源根及所属decoder要求保留的来源证据；证据根不成为可恢复配置。 */
     private static NBTTagCompound boundedSource(ForgeGregTechMachines.Definition definition, NBTTagCompound data) {
         Set<String> declared = definition.profiles.sourceFields();
         NBTTagCompound source = new NBTTagCompound();
         for (Object key : data.func_150296_c()) {
             String root = (String) key;
             if (!declared.contains(root) && !COMMON_SOURCE.contains(root)
-                && !(GregTechGasTurbineBinding.supported(definition.prototype()) && root.equals("mOutputFluid"))) continue; // 本族未承担的异常流体根随缺口保原文。
+                && !definition.profiles.retainsSourceEvidence(root)) continue;
             source.setTag(root, data.getTag(root).copy());
         }
         return source;

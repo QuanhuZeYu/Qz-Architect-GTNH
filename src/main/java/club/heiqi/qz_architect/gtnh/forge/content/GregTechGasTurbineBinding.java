@@ -82,6 +82,8 @@ public final class GregTechGasTurbineBinding implements GregTechMetaBindings.Bin
         source(definition).shape(meta == null ? prototype : meta); return meta == null ? GregTechGasTurbineProfile.SLOTS : -1;
     }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return GregTechGasTurbineProfile.LAYOUT.hiddenSlots(); }
+    // 本族不承担的异常输出流体根随缺口保原文，不能提升为初装燃料。
+    @Override public boolean retainsSourceEvidence(String root) { return "mOutputFluid".equals(root); }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return "mFluid".equals(root); }
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound raw) throws IOException {
         source(definition).rawResources(raw); captureFuel(definition, raw); return SemanticValue.properties();

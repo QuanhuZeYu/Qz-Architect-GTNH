@@ -42,6 +42,8 @@ public final class GregTechMetaBindings {
         default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException { return null; }
         /** 仅传本次请求的操作者身份；需要玩家的物品规则在世界线程实时解析，不缓存玩家。 */
         default ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, java.util.UUID actor) throws IOException { return localInventory(definition, state, tile, meta); }
+        /** 仅保留所属decoder检查的异常/历史原根作为来源证据；不授予配置清理、资源写入或恢复资格。 */
+        default boolean retainsSourceEvidence(String root) { return false; }
         /** 所属模块可限制通用流体枚举；网络镜像和ghost不成为真实本地资源。 */
         default boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return true; }
         /** 所属真实资源的施工/恢复能力；同一固定原型只允许一个owner接管。 */
@@ -329,6 +331,11 @@ public final class GregTechMetaBindings {
         }
         /** 有界来源：固定语义快照声明消费的原生配置根与资源根。 */
         public Set<String> sourceFields() { return sourceFields; }
+        /** 只查询本用途已固定的所属binding，异常来源不扩大Profile的编码根声明。 */
+        public boolean retainsSourceEvidence(String root) {
+            for (Entry entry : entries) if (entry.binding.retainsSourceEvidence(root)) return true;
+            return false;
+        }
         public GregTechHatchContext hatchContext() { return hatchContext; }
         Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration, GregTechCoverContent.SidePolicy coverSidePolicy) {
             this.coverSidePolicy = java.util.Objects.requireNonNull(coverSidePolicy);

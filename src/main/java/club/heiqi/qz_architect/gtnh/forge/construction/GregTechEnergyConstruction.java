@@ -6,7 +6,6 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Loc
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Session;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.WriteBoundary;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechResourceOperations.Uncertain;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
 import net.minecraft.tileentity.TileEntity;
@@ -40,23 +39,58 @@ public final class GregTechEnergyConstruction {
         try {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, target.identity).definition(target.state);
             if (definition.energyStore == null || !definition.energyStore.supports(target.identity)) return null;
-            boolean steam = definition.energyStore.steamPowered();
-            if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(target.state, steam ? "stored_steam" : "stored_energy") == null) return null;
-            long wanted = GregTechEnergyMaterials.amount(target.state, steam), held = GregTechEnergyMaterials.amount(actual.state, steam);
-            if (wanted == 0 && held == 0) return null;
+            EnergyDifference energy = difference(definition, target.state, actual.state);
+            if (energy == null || energy.wanted == 0 && energy.held == 0) return null;
             if (!target.semanticComplete || !target.problem.isEmpty() || !actual.problem.isEmpty()) return unsupported("能源动作需要完整目标与现场解释");
             if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("能源资源动作只受理已核单体原型");
             definition.energyStore.require(target.state);
-            if (!Objects.equals(remainder(target.comparisonState(), steam), remainder(actual.state, steam))) return null;
-            if (held > wanted) return new Plan(Result.of(Status.CONFLICT, "保留多于目标的现场能源，不抽走能源"), null);
-            if (held == wanted) return new Plan(Result.of(Status.SATISFIED, "未裁剪能源余额已满足目标"), null);
-            long capacity = steam ? definition.energyStore.nominalSteamCapacity() : definition.energyStore.nominalCapacity();
-            if (held >= capacity) return unsupported("能源写前余额已满或 overcap，原增量拒绝且保留现场");
-            Material material = GregTechEnergyMaterials.material(Math.subtractExact(wanted, held), steam);
+            if (!Objects.equals(remainder(target.comparisonState(), energy), remainder(actual.state, energy))) return null;
+            EnergyQuote quote = energy.quote(definition);
+            if (quote.status == Status.CONFLICT) return new Plan(Result.of(Status.CONFLICT, "保留多于目标的现场能源，不抽走能源"), null);
+            if (quote.status == Status.SATISFIED) return new Plan(Result.of(Status.SATISFIED, "未裁剪能源余额已满足目标"), null);
+            if (quote.status == Status.UNSUPPORTED) return unsupported("能源写前余额已满或 overcap，原增量拒绝且保留现场");
+            Material material = quote.material;
             return new Plan(new Result(Status.NEEDED, material, "仅补齐已核原型能源正差量"),
                 new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, target.state, true, actual)),
                     force, Collections.singletonList(material), Collections.emptyList()));
         } catch (IOException invalid) { return unsupported("能源能力或规范不可用：" + invalid.getMessage()); }
+    }
+
+    /** 所选介质与目标存在性由固定能源能力统一解释；缺席目标不表示清空现场。 */
+    static EnergyDifference difference(ForgeGregTechMachines.Definition definition, SemanticValue target, SemanticValue before) throws IOException {
+        if (definition.energyStore == null) return null;
+        boolean steam = definition.energyStore.steamPowered();
+        if (club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(target, steam ? "stored_steam" : "stored_energy") == null) return null;
+        return new EnergyDifference(steam, GregTechEnergyMaterials.amount(target, steam), GregTechEnergyMaterials.amount(before, steam));
+    }
+
+    static boolean changed(ForgeGregTechMachines.Definition definition, SemanticValue target, SemanticValue before) throws IOException {
+        EnergyDifference energy = difference(definition, target, before);
+        return energy != null && energy.changed();
+    }
+
+    static final class EnergyDifference {
+        final boolean steam;
+        final long wanted, held;
+        private EnergyDifference(boolean steam, long wanted, long held) { this.steam = steam; this.wanted = wanted; this.held = held; }
+        boolean changed() { return wanted != held; }
+        SemanticValue without(SemanticValue resources) { return SemanticFields.without(resources, steam ? "stored_steam" : "stored_energy"); }
+
+        /** 目标校验与其余资源的冲突优先级由入口保留；这里只报价，不触碰现场。 */
+        EnergyQuote quote(ForgeGregTechMachines.Definition definition) throws IOException {
+            if (held > wanted) return new EnergyQuote(Status.CONFLICT, null);
+            if (held == wanted) return new EnergyQuote(Status.SATISFIED, null);
+            long capacity = steam ? definition.energyStore.nominalSteamCapacity() : definition.energyStore.nominalCapacity();
+            // 原生增量按写前余额准入；目标超过额定仍保留原行为。
+            if (held >= capacity) return new EnergyQuote(Status.UNSUPPORTED, null);
+            return new EnergyQuote(Status.NEEDED, GregTechEnergyMaterials.material(Math.subtractExact(wanted, held), steam));
+        }
+    }
+
+    static final class EnergyQuote {
+        final Status status;
+        final Material material;
+        private EnergyQuote(Status status, Material material) { this.status = status; this.material = material; }
     }
 
     public static LocalAction action() { return LOCAL; }
@@ -107,9 +141,9 @@ public final class GregTechEnergyConstruction {
         definition.energyStore.verifyRestored(tile, state);
         if (steam) definition.energyStore.verifySteamRestored(tile, state);
     }
-    private static SemanticValue remainder(SemanticValue state, boolean steam) {
+    private static SemanticValue remainder(SemanticValue state, EnergyDifference energy) {
         SemanticValue resources = SemanticFields.get(state, "resources");
-        return resources == null ? state : SemanticFields.with(state, "resources", SemanticFields.without(resources, steam ? "stored_steam" : "stored_energy"));
+        return resources == null ? state : SemanticFields.with(state, "resources", energy.without(resources));
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
 }
