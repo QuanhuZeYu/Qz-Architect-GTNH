@@ -69,6 +69,12 @@ public final class GregTechMetaBindings {
         default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {}
         default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world, java.util.UUID actor) throws IOException { preflightLocalInventory(definition, state, world); }
         default SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException { return SemanticValue.properties(); }
+        /** 已知资源与来源缺口共同交付；旧扩展继续使用既有资源捕获入口。 */
+        default ResourceCapture captureResourceResult(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+            SemanticValue resources = captureResources(definition, source);
+            if (resources == null) throw new ForgeBlockContent.HostEncodingGap("GT profile资源不是compound");
+            return new ResourceCapture(resources, "");
+        }
         default SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             NBTTagCompound source = new NBTTagCompound();
             try { meta.getClass().getMethod("saveNBTData", NBTTagCompound.class).invoke(meta, source); }
@@ -265,6 +271,15 @@ public final class GregTechMetaBindings {
             this.id = id; this.binding = binding; this.profile = profile; this.declaration = declaration; this.tankDeclaration = tankDeclaration; this.generatorDeclaration = generatorDeclaration; this.requiresConfiguration = requiresConfiguration;
         }
     }
+    /** 来源缺口独立于已知资源，不能被合法的部分资源值掩盖。 */
+    public static final class ResourceCapture {
+        public final SemanticValue resources;
+        public final String problem;
+        public ResourceCapture(SemanticValue resources, String problem) {
+            this.resources = java.util.Objects.requireNonNull(resources);
+            this.problem = java.util.Objects.requireNonNull(problem);
+        }
+    }
     static final class Captured {
         final SemanticValue profiles, resources;
         final String problem;
@@ -312,7 +327,7 @@ public final class GregTechMetaBindings {
             }
             return result;
         }
-        /** 有界来源：语义层声明消费的原生配置根。 */
+        /** 有界来源：固定语义快照声明消费的原生配置根与资源根。 */
         public Set<String> sourceFields() { return sourceFields; }
         public GregTechHatchContext hatchContext() { return hatchContext; }
         Snapshot(List<Entry> entries, long hostRevision, ContentRegistry<GregTechMetaProfiles.Profile> semantics, GregTechHatchContext hatchContext, GregTechMetaContent.MachineConfigurationFacts machineConfiguration, GregTechCoverContent.SidePolicy coverSidePolicy) {
@@ -323,7 +338,10 @@ public final class GregTechMetaBindings {
             this.entriesById = Collections.unmodifiableMap(indexed);
             this.entries = entriesById.values();
             Set<String> fields = new LinkedHashSet<>();
-            for (Entry entry : entries) fields.addAll(entry.profile.sourceFields());
+            for (Entry entry : this.entries) {
+                fields.addAll(entry.profile.sourceFields());
+                fields.addAll(entry.profile.resourceSourceFields());
+            }
             this.sourceFields = Collections.unmodifiableSet(fields);
             this.hostRevision = hostRevision;
             this.semantics = semantics.snapshot();
@@ -491,7 +509,8 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) {
                 // 成品资源先独立采集一次；配置关系或历史gap不能抹掉已经确认的实物所有权。
                 try {
-                    SemanticValue capturedResources = entry.binding.captureResources(definition, source);
+                    ResourceCapture captured = entry.binding.captureResourceResult(definition, source);
+                    SemanticValue capturedResources = captured.resources;
                     if (capturedResources == null || capturedResources.type != SemanticValue.Type.PROPERTIES) throw new ForgeBlockContent.HostEncodingGap("GT profile资源不是compound");
                     for (String key : capturedResources.propertyValues().keySet())
                         if (!entry.profile.resourceKeys().contains(key)) throw new ForgeBlockContent.HostEncodingGap("GT binding产生未认领资源：" + key);
@@ -499,6 +518,10 @@ public final class GregTechMetaBindings {
                     if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                     for (java.util.Map.Entry<String, SemanticValue> resource : capturedResources.propertyValues().entrySet())
                         resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
+                    if (!captured.problem.isEmpty()) {
+                        if (!gap.isEmpty()) gap += ";";
+                        gap += entry.id + "/resources:" + captured.problem;
+                    }
                 } catch (ForgeBlockContent.HostEncodingGap error) {
                     if (!gap.isEmpty()) gap += ";";
                     gap += entry.id + "/resources:" + error.getMessage();
@@ -551,7 +574,9 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) {
                 GregTechResourceOperations owner = fixed instanceof GregTechOptionalResources
                     && ((GregTechOptionalResources) fixed).owns(entry.profile.resourceKeys()) ? fixed : null;
-                SemanticValue resources = entry.binding.captureResources(definition, source);
+                ResourceCapture captured = entry.binding.captureResourceResult(definition, source);
+                if (!captured.problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(captured.problem);
+                SemanticValue resources = captured.resources;
                 String problem = entry.profile.resourceProblem(resources); if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                 if (entry.profile.resourceMaterials(resources).isEmpty()) continue;
                 // 单个owner证明只放行自己的资源；后续owner仍须完整捕获、校验和保护。

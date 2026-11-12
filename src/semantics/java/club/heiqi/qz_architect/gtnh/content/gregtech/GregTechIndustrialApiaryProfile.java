@@ -33,18 +33,8 @@ public final class GregTechIndustrialApiaryProfile implements GregTechInvariantP
     }
     public static SemanticValue resource(SemanticValue state) { return GregTechMetaResources.resource(state, RESOURCE); }
     public static java.util.Map<Integer, SemanticValue> entries(SemanticValue value) {
-        java.util.Map<Integer, SemanticValue> result = new java.util.TreeMap<>(); if (value == null) return result;
-        if (value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(Collections.singleton("items"))) throw new IllegalArgumentException("蜂房升级资源须只有items");
-        SemanticValue items = SemanticFields.get(value, "items");
-        if (items == null || items.type != SemanticValue.Type.LIST || items.list().size() > 4) throw new IllegalArgumentException("蜂房升级至多四个真实槽");
-        int previous = -1;
-        for (SemanticValue entry : items.list()) {
-            int slot = SemanticFields.integer(entry, "slot", -1), count = SemanticFields.integer(entry, "count", -1);
-            if (entry.type != SemanticValue.Type.PROPERTIES || !entry.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList("slot", "item", "count")))
-                || !upgradeSlot(slot) || slot <= previous || count < 1 || count > 64 || result.put(slot, entry) != null) throw new IllegalArgumentException("蜂房升级槽、数量或字段无效");
-            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item")); previous = slot;
-        }
-        return result;
+        return GregTechItemResources.entries(value, UPGRADE_FIRST, UPGRADE_LAST, 1, 64, 4,
+            "蜂房升级资源须只有items", "蜂房升级至多四个真实槽", "蜂房升级槽、数量或字段无效");
     }
     public static java.util.Map<SemanticValue, Long> delta(SemanticValue desired, SemanticValue before) {
         return GregTechItemResources.slotDelta(entries(desired), entries(before), "蜂房目标升级槽含其它完整物品，保留现场");

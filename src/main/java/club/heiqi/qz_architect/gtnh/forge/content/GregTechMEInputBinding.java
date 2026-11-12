@@ -35,8 +35,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     private static final String BUS = HATCH + "InputBus", INPUT = HATCH + "Input";
     private final boolean item;
     private final GregTechMEInputProfile profile;
-    private volatile Map<Object, AppearanceFacts> appearances = Collections.emptyMap();
-    private volatile Map<Object, Facts> published = Collections.emptyMap();
+    private volatile Map<Object, Admission> published = Collections.emptyMap();
     public GregTechMEInputBinding(boolean item) { this.item = item; this.profile = item ? GregTechMEInputProfile.ITEM : GregTechMEInputProfile.FLUID; }
     public static boolean supported(Object value) { return value != null && (ITEM_TYPE.equals(value.getClass().getName()) || FLUID_TYPE.equals(value.getClass().getName())); }
     private boolean owns(Object value) { return value != null && (item ? ITEM_TYPE : FLUID_TYPE).equals(value.getClass().getName()); }
@@ -56,8 +55,8 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
                     GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(GregTechMEInputBinding.class).warn("ME输入固定原型能力缺口", unavailable);
                 }
-                Map<Object, AppearanceFacts> nextAppearances = new IdentityHashMap<>(appearances); nextAppearances.put(prototype, appearance); appearances = Collections.unmodifiableMap(nextAppearances);
-                Map<Object, Facts> next = new IdentityHashMap<>(published); next.put(prototype, facts); published = Collections.unmodifiableMap(next);
+                Map<Object, Admission> next = new IdentityHashMap<>(published);
+                next.put(prototype, new Admission(appearance, facts)); published = Collections.unmodifiableMap(next);
             }
         }
         // exact模块仍持有失败归属，缺Facts不能退到普通代理库存。
@@ -68,14 +67,16 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         GregTechMetaBindings.Binding binding = definition.profiles.binding((item ? GregTechMEInputProfile.ITEM : GregTechMEInputProfile.FLUID).id());
         if (!(binding instanceof GregTechMEInputBinding) || ((GregTechMEInputBinding) binding).item != item)
             throw gap("ME输入外观缺少本用途固定Binding");
-        AppearanceFacts fixed = ((GregTechMEInputBinding) binding).appearances.get(definition.prototype());
+        Admission admission = ((GregTechMEInputBinding) binding).published.get(definition.prototype());
+        AppearanceFacts fixed = admission == null ? null : admission.appearance;
         if (fixed == null) throw gap("ME输入缺少固定外观事实");
         fixed.definition(definition); return fixed.tierValue;
     }
     private Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this)
             throw gap("ME输入Definition不属于本次固定配置模块");
-        Facts facts = published.get(definition.prototype());
+        Admission admission = published.get(definition.prototype());
+        Facts facts = admission == null ? null : admission.facts;
         if (facts == null || definition.pipe || definition.id != facts.id || definition.baseType != facts.metadata || !facts.canonical.equals(definition.nativeCanonical))
             throw gap("ME输入缺少固定注册身份/原型ABI事实");
         facts.shape(definition.prototype(), true);
@@ -85,8 +86,9 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         return facts;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
-        return definition != null && owns(definition.prototype()) && published.get(definition.prototype()) != null
-            && definition.profiles.binding(profile.id()) == this;
+        if (definition == null || !owns(definition.prototype())) return false;
+        Admission admission = published.get(definition.prototype());
+        return admission != null && admission.facts != null && definition.profiles.binding(profile.id()) == this;
     }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
@@ -206,6 +208,11 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         // 原位保留完整旧配置，after.apply据旧意图执行原生setter及其失效/网络生命周期。
+    }
+    /** 同一原型的探测结果共同发布，缺失分项保留原能力缺口。 */
+    private static final class Admission {
+        final AppearanceFacts appearance; final Facts facts;
+        Admission(AppearanceFacts appearance, Facts facts) { this.appearance = appearance; this.facts = facts; }
     }
     /** 外观身份先于操作 ABI 固定；配置能力缺口保留已核型号、等级与成品。 */
     private static class AppearanceFacts {

@@ -1,16 +1,42 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
-/** 完整物品资源的材料投影与按槽正差；合法域仍由所属 profile 校验。 */
+/** 完整物品槽表、材料投影与按槽正差；合法域与诊断由所属 profile 声明。 */
 final class GregTechItemResources {
+    private static final Set<String> ENTRY_FIELDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("slot", "item", "count")));
     private GregTechItemResources() {}
+
+    /** 省略资源交付新的可变槽图；原条目完整保留，物品键沿用既有校验。 */
+    static Map<Integer, SemanticValue> entries(SemanticValue value, int firstSlot, int lastSlot, int minimumCount, int maximumCount,
+        int maximumEntries, String resourceProblem, String listProblem, String entryProblem) {
+        Map<Integer, SemanticValue> result = new TreeMap<>();
+        if (value == null) return result;
+        if (value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(Collections.singleton("items"))) throw new IllegalArgumentException(resourceProblem);
+        SemanticValue items = SemanticFields.get(value, "items");
+        if (items == null || items.type != SemanticValue.Type.LIST || items.list().size() > maximumEntries) throw new IllegalArgumentException(listProblem);
+        int previous = -1;
+        for (SemanticValue entry : items.list()) {
+            int slot = SemanticFields.integer(entry, "slot", -1), count = SemanticFields.integer(entry, "count", -1);
+            if (entry.type != SemanticValue.Type.PROPERTIES || !entry.propertyValues().keySet().equals(ENTRY_FIELDS)
+                || slot < firstSlot || slot > lastSlot || slot <= previous || count < minimumCount || count > maximumCount) throw new IllegalArgumentException(entryProblem);
+            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item"));
+            result.put(slot, entry);
+            previous = slot;
+        }
+        return result;
+    }
 
     /** 只消费已校验槽图：省略或减少不返料，同槽完整 key 冲突先于正差计算。 */
     static Map<SemanticValue, Long> slotDelta(Map<Integer, SemanticValue> wanted, Map<Integer, SemanticValue> held, String conflict) {

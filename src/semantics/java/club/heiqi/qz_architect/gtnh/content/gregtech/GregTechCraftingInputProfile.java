@@ -32,19 +32,8 @@ public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.
     @Override public java.util.List<club.heiqi.qz_architect.core.construction.ConstructionData.Material> resourceMaterials(SemanticValue resources) { return materials(delta(SemanticFields.get(resources, RESOURCE), null)); }
     public static SemanticValue resource(SemanticValue state) { return GregTechMetaResources.resource(state, RESOURCE); }
     public static java.util.Map<Integer, SemanticValue> entries(SemanticValue value) {
-        java.util.Map<Integer, SemanticValue> result = new java.util.TreeMap<>(); if (value == null) return result;
-        if (value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(Collections.singleton("items"))) throw new IllegalArgumentException("ME合成样板资源须只有items");
-        SemanticValue items = SemanticFields.get(value, "items");
-        if (items.type != SemanticValue.Type.LIST || items.list().size() > PATTERNS) throw new IllegalArgumentException("ME合成样板至多36个真实槽");
-        int previous = -1;
-        for (SemanticValue entry : items.list()) {
-            int slot = SemanticFields.integer(entry, "slot", -1), count = SemanticFields.integer(entry, "count", -1);
-            if (entry.type != SemanticValue.Type.PROPERTIES || !entry.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList("slot", "item", "count")))
-                || !patternSlot(slot) || slot <= previous || count != 1) throw new IllegalArgumentException("ME合成样板槽、数量或字段无效");
-            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item"));
-            result.put(slot, entry); previous = slot;
-        }
-        return result;
+        return GregTechItemResources.entries(value, 0, PATTERNS - 1, 1, 1, PATTERNS,
+            "ME合成样板资源须只有items", "ME合成样板至多36个真实槽", "ME合成样板槽、数量或字段无效");
     }
     public static java.util.Map<SemanticValue, Long> delta(SemanticValue desired, SemanticValue before) {
         return GregTechItemResources.slotDelta(entries(desired), entries(before), "ME目标样板槽含其它完整物品，保留现场");
