@@ -20,6 +20,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class GregTechActiveCasingSemantics implements ContentSemanticsProvider, ContentSemantics.Capability {
     public static final String PROVIDER = "qz:gregtech-active-casing", OBSERVATIONS = "qz:observations", ACTIVE = "gregtech:coil_active";
     public static final String CASING = "gregtech:gt.blockcasings", COIL = "gregtech:gt.blockcasings5", FOUNDRY = "gregtech:gt.foundrycasings";
+    private static final java.util.regex.Pattern VARIANT_PATTERN = java.util.regex.Pattern.compile("gregtech:[A-Za-z_][A-Za-z0-9_]*");
     private static final Set<String> IDENTITIES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(CASING, COIL, FOUNDRY)));
     public static Set<String> identities() { return IDENTITIES; }
     @Override public void install() { for (String identity : IDENTITIES) ContentSemantics.register(identity, PROVIDER, null, this); }
@@ -69,7 +70,7 @@ public final class GregTechActiveCasingSemantics implements ContentSemanticsProv
         if (!IDENTITIES.contains(identity)) return "未声明的GT活跃机壳合同";
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT机壳缺少正式状态";
         String variant = SemanticFields.text(state, "variant");
-        if (variant == null || !variant.matches("gregtech:[A-Za-z_][A-Za-z0-9_]*")) return "GT机壳缺少ItemList命名部件";
+        if (variant == null || !VARIANT_PATTERN.matcher(variant).matches()) return "GT机壳缺少ItemList命名部件";
         for (Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
             String key = field.getKey(); SemanticValue value = field.getValue();
             if (key.equals("variant")) continue;
