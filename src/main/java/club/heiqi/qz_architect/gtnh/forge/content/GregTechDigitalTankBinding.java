@@ -79,12 +79,7 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
         if (meta != null) {
             if (meta.getClass() != access.type) throw gap("数字罐现场类与固定原型不符");
             executable(values);
-            SemanticValue held = definition.fluidTank.stored(meta);
-            if (SemanticFields.flag(values, "lock") && SemanticFields.text(values, "locked_fluid").isEmpty() && held != null) {
-                SemanticValue actual = access.observe(meta, definition);
-                if (!SemanticFields.flag(actual, "lock") || !SemanticFields.text(actual, "locked_fluid").isEmpty())
-                    throw gap("数字罐非空槽切换锁下一量无法由公共setter保持资源与空锁名");
-            }
+            definition.fluidTank.stored(meta);
             access.tank(meta);
         }
     }
@@ -106,6 +101,8 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
             if (lock != SemanticFields.flag(actual, "lock") || !name.equals(SemanticFields.text(actual, "locked_fluid"))) {
                 if (lock && name.isEmpty()) {
                     call(access.locked, meta, (Object) null);
+                    // 启锁会立即绑定当前持液；由固定owner暂清槽，末尾恢复完整held以保留空名锁。
+                    definition.fluidTank.overwrite(meta, null);
                     call(access.lock, meta, true);
                 } else {
                     call(access.lock, meta, lock);
