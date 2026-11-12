@@ -490,7 +490,6 @@ public final class GregTechMetaContent {
         throw new ForgeBlockContent.HostEncodingGap("GT幽灵电路不属于当前合法集成电路集合或完整物品资料不匹配");
     }
 
-    /** 实物槽按实际 MTE 方法验收；仅 basic 的电池/special GUI 槽补足自动化校验所排除的入口。 */
     /** 历史便捷入口明确采用当前默认表；实际adapter入口始终传本用途固定Definition。 */
     public static ForgeInventoryConstruction.Access inventory(TileEntity tile, Interpretation owner) {
         return inventory(tile, owner, definitions.get(SemanticFields.text(owner.state, "machine")));
@@ -540,38 +539,7 @@ public final class GregTechMetaContent {
                 try{fixed.multiInput.shape(meta);}catch(IOException gap){throw new IllegalStateException("MultiInput非实物槽资格失败",gap);}
                 hidden.addAll(java.util.Arrays.asList(0,1,2,3));
             }
-            return new ForgeInventoryConstruction.Access() {
-                final IInventory inventory = (IInventory) tile;
-                private Object call(String name, Class<?>[] types, Object... args) {
-                    try { return meta.getClass().getMethod(name, types).invoke(meta, args); }
-                    catch (ReflectiveOperationException error) { throw new IllegalStateException("GT库存能力调用失败：" + name, ForgeGregTechMachines.cause(error)); }
-                }
-                public int size() { return inventory.getSizeInventory(); }
-                public ItemStack get(int slot) { return hidden.contains(slot) ? null : inventory.getStackInSlot(slot); }
-                public boolean accepts(int slot, ItemStack item) {
-                    if (hidden.contains(slot) || slot == fixed.circuitSlot || slot < 0 || slot >= size()) return false;
-                    if (inventory.isItemValidForSlot(slot, item)) return true;
-                    if (!fixed.family.equals("basic")) return false;
-                    int special = ((Number) call("getSpecialSlotIndex", new Class<?>[0])).intValue();
-                    if (slot == special) return true;
-                    for (String prefix : new String[] {"recharger", "decharger"}) {
-                        int start = ((Number) call(prefix + "SlotStartIndex", new Class<?>[0])).intValue();
-                        int count = ((Number) call(prefix + "SlotCount", new Class<?>[0])).intValue();
-                        if (slot >= start && slot < start + count) return true;
-                    }
-                    return false;
-                }
-                public int limit(int slot, ItemStack item) {
-                    if(hidden.contains(slot))return 0;
-                    return ((Number) call("getStackSizeLimit", new Class<?>[] {int.class, ItemStack.class}, slot, item)).intValue();
-                }
-                public void set(int slot, ItemStack item) {
-                    if (!accepts(slot, item) || item.stackSize > limit(slot, item)) throw new IllegalArgumentException("GT槽拒绝目标物品或堆叠数量");
-                    // 原生setter经reobf映射；保留MTE直接写槽，避免载体统一化物品。
-                    ((IInventory) meta).setInventorySlotContents(slot, item);
-                    tile.markDirty();
-                }
-            };
+            return new GregTechInventoryAccess(tile, meta, fixed, hidden);
         } catch (IOException unavailable) { throw new IllegalStateException("GT所属本地库存不可用，不能回退为代理库存", unavailable); }
         catch (ReflectiveOperationException error) { throw new IllegalStateException("读取GT库存载体失败", ForgeGregTechMachines.cause(error)); }
     }
