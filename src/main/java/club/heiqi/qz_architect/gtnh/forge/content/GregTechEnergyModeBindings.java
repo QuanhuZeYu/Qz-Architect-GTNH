@@ -147,9 +147,6 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             GregTechMetaFacts.emptyInventory(source,"普通Transformer来源Inventory不是列表","普通Transformer零槽来源含异常库存");
             GregTechMetaFacts.zeroSteamNoFluid(source,"普通Transformer");return SemanticValue.properties();}
         if(slots!=0)throw gap("能源模式公开库存必须为零槽");Facts facts=facts(definition);facts.sourceInventory(source);
-        NBTTagCompound owned=new NBTTagCompound();String field=GregTechEnergyModeProfiles.sourceField(kind);
-        if(source.hasKey(field))owned.setTag(field,source.getTag(field).copy());
-        if(kind==Kind.GTPLUS&&source.hasKey("aStoredEU"))owned.setTag("aStoredEU",source.getTag("aStoredEU").copy());
         return values(kind,source);
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{

@@ -32,8 +32,6 @@ final class GregTechIndustrialApiaryCodec {
         return GregTechIndustrialApiaryProfile.INVENTORY_SLOTS;
     }
     static SemanticValue capture(NBTTagCompound source) throws IOException {
-        NBTTagCompound owned = new NBTTagCompound();
-        for (String key : new String[] {"mSpeed", "mLockedSpeed", "mAutoQueen"}) if (source.hasKey(key)) owned.setTag(key, source.getTag(key).copy());
         // 原 load 的速度/锁缺省是0/false，autoQueen缺省保构造true。
         return GregTechIndustrialApiaryProfile.values(source.getInteger("mSpeed"), source.getBoolean("mLockedSpeed"),
             !source.hasKey("mAutoQueen") || source.getBoolean("mAutoQueen"));

@@ -32,8 +32,6 @@ final class GregTechJukeboxCodec {
         return tier;
     }
     static SemanticValue capture(NBTTagCompound source, int tier) throws IOException {
-        NBTTagCompound owned = new NBTTagCompound();
-        for (String key : GregTechJukeboxProfile.INSTANCE.sourceFields()) if (source.hasKey(key)) owned.setTag(key, source.getTag(key).copy());
         // 原 load 对缺省配置沿用构造默认值；首次 tick 前 save 本来就省略这四根。
         SemanticValue value = GregTechJukeboxProfile.values(!source.hasKey("loopMode") || source.getBoolean("loopMode"),
             source.hasKey("shuffleMode") && source.getBoolean("shuffleMode"),

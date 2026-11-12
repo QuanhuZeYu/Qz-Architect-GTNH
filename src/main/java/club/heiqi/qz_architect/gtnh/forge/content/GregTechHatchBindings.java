@@ -169,8 +169,6 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
             definition.mufflerFacts.source(source,slots);
         }
         if (energyType(definition.prototype().getClass().getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
-        NBTTagCompound owned = new NBTTagCompound();
-        for (String field : profile.sourceFields()) if (source.hasKey(field)) owned.setTag(field, source.getTag(field).copy());
         if (kind == Kind.APPEARANCE) {
             if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, null);
             if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, null);
