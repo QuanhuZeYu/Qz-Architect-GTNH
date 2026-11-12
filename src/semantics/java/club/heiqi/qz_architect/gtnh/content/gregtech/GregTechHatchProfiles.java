@@ -9,6 +9,8 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 
 /** 标准仓室配置与机壳上下文独立于实物库存和流体资源，原生模式编码仅归宿主。 */
 public final class GregTechHatchProfiles {
+    private static final java.util.regex.Pattern ITEM_ID_PATTERN =
+        java.util.regex.Pattern.compile("[a-z0-9_.-]+:[A-Za-z0-9_./-]+");
     public static final String APPEARANCE_ID = "gregtech:hatch_appearance";
     public static final String FLUID_OUTPUT_ID = "gregtech:fluid_output_hatch";
     public static final String FLUID_INPUT_ID = "gregtech:fluid_input_hatch";
@@ -101,7 +103,7 @@ public final class GregTechHatchProfiles {
             String identity = SemanticFields.text(item, "identity");
             SemanticValue count = SemanticFields.get(item, "count"), damage = SemanticFields.get(item, "damage");
             SemanticValue properties = SemanticFields.get(item, "properties"), hasNbt = SemanticFields.get(item, "has_nbt");
-            if (identity == null || !identity.matches("[a-z0-9_.-]+:[A-Za-z0-9_./-]+")) return "GT锁定物品缺少命名身份";
+            if (identity == null || !ITEM_ID_PATTERN.matcher(identity).matches()) return "GT锁定物品缺少命名身份";
             if (count == null || count.type != SemanticValue.Type.INT || count.bits() != 1) return "GT锁定物品配置数量必须为一";
             if (damage == null || damage.type != SemanticValue.Type.INT || damage.bits() < 0) return "GT锁定物品damage需要非负INT";
             if (properties == null || properties.type != SemanticValue.Type.PROPERTIES) return "GT锁定物品properties不是compound";

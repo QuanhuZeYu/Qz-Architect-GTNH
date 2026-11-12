@@ -9,6 +9,8 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 
 /** 自动化筛选器只声明用户配置；phantom模板不产生实物材料，真实库存仍由共同库存负责。 */
 public final class GregTechAutomationFilterProfiles {
+    private static final java.util.regex.Pattern PREFIX_PATTERN =
+        java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
     public static final String FILTER_ID="gregtech:automation_filter", TYPE_ID="gregtech:automation_type_filter", RECIPE_ID="gregtech:automation_recipe_filter";
     public static final java.util.Map<String,String> BUFFER_FLAGS=GregTechBufferProfile.FLAGS;
     public static final int MAX_TEMPLATE_BYTES=65536, MAX_CACHE_BYTES=262144;
@@ -46,7 +48,7 @@ public final class GregTechAutomationFilterProfiles {
             for(String key:new String[]{"invert",kind==Kind.ITEM?"ignore_nbt":"allow_nbt"}){
                 SemanticValue flag=SemanticFields.get(value,key);if(flag==null||flag.type!=SemanticValue.Type.BOOLEAN)return "筛选器开关不是BOOLEAN："+key;}
             if(kind==Kind.RECIPE){String map=SemanticFields.text(value,"recipe_map");return map!=null&&map.length()<=4096?"":"配方筛选器需要命名recipe_map TEXT，空文本表示未选择";}
-            if(kind==Kind.TYPE){String prefix=SemanticFields.text(value,"prefix");return prefix!=null&&prefix.matches("[A-Za-z_][A-Za-z0-9_]*")&&prefix.length()<=256?"":"类型筛选器需要稳定prefix命名TEXT";}
+            if(kind==Kind.TYPE){String prefix=SemanticFields.text(value,"prefix");return prefix!=null&&PREFIX_PATTERN.matcher(prefix).matches()&&prefix.length()<=256?"":"类型筛选器需要稳定prefix命名TEXT";}
             SemanticValue templates=SemanticFields.get(value,"templates");if(templates==null||templates.type!=SemanticValue.Type.LIST||templates.list().size()!=9)return "物品筛选器需要完整九个原模板索引";
             int index=9;for(SemanticValue entry:templates.list()){
                 if(!only(entry,"slot","item"))return "筛选模板字段不完整";SemanticValue slot=SemanticFields.get(entry,"slot");

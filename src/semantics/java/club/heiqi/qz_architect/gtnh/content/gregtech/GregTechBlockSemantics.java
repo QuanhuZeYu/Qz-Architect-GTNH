@@ -18,6 +18,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 普通方块只保存命名部件、材料和矿石事实；物品形式与世界编码由宿主发布。 */
 public final class GregTechBlockSemantics implements ContentSemanticsProvider {
+    private static final java.util.regex.Pattern VARIANT_PATTERN =
+        java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_.:/-]*");
     private static final Set<String> IDENTITIES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
         "gregtech:gt.blockglass1", "gregtech:gt.blocktintedglass", "gregtech:gt.block.longdistancepipe",
         "gregtech:gt.blockmetal1", "gregtech:gt.blockmetal2", "gregtech:gt.blockmetal3",
@@ -88,7 +90,7 @@ public final class GregTechBlockSemantics implements ContentSemanticsProvider {
         if (!IDENTITIES.contains(identity)) return "未声明的GT普通方块合同";
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT普通方块缺少正式状态";
         String variant = SemanticFields.text(state, "variant");
-        if (variant == null || !variant.matches("[A-Za-z_][A-Za-z0-9_.:/-]*")) return "GT普通方块缺少命名部件或材料";
+        if (variant == null || !VARIANT_PATTERN.matcher(variant).matches()) return "GT普通方块缺少命名部件或材料";
         if (SemanticFields.flag(state, "block_entity")) return "普通方块合同不承载块实体配置";
         if (SemanticFields.get(state, "semantic_complete") != null && !SemanticFields.flag(state, "semantic_complete"))
             return "GT普通方块正式状态明确不完整";

@@ -18,6 +18,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** MIT；矿石以材料、基底、小矿与天然状态自足表达，宿主数字编码只归安装边界。 */
 public final class GregTechOreSemantics implements ContentSemanticsProvider {
+    private static final java.util.regex.Pattern MATERIAL_PATTERN =
+        java.util.regex.Pattern.compile("gregtech:[A-Za-z_][A-Za-z0-9_]*");
     public static final String PROVIDER = "qz:gregtech-ore";
     public static final String LEGACY = "gregtech:gt.blockores";
     private static final Set<String> IDENTITIES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
@@ -91,7 +93,7 @@ public final class GregTechOreSemantics implements ContentSemanticsProvider {
 
     private static boolean named(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.TEXT
-            && value.text().matches("gregtech:[A-Za-z_][A-Za-z0-9_]*");
+            && MATERIAL_PATTERN.matcher(value.text()).matches();
     }
 
     private static Interpretation resolve(ContentRecord record) throws IOException {

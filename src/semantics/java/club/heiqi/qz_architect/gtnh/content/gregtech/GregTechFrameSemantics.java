@@ -17,6 +17,10 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 现代框架的两种原生承载；只消费固定盖板语义，不注册全局变更监听器。 */
 public final class GregTechFrameSemantics implements ContentSemantics.Capability {
+    private static final java.util.regex.Pattern MATERIAL_PATTERN =
+        java.util.regex.Pattern.compile("gregtech:[A-Za-z_][A-Za-z0-9_]*");
+    private static final java.util.regex.Pattern MACHINE_PATTERN =
+        java.util.regex.Pattern.compile("[a-z0-9_./-]+");
     public static final String CONTRACT = "gregtech:gt.blockframes", PROVIDER = "qz:gregtech-frame";
     private final GregTechCoverProfiles.Snapshot covers;
     public GregTechFrameSemantics(GregTechCoverProfiles.Snapshot covers) {
@@ -55,7 +59,7 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
     private String problem(SemanticValue state, boolean normalized) {
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT框架缺少正式状态";
         String material = SemanticFields.text(state, "material");
-        if (material == null || !material.matches("gregtech:[A-Za-z_][A-Za-z0-9_]*")) return "GT框架缺少命名材料";
+        if (material == null || !MATERIAL_PATTERN.matcher(material).matches()) return "GT框架缺少命名材料";
         SemanticValue entity = SemanticFields.get(state, "block_entity");
         if (entity == null || entity.type != SemanticValue.Type.BOOLEAN) return "GT框架必须明确原生TE承载";
         SemanticValue complete = SemanticFields.get(state, "semantic_complete"), gap = SemanticFields.get(state, "semantic_gap");
@@ -72,7 +76,7 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
             return "";
         }
         String machine = SemanticFields.text(state, "machine");
-        if (machine == null || !machine.matches("[a-z0-9_./-]+")) return "GT框架缺少实际命名MTE构造";
+        if (machine == null || !MACHINE_PATTERN.matcher(machine).matches()) return "GT框架缺少实际命名MTE构造";
         SemanticValue color = SemanticFields.get(state, "color"), work = SemanticFields.get(state, "work_allowed"), flags = SemanticFields.get(state, "connection_flags");
         if (color == null || color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15) return "GT框架染色索引无效";
         if (work == null || work.type != SemanticValue.Type.BOOLEAN) return "GT框架工作许可需要BOOLEAN";

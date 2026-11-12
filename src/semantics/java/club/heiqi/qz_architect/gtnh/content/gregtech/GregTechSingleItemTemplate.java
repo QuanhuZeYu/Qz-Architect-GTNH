@@ -6,6 +6,8 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 
 /** 原生选择器的单件 typed 模板校验；所属入口保留各自诊断。 */
 final class GregTechSingleItemTemplate {
+    private static final java.util.regex.Pattern ITEM_ID_PATTERN =
+        java.util.regex.Pattern.compile("[a-z0-9_.-]+:[A-Za-z0-9_./-]+");
     private GregTechSingleItemTemplate() {}
 
     static String problem(SemanticValue item, String owner, String field) {
@@ -16,7 +18,7 @@ final class GregTechSingleItemTemplate {
         String identity = SemanticFields.text(item, "identity");
         SemanticValue count = SemanticFields.get(item, "count"), damage = SemanticFields.get(item, "damage");
         SemanticValue properties = SemanticFields.get(item, "properties"), hasNbt = SemanticFields.get(item, "has_nbt");
-        if (identity == null || !identity.matches("[a-z0-9_.-]+:[A-Za-z0-9_./-]+")) return owner + "模板缺少命名物品身份";
+        if (identity == null || !ITEM_ID_PATTERN.matcher(identity).matches()) return owner + "模板缺少命名物品身份";
         if (count == null || count.type != SemanticValue.Type.INT || count.bits() != 1) return owner + "模板须为原生选择器单件值";
         if (damage == null || damage.type != SemanticValue.Type.INT || damage.bits() < 0 || damage.bits() > Short.MAX_VALUE) return owner + "模板 damage 须为非负 SHORT 域 INT";
         if (properties == null || properties.type != SemanticValue.Type.PROPERTIES) return owner + "模板 properties 须为 compound";

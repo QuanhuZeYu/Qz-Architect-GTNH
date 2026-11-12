@@ -10,6 +10,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** covers按世界侧面命名；完整物品、配置与调度是正式状态，原生数字ID仅保留在来源。 */
 public final class GregTechCoverState {
+    private static final java.util.regex.Pattern ITEM_ID_PATTERN =
+        java.util.regex.Pattern.compile("[a-z0-9_.-]+:[A-Za-z0-9_./-]+");
     public static final List<String> SIDES = java.util.Collections.unmodifiableList(Arrays.asList("down", "up", "north", "south", "west", "east"));
     private GregTechCoverState() {}
     /** 只兼容已表达的空旧列表；非空数字来源不能跨存档猜身份。 */
@@ -76,7 +78,7 @@ public final class GregTechCoverState {
     public static String itemProblem(SemanticValue item) {
         if (!only(item, "identity", "count", "damage", "has_nbt", "properties", "source", "plain")) return "GT盖板物品正式字段未知";
         SemanticValue identity = SemanticFields.get(item, "identity"), count = SemanticFields.get(item, "count"), damage = SemanticFields.get(item, "damage");
-        if (identity == null || identity.type != SemanticValue.Type.TEXT || !identity.text().matches("[a-z0-9_.-]+:[A-Za-z0-9_./-]+")) return "GT盖板物品缺少命名身份";
+        if (identity == null || identity.type != SemanticValue.Type.TEXT || !ITEM_ID_PATTERN.matcher(identity.text()).matches()) return "GT盖板物品缺少命名身份";
         if (count == null || count.type != SemanticValue.Type.INT || count.bits() != 1) return "每侧GT盖板必须恰好一件";
         if (damage == null || damage.type != SemanticValue.Type.INT || damage.bits() < 0) return "GT盖板物品damage需要非负INT";
         SemanticValue properties = SemanticFields.get(item, "properties"), plain = SemanticFields.get(item, "plain"), hasNbt = SemanticFields.get(item, "has_nbt");

@@ -17,6 +17,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 点燃后的消耗品与控制器派生实体共用姿态语义，生命周期和安装资格分别解释。 */
 public final class GregTechEntitySemantics implements ContentSemantics.Capability {
+    private static final java.util.regex.Pattern IGNITER_PATTERN =
+        java.util.regex.Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     public static final String POWDER = "gregtech:powder_barrel_primed", DRONE = "gregtech:drone";
     public static final String PROVIDER = "qz:gregtech-entity";
     public static final int MAX_WAYPOINTS = 4096;
@@ -69,7 +71,7 @@ public final class GregTechEntitySemantics implements ContentSemantics.Capabilit
                 only(state, "pose", "velocity", "lifecycle", "fuse", "physics", "igniter", "semantic_gap");
                 String igniter = SemanticFields.text(state, "igniter");
                 if (SemanticFields.get(state, "igniter") != null) {
-                    if (igniter == null || !igniter.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) return "火药桶引燃者关系不是UUID";
+                    if (igniter == null || !IGNITER_PATTERN.matcher(igniter).matches()) return "火药桶引燃者关系不是UUID";
                 }
                 if (!"primed_explosive".equals(SemanticFields.text(state, "lifecycle"))) return "火药桶缺少已点燃生命周期";
                 integer(state, "fuse", -128, 127);
