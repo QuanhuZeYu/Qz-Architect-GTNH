@@ -118,6 +118,9 @@ final class GregTechEffectGeometry {
     static void blackhole(AppearanceMesh.Builder out, ObjModel model, IIcon icon, int[] basis, double stability) {
         AppearanceMesh.Builder raw = AppearanceMesh.builder();
         double blend = Math.sqrt(stability);
+        Matrix frontRotation = new Matrix().rotate(0, 1, 0, 0);
+        Matrix bottomRotation = new Matrix().rotate(-90, 1, 0, 0);
+        Matrix backRotation = new Matrix().rotate(90, 1, 0, 0);
         for (int face = 0; face < model.faceCount(); face++) for (int corner = 0; corner < 4; corner++) {
             int i = Math.min(corner, model.vertices(face)-1);
             double x = model.coordinate(face, i, 0), y = model.coordinate(face, i, 1), z = model.coordinate(face, i, 2);
@@ -131,7 +134,7 @@ final class GregTechEffectGeometry {
             boolean front = Math.abs(u-.5) < .255 && disk;
             boolean bottom = v < .5 && back;
             // GLSL原函数按列构造旋转矩阵；固定+Z相机时为+X/-X的四分之一转。
-            double[] point = new Matrix().rotate(front ? 0 : bottom ? -90 : 90, 1, 0, 0).point(x*scale, y*scale, z*scale);
+            double[] point = (front ? frontRotation : bottom ? bottomRotation : backRotation).point(x*scale, y*scale, z*scale);
             boolean tinted = disk || (v > .66 && !disk);
             float red = tinted ? (float) (.4+.6*blend) : 1;
             float green = tinted ? (float) (.85*blend) : 1;
