@@ -159,6 +159,60 @@ public final class GregTechEnergyContent {
     }
     /** 捕获尚无Definition时只复用原生分类；配置执行消费Store已固定的家族。 */
     static boolean hatchType(String name) { return hatch(kind(name)); }
+    /** 单次原生发布的介质与容量事实；所属用途资格仍由PurposeFacts固定。 */
+    private static final class MediumFacts {
+        final long nominalCapacity, portVoltage, steamCapacity;
+        final Method capacity, voltage, energy, steam, powered, steamLimit;
+
+        MediumFacts(
+            Class<?> type,
+            Object prototype,
+            NativeKind kind,
+            boolean basic,
+            boolean steamPowered,
+            GeneratorDeclaration generatorDeclaration) throws ReflectiveOperationException, IOException {
+            String capacityOwner = basic
+                ? GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName())
+                : generatorDeclaration != null
+                    ? generatorDeclaration.capacityOwner
+                    : kind == NativeKind.DIODE_EU
+                        ? GregTechDiodeCodec.HULL
+                        : type.getName();
+            boolean dynamo = kind == NativeKind.DYNAMO_HATCH || kind == NativeKind.DYNAMO_MULTI;
+            String voltageOwner = basic
+                ? (steamPowered ? BRONZE : BASIC)
+                : kind == NativeKind.CHARGING_EU
+                    ? GregTechChargingBinding.BUFFER
+                    : kind == NativeKind.DIODE_EU
+                        ? GregTechDiodeCodec.HULL
+                        : dynamo
+                            ? GregTechHatchBindings.DYNAMO
+                            : type.getName();
+            capacity = method(type, "maxEUStore", capacityOwner, long.class);
+            if (kind == NativeKind.DIODE_EU)
+                method(type, "maxEUOutput", GregTechDiodeCodec.HULL, long.class);
+            // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
+            // 发电机输出随work变为0；所属binding核正常ABI，供给只消费容量与raw余额。
+            voltage = !modeKind(kind) && !generator(kind)
+                ? method(type, dynamo ? "maxEUOutput" : "maxEUInput", voltageOwner, long.class)
+                : null;
+            energy = method(type, "getEUVar", META, long.class);
+            steam = method(type, "getSteamVar", META, long.class);
+            powered = method(type, "isSteampowered", steamPowered ? BRONZE : META, boolean.class);
+            if ((Boolean) powered.invoke(prototype) != steamPowered)
+                throw gap("能源原型介质与固定合同不符");
+            steamLimit = basic || kind == NativeKind.TRANSFORMER
+                ? method(type, "maxSteamStore", steamPowered ? BRONZE : META, long.class)
+                : null;
+            steamCapacity = steamLimit == null ? 0 : ((Number) steamLimit.invoke(prototype)).longValue();
+            nominalCapacity = ((Number) capacity.invoke(prototype)).longValue();
+            portVoltage = voltage == null ? 0 : ((Number) voltage.invoke(prototype)).longValue();
+            if (steamPowered
+                ? (nominalCapacity != 0 || portVoltage != 0 || steamCapacity <= 0)
+                : (nominalCapacity <= 0 || voltage != null && portVoltage <= 0 || steamCapacity != 0))
+                throw gap("能源原生容量或端口与固定介质不符");
+        }
+    }
     /** 原生家族事实只在机器正式发布时构造；供给provider与配置重组不重读原型运行Amperes。 */
     private static final class FamilyFacts {
         final NativeKind kind;
@@ -186,25 +240,17 @@ public final class GregTechEnergyContent {
                 &&GregTechChargingProfile.buffer(nativeId)&&GregTechChargingProfile.tier(nativeId)==tierValue
                 &&canonical.equals(GregTechChargingProfile.machine(nativeId));
             if(tierValue<0||!basic&&tierValue>(buffer||kind==NativeKind.DIODE_EU?14:13))throw gap("能源原生tier或canonical与发布事实不符");
-            String capacityOwner=basic?GregTechEnergyContentBasicEnergyBinding.capacityOwner(type.getName())
-                :generatorDeclaration!=null?generatorDeclaration.capacityOwner
-                :kind==NativeKind.DIODE_EU?GregTechDiodeCodec.HULL:type.getName();
-            boolean dynamo=kind==NativeKind.DYNAMO_HATCH||kind==NativeKind.DYNAMO_MULTI;
-            String voltageOwner=basic?(steamPowered?BRONZE:BASIC):kind==NativeKind.CHARGING_EU?GregTechChargingBinding.BUFFER:kind==NativeKind.DIODE_EU?GregTechDiodeCodec.HULL:dynamo?GregTechHatchBindings.DYNAMO:type.getName();
-            capacity=method(type,"maxEUStore",capacityOwner,long.class);
-            if(kind==NativeKind.DIODE_EU)method(type,"maxEUOutput",GregTechDiodeCodec.HULL,long.class);
-            // 模式族的port随work/cfg变化，只固定原ABI/V表，由ModeFacts按本次现场关系核验。
-            // 发电机输出随work变为0；所属binding核正常ABI，供给只消费容量与raw余额。
-            voltage=!modeKind(kind)&&!generator(kind)?method(type,dynamo?"maxEUOutput":"maxEUInput",voltageOwner,long.class):null;
-            energy=method(type,"getEUVar",META,long.class);steam=method(type,"getSteamVar",META,long.class);
-            powered=method(type,"isSteampowered",steamPowered?BRONZE:META,boolean.class);
-            if((Boolean)powered.invoke(prototype)!=steamPowered)throw gap("能源原型介质与固定合同不符");
-            steamLimit=basic||kind==NativeKind.TRANSFORMER?method(type,"maxSteamStore",steamPowered?BRONZE:META,long.class):null;
-            steamCapacity=steamLimit==null?0:((Number)steamLimit.invoke(prototype)).longValue();
-            nominalCapacity=((Number)capacity.invoke(prototype)).longValue();portVoltage=voltage==null?0:((Number)voltage.invoke(prototype)).longValue();
-            if(steamPowered?(nominalCapacity!=0||portVoltage!=0||steamCapacity<=0)
-                :(nominalCapacity<=0||voltage!=null&&portVoltage<=0||steamCapacity!=0))
-                throw gap("能源原生容量或端口与固定介质不符");
+            MediumFacts medium = new MediumFacts(
+                type, prototype, kind, basic, steamPowered, generatorDeclaration);
+            capacity = medium.capacity;
+            voltage = medium.voltage;
+            energy = medium.energy;
+            steam = medium.steam;
+            powered = medium.powered;
+            steamLimit = medium.steamLimit;
+            steamCapacity = medium.steamCapacity;
+            nominalCapacity = medium.nominalCapacity;
+            portVoltage = medium.portVoltage;
             meta=method(baseType,"getMetaTileEntity",BASE,nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity",type.getClassLoader()));
             id=method(baseType,"getMetaTileID",BASE,int.class);
             increase=method(baseType,"increaseStoredEnergyUnits",BASE,boolean.class,long.class,boolean.class);
