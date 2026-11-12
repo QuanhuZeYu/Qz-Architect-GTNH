@@ -250,14 +250,22 @@ public final class GregTechMetaProfiles {
         SemanticValue values = SemanticFields.get(state, "profiles");
         if (values == null) return state;
         if (values.type != SemanticValue.Type.PROPERTIES) return null;
-        for (String id : values.propertyValues().keySet()) {
+        SemanticValue child = transformProfileValues(values, transform, snapshot, sourceState);
+        if (child == null) return null;
+        return SemanticFields.with(state, "profiles", child);
+    }
+    private static SemanticValue transformProfileValues(SemanticValue originalValues, SpatialTransform transform, ContentRegistry<Profile> snapshot, SemanticValue sourceState) {
+        java.util.Map<String, SemanticValue> transformed = null;
+        // 原键唯一且每轮只替换当前键，后续回调仍读取原值及原始来源上下文。
+        for (String id : originalValues.propertyValues().keySet()) {
             Profile profile = snapshot.find(id);
             if (profile == null) return null;
-            SemanticValue next = profile.transform(SemanticFields.get(values, id), transform, sourceState);
+            SemanticValue next = profile.transform(SemanticFields.get(originalValues, id), transform, sourceState);
             if (next == null) return null;
-            values = SemanticFields.with(values, id, next);
+            if (transformed == null) transformed = new java.util.TreeMap<>(originalValues.propertyValues());
+            transformed.put(id, next);
         }
-        return SemanticFields.with(state, "profiles", values);
+        return transformed == null ? originalValues : SemanticFields.value(transformed);
     }
     /** 按本用途固定快照与合法正式配置认领来源字段，原来源树保持原文。 */
     static SourceClaims claimedSourceFieldsNormalized(SemanticValue state, ContentRegistry<Profile> snapshot) {
