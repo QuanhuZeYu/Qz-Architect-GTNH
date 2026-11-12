@@ -718,23 +718,25 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         final int metadata;
         final GregTechResourceOperations resources;
         final Object resourceToken;
-        final boolean restoreResources;
+        final GregTechConfiguration.Role role;
         final SemanticValue retained;
         final Object previousMeta;
         ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata) throws IOException {
             this(owner,definition,tile,state,metadata,null,null);
         }
         ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken) throws IOException {
-            this(owner,definition,tile,state,metadata,resources,resourceToken,true);
+            this(owner,definition,tile,state,metadata,resources,resourceToken,GregTechConfiguration.Role.EXISTING_LOAD);
         }
-        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken, boolean restoreResources) throws IOException {
+        ConfigurationToken(ForgeGregTechMachines owner, Definition definition, TileEntity tile, SemanticValue state, int metadata, GregTechResourceOperations resources, Object resourceToken, GregTechConfiguration.Role role) throws IOException {
             this.owner = owner; this.definition = definition; this.tile = tile; this.state = state; this.metadata = metadata;
-            this.resources = resources; this.resourceToken = resourceToken; this.restoreResources = restoreResources;
+            this.resources = resources; this.resourceToken = resourceToken; this.role = java.util.Objects.requireNonNull(role);
             this.retained=owner.retainedResources(tile,state);
             try {
+                Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                definition.profiles.preflightReload(definition, state, tile, meta, role);
                 // 两族拥有原生全局关系；只持本步骤旧引用，读取成功后由所属模块结束旧生命周期。
                 previousMeta=GregTechMagicalAbsorberBinding.supported(definition.prototype())||GregTechMagLevPylonBinding.supported(definition.prototype())
-                    ?tile.getClass().getMethod("getMetaTileEntity").invoke(tile):null;
+                    ?meta:null;
             } catch (ReflectiveOperationException failure) { throw new IOException("GT原生重载前实例读取失败",cause(failure)); }
         }
     }
@@ -755,7 +757,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             try {
                 Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 GregTechResourceOperations resources = desired.profiles.resourceOperations(desired);
-                if (meta == null && resources == null && desired.profiles.supportsLocalConfiguration(desired)) {
+                if (meta == null && resources == null && desired.profiles.permitsEmptyCarrier(desired)) {
                     // 原生load尚未绑定MTE；配置模块只核目标，load后对新的当前MTE走正常setter。
                     desired.profiles.preflight(desired,state,null);
                     desired.profiles.preflightActor(desired,state,null,operator);
@@ -833,9 +835,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException { afterConfiguration(tile, state, metadata, token, null); }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor) throws IOException {
-        afterConfiguration(tile, state, metadata, token, actor, -1);
+        afterConfiguration(tile, state, metadata, token, actor, false);
     }
-    private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, int restorePhase) throws IOException {
+    private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, boolean restoring) throws IOException {
         if (token == null) return;
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
@@ -851,6 +853,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         ConfigurationToken prepared = (ConfigurationToken) token;
         if (prepared.owner != this || prepared.tile != tile || prepared.metadata != metadata || !prepared.state.equals(state))
             throw new IOException("GT创造配置目标或载体已变化");
+        if (restoring == (prepared.role == GregTechConfiguration.Role.EXISTING_LOAD))
+            throw new IOException("GT配置token的原位或完整恢复角色不符");
         try {
             if (!prepared.definition.matches(tile) || tile.getWorldObj() == null
                 || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
@@ -861,11 +865,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             GregTechMagLevPylonBinding.afterReload(prepared.definition, prepared.previousMeta, resourceMeta);
             SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
             // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
-            configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, restorePhase);
-            configuration = GregTechEnergyContent.restorationState(prepared.definition, configuration, restorePhase);
+            int legacyPhase = prepared.role == GregTechConfiguration.Role.RESTORE_PLACEMENT ? 0
+                : prepared.role == GregTechConfiguration.Role.RESTORE_FINAL ? 1 : -1;
+            configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, legacyPhase);
+            configuration = GregTechEnergyContent.restorationState(prepared.definition, configuration, legacyPhase);
             configure(tile, configuration, prepared.definition, operator);
             // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
-            if (prepared.resources != null && prepared.restoreResources)
+            if (prepared.resources != null && prepared.role != GregTechConfiguration.Role.RESTORE_PLACEMENT)
                 prepared.resources.finishRestore(tile,state,prepared.definition,prepared.resourceToken);
             if(GregTechHatchBindings.mufflerPrototype(prepared.definition.prototype())){
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
@@ -895,9 +901,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 Object current = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
                 prepared.definition.fluidTank.verifyRestored(prepared.definition,current,state);
             }
+            prepared.definition.profiles.verifyReload(prepared.definition, state, tile,
+                tile.getClass().getMethod("getMetaTileEntity").invoke(tile), prepared.role);
             if (prepared.definition.energyStore != null) {
-                prepared.definition.energyStore.verifyRestored(tile,state);
-                if (prepared.definition.energyStore.steamPowered()) prepared.definition.energyStore.verifySteamRestored(tile,state);
                 // 背景及盖板属于独立owner；新MTE能源读回不能替代它们的完整恢复确认。
                 SemanticValue expectedCovers = SemanticFields.get(state,"covers");
                 if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))
@@ -1062,9 +1068,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         target.energyStore.require(context.target.state);
         return (steam ? target.energyStore.rawSteam(context.previous) : target.energyStore.raw(context.previous)) == amount.bits();
     }
+    private static GregTechConfiguration.Role restorationRole(int phase) throws IOException {
+        if (phase == 0) return GregTechConfiguration.Role.RESTORE_PLACEMENT;
+        if (phase == 1) return GregTechConfiguration.Role.RESTORE_FINAL;
+        throw new IOException("GT完整恢复阶段不受支持：" + phase);
+    }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
+        GregTechConfiguration.Role role = restorationRole(context.phase);
         SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);
         machine.profiles.preflightActor(machine, configuration, null, operator);
@@ -1109,9 +1121,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             }
             if (resources != null) try {
                 Object meta = context.replacement.getClass().getMethod("getMetaTileEntity").invoke(context.replacement);
-                return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata,resources,resources.prepareRestore(meta,context.target.state,true),context.phase == 1);
+                return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata,resources,resources.prepareRestore(meta,context.target.state,true),role);
             } catch (ReflectiveOperationException failure) { throw new IOException("GT新机资源恢复准备失败", cause(failure)); }
-            return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
+            return new ConfigurationToken(this,machine,context.replacement,context.target.state,context.targetMetadata,null,null,role);
         }
         if (!machine.pipe) return null;
         if (context.targetMetadata != machine.baseType) throw new ForgeBlockContent.HostEncodingGap("管道完整替换目标metadata与固定定义不符");
@@ -1125,10 +1137,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         if (token == null) return;
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
-            if(!restoreConfiguration(prepared.definition))throw new IOException("完整恢复配置token族不符");
-            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,context.phase);
+            GregTechConfiguration.Role expectedRole = restorationRole(context.phase);
+            if (prepared.role != expectedRole) throw new IOException("GT完整恢复阶段与配置token角色不符");
+            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,true);
             // 完整配置与资源回证后才收尾中间主体；外接或电池后续新充能仍由原资源门禁保留拒绝。
-            if(context.phase==0&&GregTechAtmosphericReconditionerBinding.supported(prepared.definition.prototype())
+            if(prepared.role==GregTechConfiguration.Role.RESTORE_PLACEMENT&&GregTechAtmosphericReconditionerBinding.supported(prepared.definition.prototype())
                 &&prepared.definition.energyStore!=null)prepared.definition.energyStore.finishIntermediateRestore(context.replacement);
             return;
         }

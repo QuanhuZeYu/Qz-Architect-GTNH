@@ -36,7 +36,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         GregTechHatchProfiles.FLUID_INPUT_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
+        GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
         void check(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
@@ -145,8 +145,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         return !definition.pipe && definition.profiles.machineConfiguration().available()
             || definition.profiles.supportsProfileConfiguration(definition)
-            || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
+            || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state)
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             // 只读背景不再是目标profile；真实配置资格仍由同一固定Definition和supported核。
             || definition!=null&&GregTechHatchBindings.configurationPrototype(definition)
@@ -155,8 +154,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if(definition.profiles.supportsProfileConfiguration(definition))return definition.profiles.localConfigurationProblem(definition,state);
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
-        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
-            return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";
@@ -189,6 +186,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。
+        for (String field : definition.profiles.configuration().commonFields) state = SemanticFields.without(state, field);
         if(commonConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
         if (!definition.pipe) for (java.util.Map.Entry<String, String> flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.entrySet()) state = SemanticFields.without(state, flag.getKey());
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。

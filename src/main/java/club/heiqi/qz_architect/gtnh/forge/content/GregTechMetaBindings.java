@@ -37,6 +37,12 @@ public final class GregTechMetaBindings {
         default void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {}
         /** 完整恢复的新载体仍未挂世界；所属正常初始化不改变旧现场。 */
         default void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {}
+        /** bindEntry之后固定配置维度；null表示继续沿既有模块合同。 */
+        default GregTechConfiguration.Declaration configurationDeclaration() { return null; }
+        /** 原生load之前的所属只读检查；状态为完整目标，role已由入口固定。 */
+        default void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {}
+        /** 正常configure及资源恢复之后的所属完整回证。 */
+        default void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {}
         /** 本地玩家配置由所属固定模块声明，共同施工不维护具体型号名单。 */
         default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
         /** 仅配置所属profile不隐含共同字段或空载体初始化资格；既有完整配置模块自动具备此资格。 */
@@ -247,6 +253,14 @@ public final class GregTechMetaBindings {
                     if (required) throw new IllegalStateException("GT型号缺少必需的固定宿主能力：" + id);
                     continue;
                 }
+                GregTechConfiguration.Declaration configuration = binding.configurationDeclaration();
+                GregTechConfiguration.Declaration requiredConfiguration = required ? declaration.configurationDeclaration() : null;
+                if (requiredConfiguration != null && (configuration == null
+                    || !configuration.profileIds.containsAll(requiredConfiguration.profileIds)
+                    || !configuration.commonFields.containsAll(requiredConfiguration.commonFields)
+                    || configuration.permitsEmptyCarrier != requiredConfiguration.permitsEmptyCarrier
+                    || !configuration.reloadRoles.containsAll(requiredConfiguration.reloadRoles)))
+                    throw new IllegalStateException("GT型号缺少必需的固定配置声明：" + id);
                 GregTechMetaProfiles.Profile profile = semantics.find(id);
                 if (profile == null) throw new IllegalStateException("GT宿主profile缺少纯语义：" + id);
                 for (String field : profile.sourceFields()) if (!fields.add(field)) throw new IllegalStateException("GT配置来源字段重复认领：" + field);
@@ -254,7 +268,7 @@ public final class GregTechMetaBindings {
                 values.add(new Entry(id, binding, profile, declaration,
                     declaration == null ? binding.singleTank() : declaration.singleTankDeclaration(prototype),
                     declaration == null ? binding.generatorEnergyDeclaration(prototype) : declaration.generatorEnergyDeclaration(prototype),
-                    declaration != null && declaration.requiresConfiguration() || binding.requiresConfiguration()));
+                    declaration != null && declaration.requiresConfiguration() || binding.requiresConfiguration(), configuration));
             }
             GregTechCoverContent.SidePolicy policy = null;
             for (Entry entry : values) {
@@ -272,11 +286,12 @@ public final class GregTechMetaBindings {
         final Binding binding;
         final GregTechMetaProfiles.Profile profile;
         final boolean requiresConfiguration;
+        final GregTechConfiguration.Declaration configuration;
         final Binding declaration;
         final GregTechFluidContent.SingleTank tankDeclaration;
         final GregTechEnergyContent.GeneratorDeclaration generatorDeclaration;
-        Entry(String id, Binding binding, GregTechMetaProfiles.Profile profile, Binding declaration, GregTechFluidContent.SingleTank tankDeclaration, GregTechEnergyContent.GeneratorDeclaration generatorDeclaration, boolean requiresConfiguration) {
-            this.id = id; this.binding = binding; this.profile = profile; this.declaration = declaration; this.tankDeclaration = tankDeclaration; this.generatorDeclaration = generatorDeclaration; this.requiresConfiguration = requiresConfiguration;
+        Entry(String id, Binding binding, GregTechMetaProfiles.Profile profile, Binding declaration, GregTechFluidContent.SingleTank tankDeclaration, GregTechEnergyContent.GeneratorDeclaration generatorDeclaration, boolean requiresConfiguration, GregTechConfiguration.Declaration configuration) {
+            this.id = id; this.binding = binding; this.profile = profile; this.declaration = declaration; this.tankDeclaration = tankDeclaration; this.generatorDeclaration = generatorDeclaration; this.requiresConfiguration = requiresConfiguration; this.configuration = configuration;
         }
     }
     /** 来源缺口独立于已知资源，不能被合法的部分资源值掩盖。 */
@@ -295,6 +310,8 @@ public final class GregTechMetaBindings {
     }
     public static final class Snapshot {
         public final long hostRevision, semanticRevision;
+        private final GregTechConfiguration.Declaration configuration;
+        public GregTechConfiguration.Declaration configuration() { return configuration; }
         private final Map<String, Entry> entriesById;
         private final Collection<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
@@ -350,6 +367,21 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) indexed.put(entry.id, entry);
             this.entriesById = Collections.unmodifiableMap(indexed);
             this.entries = entriesById.values();
+            Set<String> configuredProfiles = new LinkedHashSet<>(), commonFields = new LinkedHashSet<>();
+            java.util.EnumSet<GregTechConfiguration.Role> roles = java.util.EnumSet.allOf(GregTechConfiguration.Role.class);
+            boolean declared = false, emptyCarrier = true;
+            for (Entry entry : this.entries) if (entry.configuration != null) {
+                declared = true;
+                for (String id : entry.configuration.profileIds) {
+                    if (!entriesById.containsKey(id)) throw new IllegalStateException("GT配置维度不属于固定Snapshot：" + id);
+                    configuredProfiles.add(id);
+                }
+                commonFields.addAll(entry.configuration.commonFields);
+                roles.retainAll(entry.configuration.reloadRoles);
+                emptyCarrier &= entry.configuration.permitsEmptyCarrier;
+            }
+            if (!declared) roles.clear();
+            this.configuration = new GregTechConfiguration.Declaration(configuredProfiles, commonFields, declared && emptyCarrier, roles);
             Set<String> fields = new LinkedHashSet<>();
             for (Entry entry : this.entries) {
                 fields.addAll(entry.profile.sourceFields());
@@ -382,7 +414,7 @@ public final class GregTechMetaBindings {
                 if (!(entry.binding instanceof UseBinding)) { values.add(entry); continue; }
                 Binding binding = java.util.Objects.requireNonNull(((UseBinding) entry.binding).bindUse(prototype, fluids, items));
                 values.add(new Entry(entry.id, binding, entry.profile, entry.declaration, entry.tankDeclaration,
-                    entry.generatorDeclaration, entry.requiresConfiguration));
+                    entry.generatorDeclaration, entry.requiresConfiguration, entry.configuration));
             }
             return new Snapshot(values, hostRevision, semantics, hatchContext, machineConfiguration, coverSidePolicy);
         }
@@ -492,11 +524,15 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) entry.binding.preflightLocalInventory(definition, state, world, actor);
         }
         public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
-            for (Entry entry : entries) if (entry.binding.supportsLocalConfiguration(definition)) return true;
+            if (definition == null || definition.profiles != this) return false;
+            if (configuration.commonFields.containsAll(java.util.Arrays.asList("facing", "color", "work_allowed"))) return true;
+            for (Entry entry : entries) if (entry.configuration == null && entry.binding.supportsLocalConfiguration(definition)) return true;
             return false;
         }
         public boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) {
-            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)) return true;
+            if (definition == null || definition.profiles != this) return false;
+            if (!configuration.profileIds.isEmpty()) return true;
+            for (Entry entry : entries) if (entry.configuration == null && entry.binding.supportsProfileConfiguration(definition)) return true;
             return false;
         }
         public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
@@ -521,13 +557,47 @@ public final class GregTechMetaBindings {
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         }
         public boolean localConfigurationChanged(ForgeGregTechMachines.Definition definition, SemanticValue left, SemanticValue right) {
-            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)
+            if (definition == null || definition.profiles != this) return false;
+            for (String id : configuration.profileIds)
+                if (!java.util.Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
+            for (String field : configuration.commonFields)
+                if (!java.util.Objects.equals(SemanticFields.get(left, field), SemanticFields.get(right, field))) return true;
+            for (Entry entry : entries) if (entry.configuration == null && entry.binding.supportsProfileConfiguration(definition)
                 && !java.util.Objects.equals(GregTechMetaProfiles.values(left, entry.id), GregTechMetaProfiles.values(right, entry.id))) return true;
             return false;
         }
         public SemanticValue localConfigurationRemainder(ForgeGregTechMachines.Definition definition, SemanticValue values) {
-            for (Entry entry : entries) if (entry.binding.supportsProfileConfiguration(definition)) values = SemanticFields.without(values, entry.id);
+            if (definition == null || definition.profiles != this) throw new IllegalArgumentException("GT配置投影与用途Snapshot不一致");
+            for (String id : configuration.profileIds) values = SemanticFields.without(values, id);
+            for (Entry entry : entries) if (entry.configuration == null && entry.binding.supportsProfileConfiguration(definition)) values = SemanticFields.without(values, entry.id);
             return values;
+        }
+        boolean permitsEmptyCarrier(ForgeGregTechMachines.Definition definition) {
+            boolean declared = false;
+            for (Entry entry : entries) if (entry.configuration != null) {
+                declared = true;
+                if (!entry.configuration.permitsEmptyCarrier) return false;
+            }
+            return declared || supportsLocalConfiguration(definition);
+        }
+        void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+            if (definition == null || definition.profiles != this) throw new ForgeBlockContent.HostEncodingGap("GT配置重载与用途Snapshot不一致");
+            for (Entry entry : entries) if (entry.configuration != null) {
+                if (!entry.configuration.reloadRoles.contains(role)) throw new ForgeBlockContent.HostEncodingGap("GT所属配置不支持重载角色：" + entry.id + "/" + role);
+                entry.binding.preflightReload(definition, state, tile, meta, role);
+            }
+        }
+        void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+            if (definition == null || definition.profiles != this) throw new IOException("GT配置回证与用途Snapshot不一致");
+            for (Entry entry : entries) if (entry.configuration != null) {
+                if (!entry.configuration.reloadRoles.contains(role)) throw new IOException("GT所属重载回证角色不符：" + entry.id + "/" + role);
+                entry.binding.verifyReload(definition, state, tile, meta, role);
+            }
+            // 资源义务不由配置维度或role授权；四族与legacy均沿固定Store完整回证。
+            if (definition.energyStore != null) {
+                definition.energyStore.verifyRestored(tile, state);
+                if (definition.energyStore.steamPowered()) definition.energyStore.verifySteamRestored(tile, state);
+            }
         }
         Binding binding(String id) { Entry entry = entriesById.get(id); return entry == null ? null : entry.binding; }
         boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {

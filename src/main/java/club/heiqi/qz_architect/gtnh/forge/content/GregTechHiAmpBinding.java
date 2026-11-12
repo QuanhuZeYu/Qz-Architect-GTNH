@@ -43,6 +43,25 @@ public final class GregTechHiAmpBinding implements GregTechMetaBindings.Binding 
         return ((GregTechHiAmpBinding) binding).source(definition).tier;
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return definition != null && definition.prototype() == prototype && definition.profiles.binding(GregTechHiAmpProfile.ID) == this; }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() {
+        return new GregTechConfiguration.Declaration(java.util.Collections.singleton(GregTechHiAmpProfile.ID),
+            java.util.Arrays.asList("facing", "color", "work_allowed"), true, java.util.EnumSet.allOf(GregTechConfiguration.Role.class));
+    }
+    @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        String problem = localConfigurationProblem(definition, state);
+        if (!problem.isEmpty()) throw GregTechHiAmpCodec.gap(problem);
+        definition.energyStore.require(state);
+        if (meta != null) {
+            if (role == GregTechConfiguration.Role.EXISTING_LOAD) {
+                definition.modeFacts.verifyRuntime(meta, null, null);
+                definition.energyStore.raw(tile);
+            } else definition.modeFacts.preflightCandidate(meta, tile);
+        }
+    }
+    @Override public void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        source(definition).shape(meta);
+        definition.modeFacts.verifyState(meta, state);
+    }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try { normal(definition); if (definition.energyStore == null || definition.modeFacts == null) return "高安培Transformer缺固定能源模式与Store";
             if (!definition.profiles.machineConfiguration().available()) return "高安培Transformer缺共同机器配置";

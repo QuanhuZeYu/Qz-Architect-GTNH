@@ -46,8 +46,29 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         if(source==null)throw gap(sourceProblem);source.definition(definition);
         if(definition.profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID)!=this)throw gap("普通Transformer缺少同用途固定binding");return source;
     }
-    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition){
-        return kind==Kind.TRANSFORMER&&definition!=null&&definition.profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID)==this;
+    @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
+        return kind == Kind.TRANSFORMER && definition != null && definition.profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID) == this;
+    }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() {
+        boolean common = kind == Kind.TRANSFORMER;
+        return new GregTechConfiguration.Declaration(Collections.singleton(GregTechEnergyModeProfiles.id(kind)),
+            common ? java.util.Arrays.asList("facing", "color", "work_allowed") : Collections.emptySet(),
+            common, java.util.EnumSet.allOf(GregTechConfiguration.Role.class));
+    }
+    @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        String problem = requiredProfiles(definition, state);
+        if (!problem.isEmpty()) throw gap(problem);
+        definition.energyStore.require(state);
+        if (meta != null) {
+            Facts fixed = facts(definition);
+            if (role == GregTechConfiguration.Role.EXISTING_LOAD) {
+                fixed.verifyRuntime(meta, null, null);
+                definition.energyStore.raw(tile);
+            } else fixed.preflightCandidate(meta, tile);
+        }
+    }
+    @Override public void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        facts(definition).verifyState(meta, state);
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition,SemanticValue state){return requiredProfiles(definition,state);}
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition,Object meta)throws IOException{
@@ -326,6 +347,13 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             if(transformerSource!=null)transformerSource.shape(value,saved);
             SemanticValue configuration=hiAmpSource==null?nativeFacts.configuration(saved):hiAmpSource.shape(value,saved);
             return new Observation(value,saved,configuration);
+        }
+        /** 新载体只读固定布局与叶保存；世界存活及raw资源由安装后的Store回证。 */
+        void preflightCandidate(Object value, net.minecraft.tileentity.TileEntity tile)throws IOException {
+            nativeFacts.shape(value);
+            nativeFacts.configuration(nativeFacts.savedShapeChecked(value));
+            if (tile == null || tile.getClass() != nativeFacts.baseType || call(nativeFacts.base, value) != tile
+                || call(nativeFacts.meta, tile) != value) throw gap("能源模式恢复候选载体/MTE引用不符");
         }
         void shape(Object value)throws IOException { observe(value); }
         void sourceInventory(NBTTagCompound source)throws IOException { nativeFacts.sourceInventory(source); }
