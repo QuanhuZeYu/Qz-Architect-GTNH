@@ -82,11 +82,17 @@ public final class GregTechDigitalChestStore {
         if(!source.hasKey("Inventory",9)) throw gap("数字箱来源缺少完整原槽列表");
         NBTTagList list=(NBTTagList)source.getTag("Inventory"); if(list.tagCount()>3||list.tagCount()!=0&&list.func_150303_d()!=10) throw gap("数字箱来源槽布局超出原三槽");
         SemanticValue[] slots=new SemanticValue[2]; boolean[] seen=new boolean[3];
-        for(int at=0;at<list.tagCount();at++) {
-            NBTTagCompound raw=(NBTTagCompound)list.getCompoundTagAt(at).copy();
-            if(!raw.hasKey("IntSlot",3)) throw gap("数字箱槽下标不是INT"); int index=raw.getInteger("IntSlot");
-            if(index<0||index>2||seen[index]) throw gap("数字箱槽重复或存在未归属额外槽"); seen[index]=true; raw.removeTag("IntSlot");
-            if(index<2) slots[index]=SemanticFields.with(encoded(raw),"slot",SemanticValue.intValue(index));
+        for (int at = 0; at < list.tagCount(); at++) {
+            NBTTagCompound entry = list.getCompoundTagAt(at);
+            if (!entry.hasKey("IntSlot", 3)) throw gap("数字箱槽下标不是INT");
+            int index = entry.getInteger("IntSlot");
+            if (index < 0 || index > 2 || seen[index]) throw gap("数字箱槽重复或存在未归属额外槽");
+            seen[index] = true;
+            if (index < 2) {
+                NBTTagCompound raw = (NBTTagCompound) entry.copy();
+                raw.removeTag("IntSlot");
+                slots[index] = SemanticFields.with(encoded(raw), "slot", SemanticValue.intValue(index));
+            }
             // 槽2是原tick派生显示，完整来源仍保留，不进入材料或另一个generic库存unit。
         }
         java.util.List<SemanticValue> physical=new java.util.ArrayList<>(); for(SemanticValue slot:slots) if(slot!=null) physical.add(slot);
@@ -95,12 +101,15 @@ public final class GregTechDigitalChestStore {
     }
     void displayProblem(NBTTagCompound source) throws IOException {
         NBTTagList inventory=source.getTagList("Inventory",10);
-        for(int at=0;at<inventory.tagCount();at++) {
-            NBTTagCompound raw=(NBTTagCompound)inventory.getCompoundTagAt(at).copy();
-            if(raw.getInteger("IntSlot")!=2)continue;raw.removeTag("IntSlot");
-            SemanticValue display=encoded(raw);ItemStack item=restoreStack(display);
-            if(item.stackSize>item.getMaxStackSize())throw gap("数字箱派生显示槽超出原生堆叠范围");
-            if(source.hasKey("mItemStack",10)&&!SemanticFields.get(encoded(source.getCompoundTag("mItemStack")),"item").equals(SemanticFields.get(display,"item")))
+        for (int at = 0; at < inventory.tagCount(); at++) {
+            NBTTagCompound entry = inventory.getCompoundTagAt(at);
+            if (entry.getInteger("IntSlot") != 2) continue;
+            NBTTagCompound raw = (NBTTagCompound) entry.copy();
+            raw.removeTag("IntSlot");
+            SemanticValue display = encoded(raw);
+            ItemStack item = restoreStack(display);
+            if (item.stackSize > item.getMaxStackSize()) throw gap("数字箱派生显示槽超出原生堆叠范围");
+            if (source.hasKey("mItemStack", 10) && !SemanticFields.get(encoded(source.getCompoundTag("mItemStack")), "item").equals(SemanticFields.get(display, "item")))
                 throw gap("数字箱派生显示槽含不属于原模板的完整物品资料");
         }
     }
