@@ -34,9 +34,6 @@ final class GregTechCraftingInputCodec {
         return slave ? 0 : GregTechCraftingInputProfile.MASTER_SLOTS;
     }
     static SemanticValue capture(boolean slave, NBTTagCompound source, NBTTagCompound physical) throws IOException {
-        NBTTagCompound config = new NBTTagCompound();
-        for (String key : slave ? new String[] {"master", "reverseRecipes"} : MASTER_CONFIG)
-            if (source.hasKey(key)) config.setTag(key, source.getTag(key).copy());
         if (!slave) return master(source.getBoolean("additionalConnection"), source.getBoolean("disablePatternOptimization"),
             !source.hasKey("showPattern") || source.getBoolean("showPattern"), source.getBoolean("disableSort"), source.getBoolean("disableFilter"),
             !source.hasKey("disableLimited") || source.getBoolean("disableLimited"), source.hasKey("customName") ? source.getString("customName") : null);
