@@ -12,7 +12,7 @@ public final class GregTechDigitalTankProfile implements GregTechInvariantProfil
     public static final String ID = "gregtech:digital_tank";
     private static final String[] FLAGS = {"output", "void_partial", "void_all", "lock", "allow_input_output_side", "filter_enabled"};
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-        "mVoidOverflow", "mVoidFluidFull", "mLockFluid", "mAllowInputFromOutputSide", "mDisableFilter", "lockedFluidName", "mFluid")));
+        "mOutputFluid", "mVoidOverflow", "mVoidFluidFull", "mLockFluid", "mAllowInputFromOutputSide", "mDisableFilter", "lockedFluidName", "mFluid")));
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
     // mFluid 是真实持液；缺席初装目标时由 Snapshot 在清配置前保 fresh 原根。

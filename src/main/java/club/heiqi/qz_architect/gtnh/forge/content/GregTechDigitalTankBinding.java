@@ -54,8 +54,18 @@ public final class GregTechDigitalTankBinding implements GregTechMetaBindings.Bi
         if (result == null) throw gap("数字罐未绑定精确原生配置ABI");
         return result;
     }
+    /** 精确配置根由当前用途的数字罐Binding裁决；同名前缀待产物仍由移除门禁保留。 */
+    static boolean configurationRoot(ForgeGregTechMachines.Definition definition, NBTTagCompound source, String root) throws IOException {
+        if (!"mOutputFluid".equals(root) || !supported(definition.prototype())) return false;
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(GregTechDigitalTankProfile.ID);
+        if (!(binding instanceof GregTechDigitalTankBinding)) return false;
+        ((GregTechDigitalTankBinding) binding).access(definition);
+        return source.hasKey(root, 1) && (source.getByte(root) == 0 || source.getByte(root) == 1);
+    }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         access(definition);
+        if (source.hasKey("mOutputFluid") && !configurationRoot(definition, source, "mOutputFluid"))
+            throw gap("数字罐输出配置来源根必须为BOOLEAN BYTE");
         if (slots != 3) throw gap("数字罐来源库存不是原生三槽布局");
         // display2不是物理槽；保留原来源与实际下标，不能删除未声明的非空显示物品后宣称完整。
         NBTTagList inventory = physical.getTagList("Inventory", 10);

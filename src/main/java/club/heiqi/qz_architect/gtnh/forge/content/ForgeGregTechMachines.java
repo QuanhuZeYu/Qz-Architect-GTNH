@@ -1041,7 +1041,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         for (Object key : source.func_150296_c()) {
             String root = (String) key;
             if (!root.equals("mOutputItemsLength") && !root.equals("mOutputFluidsLength")
-                && (root.startsWith("mOutputItem") || root.startsWith("mOutputFluid")))
+                && (root.startsWith("mOutputItem") || root.startsWith("mOutputFluid"))
+                && !GregTechDigitalTankBinding.configurationRoot(previousDefinition, source, root))
                 throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留现场待产物原资料，尚无迁移/返还能力：" + root);
         }
         String retained = nativeResourceContents(context.previous, true, context, source, previousDefinition);
