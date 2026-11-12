@@ -26,6 +26,12 @@ final class GregTechPipeGeometry {
         }
         float low = (1 - thickness) / 2, high = 1 - low;
         double[] core = {low, low, low, high, high, high};
+        appendBody(faces, core, low, high, connections);
+        appendCovers(faces, low, high, connections, covers);
+        return Collections.unmodifiableList(faces);
+    }
+
+    private static void appendBody(List<Facet> faces, double[] core, float low, float high, int connections) {
         if (connections == 3 || connections == 12 || connections == 48) {
             // 原生把恰好两侧相反连接合成完整直段，避免额外切面和UV接缝。
             int axis = connections == 3 ? 1 : connections == 12 ? 2 : 0;
@@ -48,6 +54,9 @@ final class GregTechPipeGeometry {
                     if (AXIS[normal] != axis || normal == side) add(faces, normal, -1, arm);
             }
         }
+    }
+
+    private static void appendCovers(List<Facet> faces, float low, float high, int connections, int covers) {
         float panelThickness = Math.min(1F / 8, low);
         for (int side = 0; side < 6; side++) if ((covers & (1 << side)) != 0) {
             int axis = AXIS[side];
@@ -59,24 +68,25 @@ final class GregTechPipeGeometry {
             for (int normal = 0; normal < 6; normal++)
                 if (AXIS[normal] != axis && (covers & (1 << normal)) == 0) add(faces, normal, side, panel);
             if ((connections & (1 << side)) == 0) add(faces, side, side, panel);
-            else {
-                // 只有外表面拆成四条矩形，以保留管道穿出的中心孔。
-                int horizontal = TANGENTS[side][0], vertical = TANGENTS[side][1];
-                double[] strip = panel.clone();
-                strip[vertical + 3] = low;
-                add(faces, side, side, strip);
-                strip = panel.clone();
-                strip[vertical] = high;
-                add(faces, side, side, strip);
-                strip = panel.clone();
-                strip[vertical] = low; strip[vertical + 3] = high; strip[horizontal + 3] = low;
-                add(faces, side, side, strip);
-                strip = panel.clone();
-                strip[vertical] = low; strip[vertical + 3] = high; strip[horizontal] = high;
-                add(faces, side, side, strip);
-            }
+            else appendOpeningStrips(faces, side, panel, low, high);
         }
-        return Collections.unmodifiableList(faces);
+    }
+
+    private static void appendOpeningStrips(List<Facet> faces, int side, double[] panel, float low, float high) {
+        // 只有外表面拆成四条矩形，以保留管道穿出的中心孔。
+        int horizontal = TANGENTS[side][0], vertical = TANGENTS[side][1];
+        double[] strip = panel.clone();
+        strip[vertical + 3] = low;
+        add(faces, side, side, strip);
+        strip = panel.clone();
+        strip[vertical] = high;
+        add(faces, side, side, strip);
+        strip = panel.clone();
+        strip[vertical] = low; strip[vertical + 3] = high; strip[horizontal + 3] = low;
+        add(faces, side, side, strip);
+        strip = panel.clone();
+        strip[vertical] = low; strip[vertical + 3] = high; strip[horizontal] = high;
+        add(faces, side, side, strip);
     }
 
     private static void add(List<Facet> output, int normal, int coverSide, double[] bounds) {
