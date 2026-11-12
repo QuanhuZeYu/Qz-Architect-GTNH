@@ -169,18 +169,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             Class<?> mode = Class.forName("gregtech.api.enums.VoidingMode", false, type.getClassLoader());
             entries.put("setVoidingMode", type.getMethod("setVoidingMode", mode));
             for (Map.Entry<String, Method> entry : entries.entrySet()) {
-                String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
-                    : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
-                    : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
-                    : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection")) ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
-                if (!entry.getValue().getDeclaringClass().getName().equals(expected)) throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
-                if (controller != null) {
-                    String name = entry.getKey();
-                    Class<?> result = name.startsWith("set") ? void.class : name.equals("getVoidingMode") ? mode
-                        : name.equals("getPowerPanelMaxParallel") || name.equals("getMaxParallelRecipes") ? int.class : boolean.class;
-                    if (entry.getValue().getReturnType() != result || java.lang.reflect.Modifier.isStatic(entry.getValue().getModifiers()))
-                        throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
-                }
+                requireMethodDeclaration(entry, mode);
             }
             methods = Collections.unmodifiableMap(entries);
             Map<String, Object> modes = new HashMap<>();
@@ -189,17 +178,48 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             voiding = Collections.unmodifiableMap(modes);
             // 265 IVoidable：不支持void protection时默认VOID_ALL；allowed仍可含四种值，本首链仅开放原型默认。
             // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
-            Method defaults = type.getMethod("getDefaultVoidingMode");
-            if (!defaults.getDeclaringClass().getName().equals("gregtech.api.interfaces.tileentity.IVoidable") || defaults.getReturnType() != mode)
-                throw gap("GT控制器默认voiding公开协议已变化");
-            Object originalDefault = call(defaults, prototype);
-            String defaultName = null;
-            for (Map.Entry<String, Object> entry : modes.entrySet()) if (entry.getValue() == originalDefault) defaultName = entry.getKey();
-            if (defaultName == null) throw gap("GT控制器默认voiding不在固定命名域");
-            defaultVoiding = defaultName;
+            defaultVoiding = readDefaultVoiding(prototype, mode, modes);
             maxParallel = ((Number) call(methods.get("getMaxParallelRecipes"), prototype)).intValue();
             if (controller == null ? maxParallel != 1 : maxParallel < 1) throw gap("GT控制器并行能力变化");
             requireFeatures(this, prototype);
+        }
+
+        private void requireMethodDeclaration(Map.Entry<String, Method> entry, Class<?> mode) throws IOException {
+            String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
+                : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
+                : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
+                : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection"))
+                    ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
+            if (!entry.getValue().getDeclaringClass().getName().equals(expected)) {
+                throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
+            }
+            if (controller != null) {
+                String name = entry.getKey();
+                Class<?> result = name.startsWith("set") ? void.class : name.equals("getVoidingMode") ? mode
+                    : name.equals("getPowerPanelMaxParallel") || name.equals("getMaxParallelRecipes") ? int.class : boolean.class;
+                if (entry.getValue().getReturnType() != result || java.lang.reflect.Modifier.isStatic(entry.getValue().getModifiers())) {
+                    throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
+                }
+            }
+        }
+
+        private String readDefaultVoiding(Object prototype, Class<?> mode, Map<String, Object> modes)
+            throws ReflectiveOperationException, IOException {
+            Method defaults = type.getMethod("getDefaultVoidingMode");
+            if (!defaults.getDeclaringClass().getName().equals("gregtech.api.interfaces.tileentity.IVoidable") || defaults.getReturnType() != mode) {
+                throw gap("GT控制器默认voiding公开协议已变化");
+            }
+            Object originalDefault = call(defaults, prototype);
+            String defaultName = null;
+            for (Map.Entry<String, Object> entry : modes.entrySet()) {
+                if (entry.getValue() == originalDefault) {
+                    defaultName = entry.getKey();
+                }
+            }
+            if (defaultName == null) {
+                throw gap("GT控制器默认voiding不在固定命名域");
+            }
+            return defaultName;
         }
     }
     /** 仅核玩家配置的能力开关；维修、涡轮与消声运行字段不参与准入。 */
