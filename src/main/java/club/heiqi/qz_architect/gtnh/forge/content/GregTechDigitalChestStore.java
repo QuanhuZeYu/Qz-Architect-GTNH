@@ -48,6 +48,17 @@ public final class GregTechDigitalChestStore {
         limit=((Number)capacity.invoke(prototype)).intValue(); if(limit<=0) throw gap("数字箱原生INT容量不是正数");
         this.items=java.util.Objects.requireNonNull(items);
     }
+    /** 物品映射属于用途事实；原型ABI、注册身份与额定容量保持原发布引用。 */
+    GregTechDigitalChestStore withItems(GregTechItemNames items) {
+        return this.items == items ? this : new GregTechDigitalChestStore(this, items);
+    }
+    private GregTechDigitalChestStore(GregTechDigitalChestStore previous, GregTechItemNames items) {
+        type=previous.type;prototype=previous.prototype;registry=previous.registry;limit=previous.limit;
+        count=previous.count;getTemplate=previous.getTemplate;setCount=previous.setCount;setTemplate=previous.setTemplate;
+        capacity=previous.capacity;getOutput=previous.getOutput;setOutput=previous.setOutput;slotLimit=previous.slotLimit;
+        put=previous.put;pull=previous.pull;equal=previous.equal;base=previous.base;front=previous.front;
+        voidFlag=previous.voidFlag;disableFilter=previous.disableFilter;this.items=java.util.Objects.requireNonNull(items);
+    }
     GregTechDigitalChestStore withProfiles(GregTechMetaBindings.Snapshot profiles)throws IOException {
         // 先核原发布容量与布局；用途owner恢复只复用固定ABI/额定值/物品表。
         registry.published("数字箱");nativeAvailable(prototype);

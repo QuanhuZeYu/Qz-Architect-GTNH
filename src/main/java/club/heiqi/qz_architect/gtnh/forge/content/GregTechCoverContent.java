@@ -47,17 +47,21 @@ public final class GregTechCoverContent {
         private final Map<String, Registration> registrations;
         private final Map<String, Bound> entries;
         private final Map<Integer, String> names;
+        // 同次FML数字映射发布闭包：机器与盖板共同固定此表，不限于盖板物品。
+        private final GregTechItemNames itemNames;
+        GregTechItemNames itemNames() { return itemNames; }
         private Snapshot(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
-            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries, Map<Integer, String> names) {
+            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries, Map<Integer, String> names, GregTechItemNames items) {
             this.profiles = profiles; this.nativeRevision = nativeRevision; this.mappingGeneration = generation; this.problem = problem;
             this.bindings = bindings; this.revision = Math.addExact(nativeRevision, bindings.revision());
+            this.itemNames = java.util.Objects.requireNonNull(items);
             this.registrations = Collections.unmodifiableMap(new HashMap<>(registrations));
             this.entries = Collections.unmodifiableMap(new HashMap<>(entries)); this.names = Collections.unmodifiableMap(new HashMap<>(names));
         }
         private Snapshot(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) {
             this.profiles = profiles; this.nativeRevision = previous.nativeRevision; this.revision = previous.revision;
             this.mappingGeneration = previous.mappingGeneration; this.problem = previous.problem; this.bindings = previous.bindings;
-            this.registrations = previous.registrations; this.entries = previous.entries; this.names = previous.names;
+            this.registrations = previous.registrations; this.entries = previous.entries; this.names = previous.names; this.itemNames = previous.itemNames;
         }
         private Bound find(String name, int damage) {
             String exact = key(name, damage);
@@ -96,6 +100,7 @@ public final class GregTechCoverContent {
             publication = java.util.Objects.requireNonNull(publisher);
             GregTechCoverBindings.coordinatePublication(bindings -> {
                 if (eventSnapshot == null) return () -> {};
+                requireCurrentMapping(eventSnapshot);
                 final Snapshot next;
                 try { next = reprepare(eventSnapshot, bindings); }
                 catch (IOException failure) { throw new IllegalStateException("GT盖板宿主binding重组失败", failure); }
@@ -105,15 +110,24 @@ public final class GregTechCoverContent {
     }
     public static void onIdMapping(FMLModIdMappingEvent event) {
         synchronized (ForgeBlockContent.class) {
-            boolean itemsChanged = false;
-            for (FMLModIdMappingEvent.ModRemapping mapping : event.remappedIds)
-                if (mapping.remapTarget == FMLModIdMappingEvent.RemapTarget.ITEM) itemsChanged = true;
-            if (!itemsChanged) return;
-            mappingGeneration = Math.incrementExact(mappingGeneration);
+            // revertToFrozen正常退出发送空remaps；每次真实事件均比较完整注册事实。
+            final GregTechItemNames items;
+            try { items = GregTechItemNames.capture(); }
+            catch (IOException failure) {
+                mappingGeneration = Math.incrementExact(mappingGeneration);
+                throw new IllegalStateException("GT物品映射事实不可用，旧数字解释已失效", failure);
+            }
             if (eventSnapshot == null) return;
+            boolean changed = !eventSnapshot.itemNames.sameFacts(items);
+            if (!changed && eventSnapshot.mappingGeneration == mappingGeneration) return;
+            // 原生映射已经改变；准备或发布失败也不能恢复旧代际。
+            if (changed) mappingGeneration = Math.incrementExact(mappingGeneration);
             if (publication == null) throw new IllegalStateException("盖板物品映射变化前必须绑定内容发布回调");
-            try { publication.accept(remap(eventSnapshot)); }
-            catch (IOException failure) { throw new IllegalStateException("GT盖板物品ID重映射失败", failure); }
+            try {
+                Snapshot next = remap(eventSnapshot, items);
+                publication.accept(next);
+                acceptPublication(next);
+            } catch (IOException failure) { throw new IllegalStateException("GT盖板物品ID重映射失败", failure); }
         }
     }
     private static Snapshot remember(Snapshot snapshot) { eventSnapshot = snapshot; return snapshot; }
@@ -121,10 +135,11 @@ public final class GregTechCoverContent {
     public static Snapshot publish(GregTechCoverProfiles.Snapshot profiles) throws IOException {
         synchronized (ForgeBlockContent.class) {
             long next = revision = Math.incrementExact(revision);
+            GregTechItemNames items = GregTechItemNames.capture();
             GregTechCoverBindings.Snapshot bindings = GregTechCoverBindings.snapshot();
             Map<String, Registration> registrations = new HashMap<>(); Map<Integer, String> names = new HashMap<>();
             GregTechCoverBindings.markPublished();
-            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT5.09.54.265盖板ABI", bindings, registrations, names));
+            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT5.09.54.265盖板ABI", bindings, registrations, names, items));
             try {
                 Class<?> registryType = Class.forName(REGISTRY), hostType = Class.forName(HOST);
                 Field defaultPlacer = registryType.getDeclaredField("DEFAULT_COVER_PLACER"); defaultPlacer.setAccessible(true);
@@ -159,14 +174,14 @@ public final class GregTechCoverContent {
                             (Boolean) invoke(placer, "isGuiClickable", new Class<?>[0]), (Boolean) invoke(placer, "allowOnPrimitiveBlock", new Class<?>[0]), facts));
                     } catch (IOException | LinkageError unprobeable) { /* 生命周期探测不到事实的exact仍保留阻断项。 */ }
                 }
-                return remember(compose(profiles, next, mappingGeneration, "", bindings, registrations, names));
+                return remember(compose(profiles, next, mappingGeneration, "", bindings, registrations, names, items));
             } catch (ReflectiveOperationException missing) {
-                return remember(compose(profiles, next, mappingGeneration, "GT265盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap()));
+                return remember(compose(profiles, next, mappingGeneration, "GT265盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap(), items));
             }
         }
     }
     private static Snapshot compose(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
-        GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<Integer, String> names) throws IOException {
+        GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<Integer, String> names, GregTechItemNames items) throws IOException {
         Map<String, Bound> entries = new HashMap<>();
         for (Map.Entry<String, Registration> raw : registrations.entrySet()) {
             Registration registration = raw.getValue(); entries.put(raw.getKey(), null);
@@ -174,31 +189,35 @@ public final class GregTechCoverContent {
             GregTechCoverBindings.Entry prepared = bindings.prepare(registration.facts);
             if (prepared != null) entries.put(raw.getKey(), new Bound(registration, prepared));
         }
-        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, names);
+        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, names, items);
     }
     /** 无锁、无发布副作用；旧Job和事件基表都不会被纯profile更新污染。 */
     public static Snapshot rebind(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) { return new Snapshot(previous, profiles); }
     /** binding注册的宿主prepare阶段调用，重用固定原生事实，不构造cover或读world。 */
     public static Snapshot reprepare(Snapshot previous, GregTechCoverBindings.Snapshot bindings) throws IOException {
-        return compose(previous.profiles, previous.nativeRevision, previous.mappingGeneration, previous.problem, bindings, previous.registrations, previous.names);
+        return compose(previous.profiles, previous.nativeRevision, previous.mappingGeneration, previous.problem, bindings, previous.registrations, previous.names, previous.itemNames);
     }
     /** 主控已准备宿主publisher提交时更新事件基表；自身不反向触发任何pure注册。 */
     public static void acceptPublication(Snapshot next) {
         synchronized (ForgeBlockContent.class) {
-            if (next.mappingGeneration != mappingGeneration) throw new IllegalStateException("不能发布已失效盖板ID映射");
-            remember(next);
+            requireCurrentMapping(next);
+            remember(next); revision = next.nativeRevision;
         }
     }
-    public static Snapshot remap(Snapshot previous) throws IOException {
+    /** 准备后的发布仍需持有当前原生映射代际，失败候选不能被普通重组重新接受。 */
+    static void requireCurrentMapping(Snapshot snapshot) {
+        if (snapshot.mappingGeneration != mappingGeneration) throw new IllegalStateException("不能发布已失效盖板ID映射");
+    }
+    private static Snapshot remap(Snapshot previous, GregTechItemNames items) throws IOException {
         synchronized (ForgeBlockContent.class) {
             Map<String, Registration> registrations = new HashMap<>(); Map<Integer, String> names = new HashMap<>();
             for (Map.Entry<String, Registration> raw : previous.registrations.entrySet()) {
-                Registration registration = raw.getValue(); String name = (String) Item.itemRegistry.getNameForObject(registration.item);
-                int numeric = Item.getIdFromItem(registration.item);
-                if (!registration.identity.equals(name) || numeric <= 0 || numeric > 65535) throw gap("盖板物品重映射后命名身份不可用");
+                Registration registration = raw.getValue(); String name = registration.identity;
+                int numeric = items.id(name);
+                if (items.require(name) != registration.item || numeric <= 0 || numeric > 65535) throw gap("盖板物品重映射后命名身份不可用");
                 names.put(numeric, name); registrations.put(raw.getKey(), registration.remapped(numeric));
             }
-            return remember(compose(previous.profiles, revision = Math.incrementExact(revision), mappingGeneration, previous.problem, previous.bindings, registrations, names));
+            return compose(previous.profiles, Math.incrementExact(revision), mappingGeneration, previous.problem, previous.bindings, registrations, names, items);
         }
     }
     /** 新捕获使用当前发布表；旧SOURCE即使数字恰好相同，也不能解释为当前物品。 */

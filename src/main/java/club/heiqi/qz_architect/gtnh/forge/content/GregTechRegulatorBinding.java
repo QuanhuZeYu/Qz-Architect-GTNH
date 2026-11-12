@@ -73,15 +73,22 @@ public final class GregTechRegulatorBinding implements GregTechMetaBindings.Bind
         for(index=0;index<9;index++)if(templates[index]!=null){NBTTagCompound item=GregTechTemplateItems.encode(templates[index]);item.setInteger("IntSlot",index+9);kept.appendTag(item);}
         tag.setTag("Inventory",kept);
     }
-    /** Definition初发布绑定；普通重组复用原Item名称引用/公开ABI，不刷新成LIVE事实。 */
+    /** 公开ABI在原型发布时固定；用途物品表显式浅派生，不刷新成LIVE事实。 */
     static final class Facts {
+        private final GregTechItemNames items;
         final Class<?> nativeType;final GregTechBufferBinding.Facts buffer;final GregTechTemplateItems templateItems;final Method getTarget,setTarget;
         Facts(Object prototype,GregTechBufferBinding.Facts buffer,GregTechItemNames items)throws ReflectiveOperationException,IOException{
             nativeType=prototype.getClass();this.buffer=buffer;
             if(!nativeType.getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTEBuffer")
                 ||!nativeType.getSuperclass().getSuperclass().getName().equals("gregtech.api.metatileentity.implementations.MTETieredMachineBlock"))throw gap("Regulator原父链ABI不符");
             getTarget=method(nativeType, "getTargetSlot", TYPE, int.class, int.class);setTarget=method(nativeType, "setTargetSlots", TYPE, void.class, int.class, int.class);
-            templateItems=new GregTechTemplateItems(items);configuration(prototype);
+            this.items=java.util.Objects.requireNonNull(items);templateItems=new GregTechTemplateItems(items);configuration(prototype);
+        }
+        /** 物品表随用途派生；Buffer与目标槽ABI继续复用首次发布事实。 */
+        Facts withItems(GregTechItemNames items) { return this.items==items?this:new Facts(this, items); }
+        private Facts(Facts previous, GregTechItemNames items) {
+            nativeType=previous.nativeType;buffer=previous.buffer;getTarget=previous.getTarget;setTarget=previous.setTarget;
+            this.items=java.util.Objects.requireNonNull(items);templateItems=new GregTechTemplateItems(items);
         }
         void nativeAvailable(Object meta)throws IOException{
             buffer.nativeAvailable(meta);if(meta.getClass()!=nativeType||buffer.slots!=20||buffer.reserved!=18||!buffer.knownPhysical(19))throw gap("Regulator现场exact布局不符");

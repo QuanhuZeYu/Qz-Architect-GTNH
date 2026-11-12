@@ -166,8 +166,9 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
             }
         }
     }
-    /** 只在机器正式发布边界构造；Definition重组复用，不重扫Item、prefix或map。 */
+    /** ABI只在机器正式发布边界构造；用途物品表浅派生，不重扫prefix或map。 */
     static final class Facts {
+        private final GregTechItemNames items;
         final Class<?> nativeType;final Kind kind;final int slots;final Method[] get=new Method[2],set=new Method[2];
         final GregTechBufferBinding.CommonFacts common;final Method getPrefix,setPrefix,lookupPrefix,prefixName,rotation;final Map<String,Object> prefixes;final GregTechTemplateItems templateItems;final RecipeFacts recipe;
         Facts(Object prototype,GregTechItemNames items)throws ReflectiveOperationException,IOException{
@@ -186,8 +187,17 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
                 for(Object value:((Object[])values.get(null)).clone()){String name=(String)call(prefixName,value);if(name==null||names.put(name,value)!=null||!name.equals(value.toString()))throw gap("prefix命名目录与持久名不一致");}prefixes=Collections.unmodifiableMap(names);
             }else{getPrefix=null;setPrefix=null;lookupPrefix=null;prefixName=null;rotation=null;prefixes=Collections.emptyMap();}
             recipe=kind==Kind.RECIPE?new RecipeFacts(nativeType):null;
-            templateItems=new GregTechTemplateItems(items);
+            this.items=java.util.Objects.requireNonNull(items);templateItems=new GregTechTemplateItems(items);
             nativeAvailable(prototype);
+        }
+        /** 重新固定用途物品表，不重扫原型、prefix或配方目录。 */
+        Facts withItems(GregTechItemNames items) { return this.items==items?this:new Facts(this, items); }
+        private Facts(Facts previous, GregTechItemNames items) {
+            nativeType=previous.nativeType;kind=previous.kind;slots=previous.slots;common=previous.common;
+            System.arraycopy(previous.get,0,get,0,get.length);System.arraycopy(previous.set,0,set,0,set.length);
+            getPrefix=previous.getPrefix;setPrefix=previous.setPrefix;lookupPrefix=previous.lookupPrefix;
+            prefixName=previous.prefixName;rotation=previous.rotation;prefixes=previous.prefixes;recipe=previous.recipe;
+            this.items=java.util.Objects.requireNonNull(items);templateItems=new GregTechTemplateItems(items);
         }
         void nativeAvailable(Object meta)throws IOException{
             if(meta==null||meta.getClass()!=nativeType||!(meta instanceof IInventory)||((IInventory)meta).getSizeInventory()!=slots)throw gap("筛选器现场exact类或原总槽数变化");

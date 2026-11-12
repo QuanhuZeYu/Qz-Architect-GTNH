@@ -25,6 +25,17 @@ final class GregTechItemNames {
         return new GregTechItemNames(names);
     }
 
+    /** 仅注册发布边界比较事实；普通用途重组复用已发布实例。 */
+    boolean sameFacts(GregTechItemNames other) {
+        if (this == other) return true;
+        if (other == null || names.size() != other.names.size()) return false;
+        for (Map.Entry<String, Entry> entry : names.entrySet()) {
+            Entry next = other.names.get(entry.getKey()), previous = entry.getValue();
+            if (next == null || next.item != previous.item || next.id != previous.id) return false;
+        }
+        return true;
+    }
+
     /** 命名模板只依固定名称与原生引用；数字化库存的ID往返由require/id另行核对。 */
     Item requireReference(String name) throws IOException {
         Entry entry = names.get(name);
