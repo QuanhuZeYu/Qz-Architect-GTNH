@@ -87,6 +87,34 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         if (supportedHost()) {
             OreAbi abi = OreAbi.load();
             Materials[] generated = GregTechAPI.sGeneratedMaterials.clone();
+            new Publication(abi, generated).buildTables(next);
+        }
+        tables = Collections.unmodifiableMap(next);
+        for (String identity : GregTechOreSemantics.identities()) register(identity, tables.get(identity), GregTechOreSemantics.PROVIDER);
+        revision++;
+        published = true;
+    }
+
+    /** 仅在本次发布内先收齐命名和基底唯一性，再构造各块的不可变编码表。 */
+    private static final class Publication {
+        private final OreAbi abi;
+        private final Materials[] generated;
+        private final Set<String> duplicateNames;
+        private final Map<StoneType, Integer> stoneUses;
+        private final Map<String, Block> blocks;
+        private final Map<Block, List<StoneType>> substrates;
+
+        private Publication(OreAbi abi, Materials[] generated) {
+            this.abi = abi;
+            this.generated = generated;
+            duplicateNames = collectDuplicateNames();
+            stoneUses = new HashMap<>();
+            blocks = new LinkedHashMap<>();
+            substrates = new HashMap<>();
+            collectBlocks();
+        }
+
+        private Set<String> collectDuplicateNames() {
             Set<String> duplicateNames = new HashSet<>();
             Map<String, Materials> names = new HashMap<>();
             for (Materials material : generated) if (material != null) {
@@ -94,9 +122,10 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
                 Materials previous = names.put(name, material);
                 if (previous != null && previous != material) duplicateNames.add(name);
             }
-            Map<StoneType, Integer> stoneUses = new HashMap<>();
-            Map<String, Block> blocks = new LinkedHashMap<>();
-            Map<Block, List<StoneType>> substrates = new HashMap<>();
+            return duplicateNames;
+        }
+
+        private void collectBlocks() {
             for (String identity : GregTechOreSemantics.identities()) {
                 Object candidate = Block.blockRegistry.getObject(identity);
                 if (!(candidate instanceof Block) || !ORE_BLOCK.equals(candidate.getClass().getName())
@@ -111,33 +140,37 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
                 for (StoneType stone : stones) if (stone != null)
                     stoneUses.put(stone, stoneUses.getOrDefault(stone, 0) + 1);
             }
+        }
+
+        private void buildTables(Map<String, Table> next) {
             for (Map.Entry<String, Block> entry : blocks.entrySet()) {
                 Block block = entry.getValue();
                 List<StoneType> stones = substrates.get(block);
                 String item = (String) Item.itemRegistry.getNameForObject(Item.getItemFromBlock(block));
                 if (item == null || item.isEmpty()) continue;
-                Map<Integer, Definition> encodings = new LinkedHashMap<>();
-                for (int id = 0; id < generated.length && id < 1000; id++) {
-                    Materials material = generated[id];
-                    if (material == null || material.mMetaItemSubID != id || duplicateNames.contains(material.getInternalName())
-                        || material.getInternalName() == null || !material.getInternalName().matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
-                    for (int slot = 0; slot < stones.size(); slot++) {
-                        StoneType stone = stones.get(slot);
-                        if (stone == null || stoneUses.get(stone) != 1) continue;
-                        for (boolean small : new boolean[] {false, true}) {
-                            int metadata = id + slot * 1000 + (small ? SMALL : 0);
-                            if (roundTrips(abi, block, material, stone, small, metadata))
-                                encodings.put(metadata, new Definition(block, material, stone, small, metadata, item));
-                        }
-                    }
-                }
+                Map<Integer, Definition> encodings = buildEncodings(block, stones, item);
                 next.put(entry.getKey(), new Table(block, encodings));
             }
         }
-        tables = Collections.unmodifiableMap(next);
-        for (String identity : GregTechOreSemantics.identities()) register(identity, tables.get(identity), GregTechOreSemantics.PROVIDER);
-        revision++;
-        published = true;
+
+        private Map<Integer, Definition> buildEncodings(Block block, List<StoneType> stones, String item) {
+            Map<Integer, Definition> encodings = new LinkedHashMap<>();
+            for (int id = 0; id < generated.length && id < 1000; id++) {
+                Materials material = generated[id];
+                if (material == null || material.mMetaItemSubID != id || duplicateNames.contains(material.getInternalName())
+                    || material.getInternalName() == null || !material.getInternalName().matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
+                for (int slot = 0; slot < stones.size(); slot++) {
+                    StoneType stone = stones.get(slot);
+                    if (stone == null || stoneUses.get(stone) != 1) continue;
+                    for (boolean small : new boolean[] {false, true}) {
+                        int metadata = id + slot * 1000 + (small ? SMALL : 0);
+                        if (roundTrips(abi, block, material, stone, small, metadata))
+                            encodings.put(metadata, new Definition(block, material, stone, small, metadata, item));
+                    }
+                }
+            }
+            return encodings;
+        }
     }
 
     private static boolean roundTrips(OreAbi abi, Block block, Materials material, StoneType stone, boolean small, int metadata) {
