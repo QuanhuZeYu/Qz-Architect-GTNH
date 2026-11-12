@@ -71,33 +71,7 @@ public final class ObjModel {
                     if (fields.length != 2 || fields[1].length() > 256) throw new IOException("OBJ材质名无效");
                     material = fields[1]; break;
                 case "f":
-                    int count = fields.length - 1;
-                    if (count < 3 || count > MAX_POLYGON) throw new IOException("OBJ多边形顶点数量超出3..256");
-                    int[][] refs = new int[count][];
-                    for (int i = 0; i < count; i++) {
-                        String[] ref = fields[i + 1].split("/", -1);
-                        if (ref.length < 2 || ref.length > 3 || ref[1].isEmpty()) throw new IOException("OBJ面缺少UV");
-                        refs[i] = new int[] { index(ref[0], positions.size()), index(ref[1], textures.size()) };
-                        if (ref.length == 3 && !ref[2].isEmpty()) index(ref[2], normals);
-                    }
-                    if (count <= 4) append(faces, material, refs, positions, textures);
-                    else {
-                        if (count - 2 > MAX_FACES - faces.size()) throw new IOException("OBJ输出面超过131072额度");
-                        float[][] polygon = new float[count][];
-                        for (int i = 0; i < count; i++) {
-                            float[] point = positions.get(refs[i][0]), uv = textures.get(refs[i][1]);
-                            polygon[i] = new float[] { point[0], point[1], point[2], uv[0], uv[1] };
-                        }
-                        List<float[]> triangles = PolygonTriangulation.triangles(polygon, () -> !Thread.currentThread().isInterrupted());
-                        for (int i = 0; i < triangles.size(); i += 4) {
-                            float[] points = new float[9], uv = new float[6];
-                            for (int v = 0; v < 3; v++) {
-                                System.arraycopy(triangles.get(i + v), 0, points, v * 3, 3);
-                                System.arraycopy(triangles.get(i + v), 3, uv, v * 2, 2);
-                            }
-                            faces.add(new Face(material, points, uv));
-                        }
-                    }
+                    appendFace(fields, material, positions, textures, normals, faces);
                     break;
                 case "l":
                     // 265 blackhole含三条建模辅助线；自有表面网格与原表面绘制只消费f。
@@ -109,6 +83,36 @@ public final class ObjModel {
             }
             return new Parsed(material, normals);
         } catch (NumberFormatException invalid) { throw new IOException("OBJ数值无效，行=" + number, invalid); }
+    }
+    private static void appendFace(String[] fields, String material, List<float[]> positions, List<float[]> textures,
+        int normals, List<Face> faces) throws IOException {
+        int count = fields.length - 1;
+        if (count < 3 || count > MAX_POLYGON) throw new IOException("OBJ多边形顶点数量超出3..256");
+        int[][] refs = new int[count][];
+        for (int i = 0; i < count; i++) {
+            String[] ref = fields[i + 1].split("/", -1);
+            if (ref.length < 2 || ref.length > 3 || ref[1].isEmpty()) throw new IOException("OBJ面缺少UV");
+            refs[i] = new int[] { index(ref[0], positions.size()), index(ref[1], textures.size()) };
+            if (ref.length == 3 && !ref[2].isEmpty()) index(ref[2], normals);
+        }
+        if (count <= 4) append(faces, material, refs, positions, textures);
+        else {
+            if (count - 2 > MAX_FACES - faces.size()) throw new IOException("OBJ输出面超过131072额度");
+            float[][] polygon = new float[count][];
+            for (int i = 0; i < count; i++) {
+                float[] point = positions.get(refs[i][0]), uv = textures.get(refs[i][1]);
+                polygon[i] = new float[] { point[0], point[1], point[2], uv[0], uv[1] };
+            }
+            List<float[]> triangles = PolygonTriangulation.triangles(polygon, () -> !Thread.currentThread().isInterrupted());
+            for (int i = 0; i < triangles.size(); i += 4) {
+                float[] points = new float[9], uv = new float[6];
+                for (int v = 0; v < 3; v++) {
+                    System.arraycopy(triangles.get(i + v), 0, points, v * 3, 3);
+                    System.arraycopy(triangles.get(i + v), 3, uv, v * 2, 2);
+                }
+                faces.add(new Face(material, points, uv));
+            }
+        }
     }
     private static float scalar(String text) throws IOException {
         float value = Float.parseFloat(text);
