@@ -194,6 +194,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private static void publish(ForgeGregTechMachines value, boolean first) {
         synchronized (ForgeBlockContent.class) {
             validateHostOwners(first);
+            // Definition准备可能调用扩展；任何宿主注册提交前再次核对固定物品映射代际。
+            GregTechCoverContent.requireCurrentMapping(value.covers);
             // capture有独立owner且宿主没有查询入口；先让其冲突失败，再提交已预核的三个content。
             club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.registerSnapshot(HOST, "qz:gregtech", "qz:gregtech",
                 new club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.BlockSnapshot() {
