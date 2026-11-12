@@ -211,12 +211,7 @@ public final class GregTechMetaContent {
         NBTTagCompound inventoryData = (NBTTagCompound) data.copy();
         GregTechMetaBindings.Captured captured = definition.profiles.capture(definition, data, inventoryData, slots);
         if (!captured.profiles.propertyValues().isEmpty()) state = SemanticFields.with(state, "profiles", captured.profiles);
-        if (!captured.resources.propertyValues().isEmpty()) {
-            SemanticValue resources = captured.resources;
-            for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}})
-                if (data.hasKey(field[1])) resources = SemanticFields.with(resources, field[0], ForgeSemanticNbt.project(data.getTag(field[1])));
-            state = SemanticFields.with(state, "resources", resources);
-        }
+        state = withCapturedResources(state, captured.resources, data);
         if (!captured.problem.isEmpty()) state = gap(state, captured.problem);
         if(GregTechHatchBindings.humongous(definition.prototype())) {
             if(definition.inputFacts==null)state=gap(state,"Humongous来源缺固定原型4/现场3布局事实");
@@ -239,6 +234,26 @@ public final class GregTechMetaContent {
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
         else state = SemanticFields.with(state, "inventory", inventory);
+        state = captureFluids(definition, data, state);
+        state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
+        String previous = SemanticFields.text(state, "semantic_gap");
+        state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
+        String coverGap = SemanticFields.text(state, "semantic_gap");
+        if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
+        state = definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
+        if (!definition.pipe && !definition.profiles.machineConfiguration().problem().isEmpty())
+            state = gap(state, definition.profiles.machineConfiguration().problem());
+        return state;
+    }
+
+    /** 原生能源与所属资源使用相同提升规则，完整捕获和资源保持共同消费。 */
+    private static SemanticValue withCapturedResources(SemanticValue state, SemanticValue resources, NBTTagCompound data) throws IOException {
+        if (resources.propertyValues().isEmpty()) return state;
+        for (String[] field : new String[][] {{"stored_energy", "mStoredEnergy"}, {"stored_steam", "mStoredSteam"}})
+            if (data.hasKey(field[1])) resources = SemanticFields.with(resources, field[0], ForgeSemanticNbt.project(data.getTag(field[1])));
+        return SemanticFields.with(state, "resources", resources);
+    }
+    private static SemanticValue captureFluids(ForgeGregTechMachines.Definition definition, NBTTagCompound data, SemanticValue state) throws IOException {
         Map<String, SemanticValue> fluids = new java.util.TreeMap<>();
         boolean multi=GregTechMultiInputBinding.supported(definition.prototype());
         for (Object key : data.func_150296_c()) if (data.hasKey((String) key, 10)) {
@@ -252,14 +267,6 @@ public final class GregTechMetaContent {
         }
         state = SemanticFields.with(state, "fluids", SemanticFields.value(fluids));
         state = GregTechFluidPipeBinding.captureState(definition, data, state);
-        state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
-        String previous = SemanticFields.text(state, "semantic_gap");
-        state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
-        String coverGap = SemanticFields.text(state, "semantic_gap");
-        if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
-        state = definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));
-        if (!definition.pipe && !definition.profiles.machineConfiguration().problem().isEmpty())
-            state = gap(state, definition.profiles.machineConfiguration().problem());
         return state;
     }
 
@@ -286,10 +293,8 @@ public final class GregTechMetaContent {
     static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names,
         String canonical, NBTTagCompound data) throws IOException {
         String name = names.resolve(canonical, data);
-        ForgeGregTechMachines.Definition definition = definitions.get(name);
+        ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
         if (definition == null) return null;
-        try { if (!definition.matches(tile)) return null; }
-        catch (ReflectiveOperationException failure) { throw new IOException("GT读回身份ABI失败", ForgeGregTechMachines.cause(failure)); }
         int slots;
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
@@ -308,6 +313,44 @@ public final class GregTechMetaContent {
         try { state = SemanticFields.with(state, "covers", GregTechCoverContent.observe(tile, definition.covers)); }
         catch (ForgeBlockContent.HostEncodingGap coverGap) { state = gap(state, coverGap.getMessage()); }
         return SemanticFields.without(state, "inventory", "properties");
+    }
+
+    private static ForgeGregTechMachines.Definition observedDefinition(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, String name) throws IOException {
+        ForgeGregTechMachines.Definition definition = definitions.get(name);
+        if (definition == null) return null;
+        try { return definition.matches(tile) ? definition : null; }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT读回身份ABI失败", ForgeGregTechMachines.cause(failure)); }
+    }
+
+    /** 资源保持只读取本次固定身份与资源；owner始终取得含原Inventory的完整保存资料。 */
+    static SemanticValue readResources(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names) throws IOException {
+        String canonical = GregTechCapture.basicMachineName(tile);
+        if (canonical == null || !(tile instanceof IInventory)) return null;
+        NBTTagCompound data = new NBTTagCompound();
+        tile.writeToNBT(data);
+        String name = names.resolve(canonical, data);
+        ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
+        if (definition == null) return null;
+        GregTechMetaBindings.ResourceCapture captured = definition.profiles.captureResources(definition, data);
+        if (!captured.problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(captured.problem);
+        SemanticValue state = SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)));
+        if (!definition.family.equals("basic")) state = SemanticFields.with(state, "family", SemanticValue.text(definition.family));
+        // normalizer仍接收原typed能源根；其余来源无需物化，原NBT继续由所属decoder消费。
+        SemanticValue source = SemanticValue.properties();
+        for (String root : new String[] {"mStoredEnergy", "mStoredSteam"})
+            if (data.hasKey(root)) source = SemanticFields.with(source, root, ForgeSemanticNbt.project(data.getTag(root)));
+        state = SemanticFields.with(state, "properties", source);
+        if (definition.multiInput != null && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID))
+            state = SemanticFields.with(state, "profiles", SemanticValue.properties(SemanticValue.property(
+                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID,
+                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.values())));
+        state = captureFluids(definition, data, withCapturedResources(state, captured.resources, data));
+        state = definition.profiles.normalizeResources(state);
+        String problem = SemanticFields.text(state, "semantic_gap");
+        if (problem != null && !problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+        problem = definition.profiles.resourceProblem(state);
+        if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+        return SemanticFields.get(state, "resources");
     }
 
     private static SemanticValue gap(SemanticValue state, String problem) {

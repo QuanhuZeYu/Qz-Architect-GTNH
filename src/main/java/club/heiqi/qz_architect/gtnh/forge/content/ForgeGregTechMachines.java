@@ -677,8 +677,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private SemanticValue retainedResources(TileEntity tile, SemanticValue target) throws IOException {
         try { if (tile == null || tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == null) return null; }
         catch (ReflectiveOperationException failure) { throw new IOException("GT配置前资源身份读取失败", cause(failure)); }
-        SemanticValue observed = observeBound(tile);
-        SemanticValue resources = SemanticFields.get(observed, "resources"), wanted = SemanticFields.get(target, "resources");
+        SemanticValue resources = GregTechMetaContent.readResources(tile, machines, names);
+        SemanticValue wanted = SemanticFields.get(target, "resources");
         if (resources == null) return SemanticValue.properties();
         Map<String, SemanticValue> held = new java.util.TreeMap<>(resources.propertyValues());
         if (wanted != null && wanted.type == SemanticValue.Type.PROPERTIES) held.keySet().removeAll(wanted.propertyValues().keySet());

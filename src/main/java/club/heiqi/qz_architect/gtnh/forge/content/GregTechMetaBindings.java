@@ -457,6 +457,8 @@ public final class GregTechMetaBindings {
             return true;
         }
         public SemanticValue normalize(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.normalize(state, semantics); }
+        /** 资源用途沿同一纯资源normalizer，不引入配置与盖板迁移。 */
+        SemanticValue normalizeResources(SemanticValue state) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.normalize(state, semantics); }
         SemanticValue observation(SemanticValue observed, SemanticValue target) { return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.observation(observed, target, semantics); }
         String problem(SemanticValue state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.Snapshot covers) { return SemanticFields.get(state, "family") == null
             ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines.problem(state, semantics, covers)
@@ -609,23 +611,12 @@ public final class GregTechMetaBindings {
             String gap = "";
             for (Entry entry : entries) {
                 // 成品资源先独立采集一次；配置关系或历史gap不能抹掉已经确认的实物所有权。
-                try {
-                    ResourceCapture captured = entry.binding.captureResourceResult(definition, source);
-                    SemanticValue capturedResources = captured.resources;
-                    if (capturedResources == null || capturedResources.type != SemanticValue.Type.PROPERTIES) throw new ForgeBlockContent.HostEncodingGap("GT profile资源不是compound");
-                    for (String key : capturedResources.propertyValues().keySet())
-                        if (!entry.profile.resourceKeys().contains(key)) throw new ForgeBlockContent.HostEncodingGap("GT binding产生未认领资源：" + key);
-                    String problem = entry.profile.resourceProblem(capturedResources);
-                    if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
-                    for (java.util.Map.Entry<String, SemanticValue> resource : capturedResources.propertyValues().entrySet())
-                        resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
-                    if (!captured.problem.isEmpty()) {
-                        if (!gap.isEmpty()) gap += ";";
-                        gap += entry.id + "/resources:" + captured.problem;
-                    }
-                } catch (ForgeBlockContent.HostEncodingGap error) {
+                ResourceCapture captured = captureResourceResult(entry, definition, source);
+                for (java.util.Map.Entry<String, SemanticValue> resource : captured.resources.propertyValues().entrySet())
+                    resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
+                if (!captured.problem.isEmpty()) {
                     if (!gap.isEmpty()) gap += ";";
-                    gap += entry.id + "/resources:" + error.getMessage();
+                    gap += captured.problem;
                 }
                 try {
                     SemanticValue value = entry.binding.capture(definition, source, physical, slots);
@@ -638,6 +629,35 @@ public final class GregTechMetaBindings {
                 }
             }
             return new Captured(profiles, resources, gap);
+        }
+        /** 与完整捕获共用逐模块资源规则；空resourceKeys也可能承担原生残余资料检查。 */
+        ResourceCapture captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+            SemanticValue resources = SemanticValue.properties();
+            String problem = "";
+            for (Entry entry : entries) {
+                ResourceCapture captured = captureResourceResult(entry, definition, source);
+                for (java.util.Map.Entry<String, SemanticValue> resource : captured.resources.propertyValues().entrySet())
+                    resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
+                if (!captured.problem.isEmpty()) {
+                    if (!problem.isEmpty()) problem += ";";
+                    problem += captured.problem;
+                }
+            }
+            return new ResourceCapture(resources, problem);
+        }
+        private ResourceCapture captureResourceResult(Entry entry, ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+            try {
+                ResourceCapture captured = entry.binding.captureResourceResult(definition, source);
+                SemanticValue resources = captured.resources;
+                if (resources == null || resources.type != SemanticValue.Type.PROPERTIES) throw new ForgeBlockContent.HostEncodingGap("GT profile资源不是compound");
+                for (String key : resources.propertyValues().keySet())
+                    if (!entry.profile.resourceKeys().contains(key)) throw new ForgeBlockContent.HostEncodingGap("GT binding产生未认领资源：" + key);
+                String problem = entry.profile.resourceProblem(resources);
+                if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+                return new ResourceCapture(resources, captured.problem.isEmpty() ? "" : entry.id + "/resources:" + captured.problem);
+            } catch (ForgeBlockContent.HostEncodingGap error) {
+                return new ResourceCapture(SemanticValue.properties(), entry.id + "/resources:" + error.getMessage());
+            }
         }
         SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue state) throws IOException {
             SemanticValue profiles = SemanticFields.get(state, "profiles");
