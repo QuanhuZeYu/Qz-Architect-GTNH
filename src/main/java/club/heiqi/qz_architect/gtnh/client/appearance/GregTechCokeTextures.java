@@ -43,12 +43,9 @@ public final class GregTechCokeTextures {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side)); if (layers.isEmpty()) throw gap("焦炉背景不可见");
             if (side == front) {
                 if (controller) {
-                    layers.addAll(GregTechMachineTextures.extendedIcon(Textures.BlockIcons.COKE_OVEN_OVERLAY_INACTIVE, side, pose));
-                    if (GregTechMachineResources.glowEnabled()) for (GregTechMachineTextures.Layer layer : GregTechMachineTextures.extendedIcon(Textures.BlockIcons.COKE_OVEN_OVERLAY_INACTIVE_GLOW, side, pose)) layers.add(new GregTechMachineTextures.Layer(layer.icon(), layer.rgb(), true, pose.uv(side)));
+                    appendControllerFront(layers, side, pose);
                 } else {
-                    IIconContainer pipe = mode == 0 ? Textures.BlockIcons.OVERLAY_PIPE_IN : Textures.BlockIcons.OVERLAY_PIPE_OUT;
-                    layers.addAll(GregTechMachineTextures.iconLayers(pipe, side, 0xFFFFFF, false));
-                    if (indicators) layers.addAll(GregTechMachineTextures.iconLayers(mode == 0 ? Textures.BlockIcons.ITEM_IN_SIGN : mode == 1 ? Textures.BlockIcons.ITEM_OUT_SIGN : Textures.BlockIcons.FLUID_OUT_SIGN, side, 0xFFFFFF, false));
+                    appendHatchFront(layers, side, mode, indicators);
                 }
             }
             faces[side] = Collections.unmodifiableList(layers);
@@ -56,6 +53,27 @@ public final class GregTechCokeTextures {
 
         return GregTechResourceModels.faces(revision, GregTechCokeTextures::gap, side -> {  return faces[side]; });
     }
+    private static void appendControllerFront(List<GregTechMachineTextures.Layer> layers, int side, GregTechMachineTextures.Pose pose) {
+        layers.addAll(GregTechMachineTextures.extendedIcon(Textures.BlockIcons.COKE_OVEN_OVERLAY_INACTIVE, side, pose));
+        if (GregTechMachineResources.glowEnabled()) {
+            for (GregTechMachineTextures.Layer layer : GregTechMachineTextures.extendedIcon(
+                Textures.BlockIcons.COKE_OVEN_OVERLAY_INACTIVE_GLOW, side, pose)) {
+                layers.add(new GregTechMachineTextures.Layer(layer.icon(), layer.rgb(), true, pose.uv(side)));
+            }
+        }
+    }
+
+    private static void appendHatchFront(List<GregTechMachineTextures.Layer> layers, int side, int mode, boolean indicators) {
+        IIconContainer pipe = mode == 0 ? Textures.BlockIcons.OVERLAY_PIPE_IN : Textures.BlockIcons.OVERLAY_PIPE_OUT;
+        layers.addAll(GregTechMachineTextures.iconLayers(pipe, side, 0xFFFFFF, false));
+        if (indicators) {
+            layers.addAll(GregTechMachineTextures.iconLayers(
+                mode == 0 ? Textures.BlockIcons.ITEM_IN_SIGN
+                    : mode == 1 ? Textures.BlockIcons.ITEM_OUT_SIGN : Textures.BlockIcons.FLUID_OUT_SIGN,
+                side, 0xFFFFFF, false));
+        }
+    }
+
     private static VanillaBlockAppearance.Unavailable gap(String reason, Throwable cause) {
         return new VanillaBlockAppearance.Unavailable("焦炉外观：" + reason, cause);
     }
