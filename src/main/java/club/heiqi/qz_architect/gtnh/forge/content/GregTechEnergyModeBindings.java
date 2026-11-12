@@ -310,14 +310,29 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             if(expected!=null&&!expected.equals(actual))throw gap("能源模式原save读回不符");
             Object tile=call(base,value);if(tile==null||tile.getClass()!=baseType||call(meta,tile)!=value)throw gap("能源模式原载体/MTE引用不符");
             boolean allowed=(Boolean)call(work,tile);if(expectedWork!=null&&expectedWork.booleanValue()!=allowed)throw gap("能源模式共同work_allowed读回不符");
-            long in,out;
-            if(kind==Kind.WET){boolean half=SemanticFields.flag(actual,"half_mode");in=allowed?(half?10:20):(half?40:80);out=allowed?(half?32:64):(half?8:16);}
-            else if(kind==Kind.HI_AMP){boolean half=SemanticFields.flag(actual,"half_mode");in=allowed?(half?3:6):(half?12:24);out=allowed?(half?8:16):(half?2:4);}
-            else if(kind==Kind.TRANSFORMER){in=allowed?2:5;out=allowed?4:1;}
-            else{in=SemanticFields.integer(actual,"output_amps",4);out=in;}
-            if((Long)call(input,value)!=(kind!=Kind.GTPLUS&&allowed?upperVoltage:lowerVoltage)
-                ||(Long)call(output,value)!=(kind!=Kind.GTPLUS&&!allowed?upperVoltage:lowerVoltage)
-                ||(Long)call(inputAmps,value)!=in||(Long)call(outputAmps,value)!=out)throw gap("能源模式/work与原公开电压安培函数不一致");
+            requireElectricalAgreement(value, actual, allowed);
+        }
+        private void requireElectricalAgreement(Object value, SemanticValue actual, boolean allowed) throws IOException {
+            long in, out;
+            if (kind == Kind.WET) {
+                boolean half = SemanticFields.flag(actual, "half_mode");
+                in = allowed ? (half ? 10 : 20) : (half ? 40 : 80);
+                out = allowed ? (half ? 32 : 64) : (half ? 8 : 16);
+            } else if (kind == Kind.HI_AMP) {
+                boolean half = SemanticFields.flag(actual, "half_mode");
+                in = allowed ? (half ? 3 : 6) : (half ? 12 : 24);
+                out = allowed ? (half ? 8 : 16) : (half ? 2 : 4);
+            } else if (kind == Kind.TRANSFORMER) {
+                in = allowed ? 2 : 5;
+                out = allowed ? 4 : 1;
+            } else {
+                in = SemanticFields.integer(actual, "output_amps", 4);
+                out = in;
+            }
+            if ((Long)call(input, value) != (kind != Kind.GTPLUS && allowed ? upperVoltage : lowerVoltage)
+                || (Long)call(output, value) != (kind != Kind.GTPLUS && !allowed ? upperVoltage : lowerVoltage)
+                || (Long)call(inputAmps, value) != in || (Long)call(outputAmps, value) != out)
+                throw gap("能源模式/work与原公开电压安培函数不一致");
         }
         void verifyState(Object value,SemanticValue actual,SemanticValue state)throws IOException{
             SemanticValue expected=GregTechMetaProfiles.values(state,GregTechEnergyModeProfiles.id(kind));if(expected==null)throw gap("能源模式目标缺正式所属配置");
