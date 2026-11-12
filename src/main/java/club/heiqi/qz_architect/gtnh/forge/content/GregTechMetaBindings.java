@@ -39,6 +39,8 @@ public final class GregTechMetaBindings {
         default void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {}
         /** bindEntry之后固定配置维度；null表示继续沿既有模块合同。 */
         default GregTechConfiguration.Declaration configurationDeclaration() { return null; }
+        /** 仅投影配置预检所需的所属资源目标与保留义务；其它正式字段不变，不改物理存量、不调度phase。 */
+        default SemanticValue configurationState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException { return state; }
         /** 原生load之前的所属只读检查；状态为完整目标，role已由入口固定。 */
         default void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {}
         /** 正常configure及资源恢复之后的所属完整回证。 */
@@ -581,6 +583,27 @@ public final class GregTechMetaBindings {
                 if (!entry.configuration.permitsEmptyCarrier) return false;
             }
             return declared || supportsLocalConfiguration(definition);
+        }
+        SemanticValue configurationState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+            if (definition == null || definition.profiles != this) throw new ForgeBlockContent.HostEncodingGap("GT配置投影与用途Snapshot不一致");
+            for (Entry entry : entries) {
+                SemanticValue projected = entry.binding.configurationState(definition, state, meta);
+                if (projected == state) continue;
+                if (projected == null || !java.util.Objects.equals(SemanticFields.without(state, "resources"), SemanticFields.without(projected, "resources")))
+                    throw new ForgeBlockContent.HostEncodingGap("GT所属配置投影改变其它正式维度：" + entry.id);
+                SemanticValue before = SemanticFields.get(state, "resources"), after = SemanticFields.get(projected, "resources");
+                if (before != null && before.type != SemanticValue.Type.PROPERTIES || after != null && after.type != SemanticValue.Type.PROPERTIES)
+                    throw new ForgeBlockContent.HostEncodingGap("GT所属配置投影资源不是compound：" + entry.id);
+                if (before == null) before = SemanticValue.properties();
+                if (after == null) after = SemanticValue.properties();
+                for (String key : entry.profile.resourceKeys()) {
+                    before = SemanticFields.without(before, key);
+                    after = SemanticFields.without(after, key);
+                }
+                if (!before.equals(after)) throw new ForgeBlockContent.HostEncodingGap("GT所属配置投影改变其它资源目标：" + entry.id);
+                state = projected;
+            }
+            return state;
         }
         void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
             if (definition == null || definition.profiles != this) throw new ForgeBlockContent.HostEncodingGap("GT配置重载与用途Snapshot不一致");

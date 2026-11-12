@@ -35,7 +35,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.FLUID_INPUT_ID,
         GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
         GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
     public interface Preflight {
@@ -145,7 +144,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     private static boolean declared(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         return !definition.pipe && definition.profiles.machineConfiguration().available()
             || definition.profiles.supportsProfileConfiguration(definition)
-            || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state)
+            || controller(state)
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             // 只读背景不再是目标profile；真实配置资格仍由同一固定Definition和supported核。
             || definition!=null&&GregTechHatchBindings.configurationPrototype(definition)
@@ -153,17 +152,11 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static String supported(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if(definition.profiles.supportsProfileConfiguration(definition))return definition.profiles.localConfigurationProblem(definition,state);
-        if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";
         if (GregTechHatchBindings.configurationPrototype(definition)) return GregTechHatchBindings.requiredProfiles(definition, state);
         return !definition.pipe && definition.profiles.machineConfiguration().available() ? "" : "GT配置仅接受已核共同能力、控制器或标准仓室";
-    }
-    private static boolean compressedConfiguration(ForgeGregTechMachines.Definition definition) {
-        return definition != null && definition.compressedInput != null
-            && club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.inputPrototype(definition.prototype())
-            && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID);
     }
     private static boolean changed(SemanticValue left, SemanticValue right, ForgeGregTechMachines.Definition definition) {
         if(definition.profiles.localConfigurationChanged(definition,left,right))return true;
@@ -173,10 +166,7 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if (!Objects.equals(GregTechMetaProfiles.values(left, id), GregTechMetaProfiles.values(right, id))) return true;
         if(commonConfiguration(definition))for(String key:new String[]{"facing","color","work_allowed"})
             if(!Objects.equals(SemanticFields.get(left,key),SemanticFields.get(right,key)))return true;
-        // 仅固定压缩族联动原InputBus配置与logical ghost；普通InputBus不随此入口扩大资格。
-        return compressedConfiguration(definition)
-            && (!Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.INPUT_BUS), GregTechMetaProfiles.values(right, GregTechMetaProfiles.INPUT_BUS))
-                || !Objects.equals(GregTechMetaProfiles.values(left, GregTechMetaProfiles.CIRCUIT), GregTechMetaProfiles.values(right, GregTechMetaProfiles.CIRCUIT)));
+        return false;
     }
     private static boolean commonConfiguration(ForgeGregTechMachines.Definition definition){
         return mufflerConfiguration(definition)||definition.profiles.supportsLocalConfiguration(definition);
@@ -194,7 +184,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;
         profiles = definition.profiles.localConfigurationRemainder(definition, profiles);
         profiles = SemanticFields.without(profiles, CONFIGURATION_PROFILES);
-        if (compressedConfiguration(definition)) profiles = SemanticFields.without(profiles, GregTechMetaProfiles.INPUT_BUS, GregTechMetaProfiles.CIRCUIT);
         return profiles.propertyValues().isEmpty() ? SemanticFields.without(state, "profiles") : SemanticFields.with(state, "profiles", profiles);
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }

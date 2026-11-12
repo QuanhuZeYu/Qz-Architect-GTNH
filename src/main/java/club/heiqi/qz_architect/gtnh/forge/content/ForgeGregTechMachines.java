@@ -756,7 +756,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     private static boolean ordinaryLocalConfiguration(Definition definition) {
         Object prototype=definition.prototype();
-        return definition.basicFluid != null || definition.profiles.supportsProfileConfiguration(definition) || definition.energyStore != null && definition.energyStore.localConfiguration() || GregTechHatchBindings.inputPrototype(prototype) || GregTechCompressedInputBinding.supported(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
+        return definition.basicFluid != null || definition.profiles.supportsProfileConfiguration(definition) || definition.energyStore != null && definition.energyStore.localConfiguration() || GregTechHatchBindings.inputPrototype(prototype) || GregTechHatchBindings.mufflerPrototype(prototype);
     }
     private static boolean restoreConfiguration(Definition definition) {
         return ordinaryLocalConfiguration(definition) || !definition.pipe && definition.profiles.machineConfiguration().available();
@@ -778,7 +778,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 }
                 if(!desired.matches(tile))throw new ForgeBlockContent.HostEncodingGap("本地配置族原位配置必须保持原型身份");
                 SemanticValue configuration = resources != null ? resources.configurationState(meta,state)
-                    : desired.compressedInput==null ? state : desired.compressedInput.configurationState(meta,state);
+                    : desired.profiles.configurationState(desired,state,meta);
                 desired.profiles.preflight(desired,configuration,meta);
                 // 既有载体沿当前配置判定正常操作，不能以新机缺省替代现场的可保持值。
                 desired.profiles.preflightActor(desired,configuration,meta,operator);
@@ -796,7 +796,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     }
                 }
                 if(GregTechHatchBindings.mufflerPrototype(desired.prototype()))GregTechHatchBindings.mufflerNativeAvailable(desired,meta);
-                if(desired.compressedInput!=null){desired.compressedInput.require(state);desired.compressedInput.read(meta);}
                 if (desired.energyStore != null) {
                     desired.energyStore.raw(tile);
                     if (desired.energyStore.steamPowered()) desired.energyStore.rawSteam(tile);
@@ -896,12 +895,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 GregTechLongDistanceBinding.verifyRestored(prepared.definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile),state,false);
                 SemanticValue expectedCovers=SemanticFields.get(state,"covers");
                 if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("长距端点原load后附件完整读回不符");
-            }
-            if(prepared.definition.compressedInput!=null){
-                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                prepared.definition.compressedInput.verifyRestored(prepared.definition,current,state);
-                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
-                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("压缩总线原load后附件读回不符");
             }
             if(GregTechHatchBindings.inputPrototype(prepared.definition.prototype())) {
                 Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);

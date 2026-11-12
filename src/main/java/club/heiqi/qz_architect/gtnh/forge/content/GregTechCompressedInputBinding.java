@@ -32,15 +32,46 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 /** exact本机BusInventory；仅原insertAEItem定点付费，不借配方INT代理、全局ME或强制写。 */
 public final class GregTechCompressedInputBinding implements GregTechMetaBindings.Binding {
     private final AppearanceFacts appearance;
+    private final GregTechConfiguration.Declaration configuration;
     private final Throwable appearanceFailure;
-    public GregTechCompressedInputBinding() { appearance = null; appearanceFailure = null; }
+    public GregTechCompressedInputBinding() {
+        appearance = null; appearanceFailure = null;
+        configuration = declaration(Collections.singleton(GregTechCompressedInputProfile.ID));
+    }
     private GregTechCompressedInputBinding(Object prototype) {
+        configuration = declaration(java.util.Arrays.asList(configurationIds(prototype)));
         AppearanceFacts fixed = null; Throwable sourceFailure = null;
         try { fixed = new AppearanceFacts(prototype); }
         catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
         appearance = fixed; appearanceFailure = sourceFailure;
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechCompressedInputBinding(prototype) : null; }
+    private static GregTechConfiguration.Declaration declaration(java.util.Collection<String> ids) {
+        return new GregTechConfiguration.Declaration(ids, Collections.emptySet(), false,
+            java.util.EnumSet.allOf(GregTechConfiguration.Role.class));
+    }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() { return configuration; }
+    @Override public SemanticValue configurationState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+        return store(definition).configurationState(meta, state);
+    }
+    @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        Store fixed = store(definition);
+        fixed.require(state);
+        if (meta == null) throw gap("压缩总线重载缺少已绑定MTE");
+        if (call(fixed.facts.base, meta) != tile) throw gap("压缩总线重载候选不是本步骤载体");
+        if (role == GregTechConfiguration.Role.EXISTING_LOAD) fixed.read(meta);
+        else {
+            // 未挂世界候选只核固定布局和原生保存；raw0是ghost，不能按实物库存计料。
+            fixed.shape(meta);
+            fixed.ordinary(meta);
+        }
+    }
+    @Override public void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
+        store(definition).verifyRestored(definition, meta, state);
+        SemanticValue expectedCovers = SemanticFields.get(state, "covers");
+        if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile, definition.covers)))
+            throw new IOException("压缩总线原load后附件读回不符");
+    }
     private static AppearanceFacts source(GregTechMetaBindings.Snapshot profiles) throws IOException {
         GregTechMetaBindings.Binding binding = profiles.binding(GregTechCompressedInputProfile.ID);
         if (!(binding instanceof GregTechCompressedInputBinding)) throw gap("压缩总线缺少所属固定 Binding");
