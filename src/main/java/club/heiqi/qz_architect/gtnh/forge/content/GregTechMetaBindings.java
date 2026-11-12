@@ -24,6 +24,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 本仓宿主binding在loadComplete按实际类能力组合为不可变快照。 */
 public final class GregTechMetaBindings {
+    /** 本仓用途依赖派生；原型ABI及注册声明仍由原Binding固定。 */
+    interface UseBinding extends Binding {
+        Binding bindUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items);
+    }
     public interface Binding {
         /** 所属绑定声明已核的目标侧许可；null表示沿共同基类事实。 */
         default GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) { return null; }
@@ -367,6 +371,20 @@ public final class GregTechMetaBindings {
             this.singleTank = selected;
             // 固定声明只归并一次；仍在需要单罐时报告冲突，保持其它资源路径的原有准入边界。
             this.singleTankConflict = conflict;
+        }
+        /** 仅派生需要用途事实的模块；必需声明及语义版本继续沿原快照。 */
+        Snapshot forUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items) {
+            boolean needed = false;
+            for (Entry entry : entries) if (entry.binding instanceof UseBinding) { needed = true; break; }
+            if (!needed) return this;
+            List<Entry> values = new ArrayList<>();
+            for (Entry entry : entries) {
+                if (!(entry.binding instanceof UseBinding)) { values.add(entry); continue; }
+                Binding binding = java.util.Objects.requireNonNull(((UseBinding) entry.binding).bindUse(prototype, fluids, items));
+                values.add(new Entry(entry.id, binding, entry.profile, entry.declaration, entry.tankDeclaration,
+                    entry.generatorDeclaration, entry.requiresConfiguration));
+            }
+            return new Snapshot(values, hostRevision, semantics, hatchContext, machineConfiguration, coverSidePolicy);
         }
         void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
             for (Entry entry : entries) entry.binding.preflightCarrierRemoval(definition, tile);

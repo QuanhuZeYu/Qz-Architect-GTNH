@@ -146,7 +146,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         validateHostOwners();
         return previous.compose(catalog, null);
     }
-    /** 流体对象映射变化只为新用途重绑Tank；旧Definition继续持有原显式引用。 */
+    /** 流体对象映射变化只为新用途派生资源视图；旧Definition继续持有原显式引用。 */
     static ForgeGregTechMachines recomposeFluids(GregTechFluidFacts facts) {
         if (assembling) throw new IllegalStateException("GT流体事实不能递归重组");
         ForgeGregTechMachines previous = published;
@@ -374,6 +374,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.publication=publication;this.registry=publication.registry;this.id=publication.id;this.baseType=publication.baseType;
             this.prototype=publication.prototype;this.nativeCanonical=publication.nativeCanonical;this.item=publication.item;
             this.family=publication.family;this.pipe=publication.pipe;this.circuitSlot=publication.circuitSlot;this.nativeEncoding=publication.nativeEncoding;
+            profiles=profiles.forUse(publication.prototype,fluids,publication.itemNames);
             this.profiles=profiles;this.covers=covers;this.fluidFacts=fluids;
             this.mufflerFacts=publication.muffler;this.longDistanceFacts=publication.longDistance;
             this.inputFacts=publication.input;this.chestFacts=publication.chest;

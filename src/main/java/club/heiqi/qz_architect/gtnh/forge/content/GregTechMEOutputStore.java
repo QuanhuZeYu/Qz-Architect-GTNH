@@ -8,7 +8,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,8 +26,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -48,16 +45,34 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
     private final MaterialContainer.Key product;
     private final NativeFacts facts;
     private final String factsProblem;
+    private final GregTechFluidFacts fluids;
+    private final GregTechItemNames items;
 
-    public static GregTechMEOutputStore bind(Object prototype, boolean item, MaterialContainer.Key fullMaterialKey) throws ReflectiveOperationException, IOException {
-        return new GregTechMEOutputStore(prototype, item, fullMaterialKey);
+    static Publication publish(Object prototype, boolean item, MaterialContainer.Key fullMaterialKey) {
+        return new Publication(prototype, item, fullMaterialKey);
     }
-    private GregTechMEOutputStore(Object prototype, boolean item, MaterialContainer.Key fullMaterialKey) {
-        this.prototype = prototype; this.item = item; product = fullMaterialKey;
-        NativeFacts fixed = null; String invalid = "";
-        try { fixed = new NativeFacts(prototype, item, product); }
-        catch (ReflectiveOperationException | IOException | LinkageError unavailable) { invalid = "ME输出cache固定资源ABI不可用：" + unavailable.getMessage(); }
-        facts = fixed; factsProblem = invalid;
+    /** 原型ABI只探测一次；注册事实由每个Definition派生自己的资源用途。 */
+    static final class Publication {
+        private final Object prototype;
+        private final boolean item;
+        private final MaterialContainer.Key product;
+        private final NativeFacts facts;
+        private final String problem;
+        private Publication(Object prototype, boolean item, MaterialContainer.Key product) {
+            this.prototype = prototype; this.item = item; this.product = product;
+            NativeFacts fixed = null; String invalid = "";
+            try { fixed = new NativeFacts(prototype, item, product); }
+            catch (ReflectiveOperationException | IOException | LinkageError unavailable) { invalid = "ME输出cache固定资源ABI不可用：" + unavailable.getMessage(); }
+            facts = fixed; problem = invalid;
+        }
+        GregTechMEOutputStore withFacts(GregTechFluidFacts fluids, GregTechItemNames items) {
+            return new GregTechMEOutputStore(this, fluids, items);
+        }
+    }
+    private GregTechMEOutputStore(Publication publication, GregTechFluidFacts fluids, GregTechItemNames items) {
+        prototype = publication.prototype; item = publication.item; product = publication.product;
+        facts = publication.facts; factsProblem = publication.problem;
+        this.fluids = java.util.Objects.requireNonNull(fluids); this.items = java.util.Objects.requireNonNull(items);
     }
     public String nativeProblem() { return factsProblem; }
     private void requireFacts() throws IOException { if (facts == null) throw gap(factsProblem); }
@@ -67,8 +82,6 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         private final Field providerField, cacheField, voidCell;
         private final Method provider, backing, name, base, baseMeta, baseId, iterate, total, add, aeCreate, aeSetCount, sourceSave, aeStack, aeEquals;
         private final Method energy, steam;
-        private final Map<String, Item> items;
-        private final Map<String, Fluid> fluids;
         private final String canonical;
 
         NativeFacts(Object prototype, boolean item, MaterialContainer.Key product) throws ReflectiveOperationException, IOException {
@@ -105,10 +118,6 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
             Class<?> carrier = Class.forName("gregtech.api.metatileentity.BaseMetaTileEntity", false, loader);
             baseMeta = method(carrier, "getMetaTileEntity", carrier.getName(), Class.forName("gregtech.api.interfaces.metatileentity.IMetaTileEntity", false, loader));
             baseId = method(carrier, "getMetaTileID", carrier.getName(), int.class);
-            Map<String, Item> frozenItems = new HashMap<>();
-            for (Object raw : Item.itemRegistry) if (raw instanceof Item) { Item value = (Item) raw; String key = (String) Item.itemRegistry.getNameForObject(value);
-                if (key == null || frozenItems.put(key, value) != null) throw gap("ME输出物品注册键不唯一"); }
-            items = Collections.unmodifiableMap(frozenItems); fluids = Collections.unmodifiableMap(new HashMap<>(FluidRegistry.getRegisteredFluids()));
             Object counter = cacheField.get(owner);
             ItemStack[] inventory = (ItemStack[]) call(backing, prototype);
             if (counter == null || counter.getClass() != counterType || inventory == null || inventory.length != 1) throw gap("ME输出固定本地资源形状变化");
@@ -341,12 +350,13 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
     private Object create(SemanticValue template, long amount) throws IOException {
         Object nativeStack;
         if (item) {
-            ItemStack stack = GregTechDigitalChestStore.restoreTemplate(template); Item fixed = facts.items.get(SemanticFields.text(template, "identity"));
-            if (fixed == null || stack.getItem() != fixed || Item.itemRegistry.getObject(SemanticFields.text(template, "identity")) != fixed) throw gap("ME输出物品完整key固定引用变化");
+            // ME完整模板依固定名称/引用；原始库存的数字ID属于独立用途，不扩大此处准入。
+            Item fixed = items.requireReference(SemanticFields.text(template, "identity"));
+            ItemStack stack = GregTechDigitalChestStore.restoreTemplate(template);
+            if (stack.getItem() != fixed) throw gap("ME输出物品完整key固定引用变化");
             nativeStack = call(facts.aeCreate, null, stack);
         } else {
-            FluidStack stack = GregTechMEInputCodec.fluidStack(template); Fluid fixed = facts.fluids.get(SemanticFields.text(template, "fluid"));
-            if (fixed == null || stack.getFluid() != fixed || FluidRegistry.getFluid(fixed.getName()) != fixed) throw gap("ME输出流体完整key固定引用变化");
+            FluidStack stack = fluids.stack(template, 1);
             nativeStack = call(facts.aeCreate, null, stack);
         }
         if (nativeStack == null || nativeStack.getClass() != facts.aeType) throw gap("ME输出AE模板没有固定原类型");

@@ -25,6 +25,14 @@ final class GregTechItemNames {
         return new GregTechItemNames(names);
     }
 
+    /** 命名模板只依固定名称与原生引用；数字化库存的ID往返由require/id另行核对。 */
+    Item requireReference(String name) throws IOException {
+        Entry entry = names.get(name);
+        if (entry == null) throw gap("GT物品不在本次固定命名发布内：" + name);
+        if (Item.itemRegistry.getObject(name) != entry.item || !name.equals(Item.itemRegistry.getNameForObject(entry.item)))
+            throw gap("GT物品原生名称或引用已变化：" + name);
+        return entry.item;
+    }
     Item require(String name) throws IOException { return entry(name).item; }
     int id(String name) throws IOException { return entry(name).id; }
     private Entry entry(String name) throws IOException {

@@ -27,7 +27,7 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** ME输出玩家配置与唯一drive库存；真实产出cache由所属资源Store独立负责。 */
-public final class GregTechMEOutputBinding implements GregTechMetaBindings.Binding, GregTechMEOutputStore.Access {
+public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBinding, GregTechMEOutputStore.Access {
     public static final String ITEM_TYPE = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputBusME";
     public static final String FLUID_TYPE = "gregtech.common.tileentities.machines.outputme.MTEHatchOutputME";
     static final String PROVIDER = "gregtech.common.tileentities.machines.outputme.base.MTEHatchOutputMEBase";
@@ -37,11 +37,29 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     private final boolean item;
     private final GregTechMEOutputProfile profile;
     private volatile Map<Object, Admission> published = Collections.emptyMap();
-    public GregTechMEOutputBinding(boolean item) { this.item = item; profile = item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID; }
+    // 派生用途直接持有原型事实与Store，不再从共享原型缓存查询资源owner。
+    private final Object usePrototype;
+    private final Admission useAdmission;
+    private final GregTechMEOutputStore store;
+    public GregTechMEOutputBinding(boolean item) { this(item, null, null, null); }
+    private GregTechMEOutputBinding(boolean item, Object prototype, Admission admission, GregTechMEOutputStore store) {
+        this.item = item; profile = item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID;
+        usePrototype = prototype; useAdmission = admission; this.store = store;
+    }
+    private Admission admission(Object prototype) {
+        return usePrototype == null ? published.get(prototype) : usePrototype == prototype ? useAdmission : null;
+    }
+    @Override public GregTechMetaBindings.Binding bindUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items) {
+        Admission fixed = admission(prototype);
+        if (!owns(prototype) || fixed == null) throw new IllegalArgumentException("ME输出用途缺少已发布原型事实");
+        GregTechMEOutputStore selected = fixed.resources == null ? null : fixed.resources.withFacts(fluids, items);
+        return new GregTechMEOutputBinding(item, prototype, fixed, selected);
+    }
     public static boolean supported(Object value) { return value != null && (ITEM_TYPE.equals(value.getClass().getName()) || FLUID_TYPE.equals(value.getClass().getName())); }
     private boolean owns(Object value) { return value != null && (item ? ITEM_TYPE : FLUID_TYPE).equals(value.getClass().getName()); }
     @Override public boolean probe(Object prototype) {
         if (!owns(prototype)) return false;
+        if (usePrototype != null) return usePrototype == prototype;
         synchronized (this) {
             if (!published.containsKey(prototype)) {
                 AppearanceFacts appearance = null;
@@ -56,25 +74,23 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
                     GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定原型能力缺口", unavailable);
                 }
-                GregTechMEOutputStore store = null;
-                try { store = GregTechMEOutputStore.bind(prototype, item, materialKey(prototype, item)); }
+                GregTechMEOutputStore.Publication resources = null;
+                try { resources = GregTechMEOutputStore.publish(prototype, item, materialKey(prototype, item)); }
                 catch (ReflectiveOperationException | IOException | LinkageError unavailable) {
                     GregTechAbi.expectedFailure(unavailable);
                     org.apache.logging.log4j.LogManager.getLogger(GregTechMEOutputBinding.class).warn("ME输出固定资源能力缺口", unavailable);
                 }
                 Map<Object, Admission> next = new IdentityHashMap<>(published);
-                next.put(prototype, new Admission(appearance, facts, store)); published = Collections.unmodifiableMap(next);
+                next.put(prototype, new Admission(appearance, facts, resources)); published = Collections.unmodifiableMap(next);
             }
         }
         return true;
     }
     @Override public GregTechMEOutputStore resourceStore(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this
-            || definition.pipe || definition.id != (item ? 2710 : 2713)
+            || usePrototype != definition.prototype() || definition.pipe || definition.id != (item ? 2710 : 2713)
             || !(item ? "hatch.output_bus.me" : "hatch.output.me").equals(definition.nativeCanonical))
             throw gap("ME输出资源不属于本次固定Binding");
-        Admission admission = published.get(definition.prototype());
-        GregTechMEOutputStore store = admission == null ? null : admission.store;
         if (store == null) throw gap("ME输出缺少固定资源Store能力");
         return store;
     }
@@ -108,7 +124,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         GregTechMetaBindings.Binding binding = definition.profiles.binding((item ? GregTechMEOutputProfile.ITEM : GregTechMEOutputProfile.FLUID).id());
         if (!(binding instanceof GregTechMEOutputBinding) || ((GregTechMEOutputBinding) binding).item != item)
             throw gap("ME输出外观缺少本用途固定Binding");
-        Admission admission = ((GregTechMEOutputBinding) binding).published.get(definition.prototype());
+        Admission admission = ((GregTechMEOutputBinding) binding).admission(definition.prototype());
         AppearanceFacts fixed = admission == null ? null : admission.appearance;
         if (fixed == null) throw gap("ME输出缺少固定外观事实");
         fixed.definition(definition); return fixed.tierValue;
@@ -116,7 +132,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this)
             throw gap("ME输出Definition不属于本次固定模块");
-        Admission admission = published.get(definition.prototype());
+        Admission admission = admission(definition.prototype());
         Facts facts = admission == null ? null : admission.facts;
         if (facts == null || definition.pipe || definition.id != facts.id || definition.baseType != facts.metadata || !facts.canonical.equals(definition.nativeCanonical))
             throw gap("ME输出缺少固定注册身份或原型ABI事实");
@@ -128,7 +144,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         if (definition == null || !owns(definition.prototype())) return false;
-        Admission admission = published.get(definition.prototype());
+        Admission admission = admission(definition.prototype());
         return admission != null && admission.facts != null && definition.profiles.binding(profile.id()) == this;
     }
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
@@ -224,9 +240,9 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     /** 同一原型的外观、操作与独立资源探测结果共同发布。 */
     private static final class Admission {
-        final AppearanceFacts appearance; final Facts facts; final GregTechMEOutputStore store;
-        Admission(AppearanceFacts appearance, Facts facts, GregTechMEOutputStore store) {
-            this.appearance = appearance; this.facts = facts; this.store = store;
+        final AppearanceFacts appearance; final Facts facts; final GregTechMEOutputStore.Publication resources;
+        Admission(AppearanceFacts appearance, Facts facts, GregTechMEOutputStore.Publication resources) {
+            this.appearance = appearance; this.facts = facts; this.resources = resources;
         }
     }
     /** 外观身份独立固定，provider、缓存和配置 setter 缺口归操作能力。 */
