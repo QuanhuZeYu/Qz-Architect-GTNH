@@ -3,6 +3,8 @@ package club.heiqi.qz_architect.gtnh.content.gregtech;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialState;
@@ -50,39 +52,55 @@ public final class GregTechMetaState {
             if (previous == null || !previous.contains(conflict))
                 state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(previous == null || previous.isEmpty() ? conflict : previous + ";" + conflict));
         }
+        state = promoteSourceConfiguration(state, claimed, machine);
+        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state,profiles));
+    }
+
+    private static SemanticValue promoteSourceConfiguration(SemanticValue state, java.util.Set<String> claimed, boolean machine) {
+        // 各组目标键互不重叠，判缺始终读取原state；提升不改profiles，自动拓扑判定也保持原值。
+        Map<String, SemanticValue> promoted = null;
         SemanticValue raw = SemanticFields.get(state, "properties");
         for (java.util.Map.Entry<String, String> flag : FLAGS.entrySet()) {
             if (claimed.contains(flag.getValue())) continue;
             SemanticValue value = SemanticFields.get(raw, flag.getValue());
             if (SemanticFields.get(state, flag.getKey()) == null && value != null && value.type == SemanticValue.Type.BYTE
                 && (value.bits() == 0 || value.bits() == 1))
-                state = SemanticFields.with(state, flag.getKey(), SemanticValue.bool((value.bits() != 0) ^ flag.getKey().equals("work_allowed")));
+                promoted = putPromoted(promoted, state, flag.getKey(), SemanticValue.bool((value.bits() != 0) ^ flag.getKey().equals("work_allowed")));
         }
         if (machine) for (java.util.Map.Entry<String, String> flag : MACHINE_FLAGS.entrySet()) {
             if (claimed.contains(flag.getValue()) || SemanticFields.get(state, flag.getKey()) != null) continue;
             SemanticValue value = SemanticFields.get(raw, flag.getValue());
             // 旧卡缺省与原生load一致为false；损坏来源保raw交由类型边界拒绝。
             if (value == null || value.type == SemanticValue.Type.BYTE && (value.bits() == 0 || value.bits() == 1))
-                state = SemanticFields.with(state, flag.getKey(), SemanticValue.bool(value != null && value.bits() != 0));
+                promoted = putPromoted(promoted, state, flag.getKey(), SemanticValue.bool(value != null && value.bits() != 0));
         }
         SemanticValue color = SemanticFields.get(raw, "mColor");
         if (!claimed.contains("mColor") && SemanticFields.get(state, "color") == null && color != null && color.type == SemanticValue.Type.BYTE)
-            state = SemanticFields.with(state, "color", SemanticValue.intValue((int) color.bits() - 1));
+            promoted = putPromoted(promoted, state, "color", SemanticValue.intValue((int) color.bits() - 1));
         SemanticValue redstone = machine ? null : SemanticFields.get(raw, "mRedstoneSided");
         if (!claimed.contains("mRedstoneSided") && SemanticFields.get(state, "redstone_outputs") == null && redstone != null && redstone.type == SemanticValue.Type.BYTES && redstone.bytes().length == 6) {
             List<SemanticValue.Property> fields = new ArrayList<>();
             byte[] values = redstone.bytes();
             for (int i = 0; i < 6; i++) fields.add(SemanticValue.property(SIDES.get(i), SemanticValue.intValue(values[i])));
-            state = SemanticFields.with(state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
+            promoted = putPromoted(promoted, state, "redstone_outputs", SemanticValue.properties(fields.toArray(new SemanticValue.Property[0])));
         }
         for (String[] mapping : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}}) {
             if (mapping[0].equals("connections") && GregTechFluidPipeProfile.automaticTopology(state)) continue;
             if (claimed.contains(mapping[1])) continue;
             SemanticValue value = SemanticFields.get(raw, mapping[1]);
             if (SemanticFields.get(state, mapping[0]) == null && value != null && value.type == SemanticValue.Type.BYTE)
-                state = SemanticFields.with(state, mapping[0], mask((int) value.bits() & 63));
+                promoted = putPromoted(promoted, state, mapping[0], mask((int) value.bits() & 63));
         }
-        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state,profiles));
+        return promoted == null ? state : SemanticFields.value(promoted);
+    }
+
+    private static Map<String, SemanticValue> putPromoted(Map<String, SemanticValue> promoted, SemanticValue state, String key, SemanticValue value) {
+        if (promoted == null) {
+            promoted = new TreeMap<>();
+            if (state != null && state.type == SemanticValue.Type.PROPERTIES) promoted.putAll(state.propertyValues());
+        }
+        promoted.put(key, value);
+        return promoted;
     }
 
     private static String commonOwnerProblem(SemanticValue state, java.util.Set<String> claimed) {
