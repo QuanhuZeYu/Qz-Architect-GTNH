@@ -179,6 +179,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagnetProfile.ID, new GregTechMagnetBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPollutionDetectorProfile.ID, new GregTechPollutionDetectorBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechElectrodeProfile.ID, new GregTechElectrodeBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBlackHoleUtilityProfile.ID, new GregTechBlackHoleUtilityBinding());
     }
     private GregTechMetaBindings() {}
     private static void builtin(String id, Binding binding) {

@@ -171,6 +171,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             for (Map.Entry<String, Method> entry : entries.entrySet()) {
                 String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
                     : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
+                    : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
                     : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection")) ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
                 if (!entry.getValue().getDeclaringClass().getName().equals(expected)) throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
                 if (controller != null) {
