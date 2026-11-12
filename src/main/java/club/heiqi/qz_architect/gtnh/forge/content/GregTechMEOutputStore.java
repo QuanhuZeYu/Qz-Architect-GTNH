@@ -244,7 +244,6 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
     public void preflightRewrite(Object meta, SemanticValue state) throws IOException {
         require(state); if (!resource(state).equals(read(meta))) throw gap("ME输出普通同TE配置必须保留现场cache，正差量归付费INSTALL");
     }
-    public void removeSourceCache(NBTTagCompound tag) { for (String key : new String[] {"cache", "cachedStack", "cachedItems", "cachedFluids"}) tag.removeTag(key); }
     @Override public ConstructionCapability.Plan plan(Actual actual, Mode mode, boolean force, ForgeBlockContent content) throws IOException {
         return GregTechMEOutputConstruction.localPlan(this, actual, mode, force, content);
     }
@@ -258,25 +257,25 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         require(target); SemanticValue held = read(meta);
         if (newMachine && !empty().equals(held)) throw gap("ME输出新机已有未归属cache，不能抵扣或覆盖");
         prepare(meta, target);
-        return new RestoreToken(this, meta, target, held, newMachine);
+        return new RestoreToken(this, meta, target, held);
     }
     @Override public void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException {
         if (!(token instanceof RestoreToken)) throw new IOException("ME输出恢复缺所属资源token");
         RestoreToken before = (RestoreToken) token;
         try {
-            if (before.store != this || before.consumed || !target.equals(before.target) || resolve(definition) != this || !definition.matches(tile)
-                || tile.getClass().getMethod("getMetaTileEntity").invoke(tile) != before.meta || call(facts.provider, before.meta) != before.owner
-                || cache(before.owner) != before.counter || !before.held.equals(read(before.meta))) throw new IOException("ME输出恢复角色、固定owner或原cache已变化");
-            // 原生load可以重建drive ItemStack；这里不把跨load的drive引用强当合同，setter阶段另有局部Guard。
-            Session session = prepare(before.meta, target); before.consumed = true; session.write();
+            if (before.store != this || before.consumed || before.tile != tile || !target.equals(before.target)
+                || resolve(definition) != this || !definition.matches(tile)) throw new IOException("ME输出恢复角色、固定owner或原载体已变化");
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            // 265原生load会在同TE下重建MTE/provider/cache；先核完整持有量，再为当前实例建立原位写入Guard。
+            if (!before.held.equals(read(meta))) throw new IOException("ME输出原生load改变已有cache完整key或LONG量");
+            Session session = prepare(meta, target); before.consumed = true; session.write();
         } catch (ReflectiveOperationException failure) { throw new IOException("ME输出恢复原载体身份读回失败", ForgeGregTechMachines.cause(failure)); }
     }
     private static final class RestoreToken {
-        final GregTechMEOutputStore store; final Object meta, owner, counter;
-        final SemanticValue target, held; final boolean newMachine; boolean consumed;
-        RestoreToken(GregTechMEOutputStore store, Object meta, SemanticValue target, SemanticValue held, boolean newMachine) throws IOException {
-            this.store = store; this.meta = meta; this.target = target; this.held = held; this.newMachine = newMachine;
-            owner = call(store.facts.provider, meta); counter = store.cache(owner);
+        final GregTechMEOutputStore store; final TileEntity tile;
+        final SemanticValue target, held; boolean consumed;
+        RestoreToken(GregTechMEOutputStore store, Object meta, SemanticValue target, SemanticValue held) throws IOException {
+            this.store = store; this.tile = (TileEntity) call(store.facts.base, meta); this.target = target; this.held = held;
         }
     }
     public Guard guard(Object meta) throws IOException { return new Guard(this, meta); }

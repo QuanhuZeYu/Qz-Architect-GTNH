@@ -217,7 +217,8 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
         preflight(definition, value, null); GregTechMEOutputCodec.write(value, tag);
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
-        preflight(definition, value, null); resourceStore(definition).removeSourceCache(tag);
+        // 同TE原生load会新建provider；保留fresh缓存供其加载，目标正差在所属finishRestore中补齐。
+        preflight(definition, value, null);
     }
     /** 同一原型的外观、操作与独立资源探测结果共同发布。 */
     private static final class Admission {

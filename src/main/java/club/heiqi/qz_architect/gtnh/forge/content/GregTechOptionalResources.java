@@ -17,7 +17,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 资源目标缺席时只保持现场；声明目标才委托原owner的供给及精确恢复。 */
+/** 资源目标缺席时保持现场；既有载体的保持与声明目标恢复均交给固定owner。 */
 final class GregTechOptionalResources implements GregTechResourceOperations {
     private final GregTechResourceOperations owner;
     private final Set<String> keys;
@@ -67,20 +67,36 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { owner.preflightRewrite(meta, owner.configurationState(meta, target)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { if (declared(target)) owner.preflightNew(target); }
     private static final class Retained {
-        final SemanticValue resources;
-        Retained(SemanticValue resources) { this.resources = resources; }
+        final SemanticValue resources, target;
+        final Object ownerToken;
+        Retained(SemanticValue resources, SemanticValue target, Object ownerToken) {
+            this.resources = resources; this.target = target; this.ownerToken = ownerToken;
+        }
     }
     @Override public Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException {
         if (declared(target)) return owner.prepareRestore(meta, target, newMachine);
         SemanticValue held = owner.configurationState(meta, target);
-        owner.preflightRewrite(meta, held);
-        return new Retained(owned(held));
+        if (newMachine) {
+            owner.preflightRewrite(meta, held);
+            return new Retained(owned(held), null, null);
+        }
+        // 只补齐本owner的现场资源；原目标的其它声明和普通库存缺席语义继续交给所属恢复。
+        SemanticValue retainedTarget = target;
+        for (String key : keys) {
+            SemanticValue resource = SemanticFields.get(SemanticFields.get(held, "resources"), key);
+            if (resource != null) retainedTarget = SemanticFields.with(retainedTarget, "resources",
+                SemanticFields.with(SemanticFields.get(retainedTarget, "resources"), key, resource));
+        }
+        owner.preflightRewrite(meta, retainedTarget);
+        return new Retained(owned(held), retainedTarget, owner.prepareRestore(meta, retainedTarget, false));
     }
     @Override public void finishRestore(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition, Object token) throws IOException {
         if (!(token instanceof Retained)) { owner.finishRestore(tile, target, definition, token); return; }
+        Retained retained = (Retained) token;
+        if (retained.target != null) owner.finishRestore(tile, retained.target, definition, retained.ownerToken);
         try {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if (!((Retained) token).resources.equals(owned(owner.configurationState(meta, target)))) throw new IOException("GT未声明资源目标的现场存量在正常配置后变化");
+            if (!retained.resources.equals(owned(owner.configurationState(meta, target)))) throw new IOException("GT未声明资源目标的现场存量在正常配置后变化");
         } catch (ReflectiveOperationException failure) { throw new IOException("GT保留资源写后回证失败", ForgeGregTechMachines.cause(failure)); }
     }
     @Override public void applyInstalledBeforeConfiguration(TileEntity tile, SemanticValue target, ForgeGregTechMachines.Definition definition) throws IOException { if (declared(target)) owner.applyInstalledBeforeConfiguration(tile, target, definition); }
