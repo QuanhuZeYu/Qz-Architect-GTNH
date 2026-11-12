@@ -63,9 +63,10 @@ public final class GregTechDistributorBinding implements GregTechMetaBindings.Bi
         preflight(definition,value,null);writeValues(value,tag);
     }
     private static SemanticValue values(NBTTagCompound source)throws IOException{
-        NBTTagCompound owned=new NBTTagCompound();
-        if(source.hasKey("mItemsPerSide"))owned.setTag("mItemsPerSide",source.getTag("mItemsPerSide").copy());
+        // 来源损坏拒绝并保留原根；原生load容错不在蓝图中静默归零。
+        if(source.hasKey("mItemsPerSide")&&!source.hasKey("mItemsPerSide",7))throw gap("Distributor来源mItemsPerSide必须是BYTE_ARRAY");
         byte[] raw=source.hasKey("mItemsPerSide")?source.getByteArray("mItemsPerSide"):new byte[6];
+        if(raw.length!=6)throw gap("Distributor来源mItemsPerSide长度必须为6，实际："+raw.length);
         SemanticValue quotas=SemanticValue.properties();for(int index=0;index<6;index++)quotas=SemanticFields.with(quotas,GregTechMetaState.SIDES.get(index),SemanticValue.intValue(raw[index]));
         return SemanticValue.properties(SemanticValue.property("quotas",quotas));
     }
