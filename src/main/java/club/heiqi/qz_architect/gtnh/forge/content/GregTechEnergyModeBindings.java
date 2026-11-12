@@ -26,18 +26,22 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     private static final String TIERED=ROOT+"implementations.MTETieredMachineBlock";
     public static final String TRANSFORMER=ROOT+"implementations.MTETransformer";
     private final Kind kind;
+    private final Object prototype;
     private final TransformerSource source;
     private final String sourceProblem;
-    public GregTechEnergyModeBindings(Kind kind){this.kind=java.util.Objects.requireNonNull(kind);source=null;sourceProblem="普通Transformer尚未固定来源";}
-    private GregTechEnergyModeBindings(Object prototype){
-        kind=Kind.TRANSFORMER;TransformerSource fixed=null;String problem="";
-        try{fixed=new TransformerSource(prototype);}
-        catch(ReflectiveOperationException|IOException failure){problem="普通Transformer来源事实不可用："+GregTechAbi.expectedFailure(failure);}
+    public GregTechEnergyModeBindings(Kind kind){this(kind,null);}
+    private GregTechEnergyModeBindings(Kind kind,Object prototype){
+        this.kind=java.util.Objects.requireNonNull(kind);this.prototype=prototype;
+        TransformerSource fixed=null;String problem="普通Transformer尚未固定来源";
+        if(prototype!=null&&kind==Kind.TRANSFORMER){
+            try{fixed=new TransformerSource(prototype);problem="";}
+            catch(ReflectiveOperationException|IOException failure){problem="普通Transformer来源事实不可用："+GregTechAbi.expectedFailure(failure);}
+        }
         source=fixed;sourceProblem=problem;
     }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype){
-        return !probe(prototype)?null:kind==Kind.TRANSFORMER?new GregTechEnergyModeBindings(prototype):this;
+        return probe(prototype)?new GregTechEnergyModeBindings(kind,prototype):null;
     }
     private TransformerSource energyFacts()throws IOException{
         if(source==null)throw gap(sourceProblem);source.shape(source.prototype);return source;
@@ -56,7 +60,7 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             common, java.util.EnumSet.allOf(GregTechConfiguration.Role.class));
     }
     @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
-        String problem = requiredProfiles(definition, state);
+        String problem = requiredStateProblem(definition, state);
         if (!problem.isEmpty()) throw gap(problem);
         definition.energyStore.require(state);
         if (meta != null) {
@@ -70,7 +74,14 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
     @Override public void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.tileentity.TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
         facts(definition).verifyState(meta, state);
     }
-    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition,SemanticValue state){return requiredProfiles(definition,state);}
+    @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition,SemanticValue state){
+        // 必需声明由根对象调用；资格回到本profile在该用途固定的实例。
+        String id=GregTechEnergyModeProfiles.id(kind);
+        GregTechMetaBindings.Binding binding=definition==null?null:definition.profiles.binding(id);
+        if(!(binding instanceof GregTechEnergyModeBindings)||((GregTechEnergyModeBindings)binding).kind!=kind)return "能源模式缺少固定所属binding："+id;
+        if(prototype!=null&&binding!=this)return "能源模式缺少同用途固定binding";
+        return ((GregTechEnergyModeBindings)binding).required(definition,state);
+    }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition,Object meta)throws IOException{
         if(kind!=Kind.TRANSFORMER)return -1;TransformerSource fixed=source(definition);fixed.shape(meta==null?fixed.prototype:meta);return 0;
     }
@@ -108,28 +119,27 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
             return new Facts(facts,profiles);
         }
     }
-    public static String requiredProfiles(ForgeGregTechMachines.Definition definition,SemanticValue state){
-        Kind kind=kind(definition.prototype());if(kind==null)return "";String id=GregTechEnergyModeProfiles.id(kind);
-        if(kind==Kind.HI_AMP){GregTechMetaBindings.Binding binding=definition.profiles.binding(id);
-            if(!(binding instanceof GregTechHiAmpBinding))return "高安培Transformer缺正式所属profile";
-            String invalid=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,id),state);if(!invalid.isEmpty())return invalid;
-            String unavailable=binding.localConfigurationProblem(definition,state);if(!unavailable.isEmpty())return unavailable;
-        }
-        if(kind==Kind.TRANSFORMER){
-            GregTechMetaBindings.Binding binding=definition.profiles.binding(id);
-            if(!(binding instanceof GregTechEnergyModeBindings))return "普通Transformer缺少固定所属binding";
-            try{((GregTechEnergyModeBindings)binding).source(definition);if(definition.modeFacts==null)throw gap("普通Transformer正常电气事实不可用");definition.modeFacts.shape(definition.prototype());}
-            catch(IOException unavailable){return unavailable.getMessage();}
-            String problem=profile(kind).validate(GregTechMetaProfiles.values(state,id),state);if(!problem.isEmpty())return problem;
-            if(!definition.profiles.machineConfiguration().available())return "普通Transformer共同机器配置能力不可用";
-        }
-        if(definition.modeFacts==null||definition.energyStore==null||!definition.profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)return "能源模式需要所属单根配置、固定原生布局与EU事实";
+    private String required(ForgeGregTechMachines.Definition definition,SemanticValue state){
+        String id=GregTechEnergyModeProfiles.id(kind);
+        try{
+            Facts fixed=facts(definition);
+            if(kind==Kind.TRANSFORMER){
+                source(definition);fixed.shape(prototype);
+                if(!definition.profiles.machineConfiguration().available())return "普通Transformer共同机器配置能力不可用";
+            }
+        }catch(IOException unavailable){return unavailable.getMessage();}
+        if(definition.energyStore==null||GregTechMetaProfiles.values(state,id)==null)return "能源模式需要所属单根配置、固定原生布局与EU事实";
+        String problem=profile(kind).validate(GregTechMetaProfiles.values(state,id),state);if(!problem.isEmpty())return problem;
         SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");
         if(inventory!=null&&(inventory.type!=SemanticValue.Type.PROPERTIES||SemanticFields.integer(inventory,"slots",-1)!=0||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "能源模式只支持原公开零槽及底层全空布局";
         return "";
     }
     private Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{
-        if(definition.modeFacts==null||definition.modeFacts.kind!=kind)throw gap("能源模式固定ABI事实不可用");return definition.modeFacts;
+        if(definition==null||prototype==null||definition.prototype()!=prototype||definition.profiles.binding(GregTechEnergyModeProfiles.id(kind))!=this)throw gap("能源模式缺少同用途固定binding");
+        Facts fixed=definition.modeFacts;
+        if(fixed==null||fixed.kind!=kind||fixed.nativeFacts.prototype!=prototype||fixed.nativeFacts.id!=definition.id
+            ||!fixed.nativeFacts.canonical.equals(definition.nativeCanonical))throw gap("能源模式固定ABI事实不可用");
+        return fixed;
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
         if(kind==Kind.TRANSFORMER){TransformerSource fixed=source(definition);fixed.shape(fixed.prototype);if(slots!=0)throw gap("普通Transformer来源须为零槽");
@@ -177,8 +187,11 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         preflight(definition,value,null);if(kind==Kind.GTPLUS)tag.removeTag("aStoredEU");writeOwn(kind,value,tag);
     }
     private static GregTechMetaProfiles.Profile profile(Kind kind){return kind==Kind.HI_AMP?club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHiAmpProfile.INSTANCE:kind==Kind.TRANSFORMER?GregTechEnergyModeProfiles.TRANSFORMER:kind==Kind.WET?GregTechEnergyModeProfiles.WET:GregTechEnergyModeProfiles.BUFFER;}
-    private static SemanticValue values(Kind kind,NBTTagCompound source){
+    private static SemanticValue values(Kind kind,NBTTagCompound source)throws IOException{
         if(kind==Kind.TRANSFORMER)return SemanticValue.properties();
+        String field=GregTechEnergyModeProfiles.sourceField(kind);
+        // 原生BOOLEAN也保存为BYTE；先核根类型，避免getter将错类型来源静默归为默认值。
+        if(source.hasKey(field)&&!source.hasKey(field,1))throw gap("能源模式来源根必须为BYTE："+field);
         return SemanticValue.properties(SemanticValue.property(GregTechEnergyModeProfiles.valueField(kind),kind==Kind.WET||kind==Kind.HI_AMP?SemanticValue.bool(source.getBoolean("mHalfMode"))
             :SemanticValue.intValue(source.hasKey("aCurrentOutputAmperage")?source.getByte("aCurrentOutputAmperage"):4)));
     }
@@ -323,6 +336,11 @@ public final class GregTechEnergyModeBindings implements GregTechMetaBindings.Bi
         Facts(NativeFacts nativeFacts,GregTechMetaBindings.Snapshot profiles)throws IOException {
             this.nativeFacts=nativeFacts;this.kind=nativeFacts.kind;this.backingSlots=nativeFacts.backingSlots;this.capacityValue=nativeFacts.capacityValue;
             Object[] registry=nativeFacts.registry.table;int id=nativeFacts.id;Object prototype=nativeFacts.prototype;String canonical=nativeFacts.canonical;
+            if(kind==Kind.WET||kind==Kind.GTPLUS){
+                GregTechMetaBindings.Binding binding=profiles.binding(GregTechEnergyModeProfiles.id(kind));
+                if(!(binding instanceof GregTechEnergyModeBindings)||((GregTechEnergyModeBindings)binding).kind!=kind
+                    ||((GregTechEnergyModeBindings)binding).prototype!=prototype)throw gap("能源模式来源与所属固定binding不是同用途");
+            }
             GregTechMetaBindings.Binding transformer=kind==Kind.TRANSFORMER?profiles.binding(GregTechEnergyModeProfiles.TRANSFORMER_ID):null;
             if(kind==Kind.TRANSFORMER&&!(transformer instanceof GregTechEnergyModeBindings))throw gap("普通Transformer模式缺固定binding");
             transformerSource=transformer==null?null:((GregTechEnergyModeBindings)transformer).energyFacts();
