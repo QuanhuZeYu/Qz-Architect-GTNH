@@ -136,7 +136,9 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.Bindi
     }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
-            facts(definition); resourceStore(definition).require(state);
+            facts(definition); GregTechMEOutputStore store = resourceStore(definition);
+            // 初始内容投影可以省略cache目标；缺席保持现场，显式资源仍由所属Store完整校验。
+            if (store.resource(state) != null) store.require(state);
             String problem = profile.validate(GregTechMetaProfiles.values(state, profile.id())); if (!problem.isEmpty()) return problem;
             SemanticValue inventory = SemanticFields.get(state, "inventory");
             if (inventory != null && SemanticFields.integer(inventory, "slots", -1) != 1) return "ME输出只声明原生唯一drive槽";
