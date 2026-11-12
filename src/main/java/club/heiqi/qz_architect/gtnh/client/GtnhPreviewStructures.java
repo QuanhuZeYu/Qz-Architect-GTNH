@@ -78,59 +78,63 @@ public final class GtnhPreviewStructures implements PreviewStructures.Capability
                     PreviewPart.Key key = chain.next;
                     Member member = read(reader, key);
                     reads++;
-                    SemanticValue relation = SemanticFields.get(member.content.sourceRelations(), "garage");
-                    if (!"malisisdoors:garage_door".equals(member.content.identity)
-                        || !SemanticFields.flag(relation, "complete")) {
-                        finish(unknown(chain.start, "车库门完整结构关系未知，保留蓝图内容并显示占位"));
-                        continue;
-                    }
-                    PreviewPart.Key declared = point(relation);
-                    if (!key.equals(declared)) {
-                        finish(unknown(chain.start, "车库门结构关系位置不一致"));
-                        continue;
-                    }
-                    String direction = chain.below ? "below" : "above";
-                    SemanticValue link = SemanticFields.get(relation, direction);
-                    if (link != null) {
-                        PreviewPart.Key next = point(link);
-                        long delta = chain.below ? -1 : 1;
-                        // 游标自身只消费此关系声明的连续竖链，严格前进使内存与环检测无关。
-                        if (next.x != key.x || next.z != key.z
-                            || next.y != Math.addExact(key.y, delta)
-                            || next.x < 0
-                            || next.y < 0
-                            || next.z < 0
-                            || next.x >= reader.sizeX()
-                            || next.y >= reader.sizeY()
-                            || next.z >= reader.sizeZ()) {
-                            finish(unknown(chain.start, "车库门结构关系不能形成选区内的连续竖链"));
-                            continue;
-                        }
-                        chain.next = next;
-                        continue;
-                    }
-                    if (!chain.below) {
-                        chain.top = key;
-                        chain.topState = member.content;
-                        try {
-                            chain.topData = AppearanceSnapshots.snapshot(
-                                snapshots,
-                                reader,
-                                key.x,
-                                key.y,
-                                key.z,
-                                member.record,
-                                source.blockContent,
-                                member.content);
-                        } catch (club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap unavailable) {
-                            chain.topData = null;
-                        } // 目标姿态阶段重新编码并反馈宿主缺口。
-                        chain.below = true;
-                        chain.next = chain.start;
-                    } else finish(new PreviewPart.Garage(key, chain.top, chain.topData, chain.topState, null));
+                    advanceChain(reader, key, member);
                 }
                 return chain == null && !cells.hasNext();
             });
+        }
+
+        private void advanceChain(ContentReader reader, PreviewPart.Key key, Member member) throws IOException {
+            SemanticValue relation = SemanticFields.get(member.content.sourceRelations(), "garage");
+            if (!"malisisdoors:garage_door".equals(member.content.identity)
+                || !SemanticFields.flag(relation, "complete")) {
+                finish(unknown(chain.start, "车库门完整结构关系未知，保留蓝图内容并显示占位"));
+                return;
+            }
+            PreviewPart.Key declared = point(relation);
+            if (!key.equals(declared)) {
+                finish(unknown(chain.start, "车库门结构关系位置不一致"));
+                return;
+            }
+            String direction = chain.below ? "below" : "above";
+            SemanticValue link = SemanticFields.get(relation, direction);
+            if (link != null) {
+                PreviewPart.Key next = point(link);
+                long delta = chain.below ? -1 : 1;
+                // 游标自身只消费此关系声明的连续竖链，严格前进使内存与环检测无关。
+                if (next.x != key.x || next.z != key.z
+                    || next.y != Math.addExact(key.y, delta)
+                    || next.x < 0
+                    || next.y < 0
+                    || next.z < 0
+                    || next.x >= reader.sizeX()
+                    || next.y >= reader.sizeY()
+                    || next.z >= reader.sizeZ()) {
+                    finish(unknown(chain.start, "车库门结构关系不能形成选区内的连续竖链"));
+                    return;
+                }
+                chain.next = next;
+                return;
+            }
+            if (!chain.below) {
+                chain.top = key;
+                chain.topState = member.content;
+                try {
+                    chain.topData = AppearanceSnapshots.snapshot(
+                        snapshots,
+                        reader,
+                        key.x,
+                        key.y,
+                        key.z,
+                        member.record,
+                        source.blockContent,
+                        member.content);
+                } catch (club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap unavailable) {
+                    chain.topData = null;
+                } // 目标姿态阶段重新编码并反馈宿主缺口。
+                chain.below = true;
+                chain.next = chain.start;
+            } else finish(new PreviewPart.Garage(key, chain.top, chain.topData, chain.topState, null));
         }
 
         private Member read(ContentReader reader, PreviewPart.Key key) throws IOException {
