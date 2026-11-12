@@ -34,9 +34,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public final class GregTechMetaConfigurationConstruction implements ConstructionCapability {
     private static final String[] CONFIGURATION_PROFILES = {GregTechAlignmentProfile.ID, GregTechMultiblockProfile.ID,
         GregTechHatchProfiles.FLUID_INPUT_ID,
-        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID,
-        club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID,
+        GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchProfiles.ITEM_OUTPUT_ID, GregTechDigitalTankProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID,
         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.TRANSFORMER_ID, GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.DOWNLINK_ID};
     /** 由源adapter传入其固定Definition.profiles.preflight，不重新取LIVE注册或创建默认binding。 */
@@ -149,9 +147,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             || definition.profiles.supportsProfileConfiguration(definition)
             || club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.ID)!=null || controller(state) || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.WET_ID) != null
             || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEnergyModeProfiles.BUFFER_ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.FILTER_ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID) != null
-            || GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID) != null
             || GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null
             // 只读背景不再是目标profile；真实配置资格仍由同一固定Definition和supported核。
             || definition!=null&&GregTechHatchBindings.configurationPrototype(definition)
@@ -162,8 +157,6 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         if(club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.supported(definition.prototype()))return club.heiqi.qz_architect.gtnh.forge.content.GregTechCompressedInputBinding.required(definition,state);
         if (club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.supported(definition.prototype()))
             return club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyModeBindings.requiredProfiles(definition,state);
-        if (club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.supported(definition.prototype()))
-            return club.heiqi.qz_architect.gtnh.forge.content.GregTechAutomationFilterBinding.requiredProfiles(definition,state);
         if (GregTechAlignmentBinding.supported(definition.prototype())) return controller(state) ? "" : "GT配置对象缺少完整姿态和标准模式";
         if (GregTechDigitalTankBinding.supported(definition.prototype()))
             return definition.fluidTank != null && GregTechMetaProfiles.values(state, GregTechDigitalTankProfile.ID) != null ? "" : "数字罐配置缺少固定完整能力";

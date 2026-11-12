@@ -37,6 +37,10 @@ public final class GregTechAutomationFilterBinding implements GregTechMetaBindin
     public static boolean supported(Object prototype){return kind(prototype)!=null;}
     static String id(Object prototype){Kind kind=kind(prototype);return kind==Kind.ITEM?GregTechAutomationFilterProfiles.FILTER_ID:kind==Kind.TYPE?GregTechAutomationFilterProfiles.TYPE_ID:GregTechAutomationFilterProfiles.RECIPE_ID;}
     private GregTechMetaProfiles.Profile profile(){return kind==Kind.ITEM?GregTechAutomationFilterProfiles.FILTER:kind==Kind.TYPE?GregTechAutomationFilterProfiles.TYPE:GregTechAutomationFilterProfiles.RECIPE;}
+    /** 只声明所属profile配置；共同朝向、颜色和工作开关仍沿原准入边界。 */
+    @Override public boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) {
+        return definition != null && probe(definition.prototype()) && definition.profiles.binding(id(definition.prototype())) == this;
+    }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return requiredProfiles(definition, state); }
     @Override public boolean probe(Object prototype){return kind(prototype)==kind;}
