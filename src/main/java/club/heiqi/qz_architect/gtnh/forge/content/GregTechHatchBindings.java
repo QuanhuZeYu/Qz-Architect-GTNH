@@ -170,13 +170,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         }
         if (energyType(definition.prototype().getClass().getName()) && slots != 0) throw gap("能源仓需要原生零槽库存布局");
         if (kind == Kind.APPEARANCE) {
-            if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, null);
-            if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, null);
-            if (GregTechObjectHolderBinding.supported(definition.prototype())) GregTechObjectHolderBinding.requireHatchShape(definition, null);
-            if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, null);
-            if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, null);
-            if (GregTechCokeBinding.hatch(definition.prototype())) GregTechCokeBinding.requireHatchShape(definition, null);
-            if (GregTechMagnetBinding.supported(definition.prototype())) GregTechMagnetBinding.requireHatchShape(definition, null);
+            requireAppearanceShape(definition, null);
             return definition.profiles.hatchContext().capture(source);
         }
         if (kind == Kind.FLUID) {
@@ -210,13 +204,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         String problem = profile.validate(values);
         if (!problem.isEmpty()) throw gap(problem);
         if(kind==Kind.APPEARANCE){
-            if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, meta);
-            if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, meta);
-            if (GregTechObjectHolderBinding.supported(definition.prototype())) GregTechObjectHolderBinding.requireHatchShape(definition, meta);
-            if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, meta);
-            if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, meta);
-            if (GregTechCokeBinding.hatch(definition.prototype())) GregTechCokeBinding.requireHatchShape(definition, meta);
-            if (GregTechMagnetBinding.supported(definition.prototype())) GregTechMagnetBinding.requireHatchShape(definition, meta);
+            requireAppearanceShape(definition, meta);
             if(meta!=null&&meta.getClass()!=definition.prototype().getClass())throw gap("背景观察现场类与固定原型不符");
             return; // 观察不借配置setter或实物容量取得资格，也不触发运行行为。
         }
@@ -240,6 +228,15 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(mufflerPrototype(definition.prototype()))mufflerNativeAvailable(definition,meta==null?definition.prototype():meta);
         if (kind == Kind.FLUID) access.fluid(SemanticFields.text(values, "locked_fluid"), definition);
         if (kind == Kind.ITEM) access.stack(SemanticFields.get(values, "locked_item"), definition);
+    }
+    private static void requireAppearanceShape(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, meta);
+        if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, meta);
+        if (GregTechObjectHolderBinding.supported(definition.prototype())) GregTechObjectHolderBinding.requireHatchShape(definition, meta);
+        if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, meta);
+        if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, meta);
+        if (GregTechCokeBinding.hatch(definition.prototype())) GregTechCokeBinding.requireHatchShape(definition, meta);
+        if (GregTechMagnetBinding.supported(definition.prototype())) GregTechMagnetBinding.requireHatchShape(definition, meta);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
