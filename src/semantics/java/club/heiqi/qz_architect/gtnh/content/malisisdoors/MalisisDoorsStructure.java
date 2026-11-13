@@ -63,9 +63,10 @@ public final class MalisisDoorsStructure {
         SpatialTransform transform) {
         double[] min = { Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY },
             max = { Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY };
-        for (int corner = 0; corner < 8; corner++) {
-            double[] point = { (corner & 1) == 0 ? low[0] : high[0], (corner & 2) == 0 ? low[1] : high[1],
-                (corner & 4) == 0 ? low[2] : high[2] };
+        // orient 与 Core 变换均为轴置换/翻转，两个对角端点已包含各轴的全部边界值。
+        for (int endpoint = 0; endpoint < 2; endpoint++) {
+            double[] bound = endpoint == 0 ? low : high;
+            double[] point = { bound[0], bound[1], bound[2] };
             orient(point, facing, inverse);
             if (transform != null) {
                 point = transform.direction(point[0] - .5, point[1] - .5, point[2] - .5);
