@@ -80,7 +80,7 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
     private static final class NativeFacts {
         private final Class<?> type, providerType, counterType, aeType;
         private final Field providerField, cacheField, voidCell;
-        private final Method provider, backing, name, base, baseMeta, baseId, iterate, total, add, aeCreate, aeSetCount, sourceSave, aeStack, aeEquals;
+        private final Method provider, backing, name, base, baseMeta, baseId, iterate, total, add, aeCreate, aeSetCount, aeStack, aeEquals;
         private final Method energy, steam;
         private final String canonical;
 
@@ -106,7 +106,7 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
             aeType = Class.forName("appeng.util.item.AE" + (item ? "Item" : "Fluid") + "Stack", false, loader);
             aeCreate = staticMethod(aeType, "create", aeType.getName(), aeType, item ? ItemStack.class : Object.class);
                         aeSetCount = method(aeType, "setStackSize", aeBase.getName(), aeInterface, long.class);
-            sourceSave = method(type, "saveStackToNBT", exact, NBTTagCompound.class, Class.forName("appeng.api.storage.data.IAE" + (item ? "Item" : "Fluid") + "Stack", false, loader));
+            method(type, "saveStackToNBT", exact, NBTTagCompound.class, Class.forName("appeng.api.storage.data.IAE" + (item ? "Item" : "Fluid") + "Stack", false, loader));
             aeStack = method(aeType, item ? "getItemStack" : "getFluidStack", aeType.getName(), item ? ItemStack.class : FluidStack.class);
             aeEquals = method(aeType, "equals", aeType.getName(), boolean.class, Object.class);
             add = method(providerBase, "addToCache", BASE, void.class, aeInterface);

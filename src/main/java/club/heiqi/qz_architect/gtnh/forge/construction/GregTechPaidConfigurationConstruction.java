@@ -31,10 +31,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 配置实物先沿INSTALL正差预扣和正常写槽，再配置并回证；固定事实归所属owner。 */
 public final class GregTechPaidConfigurationConstruction {
-    private final String resourceKey, configurationProfileId, label, resourceName, satisfied, needed;
+    private final String resourceKey, configurationProfileId, label, satisfied, needed;
     public GregTechPaidConfigurationConstruction(String resourceKey, String configurationProfileId, String label, String resourceName, String satisfied, String needed) {
         this.resourceKey = resourceKey; this.configurationProfileId = configurationProfileId;
-        this.label = label; this.resourceName = resourceName; this.satisfied = satisfied; this.needed = needed;
+        this.label = label; this.satisfied = satisfied; this.needed = needed;
     }
     public Plan plan(Actual actual, Mode mode, boolean force, PaidConfiguration resources) throws IOException {
         if (mode != Mode.SURVIVAL || actual == null || actual.target == null || actual.target.interpretation == null || !actual.tileEntity || actual.state == null) return null;
