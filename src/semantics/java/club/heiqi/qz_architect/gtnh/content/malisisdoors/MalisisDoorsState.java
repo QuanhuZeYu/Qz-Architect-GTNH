@@ -1,12 +1,9 @@
 package club.heiqi.qz_architect.gtnh.content.malisisdoors;
 
-import java.util.ArrayList;
-import java.util.Map;
-import java.util.TreeMap;
-
 import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts.Definition;
 import club.heiqi.qz_architect.gtnh.content.malisisdoors.MalisisDoorsContracts.Family;
 import club.heiqi.qz_architect.core.space.SpatialState;
+import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
@@ -33,9 +30,7 @@ public final class MalisisDoorsState {
         // 机器默认朝南；旋转离开默认朝向后清除 unoriented 标记。
         if ((family == Family.MIXER || family == Family.FACTORY) && !"south".equals(text(result, "facing"))
             && flag(result, "unoriented")) {
-            TreeMap<String, SemanticValue> fields = new TreeMap<>(result.propertyValues());
-            fields.put("unoriented", SemanticValue.bool(false));
-            result = value(fields);
+            result = SemanticFields.with(result, "unoriented", SemanticValue.bool(false));
         }
         return result;
     }
@@ -54,24 +49,11 @@ public final class MalisisDoorsState {
     }
 
     public static String text(SemanticValue state, String key) {
-        SemanticValue value = field(state, key);
-        return value != null && value.type == SemanticValue.Type.TEXT ? value.text() : null;
+        return SemanticFields.text(state, key);
     }
 
     public static boolean flag(SemanticValue state, String key) {
-        SemanticValue value = field(state, key);
-        return value != null && value.type == SemanticValue.Type.BOOLEAN && value.bits() != 0;
+        return SemanticFields.flag(state, key);
     }
 
-    private static SemanticValue field(SemanticValue state, String key) {
-        return state != null && state.type == SemanticValue.Type.PROPERTIES ? state.propertyValues()
-            .get(key) : null;
-    }
-
-    private static SemanticValue value(Map<String, SemanticValue> fields) {
-        ArrayList<SemanticValue.Property> values = new ArrayList<>();
-        for (Map.Entry<String, SemanticValue> field : fields.entrySet())
-            values.add(SemanticValue.property(field.getKey(), field.getValue()));
-        return SemanticValue.properties(values.toArray(new SemanticValue.Property[0]));
-    }
 }
