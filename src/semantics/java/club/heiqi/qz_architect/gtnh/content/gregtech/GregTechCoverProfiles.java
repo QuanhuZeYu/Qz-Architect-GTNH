@@ -41,22 +41,26 @@ public final class GregTechCoverProfiles {
         public long revision() { return profiles.revision(); }
     }
     private static ContentRegistry<Profile> registry = new ContentRegistry<>("gregtech:cover_configuration");
-    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>(java.util.Arrays.asList(DECORATIVE, CRAFTING, GregTechCoverControlProfiles.SHUTTER, GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.PUMP));
+    private static final Set<String> PROFILE_NAMES = new LinkedHashSet<>();
     private static final Snapshot DEFAULTS;
     private static final ContentRegistry<Dependent> DEPENDENTS = new ContentRegistry<>("gregtech:cover_dependents");
     private static final Set<String> DEPENDENT_NAMES = new LinkedHashSet<>();
     private static Consumer<Snapshot> changeListener;
     static {
-        registry.register(DECORATIVE, "qz:gregtech", null, new Passage());
-        registry.register(CRAFTING, "qz:gregtech", null, new Empty());
-        registry.register(GregTechCoverControlProfiles.SHUTTER, "qz:gregtech", null, GregTechCoverControlProfiles.shutter());
-        registry.register(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, "qz:gregtech", null, GregTechCoverControlProfiles.activityDetector());
-        registry.register(GregTechCoverTransportProfiles.CONVEYOR, "qz:gregtech", null, GregTechCoverTransportProfiles.transport());
-        registry.register(GregTechCoverTransportProfiles.PUMP, "qz:gregtech", null, GregTechCoverTransportProfiles.transport());
+        builtin(DECORATIVE, new Passage());
+        builtin(CRAFTING, new Empty());
+        builtin(GregTechCoverControlProfiles.SHUTTER, GregTechCoverControlProfiles.shutter());
+        builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechCoverControlProfiles.activityDetector());
+        builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.transport());
+        builtin(GregTechCoverTransportProfiles.PUMP, GregTechCoverTransportProfiles.transport());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。
         DEFAULTS = new Snapshot(registry);
     }
     private GregTechCoverProfiles() {}
+    private static void builtin(String identity, Profile profile) {
+        registry.register(identity, "qz:gregtech", null, profile);
+        PROFILE_NAMES.add(identity);
+    }
     public static Snapshot defaults() { return DEFAULTS; }
     public static Snapshot snapshot() { synchronized (ContentSemantics.class) { return new Snapshot(registry); } }
     public static void registerDependent(String identity, String provider, String replaces, Dependent dependent) {
