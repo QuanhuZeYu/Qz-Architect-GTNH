@@ -14,11 +14,37 @@ public final class GregTechMaintenanceProfile implements GregTechInvariantProfil
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
         "mRotation", "mFluid")));
     private GregTechMaintenanceProfile() {}
-    public static String machine(int id) { return id == 90 ? "hatch.maintenance" : id == 111 ? "hatch.maintenance.auto" : id == 15753 ? "hatch.maintenance.magic" : id == 15497 ? "debug.tt.maintenance" : null; }
-    public static int nativeId(String machine) { for (int id : new int[] {90, 111, 15753, 15497}) if (machine(id).equals(machine)) return id; return -1; }
-    public static int tier(int id) { return id == 90 ? 1 : id == 111 ? 6 : id == 15753 ? 5 : id == 15497 ? 8 : -1; }
-    public static int slots(int id) { return tier(id) < 0 ? -1 : id == 111 ? 4 : 1; }
-    public static boolean automatic(int id) { return id == 111; }
+    private static final Entry[] MACHINES = {
+        new Entry(90, "hatch.maintenance", 1, 1, false),
+        new Entry(111, "hatch.maintenance.auto", 6, 4, true),
+        new Entry(15753, "hatch.maintenance.magic", 5, 1, false),
+        new Entry(15497, "debug.tt.maintenance", 8, 1, false)
+    };
+
+    private static final class Entry {
+        final int id, tier, slots;
+        final String name;
+        final boolean automatic;
+        Entry(int id, String name, int tier, int slots, boolean automatic) {
+            this.id = id; this.name = name; this.tier = tier; this.slots = slots; this.automatic = automatic;
+        }
+    }
+
+    private static Entry find(int id) {
+        for (Entry entry : MACHINES) if (entry.id == id) return entry;
+        return null;
+    }
+
+    private static Entry find(String machine) {
+        for (Entry entry : MACHINES) if (entry.name.equals(machine)) return entry;
+        return null;
+    }
+
+    public static String machine(int id) { Entry entry = find(id); return entry == null ? null : entry.name; }
+    public static int nativeId(String machine) { Entry entry = find(machine); return entry == null ? -1 : entry.id; }
+    public static int tier(int id) { Entry entry = find(id); return entry == null ? -1 : entry.tier; }
+    public static int slots(int id) { Entry entry = find(id); return entry == null ? -1 : entry.slots; }
+    public static boolean automatic(int id) { Entry entry = find(id); return entry != null && entry.automatic; }
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public String validate(SemanticValue value) { return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().isEmpty() ? "" : "维护marker须为空配置"; }
