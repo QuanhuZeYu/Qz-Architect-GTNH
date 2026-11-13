@@ -1,6 +1,5 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
-import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -8,8 +7,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.Block;
-import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -120,7 +117,4 @@ final class GregTechCokeResources implements GregTechResourceOperations {
         if (wanted == null || GregTechCokeProfile.delta(wanted, observe(meta)) == 0) return; binding.require(definition).writePaid(definition, meta, wanted); tile.markDirty();
     }
     private static boolean same(List<Material> a, List<Material> b) { if (a.size() != b.size()) return false; for (int at = 0; at < a.size(); at++) { Material x = a.get(at), y = b.get(at); if (!x.identity.equals(y.identity) || x.damage != y.damage || x.count != y.count || !Arrays.equals(x.data(), y.data())) return false; } return true; }
-    private static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException { return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)); }
-    private static EntityPlayer player(WorldServer world, UUID actor) { for (Object raw : world.playerEntities) if (raw instanceof EntityPlayer) { EntityPlayer player = (EntityPlayer) raw; if (!player.isDead && player.worldObj == world && actor.equals(player.getUniqueID())) return player; } return null; }
-    private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException { return content.observeContent((String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])), world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation); }
 }
