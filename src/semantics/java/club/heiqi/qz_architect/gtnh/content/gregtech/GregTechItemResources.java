@@ -13,8 +13,9 @@ import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
-/** 完整物品槽表、材料投影与按槽正差；合法域与诊断由所属 profile 声明。 */
+/** 共同完整物品键、材料投影与按槽正差；槽表合法域与诊断由所属 profile 声明。 */
 final class GregTechItemResources {
+    private static final int MAX_ITEM_BYTES = 65536;
     private static final Set<String> ENTRY_FIELDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("slot", "item", "count")));
     private GregTechItemResources() {}
 
@@ -31,7 +32,7 @@ final class GregTechItemResources {
             int slot = SemanticFields.integer(entry, "slot", -1), count = SemanticFields.integer(entry, "count", -1);
             if (entry.type != SemanticValue.Type.PROPERTIES || !entry.propertyValues().keySet().equals(ENTRY_FIELDS)
                 || slot < firstSlot || slot > lastSlot || slot <= previous || count < minimumCount || count > maximumCount) throw new IllegalArgumentException(entryProblem);
-            GregTechDigitalChestProfile.validateItem(SemanticFields.get(entry, "item"));
+            validateItem(SemanticFields.get(entry, "item"));
             result.put(slot, entry);
             previous = slot;
         }
@@ -53,6 +54,27 @@ final class GregTechItemResources {
         return result;
     }
 
+    /** 完整普通物品键；保留数字箱历史公开入口的诊断与合法域。 */
+    static void validateItem(SemanticValue value) {
+        if (value==null || value.type!=SemanticValue.Type.PROPERTIES || !(only(value,"identity","damage") || only(value,"identity","damage","data"))) throw new IllegalArgumentException("数字箱物品缺少完整普通材料键");
+        String name=SemanticFields.text(value,"identity"); SemanticValue damage=SemanticFields.get(value,"damage"),data=SemanticFields.get(value,"data");
+        if (name==null || !name.contains(":") || name.length()>4096 || damage==null || damage.type!=SemanticValue.Type.INT || damage.bits()<0
+            || data!=null && (data.type!=SemanticValue.Type.BYTES || data.bytes().length>MAX_ITEM_BYTES)) throw new IllegalArgumentException("数字箱物品identity/damage/完整data无效或超预算");
+    }
+
+    /** 只校验并消费正量条目，结果不可变；零与负量的键保持未消费。 */
+    static List<Material> positiveMaterials(Map<SemanticValue, Long> totals) {
+        List<Material> result = new ArrayList<>();
+        for (Map.Entry<SemanticValue, Long> entry : totals.entrySet()) if (entry.getValue() > 0) {
+            SemanticValue item = entry.getKey(); validateItem(item);
+            result.add(material(item, entry.getValue()));
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private static boolean only(SemanticValue value,String... keys) { return value!=null && value.type==SemanticValue.Type.PROPERTIES && value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList(keys))); }
+
+    /** 全部条目直接投影，数量交由 Material 校验，交付可变列表。 */
     static List<Material> materials(Map<SemanticValue, Long> amounts) {
         List<Material> result = new ArrayList<>();
         for (Map.Entry<SemanticValue, Long> entry : amounts.entrySet()) result.add(material(entry.getKey(), entry.getValue()));

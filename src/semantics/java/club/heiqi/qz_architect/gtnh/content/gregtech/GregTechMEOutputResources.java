@@ -57,7 +57,7 @@ public final class GregTechMEOutputResources {
     }
     public static List<Material> materials(boolean item, SemanticValue cache) {
         Map<SemanticValue, Long> totals = totals(item, cache);
-        if (item) return GregTechDigitalChestProfile.materials(totals);
+        if (item) return GregTechItemResources.positiveMaterials(totals);
         List<Material> materials = new ArrayList<>();
         for (Map.Entry<SemanticValue, Long> held : totals.entrySet()) {
             try { materials.add(GregTechFluidMaterials.material(held.getKey(), held.getValue())); }
@@ -91,8 +91,8 @@ public final class GregTechMEOutputResources {
         return totals;
     }
     private static void validateTemplate(boolean item, SemanticValue template) {
-        // 单件物品复用数字箱完整材料键，数量只由外层LONG维护；damage与完整data均参与身份。
-        if (item) { GregTechDigitalChestProfile.validateItem(template); return; }
+        // 单件物品复用共同完整材料键，数量只由外层LONG维护；damage与完整data均参与身份。
+        if (item) { GregTechItemResources.validateItem(template); return; }
         String problem = GregTechMetaResources.fluidProblem(template);
         if (!problem.isEmpty()) throw bad(problem);
         if (SemanticFields.integer(template, "amount", -1) != 1) throw bad("ME输出流体模板必须为单件");

@@ -1,6 +1,5 @@
 package club.heiqi.qz_architect.gtnh.content.gregtech;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,7 +14,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 整个数字箱tick搬运图为单一资源owner；布局只存一份，总量由小collector派生。 */
 public final class GregTechDigitalChestProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:digital_chest", RESOURCE = "digital_items";
-    private static final int MAX_RESOURCE_BYTES = 262144, MAX_ITEM_BYTES = 65536;
+    private static final int MAX_RESOURCE_BYTES = 262144;
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter")));
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
@@ -59,18 +58,13 @@ public final class GregTechDigitalChestProfile implements GregTechInvariantProfi
             if (!only(slot,"slot","item","count")) throw bad("数字箱物理槽字段无效");
             SemanticValue index = SemanticFields.get(slot,"slot");
             if (index == null || index.type != SemanticValue.Type.INT || index.bits() < 0 || index.bits() > 1 || index.bits() <= previous) throw bad("数字箱槽下标重复、乱序或超出0/1");
-            previous = Math.toIntExact(index.bits()); item(SemanticFields.get(slot,"item"));
+            previous = Math.toIntExact(index.bits()); GregTechItemResources.validateItem(SemanticFields.get(slot,"item"));
             int amount = count(SemanticFields.get(slot,"count"),true); if (amount > 0) add(result,SemanticFields.get(slot,"item"),amount);
         }
         return Collections.unmodifiableMap(result);
     }
     public static List<Material> materials(Map<SemanticValue,Long> totals) {
-        List<Material> result = new ArrayList<>();
-        for (Map.Entry<SemanticValue,Long> entry : totals.entrySet()) if (entry.getValue() > 0) {
-            SemanticValue item = entry.getKey(); item(item);
-            result.add(GregTechItemResources.material(item, entry.getValue()));
-        }
-        return Collections.unmodifiableList(result);
+        return GregTechItemResources.positiveMaterials(totals);
     }
     public static Map<SemanticValue,Long> delta(SemanticValue desired, SemanticValue actual) {
         Map<SemanticValue,Long> wanted = totals(desired), held = totals(actual), result = new LinkedHashMap<>();
@@ -84,15 +78,9 @@ public final class GregTechDigitalChestProfile implements GregTechInvariantProfi
     }
     private static void stack(SemanticValue value) {
         if (!only(value,"item","count")) throw bad("数字箱模板字段无效");
-        item(SemanticFields.get(value,"item")); count(SemanticFields.get(value,"count"),true);
+        GregTechItemResources.validateItem(SemanticFields.get(value,"item")); count(SemanticFields.get(value,"count"),true);
     }
-    public static void validateItem(SemanticValue value) { item(value); }
-    private static void item(SemanticValue value) {
-        if (value==null || value.type!=SemanticValue.Type.PROPERTIES || !(only(value,"identity","damage") || only(value,"identity","damage","data"))) throw bad("数字箱物品缺少完整普通材料键");
-        String name=SemanticFields.text(value,"identity"); SemanticValue damage=SemanticFields.get(value,"damage"),data=SemanticFields.get(value,"data");
-        if (name==null || !name.contains(":") || name.length()>4096 || damage==null || damage.type!=SemanticValue.Type.INT || damage.bits()<0
-            || data!=null && (data.type!=SemanticValue.Type.BYTES || data.bytes().length>MAX_ITEM_BYTES)) throw bad("数字箱物品identity/damage/完整data无效或超预算");
-    }
+    public static void validateItem(SemanticValue value) { GregTechItemResources.validateItem(value); }
     private static int count(SemanticValue value,boolean byteSlot) {
         if(value==null || value.type!=SemanticValue.Type.INT || value.bits()<0 || byteSlot && value.bits()>127) throw bad("数字箱原生数量超出非负INT/槽BYTE边界");
         return Math.toIntExact(value.bits());

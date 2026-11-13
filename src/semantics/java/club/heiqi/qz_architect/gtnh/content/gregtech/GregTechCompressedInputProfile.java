@@ -33,7 +33,7 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
     }
     private static boolean configurationShape(SemanticValue value){SemanticValue limit=SemanticFields.get(value,"stack_limit");return only(value,"stack_limit")&&limit.type==SemanticValue.Type.LONG;}
     @Override public String resourceProblem(SemanticValue resources){try{totals(SemanticFields.get(resources,RESOURCE));return "";}catch(IllegalArgumentException|ArithmeticException invalid){return invalid.getMessage();}}
-    @Override public List<Material> resourceMaterials(SemanticValue resources){try{return GregTechDigitalChestProfile.materials(totals(SemanticFields.get(resources,RESOURCE)));}catch(IllegalArgumentException|ArithmeticException invalid){return Collections.emptyList();}}
+    @Override public List<Material> resourceMaterials(SemanticValue resources){try{return GregTechItemResources.positiveMaterials(totals(SemanticFields.get(resources,RESOURCE)));}catch(IllegalArgumentException|ArithmeticException invalid){return Collections.emptyList();}}
     public static SemanticValue resource(SemanticValue state){return GregTechMetaResources.resource(state,RESOURCE);}
     public static SemanticValue empty(){return value(Collections.emptyList());}
     public static SemanticValue value(List<SemanticValue> slots){return SemanticValue.properties(SemanticValue.property("slots",SemanticValue.list(slots)));}
@@ -45,7 +45,7 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
         for(SemanticValue entry:slots.list()){
             if(!only(entry,"slot","item","count"))throw bad("压缩槽字段需要slot/item/count");SemanticValue slot=SemanticFields.get(entry,"slot"),count=SemanticFields.get(entry,"count");
             if(slot.type!=SemanticValue.Type.INT||slot.bits()<0||slot.bits()>=196||slot.bits()<=previous)throw bad("压缩槽下标必须唯一升序");previous=(int)slot.bits();
-            if(count.type!=SemanticValue.Type.LONG||count.bits()<0)throw bad("压缩槽数量必须非负LONG");SemanticValue item=SemanticFields.get(entry,"item");GregTechDigitalChestProfile.validateItem(item);
+            if(count.type!=SemanticValue.Type.LONG||count.bits()<0)throw bad("压缩槽数量必须非负LONG");SemanticValue item=SemanticFields.get(entry,"item");GregTechItemResources.validateItem(item);
             if(count.bits()>0)totals.put(item,Math.addExact(totals.getOrDefault(item,0L),count.bits()));
         }
         return Collections.unmodifiableMap(totals);
