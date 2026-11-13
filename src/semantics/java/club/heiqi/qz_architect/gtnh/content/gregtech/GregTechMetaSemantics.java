@@ -42,35 +42,35 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (profileBudget.fullyQuoted() && covers.budget().fullyQuoted()) return maximumInterpretationBytes();
         SemanticValue state = record.value;
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
-        // 可达集只记录未报价标记，不能重复累加已计入固定上界的 profile/owner 费用。
-        GregTechProfileBudget reachable = new GregTechProfileBudget();
+        // 逐项查询可达回调是否已报价；固定快照已经持有数值上界，继续查询以保留全部回调。
+        boolean quoted = true;
         SemanticValue configured = SemanticFields.get(state, "profiles");
         if (configured != null && configured.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
-        if (configured != null) for (String id : configured.propertyValues().keySet()) includeProfile(reachable, id);
+        if (configured != null) for (String id : configured.propertyValues().keySet()) quoted &= profileQuoted(id);
         // 旧输入可在正规化中新增正式配置；始终执行的资源 owner 初装策略也属于完整调用。
-        if (SemanticFields.get(state, "ghost_circuit") != null) includeProfile(reachable, GregTechMetaProfiles.CIRCUIT);
-        if ("fluid_pipe".equals(SemanticFields.text(state, "family"))) includeProfile(reachable, GregTechFluidPipeProfile.ID);
+        if (SemanticFields.get(state, "ghost_circuit") != null) quoted &= profileQuoted(GregTechMetaProfiles.CIRCUIT);
+        if ("fluid_pipe".equals(SemanticFields.text(state, "family"))) quoted &= profileQuoted(GregTechFluidPipeProfile.ID);
         SemanticValue raw = SemanticFields.get(state, "properties");
         if (SemanticFields.get(raw, "eRotation") != null || SemanticFields.get(raw, "eFlip") != null
-            || SemanticFields.get(configured, GregTechMultiblockProfile.ID) != null) includeProfile(reachable, GregTechAlignmentProfile.ID);
+            || SemanticFields.get(configured, GregTechMultiblockProfile.ID) != null) quoted &= profileQuoted(GregTechAlignmentProfile.ID);
         SemanticValue observations = SemanticFields.get(raw, "qz:observations");
         if (SemanticFields.get(observations, GregTechHatchProfiles.APPEARANCE_ID) != null
             || SemanticFields.get(SemanticFields.get(configured, GregTechMetaProfiles.INPUT_BUS), "hatch_appearance") != null)
-            includeProfile(reachable, GregTechHatchProfiles.APPEARANCE_ID);
-        for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles) reachable.include(owner.maximumInterpretationBytes() < 0 ? -1 : 0);
+            quoted &= profileQuoted(GregTechHatchProfiles.APPEARANCE_ID);
+        for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles) quoted &= owner.maximumInterpretationBytes() >= 0;
         SemanticValue attachments = SemanticFields.get(state, "covers");
         if (attachments != null && attachments.type == SemanticValue.Type.PROPERTIES) {
             for (SemanticValue cover : attachments.propertyValues().values()) {
                 GregTechCoverProfiles.Profile profile = covers.find(SemanticFields.text(cover, "profile"));
-                if (profile != null) reachable.includeCover(profile.maximumInterpretationBytes() < 0 ? -1 : 0);
+                if (profile != null) quoted &= profile.maximumInterpretationBytes() >= 0;
             }
         }
-        return reachable.fullyQuoted() ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
+        return quoted ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
     }
 
-    private void includeProfile(GregTechProfileBudget reachable, String identity) {
+    private boolean profileQuoted(String identity) {
         GregTechMetaProfiles.Profile profile = profiles.find(identity);
-        if (profile != null) reachable.include(profile.maximumInterpretationBytes() < 0 ? -1 : 0);
+        return profile == null || profile.maximumInterpretationBytes() >= 0;
     }
 
     /** 在既有 GtnhContentSemantics.install 之后安装；显式接管旧 basic 合同。 */
