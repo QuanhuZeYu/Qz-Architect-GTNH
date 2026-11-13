@@ -99,15 +99,15 @@ public final class GregTechCoverState {
     static SemanticValue transformValidated(SemanticValue state, SpatialTransform transform, GregTechCoverProfiles.Snapshot profiles) {
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers == null) return state;
-        SemanticValue result = SemanticValue.properties();
+        Map<String, SemanticValue> result = new java.util.TreeMap<>();
         for (Map.Entry<String, SemanticValue> side : covers.propertyValues().entrySet()) {
             SemanticValue cover = side.getValue();
             GregTechCoverProfiles.Profile profile = profiles.find(SemanticFields.text(cover, "profile"));
             SemanticValue configuration = profile.transform(SemanticFields.get(cover, "configuration"), transform);
             if (configuration == null || !profile.problem(configuration).isEmpty()) throw new IllegalArgumentException("盖板配置变换未保持正式合同");
-            result = SemanticFields.with(result, SpatialState.direction(side.getKey(), transform), SemanticFields.with(cover, "configuration", configuration));
+            result.put(SpatialState.direction(side.getKey(), transform), SemanticFields.with(cover, "configuration", configuration));
         }
-        return SemanticFields.with(state, "covers", result);
+        return SemanticFields.with(state, "covers", SemanticFields.value(result));
     }
     public static boolean only(SemanticValue value, String... keys) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && Arrays.asList(keys).containsAll(value.propertyValues().keySet());
