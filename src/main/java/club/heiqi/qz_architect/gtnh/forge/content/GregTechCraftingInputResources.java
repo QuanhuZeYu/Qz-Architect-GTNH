@@ -17,7 +17,6 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCraftingInputProfile;
 import club.heiqi.qz_architect.gtnh.forge.construction.GregTechPaidConfigurationConstruction;
-import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 36真实样板唯一owner；加载后沿normal setter构造合法PatternSlot，任务原根不解释、不收费。 */
 public final class GregTechCraftingInputResources implements GregTechResourceOperations.PaidConfiguration {
