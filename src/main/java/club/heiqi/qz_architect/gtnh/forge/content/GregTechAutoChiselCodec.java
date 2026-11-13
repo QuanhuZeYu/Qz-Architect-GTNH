@@ -39,7 +39,8 @@ final class GregTechAutoChiselCodec {
     }
     static SemanticValue capture(NBTTagCompound source) throws IOException {
         SemanticValue template = SemanticValue.properties();
-        NBTTagList inventory = source.getTagList("Inventory", 10);
+        NBTTagList inventory = GregTechInventorySourceLayout.checkIndices(source, GregTechAutoChiselProfile.INVENTORY_SLOTS, "AutoChisel");
+        if (inventory == null) return GregTechAutoChiselProfile.values(template);
         for (int at = 0; at < inventory.tagCount(); at++) {
             NBTTagCompound entry = inventory.getCompoundTagAt(at);
             if (entry.getInteger("IntSlot") != GregTechAutoChiselProfile.SPECIAL_SLOT) continue;
