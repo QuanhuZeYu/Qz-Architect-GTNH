@@ -121,8 +121,12 @@ public final class GregTechMetaResources {
     }
 
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
-        observed = normalize(observed);
-        SemanticValue wanted = SemanticFields.get(normalize(target), "resources");
+        return observationNormalized(normalize(observed), normalize(target));
+    }
+
+    /** 固定用途已归一双方状态后，只筛选目标声明的正式资源维度。 */
+    static SemanticValue observationNormalized(SemanticValue observed, SemanticValue target) {
+        SemanticValue wanted = SemanticFields.get(target, "resources");
         SemanticValue current = SemanticFields.get(observed, "resources");
         if (wanted == null) return SemanticFields.without(observed, "resources");
         if (current == null || current.type != SemanticValue.Type.PROPERTIES) return observed;

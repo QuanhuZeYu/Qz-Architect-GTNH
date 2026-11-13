@@ -58,6 +58,6 @@ public final class GregTechMachines {
             "machine_output_disabled", "machine_muffled", "color", "redstone_outputs",
             "strong_redstone", "covers"))
             if (SemanticFields.get(target, key) == null) observed = SemanticFields.without(observed, key);
-        return GregTechMetaProfiles.observation(GregTechMetaResources.observation(observed, target), target);
+        return GregTechMetaProfiles.observation(GregTechMetaResources.observationNormalized(observed, target), target);
     }
 }
