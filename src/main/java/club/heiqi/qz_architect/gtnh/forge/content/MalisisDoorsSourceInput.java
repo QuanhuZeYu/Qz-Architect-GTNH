@@ -49,19 +49,12 @@ final class MalisisDoorsSourceInput {
     /** 来源与宿主观察共用正式门配置；来源值只补齐尚未声明的字段。 */
     static SemanticValue doorConfiguration(SemanticValue state, NBTTagCompound data) {
         if (data == null) return state;
-        state = putMissing(state, "door_centered", SemanticValue.bool(data.getBoolean("centered")));
-        if (data.hasKey("movement", 8))
-            state = putMissing(state, "door_movement", SemanticValue.text(data.getString("movement")));
-        if (data.hasKey("openingTime", 3))
-            state = putMissing(state, "door_opening_time", SemanticValue.intValue(data.getInteger("openingTime")));
-        if (data.hasKey("sound", 8))
-            state = putMissing(state, "door_sound", SemanticValue.text(data.getString("sound")));
-        if (data.hasKey("redstone", 1))
-            state = putMissing(state, "door_redstone", SemanticValue.bool(data.getBoolean("redstone")));
-        if (data.hasKey("doubleDoor", 1))
-            state = putMissing(state, "door_double_door", SemanticValue.bool(data.getBoolean("doubleDoor")));
-        if (data.hasKey("autoCloseTime", 3))
-            state = putMissing(state, "door_auto_close_time", SemanticValue.intValue(data.getInteger("autoCloseTime")));
+        for (ForgeDoorConfiguration.Field field : ForgeDoorConfiguration.Field.values()) {
+            // centered 沿原生 getBoolean 宽松读取；其余字段只接收精确类型的来源根。
+            if (field != ForgeDoorConfiguration.Field.CENTERED && !data.hasKey(field.nativeKey,
+                field.type == SemanticValue.Type.BOOLEAN ? 1 : field.type == SemanticValue.Type.TEXT ? 8 : 3)) continue;
+            state = putMissing(state, field.formal, field.readNative(data));
+        }
         return state;
     }
 

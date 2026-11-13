@@ -29,8 +29,6 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         private final boolean malisis;
         private final SemanticValue[] projections;
         private final ForgeSourceInput sourceInput;
-        private static final String[] DOOR_CONFIGURATION = { "door_centered", "door_movement", "door_opening_time",
-            "door_sound", "door_redstone", "door_double_door", "door_auto_close_time" };
 
         boolean hasInternalTile(int metadata) {
             return VanillaSpatialContracts.kind(identity) != VanillaSpatialContracts.Kind.DOOR || (metadata & 8) == 0;
@@ -48,19 +46,12 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
                     if (!problem.isEmpty()) return problem;
                     continue;
                 }
-                if (!configurationField(key)) return "替换宿主门尚未声明此目标数据能力：" + key;
+                ForgeDoorConfiguration.Field configuration = ForgeDoorConfiguration.Field.byFormal(key);
+                if (configuration == null) return "替换宿主门尚未声明此目标数据能力：" + key;
                 if (!target.tileEntity || !hasInternalTile(metadata)) return "目标门配置缺少可承载的实体成员";
-                SemanticValue.Type kind = key.equals("door_movement") || key.equals("door_sound")
-                    ? SemanticValue.Type.TEXT : key.equals("door_opening_time") || key.equals("door_auto_close_time")
-                        ? SemanticValue.Type.INT : SemanticValue.Type.BOOLEAN;
-                if (field.getValue().type != kind) return "目标门配置字段类型不符：" + key;
+                if (field.getValue().type != configuration.type) return "目标门配置字段类型不符：" + key;
             }
             return "";
-        }
-
-        private static boolean configurationField(String key) {
-            for (String known : DOOR_CONFIGURATION) if (known.equals(key)) return true;
-            return false;
         }
 
         private String propertiesProblem(SemanticValue state, SemanticValue properties) {
@@ -91,13 +82,10 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
                 if (field.getValue().type != SemanticValue.Type.BYTE) return "目标门供电来源类型不符";
                 return "";
             }
-            String formal = key.equals("centered") ? "door_centered" : key.equals("movement") ? "door_movement"
-                : key.equals("openingTime") ? "door_opening_time" : key.equals("sound") ? "door_sound"
-                : key.equals("redstone") ? "door_redstone" : key.equals("doubleDoor") ? "door_double_door"
-                : key.equals("autoCloseTime") ? "door_auto_close_time" : null;
-            if (formal == null) return "目标门来源配置尚无安装声明：" + key;
-            SemanticValue value = field.getValue(), declared = SemanticFields.get(state, formal);
-            if (key.equals("centered") || key.equals("redstone") || key.equals("doubleDoor")) {
+            ForgeDoorConfiguration.Field configuration = ForgeDoorConfiguration.Field.byNative(key);
+            if (configuration == null) return "目标门来源配置尚无安装声明：" + key;
+            SemanticValue value = field.getValue(), declared = SemanticFields.get(state, configuration.formal);
+            if (configuration.type == SemanticValue.Type.BOOLEAN) {
                 if (value.type != SemanticValue.Type.BYTE) return "目标门布尔来源类型不符：" + key;
                 value = SemanticValue.bool(value.bits() != 0);
             }
@@ -259,8 +247,9 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         }
         if (target != null && identity.equals(target.identity)) {
             // 已有完整 ENTRY 只比较其声明的配置维度；新增配置不使旧蓝图凭空增加需求。
-            for (String key : MalisisBlockAdapter.DOOR_CONFIGURATION)
-                if (SemanticFields.get(target.state, key) == null) state = SemanticFields.without(state, key);
+            for (ForgeDoorConfiguration.Field field : ForgeDoorConfiguration.Field.values())
+                if (SemanticFields.get(target.state, field.formal) == null)
+                    state = SemanticFields.without(state, field.formal);
         }
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(semanticTile));
         return content.semantics().interpret(
