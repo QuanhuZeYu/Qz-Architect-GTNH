@@ -302,6 +302,11 @@ final class GregTechMachineTextures {
 
     /** MIT；归一化四角的六系数仿射映射。表是UV数学事实，不复制第三方渲染实现。 */
     static final class Uv {
+        // 私有数学基表只读；每次仅取所选行的六个值，翻转只作用于局部系数。
+        private static final int[][] BOTTOM = {{1,0,0,0,1,0}, {0,-1,1,1,0,0}, {-1,0,1,0,-1,1}, {0,1,0,-1,0,1}};
+        private static final int[][] TOP = {{1,0,0,0,1,0}, {0,1,0,-1,0,1}, {-1,0,1,0,-1,1}, {0,-1,1,1,0,0}};
+        private static final int[][] REVERSED_SIDES = {{-1,0,1,0,-1,1}, {0,1,0,1,0,0}, {1,0,0,0,1,0}, {0,-1,1,-1,0,1}};
+        private static final int[][] SIDES = {{1,0,0,0,-1,1}, {0,-1,1,-1,0,1}, {-1,0,1,0,1,0}, {0,1,0,1,0,0}};
         private final int a, b, c, d, e, f;
         private Uv(int a, int b, int c, int d, int e, int f) { this.a = a; this.b = b; this.c = c; this.d = d; this.e = e; this.f = f; }
         double u(double s, double t) { return a * s + b * t + c; }
@@ -310,19 +315,20 @@ final class GregTechMachineTextures {
             if (side < 0 || side > 5 || rotation < 0 || rotation > 3) throw gap("扩展UV的面或旋转无效");
             // 顺序为NORMAL/CW/UD/CCW；原生uvRotate的数值是0/1/3/2，不能直接当作此索引。
             int[][] table;
-            if (side == 0) table = new int[][] {{1,0,0,0,1,0}, {0,-1,1,1,0,0}, {-1,0,1,0,-1,1}, {0,1,0,-1,0,1}};
-            else if (side == 1) table = new int[][] {{1,0,0,0,1,0}, {0,1,0,-1,0,1}, {-1,0,1,0,-1,1}, {0,-1,1,1,0,0}};
-            else if (side == 2 || side == 5) table = new int[][] {{-1,0,1,0,-1,1}, {0,1,0,1,0,0}, {1,0,0,0,1,0}, {0,-1,1,-1,0,1}};
-            else table = new int[][] {{1,0,0,0,-1,1}, {0,-1,1,-1,0,1}, {-1,0,1,0,1,0}, {0,1,0,1,0,0}};
+            if (side == 0) table = BOTTOM;
+            else if (side == 1) table = TOP;
+            else if (side == 2 || side == 5) table = REVERSED_SIDES;
+            else table = SIDES;
             int[] m = table[rotation];
+            int a = m[0], b = m[1], c = m[2], d = m[3], e = m[4], f = m[5];
             boolean flipU = rotation % 2 == 0 ? horizontal : side == 2 || side == 5;
             boolean flipV = rotation % 2 != 0 && horizontal;
             // 已装Hodgepodge2.7.221 FaceYNegUV字节码：全部旋转的底面U补为1-U。
             // GT fixedBottom=false时由GTIconFlipped补同一反转；两种运行组合的最终UV相同。
-            if (side == 0) { if (fixedBottom) { m[0] = -m[0]; m[1] = -m[1]; m[2] = 1 - m[2]; } else flipU = !flipU; }
-            if (flipU) { m[0] = -m[0]; m[1] = -m[1]; m[2] = 1 - m[2]; }
-            if (flipV) { m[3] = -m[3]; m[4] = -m[4]; m[5] = 1 - m[5]; }
-            return new Uv(m[0], m[1], m[2], m[3], m[4], m[5]);
+            if (side == 0) { if (fixedBottom) { a = -a; b = -b; c = 1 - c; } else flipU = !flipU; }
+            if (flipU) { a = -a; b = -b; c = 1 - c; }
+            if (flipV) { d = -d; e = -e; f = 1 - f; }
+            return new Uv(a, b, c, d, e, f);
         }
     }
 
