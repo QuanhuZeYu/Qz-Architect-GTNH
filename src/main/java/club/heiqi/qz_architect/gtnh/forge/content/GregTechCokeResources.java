@@ -15,7 +15,6 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Disposition;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Operation;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Placement;
@@ -124,6 +123,4 @@ final class GregTechCokeResources implements GregTechResourceOperations {
     private static boolean owner(TileEntity tile, UUID actor) throws ReflectiveOperationException { return !(Boolean) tile.getClass().getMethod("privateAccess").invoke(tile) || actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)); }
     private static EntityPlayer player(WorldServer world, UUID actor) { for (Object raw : world.playerEntities) if (raw instanceof EntityPlayer) { EntityPlayer player = (EntityPlayer) raw; if (!player.isDead && player.worldObj == world && actor.equals(player.getUniqueID())) return player; } return null; }
     private static Interpretation observe(WorldServer world, int[] p, TileEntity tile, Action action, ForgeBlockContent content) throws IOException { return content.observeContent((String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])), world.getBlockMetadata(p[0], p[1], p[2]), tile, action.target.interpretation); }
-    private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
-    private static Outcome unknown(String reason, Throwable failure) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, failure); }
 }

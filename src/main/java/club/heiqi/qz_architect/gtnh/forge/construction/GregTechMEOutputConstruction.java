@@ -90,10 +90,6 @@ public final class GregTechMEOutputConstruction {
             store.prepare(meta, state).write(); tile.markDirty();
         } catch (ReflectiveOperationException failure) { throw new IOException("ME输出付费新机原身份读回失败", ForgeGregTechMachines.cause(failure)); }
     }
-    private static boolean valid(WorldServer world, int[] p, TileEntity tile, Object meta, ForgeGregTechMachines.Definition definition, UUID actor, BooleanSupplier live) throws ReflectiveOperationException {
-        return live.getAsBoolean() && tile == world.getTileEntity(p[0], p[1], p[2]) && definition.matches(tile)
-            && tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == meta && GregTechConstructionSite.owner(tile, actor) && GregTechConstructionSite.player(world, actor) != null;
-    }
     private static SemanticValue configuration(GregTechMEOutputStore store, SemanticValue state) { return GregTechMetaProfiles.values(state, store.configurationId()); }
     private static SemanticValue remainder(GregTechMEOutputStore store, SemanticValue state) {
         SemanticValue profiles = SemanticFields.without(SemanticFields.get(state, "profiles"), store.configurationId());
@@ -102,6 +98,4 @@ public final class GregTechMEOutputConstruction {
         return SemanticFields.with(state, "resources", resources);
     }
     private static ConstructionCapability.Plan unsupported(String problem) { return new ConstructionCapability.Plan(Result.of(Status.UNSUPPORTED, problem), null); }
-    private static ConstructionCapability.Outcome unchanged(String problem) { return new ConstructionCapability.Outcome(ConstructionCapability.Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), problem); }
-    private static ConstructionCapability.Outcome unknown(String problem, Throwable cause) { return new ConstructionCapability.Outcome(ConstructionCapability.Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), problem, cause); }
 }

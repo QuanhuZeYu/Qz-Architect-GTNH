@@ -38,13 +38,6 @@ public final class GregTechDroneProfiles {
         SemanticValue flag = SemanticFields.get(value, key);
         return flag != null && flag.type == type && flag.bits() >= 0 && flag.bits() <= 1 ? "" : "GT Drone开关类型或编码无效：" + key;
     }
-    private static String emptyNativeList(SemanticValue source, String key) {
-        SemanticValue list = SemanticFields.get(source, key), values = SemanticFields.get(list, "values"), element = SemanticFields.get(list, "element_type");
-        return only(list, "element_type", "qz:nbt_kind", "values") && "list".equals(SemanticFields.text(list, "qz:nbt_kind"))
-            && element != null && element.type == SemanticValue.Type.INT && (element.bits() == 0 || element.bits() == 10)
-            && values != null && values.type == SemanticValue.Type.LIST && values.list().isEmpty()
-            ? "" : "GT Drone连接元数据需要目标关系事实，首链只准空表：" + key;
-    }
     /** 仅提取玩家的记录开关；生产统计和时钟由原中心维护。 */
     public static String historyProblem(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "GT中心缺少记录开关来源";

@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Action;
-import club.heiqi.qz_architect.core.construction.ConstructionCapability.Disposition;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Operation;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Outcome;
 import club.heiqi.qz_architect.core.construction.ConstructionCapability.Plan;
@@ -102,6 +101,4 @@ public final class GregTechMultiFluidConstruction {
         SemanticValue resources=SemanticFields.get(state,"resources");if(resources==null)return state;SemanticValue fluids=SemanticFields.get(resources,"fluids");if(fluids!=null){for(int i=0;i<4;i++)fluids=SemanticFields.without(fluids,GregTechMultiInputProfile.slot(i));resources=SemanticFields.with(resources,"fluids",fluids);}return SemanticFields.with(state,"resources",resources);
     }
     private static Plan unsupported(String reason){return new Plan(Result.of(Status.UNSUPPORTED,reason),null);}
-    private static Outcome unchanged(String reason){return new Outcome(Disposition.UNCHANGED,false,Collections.emptyList(),Collections.emptyList(),reason);}
-    private static Outcome unknown(String reason,Throwable failure){return new Outcome(Disposition.UNKNOWN,false,Collections.emptyList(),Collections.emptyList(),reason,failure);}
 }
