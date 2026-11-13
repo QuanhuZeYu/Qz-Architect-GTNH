@@ -176,14 +176,14 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
                     if (stack == null) throw gap("ME输出物品没有原生注册引用");
                     template = GregTechDigitalChestStore.template(stack);
                     if (!single.equals(stack.writeToNBT(new NBTTagCompound()))) problem = append(problem, "ME输出物品完整原根不能往返"); }
-                else { single.setInteger("Amount", 1); template = GregTechMEInputCodec.fluid(single);
-                    if (!single.equals(GregTechMEInputCodec.fluidStack(template).writeToNBT(new NBTTagCompound()))) throw gap("ME输出流体原codec不能完整往返"); }
+                else { single.setInteger("Amount", 1); template = GregTechMEInputCodec.fluid(single, fluids);
+                    if (!single.equals(fluids.stack(template, 1).writeToNBT(new NBTTagCompound()))) throw gap("ME输出流体原codec不能完整往返"); }
                 // 原AE对内层数量饱和至INT_MAX；标准保存回证只附缺口，不抹去已独立解出的完整key与LONG。
                 int count = (int) Math.min((long) Integer.MAX_VALUE, raw.getLong("size"));
                 NBTTagCompound expected;
                 if (item) { ItemStack restored = GregTechDigitalChestStore.restoreTemplate(template); restored.stackSize = count;
                     expected = restored.writeToNBT(new NBTTagCompound()); if (count > Byte.MAX_VALUE) expected.setInteger("Count", count); }
-                else { FluidStack restored = GregTechMEInputCodec.fluidStack(template); restored.amount = count; expected = restored.writeToNBT(new NBTTagCompound()); }
+                else { FluidStack restored = fluids.stack(template, 1); restored.amount = count; expected = restored.writeToNBT(new NBTTagCompound()); }
                 if (!raw.getCompoundTag(payload).equals(expected)) problem = append(problem, "ME输出cache标准内外数量与完整根读回不符");
                 // 每个完整键先通过纯材料预算准入；单坏条目不让最终canonical抹去其它可计材料。
                 SemanticValue one = GregTechMEOutputResources.canonical(item, Collections.singletonList(GregTechMEOutputResources.entry(template, raw.getLong("size"))));
@@ -368,7 +368,7 @@ public final class GregTechMEOutputStore implements GregTechResourceOperations {
         if (stack == null || stack.getClass() != facts.aeType) throw gap("ME输出cache条目不是固定AE实现");
         if (item) { ItemStack single = ((ItemStack) call(facts.aeStack, stack)).copy(); single.stackSize = 1; return GregTechDigitalChestStore.template(single); }
         FluidStack single = ((FluidStack) call(facts.aeStack, stack)).copy(); single.amount = 1;
-        return GregTechMEInputCodec.fluid(single.writeToNBT(new NBTTagCompound()));
+        return GregTechMEInputCodec.fluid(single.writeToNBT(new NBTTagCompound()), fluids);
     }
     private static NBTTagCompound stackTag(ItemStack stack) { return stack == null ? null : stack.writeToNBT(new NBTTagCompound()); }
     private static String append(String old, String next) { return old.isEmpty() ? next : old + ";" + next; }

@@ -7,11 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.fluids.Fluid;
-import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -23,10 +23,14 @@ import club.heiqi.qz_architect.platform.forge.content.InventoryCapture;
 
 /** 只翻译玩家策略及手动config；extracted/数量镜像和proxy从不进入解析或目标编码。 */
 final class GregTechMEInputCodec {
-    private GregTechMEInputCodec() {}
+    private final GregTechItemNames items;
+    private final GregTechFluidFacts fluids;
+    GregTechMEInputCodec(GregTechItemNames items, GregTechFluidFacts fluids) {
+        this.items = java.util.Objects.requireNonNull(items); this.fluids = java.util.Objects.requireNonNull(fluids);
+    }
     static String automaticKey(boolean item) { return item ? "autoStock" : "autoPull"; }
     static String minimumKey(boolean item) { return item ? "minAutoPullStackSize" : "minAmount"; }
-    static SemanticValue read(GregTechMEInputProfile profile, boolean item, NBTTagCompound source) throws IOException {
+    SemanticValue read(GregTechMEInputProfile profile, boolean item, NBTTagCompound source) throws IOException {
         boolean automatic = source.getBoolean(automaticKey(item));
         List<SemanticValue> templates = new ArrayList<>();
         if (!automatic) {
@@ -53,21 +57,21 @@ final class GregTechMEInputCodec {
         return GregTechMEInputProfile.value(profile.medium(), automatic, source.getInteger(minimumKey(item)),
             source.getInteger("refreshTime"), source.getBoolean("additionalConnection"), templates);
     }
-    static SemanticValue item(NBTTagCompound raw) throws IOException {
+    SemanticValue item(NBTTagCompound raw) throws IOException {
         NBTTagCompound template = (NBTTagCompound) raw.copy(); template.setByte("Count", (byte) 1);
         SemanticValue value = InventoryCapture.item(template);
         if (value == null) throw gap("ME物品模板缺完整命名键");
-        ItemStack nativeStack = ForgeInventoryCodec.stack(value);
+        ItemStack nativeStack = (ItemStack) template(true, value);
         NBTTagCompound restored = new NBTTagCompound(); nativeStack.writeToNBT(restored);
         if (!template.equals(restored)) throw gap("ME物品模板含原生ItemStack不能保留的资料");
         return value;
     }
-    static SemanticValue fluid(NBTTagCompound raw) throws IOException {
+    SemanticValue fluid(NBTTagCompound raw) throws IOException { return fluid(raw, fluids); }
+    static SemanticValue fluid(NBTTagCompound raw, GregTechFluidFacts fluids) throws IOException {
         if (!raw.hasKey("FluidName", 8)) throw gap("ME流体模板缺FluidName");
         for (Object key : raw.func_150296_c()) if (!java.util.Arrays.asList("FluidName", "Amount", "Tag").contains(key))
             throw gap("ME流体模板含原生不能保留的字段：" + key);
-        Fluid fluid = FluidRegistry.getFluid(raw.getString("FluidName"));
-        if (fluid == null) throw gap("ME流体模板没有原生注册引用");
+        Fluid fluid = fluids.fluid(raw.getString("FluidName"));
         SemanticValue value = SemanticValue.properties(SemanticValue.property("fluid", SemanticValue.text(fluid.getName())),
             SemanticValue.property("amount", SemanticValue.intValue(1)));
         if (raw.hasKey("Tag")) {
@@ -76,16 +80,13 @@ final class GregTechMEInputCodec {
         }
         return value;
     }
-    static FluidStack fluidStack(SemanticValue value) throws IOException {
-        String name = SemanticFields.text(value, "fluid"); Fluid fluid = FluidRegistry.getFluid(name);
-        if (fluid == null || !name.equals(fluid.getName())) throw gap("ME模板流体注册身份不可用：" + name);
-        FluidStack stack = new FluidStack(fluid, 1);
-        SemanticValue tag = SemanticFields.get(value, "tag");
-        if (tag != null) stack.tag = ForgeSemanticNbt.compound(tag);
+    Object template(boolean item, SemanticValue value) throws IOException {
+        if (value == null) return null;
+        if (!item) return fluids.stack(value, 1);
+        Item fixed = items.requireReference(SemanticFields.text(value, "identity"));
+        ItemStack stack = ForgeInventoryCodec.stack(value);
+        if (stack.getItem() != fixed) throw gap("ME物品模板固定命名引用变化");
         return stack;
-    }
-    static Object template(boolean item, SemanticValue value) throws IOException {
-        return value == null ? null : item ? ForgeInventoryCodec.stack(value) : fluidStack(value);
     }
     static SemanticValue[] templates(SemanticValue value) {
         SemanticValue[] result = new SemanticValue[GregTechMEInputProfile.TEMPLATE_SLOTS];
@@ -93,7 +94,7 @@ final class GregTechMEInputCodec {
             result[SemanticFields.integer(entry, "slot", -1)] = SemanticFields.get(entry, "template");
         return result;
     }
-    static void write(boolean item, SemanticValue value, NBTTagCompound tag) throws IOException {
+    void write(boolean item, SemanticValue value, NBTTagCompound tag) throws IOException {
         // 新建只编码正式玩家意图；原位角色由Binding.writeExisting显式负责。
         boolean automatic = SemanticFields.flag(value, "automatic");
         tag.setBoolean(automaticKey(item), automatic);

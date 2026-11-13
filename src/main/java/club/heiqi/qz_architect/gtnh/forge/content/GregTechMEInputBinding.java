@@ -27,7 +27,7 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** ME输入总线/仓的所属模块：玩家策略、虚拟模板与真实本地backing分别交付。 */
-public final class GregTechMEInputBinding implements GregTechMetaBindings.Binding {
+public final class GregTechMEInputBinding implements GregTechMetaBindings.UseBinding {
     public static final String ITEM_TYPE = "gregtech.common.tileentities.machines.MTEHatchInputBusME";
     public static final String FLUID_TYPE = "gregtech.common.tileentities.machines.MTEHatchInputME";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
@@ -36,11 +36,28 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     private final boolean item;
     private final GregTechMEInputProfile profile;
     private volatile Map<Object, Admission> published = Collections.emptyMap();
-    public GregTechMEInputBinding(boolean item) { this.item = item; this.profile = item ? GregTechMEInputProfile.ITEM : GregTechMEInputProfile.FLUID; }
+    // 用途派生共享原型ABI，命名模板只消费本用途固定的Codec。
+    private final Object usePrototype;
+    private final Admission useAdmission;
+    private final GregTechMEInputCodec codec;
+    public GregTechMEInputBinding(boolean item) { this(item, null, null, null); }
+    private GregTechMEInputBinding(boolean item, Object prototype, Admission admission, GregTechMEInputCodec codec) {
+        this.item = item; profile = item ? GregTechMEInputProfile.ITEM : GregTechMEInputProfile.FLUID;
+        usePrototype = prototype; useAdmission = admission; this.codec = codec;
+    }
+    private Admission admission(Object prototype) {
+        return usePrototype == null ? published.get(prototype) : usePrototype == prototype ? useAdmission : null;
+    }
+    @Override public GregTechMetaBindings.Binding bindUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items) {
+        Admission fixed = admission(prototype);
+        if (!owns(prototype) || fixed == null) throw new IllegalArgumentException("ME输入用途缺少已发布原型事实");
+        return new GregTechMEInputBinding(item, prototype, fixed, new GregTechMEInputCodec(items, fluids));
+    }
     public static boolean supported(Object value) { return value != null && (ITEM_TYPE.equals(value.getClass().getName()) || FLUID_TYPE.equals(value.getClass().getName())); }
     private boolean owns(Object value) { return value != null && (item ? ITEM_TYPE : FLUID_TYPE).equals(value.getClass().getName()); }
     @Override public boolean probe(Object prototype) {
         if (!owns(prototype)) return false;
+        if (usePrototype != null) return usePrototype == prototype;
         synchronized (this) {
             if (!published.containsKey(prototype)) {
                 AppearanceFacts appearance = null;
@@ -67,7 +84,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         GregTechMetaBindings.Binding binding = definition.profiles.binding((item ? GregTechMEInputProfile.ITEM : GregTechMEInputProfile.FLUID).id());
         if (!(binding instanceof GregTechMEInputBinding) || ((GregTechMEInputBinding) binding).item != item)
             throw gap("ME输入外观缺少本用途固定Binding");
-        Admission admission = ((GregTechMEInputBinding) binding).published.get(definition.prototype());
+        Admission admission = ((GregTechMEInputBinding) binding).admission(definition.prototype());
         AppearanceFacts fixed = admission == null ? null : admission.appearance;
         if (fixed == null) throw gap("ME输入缺少固定外观事实");
         fixed.definition(definition); return fixed.tierValue;
@@ -75,7 +92,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     private Facts facts(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || !owns(definition.prototype()) || definition.profiles.binding(profile.id()) != this)
             throw gap("ME输入Definition不属于本次固定配置模块");
-        Admission admission = published.get(definition.prototype());
+        Admission admission = admission(definition.prototype());
         Facts facts = admission == null ? null : admission.facts;
         if (facts == null || definition.pipe || definition.id != facts.id || definition.baseType != facts.metadata || !facts.canonical.equals(definition.nativeCanonical))
             throw gap("ME输入缺少固定注册身份/原型ABI事实");
@@ -87,7 +104,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) {
         if (definition == null || !owns(definition.prototype())) return false;
-        Admission admission = published.get(definition.prototype());
+        Admission admission = admission(definition.prototype());
         return admission != null && admission.facts != null && definition.profiles.binding(profile.id()) == this;
     }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
@@ -157,7 +174,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Facts facts = facts(definition);
         if (slots != facts.localSlots) throw gap("ME捕获不能使用虚拟代理库存槽数");
-        SemanticValue value = GregTechMEInputCodec.read(profile, item, source);
+        SemanticValue value = codec.read(profile, item, source);
         String problem = profile.validate(value); if (!problem.isEmpty()) throw gap(problem);
         if (!facts.automaticAvailable && SemanticFields.flag(value, "automatic")) throw gap("ME基础成品不支持自动列举配置");
         return value;
@@ -168,7 +185,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         SemanticValue[] templates = GregTechMEInputCodec.templates(value);
         List<Object> distinct = new ArrayList<>();
         for (SemanticValue template : templates) if (template != null) {
-            Object nativeTemplate = GregTechMEInputCodec.template(item, template);
+            Object nativeTemplate = codec.template(item, template);
             for (Object other : distinct) if (item ? ItemStack.areItemStacksEqual((ItemStack) other, (ItemStack) nativeTemplate)
                 : ((FluidStack) other).isFluidEqual((FluidStack) nativeTemplate)) throw gap("ME正常手动模板不支持重复类型");
             distinct.add(nativeTemplate);
@@ -178,7 +195,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         preflight(definition, value, meta); Facts facts = facts(definition); Resources held = new Resources(facts, meta);
-        SemanticValue current = facts.configuration(profile, meta);
+        SemanticValue current = facts.configuration(profile, meta, codec);
         if (SemanticFields.integer(current, "minimum", -1) != SemanticFields.integer(value, "minimum", -1))
             call(facts.setMinimum, meta, SemanticFields.integer(value, "minimum", -1));
         if (SemanticFields.integer(current, "refresh_ticks", -1) != SemanticFields.integer(value, "refresh_ticks", -1))
@@ -188,7 +205,7 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         if (!automatic) {
             SemanticValue[] templates = GregTechMEInputCodec.templates(value);
             for (int slot = 0; slot < templates.length; slot++) {
-                Object desired = GregTechMEInputCodec.template(item, templates[slot]), actual = call(facts.getConfig, meta, slot);
+                Object desired = codec.template(item, templates[slot]), actual = call(facts.getConfig, meta, slot);
                 boolean equal = item ? ItemStack.areItemStacksEqual((ItemStack) actual, (ItemStack) desired)
                     : actual == null ? desired == null : desired != null && ((FluidStack) actual).isFluidEqual((FluidStack) desired);
                 if (!equal) call(facts.setConfig, meta, slot, desired);
@@ -196,14 +213,14 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
         }
         if (SemanticFields.flag(current, "all_sides") != SemanticFields.flag(value, "all_sides"))
             call(facts.setAllSides, meta, SemanticFields.flag(value, "all_sides"));
-        if (!value.equals(facts.configuration(profile, meta))) throw gap("ME原生玩家配置setter读回与目标不符");
+        if (!value.equals(facts.configuration(profile, meta, codec))) throw gap("ME原生玩家配置setter读回与目标不符");
         held.verify(facts, meta);
     }
     @Override public void clearSource(GregTechMetaProfiles.Profile owner, NBTTagCompound tag) {
         // fullnew由共同骨架清根；sameTE保现场AE节点/镜像，由原生配置操作处理自身失效。
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
-        preflight(definition, value, null); GregTechMEInputCodec.write(item, value, tag);
+        preflight(definition, value, null); codec.write(item, value, tag);
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
@@ -319,13 +336,13 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.Bindin
                 if ((Long) call(energy, meta) != 0 || (Long) call(steam, meta) != 0) throw gap("ME输入raw能源缺少正常恢复入口");
             } catch (IllegalAccessException failure) { throw new IOException("ME本地资源读取失败", failure); }
         }
-        SemanticValue configuration(GregTechMEInputProfile profile, Object meta) throws IOException {
+        SemanticValue configuration(GregTechMEInputProfile profile, Object meta, GregTechMEInputCodec codec) throws IOException {
             boolean automatic = (Boolean) call(getAutomatic, meta); List<SemanticValue> templates = new ArrayList<>();
             if (!automatic) for (int slot = 0; slot < GregTechMEInputProfile.TEMPLATE_SLOTS; slot++) {
                 Object config = call(getConfig, meta, slot); if (config == null) continue;
                 NBTTagCompound tag = new NBTTagCompound();
                 if (item) ((ItemStack) config).writeToNBT(tag); else ((FluidStack) config).writeToNBT(tag);
-                templates.add(GregTechMEInputProfile.entry(slot, item ? GregTechMEInputCodec.item(tag) : GregTechMEInputCodec.fluid(tag)));
+                templates.add(GregTechMEInputProfile.entry(slot, item ? codec.item(tag) : codec.fluid(tag)));
             }
             return GregTechMEInputProfile.value(profile.medium(), automatic, (Integer) call(getMinimum, meta), (Integer) call(getRefresh, meta),
                 (Boolean) call(getAllSides, meta), templates);
