@@ -25,7 +25,6 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechLongDistanceBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineFluid";
     public static final String ITEM_TYPE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineItem";
-    private static final String BASE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineBase";
     private static final String HULL="gregtech.api.metatileentity.implementations.MTEBasicHull", NON_ELECTRIC=HULL+"NonElectric";
     private static final String TANK="gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED="gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     private static final String META="gregtech.api.metatileentity.MetaTileEntity", COMMON="gregtech.api.metatileentity.CommonMetaTileEntity";

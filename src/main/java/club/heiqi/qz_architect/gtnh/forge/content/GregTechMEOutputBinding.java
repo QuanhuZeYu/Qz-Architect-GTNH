@@ -33,7 +33,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
     static final String PROVIDER = "gregtech.common.tileentities.machines.outputme.base.MTEHatchOutputMEBase";
     private static final String ROOT = "gregtech.api.metatileentity.", COMMON = ROOT + "CommonMetaTileEntity", META = ROOT + "MetaTileEntity";
     private static final String TIERED = ROOT + "implementations.MTETieredMachineBlock", TANK = ROOT + "implementations.MTEBasicTank", HATCH = ROOT + "implementations.MTEHatch";
-    private static final String BUS = HATCH + "OutputBus", OUTPUT = HATCH + "Output";
+    private static final String OUTPUT = HATCH + "Output";
     private final boolean item;
     private final GregTechMEOutputProfile profile;
     private volatile Map<Object, Admission> published = Collections.emptyMap();
