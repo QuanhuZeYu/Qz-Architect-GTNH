@@ -116,17 +116,24 @@ final class GregTechEffectGeometry {
     }
     /** 固定相机沿模型+Z、相位为0；按265 UV分区和稳定性重建盘/视界的静态几何。 */
     static void blackhole(AppearanceMesh.Builder out, ObjModel model, IIcon icon, int[] basis, double stability) {
-        AppearanceMesh.Builder raw = AppearanceMesh.builder();
+        // 原序预检保持首错，成功后才输出；有限FLOAT的平方和在DOUBLE内，零长等价于三坐标全零。
+        for (int face = 0; face < model.faceCount(); face++) for (int corner = 0; corner < 4; corner++) {
+            int i = Math.min(corner, model.vertices(face)-1);
+            uv(model.texture(face, i, 0));
+            uv(model.texture(face, i, 1));
+            if (model.coordinate(face, i, 0) == 0 && model.coordinate(face, i, 1) == 0 && model.coordinate(face, i, 2) == 0)
+                throw new VanillaBlockAppearance.Unavailable("GT黑洞模型含无法解释的零长度变形顶点");
+        }
+        boolean mirror = reflected(basis);
         double blend = Math.sqrt(stability);
         Matrix frontRotation = new Matrix().rotate(0, 1, 0, 0);
         Matrix bottomRotation = new Matrix().rotate(-90, 1, 0, 0);
         Matrix backRotation = new Matrix().rotate(90, 1, 0, 0);
         for (int face = 0; face < model.faceCount(); face++) for (int corner = 0; corner < 4; corner++) {
-            int i = Math.min(corner, model.vertices(face)-1);
+            int i = Math.min(mirror ? 3-corner : corner, model.vertices(face)-1);
             double x = model.coordinate(face, i, 0), y = model.coordinate(face, i, 1), z = model.coordinate(face, i, 2);
             double u = uv(model.texture(face, i, 0)), v = 1-uv(model.texture(face, i, 1));
             double length = Math.sqrt(x*x+y*y+z*z);
-            if (length == 0) throw new VanillaBlockAppearance.Unavailable("GT黑洞模型含无法解释的零长度变形顶点");
             double strength = length > 2.6 ? stability : 1;
             double scale = Math.max(((length-2.6)*strength+2.6)/length, .1)*.5;
             boolean disk = Math.abs(v-.5) > .245;
@@ -139,25 +146,40 @@ final class GregTechEffectGeometry {
             float red = tinted ? (float) (.4+.6*blend) : 1;
             float green = tinted ? (float) (.85*blend) : 1;
             float blue = tinted ? (float) (.043*blend) : 1;
-            raw.vertex((float) point[0]+.5f, (float) point[1]+.5f, (float) point[2]+.5f,
+            // 保留原raw网格写入时的FLOAT舍入，再按块中心应用带符号基底。
+            point[0] = (float) point[0]+.5f;
+            point[1] = (float) point[1]+.5f;
+            point[2] = (float) point[2]+.5f;
+            out.vertex(coordinate(.5 + Math.signum(basis[0])*(point[Math.abs(basis[0])-1]-.5)),
+                coordinate(.5 + Math.signum(basis[1])*(point[Math.abs(basis[1])-1]-.5)),
+                coordinate(.5 + Math.signum(basis[2])*(point[Math.abs(basis[2])-1]-.5)),
                 icon.getInterpolatedU(u*16), icon.getInterpolatedV(v*16), red, green, blue, 1);
         }
-        append(out, raw.build(), new Matrix(), basis);
     }
     static void obj(AppearanceMesh.Builder out, ObjModel model, IIcon icon, Matrix matrix, int[] basis,
         float red, float green, float blue, float alpha) {
-        AppearanceMesh.Builder raw = AppearanceMesh.builder();
+        // 整份模型的UV原本先于变换坐标和输出预算检查，预检沿原面/角顺序保留这一边界。
         for (int face = 0; face < model.faceCount(); face++) {
             int vertices = model.vertices(face);
             if (vertices != 3 && vertices != 4) throw new VanillaBlockAppearance.Unavailable("GT特效共享OBJ快照面型无效");
             for (int corner = 0; corner < 4; corner++) {
                 int i = Math.min(corner, vertices - 1);
-                // OBJ 的V向上，方块atlas原图的V向下；PNG由资源包提供。
-                raw.vertex(model.coordinate(face, i, 0)+.5f, model.coordinate(face, i, 1)+.5f,
-                    model.coordinate(face, i, 2)+.5f, icon.getInterpolatedU(uv(model.texture(face, i, 0))*16),
-                    icon.getInterpolatedV((1-uv(model.texture(face, i, 1)))*16), red, green, blue, alpha);
+                uv(model.texture(face, i, 0));
+                uv(model.texture(face, i, 1));
             }
         }
-        append(out, raw.build(), matrix, basis);
+        boolean mirror = reflected(basis);
+        for (int face = 0; face < model.faceCount(); face++) for (int corner = 0; corner < 4; corner++) {
+            int i = Math.min(mirror ? 3-corner : corner, model.vertices(face)-1);
+            // FLOAT中心化的舍入属于原网格合同，不能直接把原OBJ坐标交给矩阵。
+            float x = model.coordinate(face, i, 0)+.5f, y = model.coordinate(face, i, 1)+.5f, z = model.coordinate(face, i, 2)+.5f;
+            double[] point = matrix.point(x-.5, y-.5, z-.5);
+            // OBJ 的V向上，方块atlas原图的V向下；PNG由资源包提供。
+            out.vertex(coordinate(.5 + Math.signum(basis[0])*point[Math.abs(basis[0])-1]),
+                coordinate(.5 + Math.signum(basis[1])*point[Math.abs(basis[1])-1]),
+                coordinate(.5 + Math.signum(basis[2])*point[Math.abs(basis[2])-1]),
+                icon.getInterpolatedU(uv(model.texture(face, i, 0))*16),
+                icon.getInterpolatedV((1-uv(model.texture(face, i, 1)))*16), red, green, blue, alpha);
+        }
     }
 }
