@@ -20,10 +20,12 @@ public final class GregTechStandardControllerType {
         THERMAL = new GregTechStandardControllerType(ROOT + "MTEThermalBoiler", EXTENDED, EXTENDED, EXTENDED, 15557, "gtplusplus.thermal.boiler", true),
         PYROLYSE_LEGACY = new GregTechStandardControllerType(ROOT + "MTEPyrolyseOvenLegacy", ENHANCED, ENHANCED, ENHANCED, 1159, "multimachine.pyro", true),
         ASSEMBLY_LINE = new GregTechStandardControllerType(ROOT + "MTEAssemblyLine", EXTENDED, EXTENDED, EXTENDED, 1170, "multimachine.assemblyline", false),
-        TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false);
+        TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false),
+        ALGAE_POND = new GregTechStandardControllerType(ROOT + "MTEAlgaePond", EXTENDED, EXTENDED, EXTENDED, 15545, "algaefarm.controller.tier.single", false),
+        MEGA_CRACKER = new GregTechStandardControllerType(ROOT + "MTEMegaOilCracker", EXTENDED, EXTENDED, EXTENDED, 15569, "multimachine.mega_oil_cracker", false, ROOT + "MTEMegaOilCracker");
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
-        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM
+        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER
     };
 
     public final String type, parent;
@@ -41,13 +43,16 @@ public final class GregTechStandardControllerType {
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
     }
 
+    /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND; }
+
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode":
             case "supportsVoidProtection": return type;
-            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM ? type : MULTI;
-            case "supportsPowerPanel": return MULTI;
+            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND ? type : MULTI;
+            case "supportsPowerPanel": return this == ALGAE_POND ? type : MULTI;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);

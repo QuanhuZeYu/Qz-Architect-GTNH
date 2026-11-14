@@ -24,7 +24,7 @@ final class GregTechStandardController {
     private final GregTechMetaFacts.Carrier carrier;
 
     static boolean supported(Object prototype) { return GregTechStandardControllerType.find(prototype) != null; }
-    boolean horizontalAlignment() { return descriptor == GregTechStandardControllerType.DISTILLATION; }
+    boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
     String initialAlignmentOwner() { return horizontalAlignment() ? descriptor.type : ENHANCED; }
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
     String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }

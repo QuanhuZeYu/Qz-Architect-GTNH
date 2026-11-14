@@ -46,7 +46,11 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.ASSEMBLY_LINE, 0, 16,
             () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
         new Descriptor(GregTechStandardControllerType.TREE_FARM, 0, 95,
-            () -> TexturesGtBlock.oMCATreeFarm, () -> TexturesGtBlock.oMCATreeFarmGlow)
+            () -> TexturesGtBlock.oMCATreeFarm, () -> TexturesGtBlock.oMCATreeFarmGlow),
+        new Descriptor(GregTechStandardControllerType.ALGAE_POND, 16, 95,
+            () -> TexturesGtBlock.oMCDAlgaePondBase, () -> TexturesGtBlock.oMCDAlgaePondBaseGlow),
+        new Descriptor(GregTechStandardControllerType.MEGA_CRACKER, 16, 117,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }
