@@ -314,7 +314,10 @@ public final class GregTechMetaBindings {
     public static final class Snapshot {
         public final long hostRevision, semanticRevision;
         private final GregTechConfiguration.Declaration configuration;
+        private final boolean declaredConfiguration;
         public GregTechConfiguration.Declaration configuration() { return configuration; }
+        /** 声明身份独立于字段集合；空profile或仅共同字段的声明也受所属角色约束。 */
+        public boolean hasConfigurationDeclaration() { return declaredConfiguration; }
         private final Map<String, Entry> entriesById;
         private final Collection<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
@@ -384,6 +387,7 @@ public final class GregTechMetaBindings {
                 emptyCarrier &= entry.configuration.permitsEmptyCarrier;
             }
             if (!declared) roles.clear();
+            this.declaredConfiguration = declared;
             this.configuration = new GregTechConfiguration.Declaration(configuredProfiles, commonFields, declared && emptyCarrier, roles);
             Set<String> fields = new LinkedHashSet<>();
             for (Entry entry : this.entries) {

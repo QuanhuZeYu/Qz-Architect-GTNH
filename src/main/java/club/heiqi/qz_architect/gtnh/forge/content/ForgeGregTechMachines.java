@@ -628,6 +628,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode mode, ForgeBlockContent content) {
         if (before == null || before.target == null || before.target.interpretation == null || !before.tileEntity || before.state == null
             || !before.identity.equals(before.target.interpretation.identity)) return false;
+        if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {
+            try {
+                Definition definition = definition(before.target.interpretation.state);
+                // 与配置规划共用固定角色权威；所有资源/通用fallback之前封闭不支持的原位load。
+                if (definition.profiles.hasConfigurationDeclaration()
+                    && !definition.profiles.configuration().reloadRoles.contains(GregTechConfiguration.Role.EXISTING_LOAD)) return false;
+            } catch (ForgeBlockContent.HostEncodingGap unavailable) { return false; }
+        }
         if(club.heiqi.qz_architect.gtnh.forge.construction.GregTechResourceConstruction.canConfigure(before,mode,content))return true;
         if (club.heiqi.qz_architect.gtnh.forge.construction.GregTechMetaConfigurationConstruction.canConfigure(before, mode, content, ForgeGregTechMachines::preflightProfiles)) return true;
         if (mode == club.heiqi.qz_architect.core.construction.ConstructionStatus.Mode.CREATIVE) {

@@ -28,6 +28,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechDroneBinding;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechAlignmentBinding;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechConfiguration;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 已核控制器和标准仓室只配置明确profile差异；成品、附件和真实库存保持共同职责。 */
@@ -68,6 +69,11 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
             if (!actual.problem.isEmpty()) return unsupported(actual.problem);
             if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
+            GregTechConfiguration.Declaration configuration = definition.profiles.configuration();
+            // 创造原位配置由共同宿主load；显式角色声明必须先准入，不能回退成可执行的配置动作。
+            if (mode == Mode.CREATIVE && definition.profiles.hasConfigurationDeclaration()
+                && !configuration.reloadRoles.contains(GregTechConfiguration.Role.EXISTING_LOAD))
+                return unsupported("GT所属配置不支持创造原位重载；可用生存配置或完整恢复");
             if (!Objects.equals(remainder(intent.comparisonState(), definition), remainder(actual.state, definition))) return null;
             String supported = supported(definition, intent.state);
             if (!supported.isEmpty()) return unsupported(supported);
