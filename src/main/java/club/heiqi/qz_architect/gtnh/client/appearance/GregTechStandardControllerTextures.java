@@ -50,7 +50,9 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.ALGAE_POND, 16, 95,
             () -> TexturesGtBlock.oMCDAlgaePondBase, () -> TexturesGtBlock.oMCDAlgaePondBaseGlow),
         new Descriptor(GregTechStandardControllerType.MEGA_CRACKER, 16, 117,
-            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER_GLOW)
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_ELECTROLYZER, 0, 69,
+            () -> TexturesGtBlock.oMCDIndustrialElectrolyzer, () -> TexturesGtBlock.oMCDIndustrialElectrolyzerGlow)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

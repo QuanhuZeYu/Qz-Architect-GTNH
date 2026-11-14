@@ -22,15 +22,18 @@ public final class GregTechStandardControllerType {
         ASSEMBLY_LINE = new GregTechStandardControllerType(ROOT + "MTEAssemblyLine", EXTENDED, EXTENDED, EXTENDED, 1170, "multimachine.assemblyline", false),
         TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false),
         ALGAE_POND = new GregTechStandardControllerType(ROOT + "MTEAlgaePond", EXTENDED, EXTENDED, EXTENDED, 15545, "algaefarm.controller.tier.single", false),
-        MEGA_CRACKER = new GregTechStandardControllerType(ROOT + "MTEMegaOilCracker", EXTENDED, EXTENDED, EXTENDED, 15569, "multimachine.mega_oil_cracker", false, ROOT + "MTEMegaOilCracker");
+        MEGA_CRACKER = new GregTechStandardControllerType(ROOT + "MTEMegaOilCracker", EXTENDED, EXTENDED, EXTENDED, 15569, "multimachine.mega_oil_cracker", false, ROOT + "MTEMegaOilCracker"),
+        INDUSTRIAL_ELECTROLYZER = new GregTechStandardControllerType(ROOT + "MTEIndustrialElectrolyzer", EXTENDED, EXTENDED, EXTENDED, 15514, "industrialelectrolyzer.controller.tier.single", true, ROOT + "MTEIndustrialElectrolyzer", 4);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
-        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER
+        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER
     };
 
     public final String type, parent;
     final String saveOwner, loadOwner, machine, maxParallelOwner;
     public final int id;
+    /** 零沿固定原型并行资格；正值声明该精确型号以原生电压等级派生运行容量，配置仍独立保存。 */
+    final int parallelPerVoltageTier;
     final boolean inputSeparation;
 
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
@@ -39,8 +42,13 @@ public final class GregTechStandardControllerType {
     }
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
         String machine, boolean inputSeparation, String maxParallelOwner) {
+        this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, 0);
+    }
+    private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
+        String machine, boolean inputSeparation, String maxParallelOwner, int parallelPerVoltageTier) {
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
+        this.parallelPerVoltageTier = parallelPerVoltageTier;
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
