@@ -40,7 +40,13 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.MOLECULAR, 0, 113,
             () -> TexturesGtBlock.oMCAIndustrialMolecularTransformer, () -> TexturesGtBlock.oMCAIndustrialMolecularTransformerGlow),
         new Descriptor(GregTechStandardControllerType.THERMAL, 0, 65,
-            () -> TexturesGtBlock.oMCAThermalBoiler, () -> TexturesGtBlock.oMCAThermalBoilerGlow)
+            () -> TexturesGtBlock.oMCAThermalBoiler, () -> TexturesGtBlock.oMCAThermalBoilerGlow),
+        new Descriptor(GregTechStandardControllerType.PYROLYSE_LEGACY, 8, 66,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_PYROLYSE_OVEN, () -> Textures.BlockIcons.OVERLAY_FRONT_PYROLYSE_OVEN_GLOW, false),
+        new Descriptor(GregTechStandardControllerType.ASSEMBLY_LINE, 0, 16,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.TREE_FARM, 0, 95,
+            () -> TexturesGtBlock.oMCATreeFarm, () -> TexturesGtBlock.oMCATreeFarmGlow)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }
@@ -67,16 +73,22 @@ final class GregTechStandardControllerTextures {
         final GregTechStandardControllerType type;
         final int page, index;
         final Supplier<IIconContainer> front, glow;
+        final boolean casingTextureMethod;
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
+            this(type, page, index, front, glow, true);
+        }
+        Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow,
+            boolean casingTextureMethod) {
             this.type = type;
-            this.page = page; this.index = index; this.front = front; this.glow = glow;
+            this.page = page; this.index = index; this.front = front; this.glow = glow; this.casingTextureMethod = casingTextureMethod;
         }
         void verify(Class<?> nativeType) {
             try {
                 ABI.parents(nativeType, type.parent);
                 ABI.method(nativeType, "getTexture", type.type, ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-                ABI.method(nativeType, "getCasingTexture", type.type, ITexture.class);
+                // 旧热解炉直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
+                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.type, ITexture.class);
                 ABI.geometry(nativeType, true);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);

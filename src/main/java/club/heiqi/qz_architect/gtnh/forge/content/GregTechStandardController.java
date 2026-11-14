@@ -29,6 +29,7 @@ final class GregTechStandardController {
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
     String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
+    String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
         // EBF的旧字段在原生load中后写覆盖inputSeparation；捕获遵循同一优先级，写出只保正式根。
         if (descriptor == GregTechStandardControllerType.BLAST && source.hasKey("isBussesSeparate")) {

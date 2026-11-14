@@ -17,9 +17,13 @@ public final class GregTechStandardControllerType {
         CRYOGENIC = new GregTechStandardControllerType(ROOT + "MTECryogenicFreezer", EXTENDED, EXTENDED, EXTENDED, 15565, "multimachine.adv.industrialfreezer", true, ROOT + "MTECryogenicFreezer"),
         MEGA_CHEMICAL = new GregTechStandardControllerType(ROOT + "MTEMegaChemicalReactor", EXTENDED, EXTENDED, EXTENDED, 15515, "multimachine.mega-chemical-reactor", true, ROOT + "MTEMegaChemicalReactor"),
         MOLECULAR = new GregTechStandardControllerType(ROOT + "MTEIndustrialMolecularTransformer", EXTENDED, EXTENDED, EXTENDED, 15558, "moleculartransformer.controller.tier.single", true),
-        THERMAL = new GregTechStandardControllerType(ROOT + "MTEThermalBoiler", EXTENDED, EXTENDED, EXTENDED, 15557, "gtplusplus.thermal.boiler", true);
+        THERMAL = new GregTechStandardControllerType(ROOT + "MTEThermalBoiler", EXTENDED, EXTENDED, EXTENDED, 15557, "gtplusplus.thermal.boiler", true),
+        PYROLYSE_LEGACY = new GregTechStandardControllerType(ROOT + "MTEPyrolyseOvenLegacy", ENHANCED, ENHANCED, ENHANCED, 1159, "multimachine.pyro", true),
+        ASSEMBLY_LINE = new GregTechStandardControllerType(ROOT + "MTEAssemblyLine", EXTENDED, EXTENDED, EXTENDED, 1170, "multimachine.assemblyline", false),
+        TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false);
     private static final GregTechStandardControllerType[] TYPES = {
-        CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL
+        CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
+        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM
     };
 
     public final String type, parent;
@@ -35,6 +39,19 @@ public final class GregTechStandardControllerType {
         String machine, boolean inputSeparation, String maxParallelOwner) {
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
+    }
+
+    /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
+    String configurationOwner(String name) {
+        switch (name) {
+            case "supportsBatchMode":
+            case "supportsVoidProtection": return type;
+            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM ? type : MULTI;
+            case "supportsPowerPanel": return MULTI;
+            case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
+            case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
+            default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
+        }
     }
 
     public static GregTechStandardControllerType find(Object prototype) {

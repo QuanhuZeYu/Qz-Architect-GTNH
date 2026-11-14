@@ -7,6 +7,8 @@ import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -18,6 +20,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 public final class GregTechMultiblockBinding implements GregTechMetaBindings.Binding {
     private static final String MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase";
     private static final GregTechMultiblockProfile PROFILE = new GregTechMultiblockProfile();
+    private static final String[] FEATURES = {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel"};
     private static final String[] CONFIGURATION = {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess",
         "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate"};
     private volatile Access access;
@@ -56,14 +59,19 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
-        for (String key : centre ? new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"} : new String[] {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "alwaysMaxParallel", "makePowerfailEvents"})
+        for (String key : new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);
+        // 原生save仅在支持配方锁时写该根；无此能力的型号允许缺席，显式来源仍须是BYTE及默认值。
+        if (!centre && (abi.controller == null || abi.features.get("supportsSingleRecipeLocking") || source.hasKey("mLockedToSingleRecipe"))
+            && !source.hasKey("mLockedToSingleRecipe", 1)) throw gap("GT标准来源缺少明确开关：mLockedToSingleRecipe");
         if (!source.hasKey("powerPanelMaxParallel", 3)) throw gap("GT标准来源缺少明确并行上限");
         String voiding = source.hasKey("voidingMode", 8) ? source.getString("voidingMode")
             : source.hasKey("voidExcess", 1) ? source.getBoolean("voidExcess") ? "all" : "none" : null;
         if (voiding == null) throw gap("GT来源缺少明确voiding模式");
         boolean separated = abi.controller == null ? source.getBoolean("inputSeparation") : abi.controller.inputSeparation(source);
-        SemanticValue value = values(separated, source.getBoolean("batchMode"), source.getBoolean("mLockedToSingleRecipe"), voiding,
+        boolean locked = source.hasKey("mLockedToSingleRecipe") ? source.getBoolean("mLockedToSingleRecipe")
+            : abi.controller != null && "next_recipe".equals(SemanticFields.text(abi.defaults, "recipe_lock"));
+        SemanticValue value = values(separated, source.getBoolean("batchMode"), locked, voiding,
             source.getBoolean("alwaysMaxParallel"), source.getInteger("powerPanelMaxParallel"), source.getBoolean("makePowerfailEvents"));
         preflight(definition, value, null);
         return value;
@@ -76,9 +84,20 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (SemanticFields.flag(value, "input_separation") && !abi.inputSeparation) throw gap("该控制器未开放输入分离能力");
         if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
             || !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心只接受原公开能力支持的模式及固定默认voiding");
+        if (abi.controller != null) {
+            if (!abi.features.get("supportsBatchMode") && !SemanticFields.get(value, "batch").equals(SemanticFields.get(abi.defaults, "batch")))
+                throw gap("该控制器批处理只接受原生默认配置");
+            if (!abi.features.get("supportsSingleRecipeLocking") && !SemanticFields.get(value, "recipe_lock").equals(SemanticFields.get(abi.defaults, "recipe_lock")))
+                throw gap("该控制器配方锁只接受原生默认配置");
+            if (!abi.features.get("supportsVoidProtection") && !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))
+                throw gap("该控制器voiding只接受原生默认模式");
+            if (!abi.features.get("supportsPowerPanel") && (!SemanticFields.get(value, "parallel").equals(SemanticFields.get(abi.defaults, "parallel"))
+                || !SemanticFields.get(value, "powerfail_events").equals(SemanticFields.get(abi.defaults, "powerfail_events"))))
+                throw gap("该控制器电力面板只接受原生默认配置");
+        }
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
         if (limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
-        if (!abi.voiding.containsKey(SemanticFields.text(value, "voiding"))) throw gap("目标voiding模式未准入");
+        if (!abi.allowedVoiding.contains(abi.voiding.get(SemanticFields.text(value, "voiding")))) throw gap("目标voiding模式未准入该控制器");
         if (meta != null) {
             if (meta.getClass() != abi.type) throw gap("GT现场不是已核控制器类");
             requireFeatures(abi, meta);
@@ -155,6 +174,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final GregTechStandardController controller;
         final Map<String, Method> methods;
         final Map<String, Object> voiding;
+        final Set<Object> allowedVoiding;
+        final Map<String, Boolean> features;
+        final SemanticValue defaults;
         final String defaultVoiding;
         final int maxParallel;
         final boolean centre, inputSeparation;
@@ -164,6 +186,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             inputSeparation = controller != null && controller.supportsInputSeparation();
             Map<String, Method> entries = new HashMap<>();
             for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getMaxParallelRecipes", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
+            if (controller != null) entries.put("getAllowedVoidingModes", type.getMethod("getAllowedVoidingModes"));
             for (String name : new String[] {"setInputSeparation", "setBatchMode", "setRecipeLocking", "setAlwaysMaxParallel", "setPowerfailEventCreationStatus"}) entries.put(name, type.getMethod(name, boolean.class));
             entries.put("setPowerPanelMaxParallel", type.getMethod("setPowerPanelMaxParallel", int.class));
             Class<?> mode = Class.forName("gregtech.api.enums.VoidingMode", false, type.getClassLoader());
@@ -176,11 +199,17 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             for (Object value : mode.getEnumConstants()) modes.put((String) mode.getField("name").get(value), value);
             if (modes.size() != 4 || !modes.keySet().containsAll(java.util.Arrays.asList("none", "item", "fluid", "all"))) throw gap("GT命名voiding枚举变化");
             voiding = Collections.unmodifiableMap(modes);
+            allowedVoiding = controller == null ? Collections.unmodifiableSet(new LinkedHashSet<>(modes.values())) : readAllowedVoiding(prototype);
             // 265 IVoidable：不支持void protection时默认VOID_ALL；allowed仍可含四种值，本首链仅开放原型默认。
             // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
             defaultVoiding = readDefaultVoiding(prototype, mode, modes);
             maxParallel = ((Number) call(methods.get("getMaxParallelRecipes"), prototype)).intValue();
             if (controller == null ? maxParallel != 1 : maxParallel < 1) throw gap("GT控制器并行能力变化");
+            // 型号资格与用途共同固定；原生缺少某开关时保留其默认值，不扩大该机型的可配置域。
+            Map<String, Boolean> supported = new HashMap<>();
+            if (controller != null) for (String name : FEATURES) supported.put(name, (Boolean) call(methods.get(name), prototype));
+            features = Collections.unmodifiableMap(supported);
+            defaults = controller == null ? null : read(this, prototype);
             requireFeatures(this, prototype);
         }
 
@@ -188,6 +217,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
                 : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
                 : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
+                : controller != null && (java.util.Arrays.asList(FEATURES).contains(entry.getKey()) || entry.getKey().equals("isBatchModeEnabled") || entry.getKey().equals("getAllowedVoidingModes")) ? controller.configurationOwner(entry.getKey())
                 : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection"))
                     ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
             if (!entry.getValue().getDeclaringClass().getName().equals(expected)) {
@@ -196,11 +226,20 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             if (controller != null) {
                 String name = entry.getKey();
                 Class<?> result = name.startsWith("set") ? void.class : name.equals("getVoidingMode") ? mode
+                    : name.equals("getAllowedVoidingModes") ? Set.class
                     : name.equals("getPowerPanelMaxParallel") || name.equals("getMaxParallelRecipes") ? int.class : boolean.class;
                 if (entry.getValue().getReturnType() != result || java.lang.reflect.Modifier.isStatic(entry.getValue().getModifiers())) {
                     throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
                 }
             }
+        }
+
+        Set<Object> readAllowedVoiding(Object meta) throws IOException {
+            Object values = call(methods.get("getAllowedVoidingModes"), meta);
+            if (!(values instanceof Set<?>) || ((Set<?>) values).isEmpty()) throw gap("GT控制器允许voiding集合缺席或为空");
+            Set<Object> allowed = new LinkedHashSet<>((Set<?>) values);
+            if (!voiding.values().containsAll(allowed)) throw gap("GT控制器允许voiding集合超出固定命名域");
+            return Collections.unmodifiableSet(allowed);
         }
 
         private String readDefaultVoiding(Object prototype, Class<?> mode, Map<String, Object> modes)
@@ -226,6 +265,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static void requireFeatures(Access abi, Object meta) throws IOException {
         if (abi.controller != null && !Integer.valueOf(abi.maxParallel).equals(call(abi.methods.get("getMaxParallelRecipes"), meta)))
             throw gap("GT控制器现场并行能力偏离固定原型");
+        if (abi.controller != null && !abi.allowedVoiding.equals(abi.readAllowedVoiding(meta)))
+            throw gap("GT控制器现场voiding允许集合偏离固定原型");
         if (abi.centre) {
             for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsInputSeparation", "supportsMachineModeSwitch"})
                 if (!Boolean.FALSE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
@@ -233,8 +274,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT中心固定能力变化：" + name);
             return;
         }
-        for (String name : new String[] {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel"})
-            if (!Boolean.TRUE.equals(call(abi.methods.get(name), meta))) throw gap("GT首控制器缺少固定能力：" + name);
+        for (String name : FEATURES) {
+            Boolean expected = abi.controller == null ? Boolean.TRUE : abi.features.get(name);
+            if (!expected.equals(call(abi.methods.get(name), meta))) throw gap("GT控制器现场能力偏离固定原型：" + name);
+        }
         if (!Boolean.valueOf(abi.inputSeparation).equals(call(abi.methods.get("supportsInputSeparation"), meta)))
             throw gap("GT控制器输入分离能力偏离固定声明");
         if (!Boolean.FALSE.equals(call(abi.methods.get("supportsMachineModeSwitch"), meta)))
