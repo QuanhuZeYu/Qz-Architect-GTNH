@@ -17,7 +17,7 @@
 - 保持既有蓝图身份、字段、PNG 与存档布局，保留 provider/replaces、revision 和不可变业务快照。
 - 自有代码统一 MIT，保留 MalisisDoors 等第三方原作者与许可通知。正式 GTNH Mod 嵌入本仓语义输出，核心由 Minecraft 主 Mod 提供，避免重复打包。
 - 构建使用 JDK25，生产目标 Java8，GTNH／依赖版本以本仓 Gradle 属性及实时 Git 为准；有 Git 历史时默认 GTNH GitVersion，显式覆盖只作用于当前构建。
-- 生产代码变更完成完整 build 与独立审查后及时本地提交。编写测试、游戏启动、部署、push、tag 和 release 需明确授权；实机结论与构建分别记录。
+- 生产代码变更完成完整 build 与独立审查后及时本地提交。主动使用 agent SDK 做受影响链路的实机测试；测试脚本、本地测试部署、游戏测试实例启停及 SDK 自主调整继承工作站长期授权。实机结论与构建分别记录；push、tag 和 release 由用户授权。
 
 ## 架构审查方向
 
