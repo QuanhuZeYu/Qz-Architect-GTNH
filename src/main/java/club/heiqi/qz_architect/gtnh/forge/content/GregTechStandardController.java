@@ -32,6 +32,7 @@ final class GregTechStandardController {
     int parallelPerVoltageTier() { return descriptor.parallelPerVoltageTier; }
     String maxInputVoltageOwner() { return descriptor.parent; }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
+    boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
         // EBF的旧字段在原生load中后写覆盖inputSeparation；捕获遵循同一优先级，写出只保正式根。
         if (descriptor == GregTechStandardControllerType.BLAST && source.hasKey("isBussesSeparate")) {
@@ -69,6 +70,7 @@ final class GregTechStandardController {
         registry.published("标准控制器");
         if (definition.prototype() != prototype || definition.id != registry.id) throw gap("固定Definition身份不符");
         shape(meta == null ? prototype : meta);
+        if (hasMachineModes()) GregTechMachineModeBinding.requireBound(definition);
     }
     void preflightRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
         Object meta = meta(definition, tile);

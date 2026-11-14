@@ -225,7 +225,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
                 : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
                 : parallelPerVoltageTier != 0 && entry.getKey().equals("getMaxInputVoltage") ? controller.maxInputVoltageOwner()
-                : controller != null && (java.util.Arrays.asList(FEATURES).contains(entry.getKey()) || entry.getKey().equals("isBatchModeEnabled") || entry.getKey().equals("getAllowedVoidingModes")) ? controller.configurationOwner(entry.getKey())
+                : controller != null && (java.util.Arrays.asList(FEATURES).contains(entry.getKey()) || entry.getKey().equals("isBatchModeEnabled") || entry.getKey().equals("getAllowedVoidingModes") || entry.getKey().equals("supportsMachineModeSwitch")) ? controller.configurationOwner(entry.getKey())
                 : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection"))
                     ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
             if (!entry.getValue().getDeclaringClass().getName().equals(expected)) {
@@ -302,8 +302,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         }
         if (!Boolean.valueOf(abi.inputSeparation).equals(call(abi.methods.get("supportsInputSeparation"), meta)))
             throw gap("GT控制器输入分离能力偏离固定声明");
-        if (!Boolean.FALSE.equals(call(abi.methods.get("supportsMachineModeSwitch"), meta)))
-            throw gap("GT控制器机器模式能力超出准入域");
+        if (!Boolean.valueOf(abi.controller != null && abi.controller.hasMachineModes()).equals(call(abi.methods.get("supportsMachineModeSwitch"), meta)))
+            throw gap("GT控制器机器模式能力偏离固定声明");
     }
     private static ForgeBlockContent.HostEncodingGap gap(String problem) { return new ForgeBlockContent.HostEncodingGap(problem); }
 }

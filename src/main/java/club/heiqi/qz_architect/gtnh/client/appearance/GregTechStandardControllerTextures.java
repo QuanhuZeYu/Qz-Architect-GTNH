@@ -60,7 +60,10 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_WIREMILL, 0, 70,
             () -> TexturesGtBlock.oMCDIndustrialWireMill, () -> TexturesGtBlock.oMCDIndustrialWireMillGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_BENDER, 0, 50,
-            () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow)
+            () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow),
+        // blockCasings2Misc/meta4单独沿TAE.registerTexture(3,2)注册，不能按普通meta循环推算。
+        new Descriptor(GregTechStandardControllerType.ORE_WASHING, 0, 114,
+            () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

@@ -27,11 +27,14 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_SIFTER = new GregTechStandardControllerType(ROOT + "MTEIndustrialSifter", EXTENDED, EXTENDED, EXTENDED, 15542, "industrialsifter.controller.tier.single", true, ROOT + "MTEIndustrialSifter", 4),
         INDUSTRIAL_MIXER = new GregTechStandardControllerType(ROOT + "MTEIndustrialMixer", EXTENDED, EXTENDED, EXTENDED, 15566, "industrialmixer.controller.tier.single", true, ROOT + "MTEIndustrialMixer", 8),
         INDUSTRIAL_WIREMILL = new GregTechStandardControllerType(ROOT + "MTEIndustrialWireMill", EXTENDED, EXTENDED, EXTENDED, 15511, "industrialwiremill.controller.tier.single", true, ROOT + "MTEIndustrialWireMill", 4),
-        INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", 6);
+        INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", 6),
+        ORE_WASHING = new GregTechStandardControllerType(ROOT + "MTEOreWashingPlant", EXTENDED, EXTENDED, ROOT + "MTEOreWashingPlant", 15550, "orewashingplant.controller.tier.single", true, ROOT + "MTEOreWashingPlant", 4,
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ORE_WASHING,
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.SIMPLE_WASHING);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
-        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER
+        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING
     };
 
     public final String type, parent;
@@ -39,6 +42,8 @@ public final class GregTechStandardControllerType {
     public final int id;
     /** 零沿固定原型并行资格；正值声明该精确型号以原生电压等级派生运行容量，配置仍独立保存。 */
     final int parallelPerVoltageTier;
+    /** 按原生编码顺序固定所属命名域；空表保持既有无工作模式型号资格。 */
+    final java.util.List<String> machineModes;
     final boolean inputSeparation;
 
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
@@ -50,14 +55,15 @@ public final class GregTechStandardControllerType {
         this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, 0);
     }
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
-        String machine, boolean inputSeparation, String maxParallelOwner, int parallelPerVoltageTier) {
+        String machine, boolean inputSeparation, String maxParallelOwner, int parallelPerVoltageTier, String... machineModes) {
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
         this.parallelPerVoltageTier = parallelPerVoltageTier;
+        this.machineModes = java.util.Collections.unmodifiableList(java.util.Arrays.asList(machineModes.clone()));
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING; }
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
@@ -66,6 +72,7 @@ public final class GregTechStandardControllerType {
             case "supportsVoidProtection": return type;
             case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND ? type : MULTI;
             case "supportsPowerPanel": return this == ALGAE_POND ? type : MULTI;
+            case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
