@@ -30,11 +30,16 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", 6),
         ORE_WASHING = new GregTechStandardControllerType(ROOT + "MTEOreWashingPlant", EXTENDED, EXTENDED, ROOT + "MTEOreWashingPlant", 15550, "orewashingplant.controller.tier.single", true, ROOT + "MTEOreWashingPlant", 4,
             club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ORE_WASHING,
-            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.SIMPLE_WASHING);
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.SIMPLE_WASHING),
+        INDUSTRIAL_EXTRUDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialExtruder", EXTENDED, EXTENDED, EXTENDED, 15549, "industrialextruder.controller.tier.single", true, ROOT + "MTEIndustrialExtruder", 6),
+        INDUSTRIAL_BREWERY = new GregTechStandardControllerType(ROOT + "MTEIndustrialBrewery", EXTENDED, EXTENDED, EXTENDED, 3011, "multimachine.brewery", true, ROOT + "MTEIndustrialBrewery", 4),
+        INDUSTRIAL_FORMING_PRESS = new GregTechStandardControllerType(ROOT + "MTEIndustrialFormingPress", EXTENDED, EXTENDED, EXTENDED, 15552, "industrialformingpress.controller.tier.single", true, ROOT + "MTEIndustrialFormingPress", 6),
+        INDUSTRIAL_CHEMICAL_BATH = new GregTechStandardControllerType(ROOT + "MTEIndustrialChemicalBath", EXTENDED, EXTENDED, EXTENDED, 15551, "industrialchembath.controller.tier.single", true, ROOT + "MTEIndustrialChemicalBath", 4);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
-        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING
+        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING,
+        INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH
     };
 
     public final String type, parent;
@@ -63,7 +68,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH; }
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {

@@ -63,6 +63,14 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow),
         // blockCasings2Misc/meta4单独沿TAE.registerTexture(3,2)注册，不能按普通meta循环推算。
         new Descriptor(GregTechStandardControllerType.ORE_WASHING, 0, 114,
+            () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_EXTRUDER, 16, 118,
+            () -> TexturesGtBlock.oMCDIndustrialExtruder, () -> TexturesGtBlock.oMCDIndustrialExtruderGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_BREWERY, 16, 63,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_BREWERY, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_BREWERY_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_FORMING_PRESS, 0, 50,
+            () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHEMICAL_BATH, 0, 114,
             () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow)
     };
     private GregTechStandardControllerTextures() {}
