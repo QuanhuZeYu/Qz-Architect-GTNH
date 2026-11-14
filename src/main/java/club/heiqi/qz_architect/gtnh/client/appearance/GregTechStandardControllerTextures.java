@@ -52,7 +52,15 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.MEGA_CRACKER, 16, 117,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_OIL_CRACKER_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_ELECTROLYZER, 0, 69,
-            () -> TexturesGtBlock.oMCDIndustrialElectrolyzer, () -> TexturesGtBlock.oMCDIndustrialElectrolyzerGlow)
+            () -> TexturesGtBlock.oMCDIndustrialElectrolyzer, () -> TexturesGtBlock.oMCDIndustrialElectrolyzerGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_SIFTER, 0, 85,
+            () -> TexturesGtBlock.oMCDIndustrialSifter, () -> TexturesGtBlock.oMCDIndustrialSifterGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_MIXER, 16, 93,
+            () -> TexturesGtBlock.oMCDIndustrialMixer, () -> TexturesGtBlock.oMCDIndustrialMixerGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_WIREMILL, 0, 70,
+            () -> TexturesGtBlock.oMCDIndustrialWireMill, () -> TexturesGtBlock.oMCDIndustrialWireMillGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_BENDER, 0, 50,
+            () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

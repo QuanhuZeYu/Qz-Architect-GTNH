@@ -23,10 +23,15 @@ public final class GregTechStandardControllerType {
         TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false),
         ALGAE_POND = new GregTechStandardControllerType(ROOT + "MTEAlgaePond", EXTENDED, EXTENDED, EXTENDED, 15545, "algaefarm.controller.tier.single", false),
         MEGA_CRACKER = new GregTechStandardControllerType(ROOT + "MTEMegaOilCracker", EXTENDED, EXTENDED, EXTENDED, 15569, "multimachine.mega_oil_cracker", false, ROOT + "MTEMegaOilCracker"),
-        INDUSTRIAL_ELECTROLYZER = new GregTechStandardControllerType(ROOT + "MTEIndustrialElectrolyzer", EXTENDED, EXTENDED, EXTENDED, 15514, "industrialelectrolyzer.controller.tier.single", true, ROOT + "MTEIndustrialElectrolyzer", 4);
+        INDUSTRIAL_ELECTROLYZER = new GregTechStandardControllerType(ROOT + "MTEIndustrialElectrolyzer", EXTENDED, EXTENDED, EXTENDED, 15514, "industrialelectrolyzer.controller.tier.single", true, ROOT + "MTEIndustrialElectrolyzer", 4),
+        INDUSTRIAL_SIFTER = new GregTechStandardControllerType(ROOT + "MTEIndustrialSifter", EXTENDED, EXTENDED, EXTENDED, 15542, "industrialsifter.controller.tier.single", true, ROOT + "MTEIndustrialSifter", 4),
+        INDUSTRIAL_MIXER = new GregTechStandardControllerType(ROOT + "MTEIndustrialMixer", EXTENDED, EXTENDED, EXTENDED, 15566, "industrialmixer.controller.tier.single", true, ROOT + "MTEIndustrialMixer", 8),
+        INDUSTRIAL_WIREMILL = new GregTechStandardControllerType(ROOT + "MTEIndustrialWireMill", EXTENDED, EXTENDED, EXTENDED, 15511, "industrialwiremill.controller.tier.single", true, ROOT + "MTEIndustrialWireMill", 4),
+        INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", 6);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
-        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER
+        PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
+        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER
     };
 
     public final String type, parent;
