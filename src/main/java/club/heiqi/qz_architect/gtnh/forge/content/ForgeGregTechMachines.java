@@ -761,6 +761,57 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                     ?meta:null;
             } catch (ReflectiveOperationException failure) { throw new IOException("GT原生重载前实例读取失败",cause(failure)); }
         }
+        /** 履行本阶段已固定的配置与资源交付意图；世界身份校验由外层先完成。 */
+        void applyReloadedConfiguration(EntityPlayer operator) throws IOException, ReflectiveOperationException {
+            // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
+            Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            GregTechMagicalAbsorberBinding.afterReload(definition, previousMeta, resourceMeta);
+            GregTechMagLevPylonBinding.afterReload(definition, previousMeta, resourceMeta);
+            SemanticValue configuration = resources == null ? state : resources.configurationState(resourceMeta,state);
+            // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
+            int legacyPhase = role == GregTechConfiguration.Role.RESTORE_PLACEMENT ? 0
+                : role == GregTechConfiguration.Role.RESTORE_FINAL ? 1 : -1;
+            configuration = GregTechCraftingInputBinding.restorationState(definition, configuration, legacyPhase);
+            configuration = GregTechEnergyContent.restorationState(definition, configuration, legacyPhase);
+            owner.configure(tile, configuration, definition, operator);
+            // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
+            if (resources != null && role != GregTechConfiguration.Role.RESTORE_PLACEMENT)
+                resources.finishRestore(tile,state,definition,resourceToken);
+        }
+        /** 每个所属回证点重新读取当前MTE，保持原生回调之间的生命周期边界。 */
+        void verifyReloadedState() throws IOException, ReflectiveOperationException {
+            if(GregTechHatchBindings.mufflerPrototype(definition.prototype())){
+                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                GregTechHatchBindings.mufflerNativeAvailable(definition,current);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,definition.covers)))throw new IOException("Muffler原load后完整附件读回不符");
+            }
+            if(definition.longDistanceFacts!=null){
+                GregTechLongDistanceBinding.verifyRestored(definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile),state,false);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,definition.covers)))throw new IOException("长距端点原load后附件完整读回不符");
+            }
+            if(GregTechHatchBindings.inputPrototype(definition.prototype())) {
+                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                if(definition.multiInput!=null)definition.multiInput.verifyRestored(current,state);
+                else definition.fluidTank.verifyRestored(definition,current,state);
+                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
+                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,definition.covers)))throw new IOException("输入仓原load后盖板读回不符");
+            }
+            if (definition.profiles.singleTank() != null) {
+                Object current = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+                definition.fluidTank.verifyRestored(definition,current,state);
+            }
+            definition.profiles.verifyReload(definition, state, tile,
+                tile.getClass().getMethod("getMetaTileEntity").invoke(tile), role);
+            if (definition.energyStore != null) {
+                // 背景及盖板属于独立owner；新MTE能源读回不能替代它们的完整恢复确认。
+                SemanticValue expectedCovers = SemanticFields.get(state,"covers");
+                if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile,definition.covers)))
+                    throw new IOException("能源仓原生加载后盖板完整读回不符");
+            }
+            owner.verifyRetainedResources(tile,state,retained);
+        }
     }
 
     private static boolean ordinaryLocalConfiguration(Definition definition) {
@@ -892,51 +943,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (!prepared.definition.matches(tile) || tile.getWorldObj() == null
                 || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
                 throw new IOException("GT原生读取后的控制器或世界引用不符");
-            // 重新从当前TE读取MTE，再应用公开setter和本机重检；不猜测mMachine或任何运行状态。
-            Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            GregTechMagicalAbsorberBinding.afterReload(prepared.definition, prepared.previousMeta, resourceMeta);
-            GregTechMagLevPylonBinding.afterReload(prepared.definition, prepared.previousMeta, resourceMeta);
-            SemanticValue configuration = prepared.resources == null ? state : prepared.resources.configurationState(resourceMeta,state);
-            // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
-            int legacyPhase = prepared.role == GregTechConfiguration.Role.RESTORE_PLACEMENT ? 0
-                : prepared.role == GregTechConfiguration.Role.RESTORE_FINAL ? 1 : -1;
-            configuration = GregTechCraftingInputBinding.restorationState(prepared.definition, configuration, legacyPhase);
-            configuration = GregTechEnergyContent.restorationState(prepared.definition, configuration, legacyPhase);
-            configure(tile, configuration, prepared.definition, operator);
-            // 创造初放主体还会被宿主替换；真实产物只恢复到最终主体，避免下一阶段销毁初放cache。
-            if (prepared.resources != null && prepared.role != GregTechConfiguration.Role.RESTORE_PLACEMENT)
-                prepared.resources.finishRestore(tile,state,prepared.definition,prepared.resourceToken);
-            if(GregTechHatchBindings.mufflerPrototype(prepared.definition.prototype())){
-                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                GregTechHatchBindings.mufflerNativeAvailable(prepared.definition,current);
-                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
-                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("Muffler原load后完整附件读回不符");
-            }
-            if(prepared.definition.longDistanceFacts!=null){
-                GregTechLongDistanceBinding.verifyRestored(prepared.definition,tile.getClass().getMethod("getMetaTileEntity").invoke(tile),state,false);
-                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
-                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("长距端点原load后附件完整读回不符");
-            }
-            if(GregTechHatchBindings.inputPrototype(prepared.definition.prototype())) {
-                Object current=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                if(prepared.definition.multiInput!=null)prepared.definition.multiInput.verifyRestored(current,state);
-                else prepared.definition.fluidTank.verifyRestored(prepared.definition,current,state);
-                SemanticValue expectedCovers=SemanticFields.get(state,"covers");
-                if(expectedCovers!=null&&!expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))throw new IOException("输入仓原load后盖板读回不符");
-            }
-            if (prepared.definition.profiles.singleTank() != null) {
-                Object current = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-                prepared.definition.fluidTank.verifyRestored(prepared.definition,current,state);
-            }
-            prepared.definition.profiles.verifyReload(prepared.definition, state, tile,
-                tile.getClass().getMethod("getMetaTileEntity").invoke(tile), prepared.role);
-            if (prepared.definition.energyStore != null) {
-                // 背景及盖板属于独立owner；新MTE能源读回不能替代它们的完整恢复确认。
-                SemanticValue expectedCovers = SemanticFields.get(state,"covers");
-                if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile,prepared.definition.covers)))
-                    throw new IOException("能源仓原生加载后盖板完整读回不符");
-            }
-            verifyRetainedResources(tile,state,prepared.retained);
+            prepared.applyReloadedConfiguration(operator);
+            prepared.verifyReloadedState();
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if (GregTechAlignmentBinding.supported(prepared.definition.prototype()) && !ordinaryLocalConfiguration(prepared.definition))
                 meta.getClass().getMethod("onMachineBlockUpdate").invoke(meta);
