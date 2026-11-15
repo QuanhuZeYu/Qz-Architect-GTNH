@@ -20,6 +20,8 @@ public final class ForgeDoorConfiguration {
         DOUBLE_DOOR("door_double_door", "doubleDoor", SemanticValue.Type.BOOLEAN, 0),
         AUTO_CLOSE_TIME("door_auto_close_time", "autoCloseTime", SemanticValue.Type.INT, 0);
 
+        private static final Field[] DECLARATIONS = values();
+
         final String formal, nativeKey;
         final SemanticValue.Type type;
         final int intFallback;
@@ -31,13 +33,19 @@ public final class ForgeDoorConfiguration {
             this.intFallback = intFallback;
         }
 
+        /** 存在性只消费正式声明；false、0 和坏型值仍交后续所属投影裁决。 */
+        static boolean hasAny(SemanticValue state) {
+            for (Field field : DECLARATIONS) if (state.propertyValues().containsKey(field.formal)) return true;
+            return false;
+        }
+
         static Field byFormal(String key) {
-            for (Field field : values()) if (field.formal.equals(key)) return field;
+            for (Field field : DECLARATIONS) if (field.formal.equals(key)) return field;
             return null;
         }
 
         static Field byNative(String key) {
-            for (Field field : values()) if (field.nativeKey.equals(key)) return field;
+            for (Field field : DECLARATIONS) if (field.nativeKey.equals(key)) return field;
             return null;
         }
 
@@ -70,6 +78,6 @@ public final class ForgeDoorConfiguration {
     }
 
     public static void write(NBTTagCompound tag, SemanticValue state) {
-        for (Field field : Field.values()) field.writeNative(tag, state);
+        for (Field field : Field.DECLARATIONS) field.writeNative(tag, state);
     }
 }

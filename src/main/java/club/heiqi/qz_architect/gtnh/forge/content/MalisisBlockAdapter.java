@@ -369,10 +369,7 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         if (tile.getClass()
             .getName()
             .startsWith("net.malisis.doors.")
-            && (state.propertyValues().containsKey("door_centered") || state.propertyValues().containsKey("door_movement")
-                || state.propertyValues().containsKey("door_opening_time") || state.propertyValues().containsKey("door_sound")
-                || state.propertyValues().containsKey("door_redstone") || state.propertyValues().containsKey("door_double_door")
-                || state.propertyValues().containsKey("door_auto_close_time"))) {
+            && ForgeDoorConfiguration.Field.hasAny(state)) {
             try {
                 Object descriptor = tile.getClass()
                     .getMethod("getDescriptor")
