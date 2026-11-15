@@ -118,6 +118,16 @@ final class MalisisDoorsModelContext {
     }
 
     void transform(AppearanceMesh.Builder target, AppearanceMesh source, double[] matrix) {
+        transform(target, source, matrix, 1, false);
+    }
+
+    void transform(AppearanceMesh.Builder target, AppearanceMesh source, double[] matrix, double alphaScale) {
+        transform(target, source, matrix, alphaScale, true);
+    }
+
+    // 原入口直接保留float；显式透明度先乘double再转float，保持中间alpha网格的舍入与非有限值路径。
+    private void transform(AppearanceMesh.Builder target, AppearanceMesh source, double[] matrix, double alphaScale,
+        boolean scaleAlpha) {
         if (matrix.length != 12) throw new IllegalArgumentException("模型变换需要三行四列");
         double determinant = matrix[0] * (matrix[5] * matrix[10] - matrix[6] * matrix[9])
             - matrix[1] * (matrix[4] * matrix[10] - matrix[6] * matrix[8])
@@ -135,7 +145,7 @@ final class MalisisDoorsModelContext {
                     source.get(vertex, 5),
                     source.get(vertex, 6),
                     source.get(vertex, 7),
-                    source.get(vertex, 8));
+                    scaleAlpha ? (float) (source.get(vertex, 8) * alphaScale) : source.get(vertex, 8));
             }
         }
     }

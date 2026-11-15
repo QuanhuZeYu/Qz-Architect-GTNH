@@ -143,7 +143,7 @@ final class MalisisDoorsSpecialModels {
         Matrix transform = new Matrix().translate(.5, .5, .5)
             .scale(hasCopy ? scale : Math.max(0, scale - .001))
             .translate(-.5, -.5, -.5);
-        c.transform(out, MalisisDoorsSpecialGeometry.alpha(mesh, scale), transform.values);
+        c.transform(out, mesh, transform.values, scale);
         if (hasCopy && scale < 1) {
             c.reserve(mesh.getQuadCount());
             AppearanceMesh.Builder overlay = AppearanceMesh.builder();

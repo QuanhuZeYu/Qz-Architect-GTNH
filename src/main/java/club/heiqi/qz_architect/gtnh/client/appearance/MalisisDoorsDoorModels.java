@@ -170,7 +170,7 @@ final class MalisisDoorsDoorModels {
         int side, boolean interpolate, int rotation, double minX, double minY, double minZ, double maxX, double maxY,
         double maxZ) {
         c.reserve(1);
-        double[][] points = new double[4][3], uv = new double[4][2];
+        double[][] points = new double[4][], uv = new double[4][];
         for (int i = 0; i < 4; i++) {
             int[] corner = CORNERS[side][i];
             double px = corner[0] == 0 ? minX : maxX, py = corner[1] == 0 ? minY : maxY;
