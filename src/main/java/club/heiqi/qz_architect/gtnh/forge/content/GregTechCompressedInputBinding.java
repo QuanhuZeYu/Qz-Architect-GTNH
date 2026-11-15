@@ -248,9 +248,9 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
                 if(index<0||index>=seen.length||seen[index]!=1){problem="压缩库index缺失/重复/越界，保留raw";continue;}
                 try{if(!raw.hasKey("Cnt",4)||raw.getLong("Cnt")<0||!raw.hasKey("Count",1)||raw.getByte("Count")!=0)throw gap("AE Count须BYTE0、Cnt须非负LONG");
                     NBTTagCompound item=(NBTTagCompound)raw.copy();for(String key:new String[]{"index","Cnt","Req","Craft","ReqMade","UsedPercent"})item.removeTag(key);item.setByte("Count",(byte)1);
-                    ItemStack stack=ItemStack.loadItemStackFromNBT(item);if(stack==null)throw gap("压缩库原物品身份不可恢复");SemanticValue template=GregTechDigitalChestStore.template(stack);
+                    ItemStack stack=ItemStack.loadItemStackFromNBT(item);if(stack==null)throw gap("压缩库原物品身份不可恢复");SemanticValue template=GregTechTemplateItems.materialTemplate(stack);
                     try{GregTechDigitalChestProfile.validateItem(template);}catch(IllegalArgumentException invalid){throw gap(invalid.getMessage());}
-                    if(!item.equals(GregTechDigitalChestStore.restoreTemplate(template).writeToNBT(new NBTTagCompound())))throw gap("AE模板有未知额外根/不可恢复编码");
+                    if(!item.equals(GregTechTemplateItems.restoreMaterialTemplate(template).writeToNBT(new NBTTagCompound())))throw gap("AE模板有未知额外根/不可恢复编码");
                     slots[index]=GregTechCompressedInputProfile.entry(index,template,raw.getLong("Cnt"));
                     String flags=flags(raw);if(!flags.isEmpty())problem=flags;
                     Object ae=create(template,raw.getLong("Cnt"));NBTTagCompound normal=new NBTTagCompound();call(facts.aeSave,ae,normal);normal.setByte("Count",(byte)1);for(String key:new String[]{"Cnt","Req","Craft","ReqMade","UsedPercent"})normal.removeTag(key);
@@ -269,7 +269,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
                 if(SemanticFields.integer(entry,"slot",-1)>=facts.slots)throw gap("压缩库正式槽超固定AE布局");SemanticValue key=SemanticFields.get(entry,"item");Object ae=create(key,GregTechCompressedInputProfile.amount(entry));
                 NBTTagCompound tag=new NBTTagCompound();call(facts.aeSave,ae,tag);NBTTagCompound raw=templateTag(key);for(String field:new String[]{"Cnt","Req","Craft","ReqMade","UsedPercent"})tag.removeTag(field);tag.setByte("Count",(byte)1);
                 if(!raw.equals(tag))throw gap("AE无法无损表示正式完整item键，包含空tag折null边界");
-                for(SemanticValue previous:known)if(!previous.equals(key)&&Boolean.TRUE.equals(call(facts.aeSameType,ae,GregTechDigitalChestStore.restoreTemplate(previous))))throw gap("AE等价合并不同正式完整key，不能无损计量");
+                for(SemanticValue previous:known)if(!previous.equals(key)&&Boolean.TRUE.equals(call(facts.aeSameType,ae,GregTechTemplateItems.restoreMaterialTemplate(previous))))throw gap("AE等价合并不同正式完整key，不能无损计量");
                 known.add(key);
             }
         }
@@ -293,7 +293,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
             require(state);if(GregTechCompressedInputProfile.resource(state)==null)return;
             long[] delta=deltas(state,before);long limit=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();
             SemanticValue target=GregTechCompressedInputProfile.resource(state);boolean limited=facts.policy==Policy.INPUT&&SemanticFields.flag(GregTechMetaProfiles.values(state,GregTechMetaProfiles.INPUT_BUS),"stack_limit_enabled");
-            for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechDigitalChestStore.restoreTemplate(key);long cap;
+            for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechTemplateItems.restoreMaterialTemplate(key);long cap;
                 try{cap=Math.multiplyExact((long)item.getMaxStackSize(),limit);}catch(ArithmeticException overflow){throw gap("目标stack_limit乘物品maxStack超LONG");}
                 if(cap<=0||GregTechCompressedInputProfile.amount(entry)>cap)throw gap("目标限额不容纳正差量");
                 requireItemAllowed(state,facts.prototype,item);
@@ -343,13 +343,13 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
             requireResource(value);
         }
         void writeResource(SemanticValue value,NBTTagCompound tag)throws IOException {requireResource(value);NBTTagList list=new NBTTagList();for(SemanticValue entry:SemanticFields.get(value,"slots").list()){Object ae=create(SemanticFields.get(entry,"item"),GregTechCompressedInputProfile.amount(entry));NBTTagCompound raw=new NBTTagCompound();call(facts.aeSave,ae,raw);raw.setInteger("index",SemanticFields.integer(entry,"slot",-1));list.appendTag(raw);}NBTTagCompound inv=new NBTTagCompound();inv.setTag("inv",list);tag.setTag("inv",inv);}
-        private Object create(SemanticValue key,long count)throws IOException {Object ae=call(facts.aeCreate,null,GregTechDigitalChestStore.restoreTemplate(key));if(ae==null||ae.getClass()!=facts.aeType)throw gap("AEItemStack.create未返回固定原类型");call(facts.aeSetCount,ae,count);return ae;}
-        private NBTTagCompound templateTag(SemanticValue key)throws IOException{return GregTechDigitalChestStore.restoreTemplate(key).writeToNBT(new NBTTagCompound());}
+        private Object create(SemanticValue key,long count)throws IOException {Object ae=call(facts.aeCreate,null,GregTechTemplateItems.restoreMaterialTemplate(key));if(ae==null||ae.getClass()!=facts.aeType)throw gap("AEItemStack.create未返回固定原类型");call(facts.aeSetCount,ae,count);return ae;}
+        private NBTTagCompound templateTag(SemanticValue key)throws IOException{return GregTechTemplateItems.restoreMaterialTemplate(key).writeToNBT(new NBTTagCompound());}
     }
     public static final class Session {
         private final Store store;private final Object meta,inventory,array,backing,proxy;private final SemanticValue state,before;private final long[] delta;private final ItemStack ghost;private final NBTTagCompound ordinary;private final ItemStack[] templates;
         Session(Store store,Object meta,SemanticValue state,SemanticValue before,long[] delta)throws IOException {this.store=store;this.meta=meta;this.state=state;this.before=before;this.delta=delta;inventory=call(store.facts.ae,meta);backing=call(store.facts.realInventory,meta);proxy=call(store.facts.handler,meta);try{array=store.facts.array.get(inventory);}catch(IllegalAccessException failure){throw new IOException("AE公开数组读取失败",failure);}ghost=store.ghost(meta);ordinary=store.ordinary(meta);templates=new ItemStack[delta.length];
-            for(int i=0;i<delta.length;i++)if(delta[i]>0)templates[i]=GregTechDigitalChestStore.restoreTemplate(SemanticFields.get(GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),"item"));
+            for(int i=0;i<delta.length;i++)if(delta[i]>0)templates[i]=GregTechTemplateItems.restoreMaterialTemplate(SemanticFields.get(GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),"item"));
         }
         private void references()throws IOException {store.shape(meta);
             for(int i=0;i<templates.length;i++)if(templates[i]!=null){SemanticValue key=SemanticFields.get(GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),"item");
@@ -363,7 +363,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         void limits()throws IOException {
             long limit=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();SemanticValue target=GregTechCompressedInputProfile.resource(state);
             boolean limited=store.facts.policy==Policy.INPUT&&SemanticFields.flag(GregTechMetaProfiles.values(state,GregTechMetaProfiles.INPUT_BUS),"stack_limit_enabled");
-            for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechDigitalChestStore.restoreTemplate(key);long capacity;
+            for(int i=0;i<delta.length;i++)if(delta[i]>0){SemanticValue entry=GregTechCompressedInputProfile.slot(target,i),key=SemanticFields.get(entry,"item");ItemStack item=GregTechTemplateItems.restoreMaterialTemplate(key);long capacity;
                 try{capacity=Math.multiplyExact((long)item.getMaxStackSize(),limit);}catch(ArithmeticException overflow){throw gap("目标stack_limit与物品maxStack乘法超LONG");}
                 if(capacity<=0||GregTechCompressedInputProfile.amount(entry)>capacity)throw gap("目标stack_limit不容纳本槽正差量");
                 if(limited)for(int j=0;j<i;j++){SemanticValue earlier=GregTechCompressedInputProfile.slot(target,j);if(earlier!=null&&key.equals(SemanticFields.get(earlier,"item")))throw gap("原limited模式拒绝同key第二槽，保留现场");}
@@ -372,7 +372,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         public List<Material> materials(){return GregTechDigitalChestProfile.materials(GregTechCompressedInputProfile.delta(GregTechCompressedInputProfile.resource(state),before));}
         public void simulate()throws IOException {
             references();limits();if(!before.equals(store.read(meta)))throw gap("压缩库expected四维布局已变化");
-            for(int i=0;i<delta.length;i++)if(delta[i]>0){Object input=input(i);long nativeLimit=(Long)call(store.facts.slotLimit,inventory,i,input);long configured=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();ItemStack template=GregTechDigitalChestStore.restoreTemplate(SemanticFields.get(GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),"item"));if(nativeLimit!=Math.multiplyExact((long)template.getMaxStackSize(),configured))throw gap("原getAESlotLimit与checked目标限额不符");
+            for(int i=0;i<delta.length;i++)if(delta[i]>0){Object input=input(i);long nativeLimit=(Long)call(store.facts.slotLimit,inventory,i,input);long configured=SemanticFields.get(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID),"stack_limit").bits();ItemStack template=GregTechTemplateItems.restoreMaterialTemplate(SemanticFields.get(GregTechCompressedInputProfile.slot(GregTechCompressedInputProfile.resource(state),i),"item"));if(nativeLimit!=Math.multiplyExact((long)template.getMaxStackSize(),configured))throw gap("原getAESlotLimit与checked目标限额不符");
                 Object remainder;
                 try{remainder=call(store.facts.insert,inventory,i,input,true,false);}
                 catch(IOException failure){

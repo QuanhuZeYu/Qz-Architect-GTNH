@@ -58,7 +58,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
     }
     private static SemanticValue entry(int slot, ItemStack stack) throws IOException {
         return SemanticValue.properties(SemanticValue.property("slot", SemanticValue.intValue(slot)),
-            SemanticValue.property("item", GregTechDigitalChestStore.template(stack)), SemanticValue.property("count", SemanticValue.intValue(stack.stackSize)));
+            SemanticValue.property("item", GregTechTemplateItems.materialTemplate(stack)), SemanticValue.property("count", SemanticValue.intValue(stack.stackSize)));
     }
     public void require(SemanticValue value) throws IOException {
         source.definition(definition);
@@ -146,7 +146,7 @@ public final class GregTechIndustrialApiaryResources implements GregTechResource
         GregTechAbi.call(operations.update, meta); source.live(definition, meta).markDirty();
     }
     static ItemStack restore(SemanticValue entry) throws IOException {
-        ItemStack item = GregTechDigitalChestStore.restoreTemplate(SemanticFields.get(entry, "item")); item.stackSize = SemanticFields.integer(entry, "count", -1); return item;
+        ItemStack item = GregTechTemplateItems.restoreMaterialTemplate(SemanticFields.get(entry, "item")); item.stackSize = SemanticFields.integer(entry, "count", -1); return item;
     }
     void writeTag(SemanticValue value, NBTTagCompound tag) throws IOException {
         if (value == null) return; require(value);

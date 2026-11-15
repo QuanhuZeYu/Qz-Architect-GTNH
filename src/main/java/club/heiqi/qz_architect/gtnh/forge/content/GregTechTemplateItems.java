@@ -11,11 +11,12 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
-/** Filter/Regulator共用完整模板codec；名称事实在Definition初发布固定，重组复用且执行核原Item引用。 */
+/** 完整物品模板codec；单件材料键与带数量的Filter/Regulator模板分别保持各自校验和固定名称事实。 */
 final class GregTechTemplateItems {
     private final GregTechItemNames items;
     GregTechTemplateItems(GregTechItemNames items){this.items=java.util.Objects.requireNonNull(items);}
@@ -50,6 +51,23 @@ final class GregTechTemplateItems {
         // GT载体库存对>127以同名INT Count覆盖vanilla BYTE；先单件写根再补数量，绝不截断大模板。
         if(stack.stackSize>127)raw.setInteger("Count",stack.stackSize);else raw.setByte("Count",(byte)stack.stackSize);
         return raw;
+    }
+    /** 普通材料完整key的单件模板共用；计量数量由所属资源另持，不截LONG。 */
+    static SemanticValue materialTemplate(ItemStack item)throws IOException {
+        ItemStack single=item.copy();single.stackSize=1;MaterialContainer.Key key=ForgeStoredItems.key(single);if(key==null)throw gap("物品完整key不可用");
+        SemanticValue value=SemanticValue.properties(SemanticValue.property("identity",SemanticValue.text(key.identity)),SemanticValue.property("damage",SemanticValue.intValue(key.damage)));
+        if(key.tag()!=null)value=SemanticFields.with(value,"data",SemanticValue.bytes(key.tag()));
+        if(!single.writeToNBT(new NBTTagCompound()).equals(restoreMaterialTemplate(value).writeToNBT(new NBTTagCompound())))throw gap("普通物品模板完整根无法往返");
+        return value;
+    }
+    static ItemStack restoreMaterialTemplate(SemanticValue item)throws IOException {
+        // 单件容量/形状失败归本codec的能力缺口，调用方按槽保raw并继续其它已知物资。
+        try { GregTechDigitalChestProfile.validateItem(item); }
+        catch(IllegalArgumentException invalid) { throw gap(invalid.getMessage()); }
+        String name=SemanticFields.text(item,"identity");int damage=SemanticFields.integer(item,"damage",-1);
+        SemanticValue payload=SemanticFields.get(item,"data");byte[] data=payload==null?null:payload.bytes();
+        ItemStack restored=ForgeStoredItems.restore(new MaterialContainer.Key(club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems.key(name,damage,data),name,damage,data),1);
+        if(restored==null)throw gap("普通物品完整模板不能恢复");return restored;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String reason){return new ForgeBlockContent.HostEncodingGap(reason);}
 }

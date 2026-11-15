@@ -42,12 +42,12 @@ public final class GregTechCraftingInputResources implements GregTechResourceOpe
         SemanticValue result = items(entries); try { GregTechCraftingInputProfile.entries(result); } catch (IllegalArgumentException invalid) { throw GregTechCraftingInputCodec.gap(invalid.getMessage()); } return result;
     }
     private static SemanticValue items(List<SemanticValue> entries) { return SemanticValue.properties(SemanticValue.property("items", SemanticValue.list(entries))); }
-    private static SemanticValue entry(int slot, ItemStack stack) throws IOException { return SemanticValue.properties(SemanticValue.property("slot", SemanticValue.intValue(slot)), SemanticValue.property("item", GregTechDigitalChestStore.template(stack)), SemanticValue.property("count", SemanticValue.intValue(stack.stackSize))); }
+    private static SemanticValue entry(int slot, ItemStack stack) throws IOException { return SemanticValue.properties(SemanticValue.property("slot", SemanticValue.intValue(slot)), SemanticValue.property("item", GregTechTemplateItems.materialTemplate(stack)), SemanticValue.property("count", SemanticValue.intValue(stack.stackSize))); }
     public SemanticValue observe(Object meta) throws IOException {
         source.definition(definition); ItemStack[] slots = source.shape(meta); List<SemanticValue> entries = new ArrayList<>();
         for (int slot = 0; slot < 36; slot++) if (slots[slot] != null) entries.add(entry(slot, slots[slot])); return items(entries);
     }
-    static ItemStack restore(SemanticValue entry) throws IOException { ItemStack stack = GregTechDigitalChestStore.restoreTemplate(SemanticFields.get(entry, "item")); stack.stackSize = SemanticFields.integer(entry, "count", -1); return stack; }
+    static ItemStack restore(SemanticValue entry) throws IOException { ItemStack stack = GregTechTemplateItems.restoreMaterialTemplate(SemanticFields.get(entry, "item")); stack.stackSize = SemanticFields.integer(entry, "count", -1); return stack; }
     public void require(SemanticValue value) throws IOException {
         source.definition(definition); if (operations == null) throw GregTechCraftingInputCodec.gap("ME样板normal操作固定ABI不可用");
         try { for (SemanticValue entry : GregTechCraftingInputProfile.entries(value).values()) if (!operations.patternType.isInstance(restore(entry).getItem())) throw GregTechCraftingInputCodec.gap("ME样板须实现原GUI的ICraftingPatternItem"); }
