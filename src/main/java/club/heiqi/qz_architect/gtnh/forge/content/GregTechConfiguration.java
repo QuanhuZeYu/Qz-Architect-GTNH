@@ -26,6 +26,11 @@ public final class GregTechConfiguration {
             roles.addAll(java.util.Objects.requireNonNull(reloadRoles));
             this.reloadRoles = Collections.unmodifiableSet(roles);
         }
+        /** 替换能力覆盖必需维度和角色；空载体资格属于同一合同，保持精确相等。 */
+        boolean satisfies(Declaration required) {
+            return profileIds.containsAll(required.profileIds) && commonFields.containsAll(required.commonFields)
+                && permitsEmptyCarrier == required.permitsEmptyCarrier && reloadRoles.containsAll(required.reloadRoles);
+        }
         private static Set<String> names(Collection<String> values) {
             Set<String> result = new LinkedHashSet<>();
             for (String value : java.util.Objects.requireNonNull(values)) {

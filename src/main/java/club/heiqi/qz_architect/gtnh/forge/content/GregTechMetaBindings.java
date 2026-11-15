@@ -258,11 +258,7 @@ public final class GregTechMetaBindings {
                 }
                 GregTechConfiguration.Declaration configuration = binding.configurationDeclaration();
                 GregTechConfiguration.Declaration requiredConfiguration = required ? declaration.configurationDeclaration() : null;
-                if (requiredConfiguration != null && (configuration == null
-                    || !configuration.profileIds.containsAll(requiredConfiguration.profileIds)
-                    || !configuration.commonFields.containsAll(requiredConfiguration.commonFields)
-                    || configuration.permitsEmptyCarrier != requiredConfiguration.permitsEmptyCarrier
-                    || !configuration.reloadRoles.containsAll(requiredConfiguration.reloadRoles)))
+                if (requiredConfiguration != null && (configuration == null || !configuration.satisfies(requiredConfiguration)))
                     throw new IllegalStateException("GT型号缺少必需的固定配置声明：" + id);
                 GregTechMetaProfiles.Profile profile = semantics.find(id);
                 if (profile == null) throw new IllegalStateException("GT宿主profile缺少纯语义：" + id);
