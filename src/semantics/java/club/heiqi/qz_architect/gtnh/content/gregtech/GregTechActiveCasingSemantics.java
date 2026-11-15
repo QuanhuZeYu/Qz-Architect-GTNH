@@ -72,26 +72,32 @@ public final class GregTechActiveCasingSemantics implements ContentSemanticsProv
         String variant = SemanticFields.text(state, "variant");
         if (variant == null || !VARIANT_PATTERN.matcher(variant).matches()) return "GT机壳缺少ItemList命名部件";
         for (Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
-            String key = field.getKey(); SemanticValue value = field.getValue();
-            if (key.equals("variant")) continue;
-            if (key.equals("block_entity") && value.type == SemanticValue.Type.BOOLEAN) {
-                if (value.bits() != 0) return "GT活跃机壳不承载TE配置";
-            } else if (key.equals("semantic_complete") && value.type == SemanticValue.Type.BOOLEAN) {
-                if (value.bits() == 0) return "GT机壳正式状态明确不完整";
-            } else if (key.equals("semantic_gap") && value.type == SemanticValue.Type.TEXT) {
-                if (!value.text().isEmpty()) return value.text();
-            } else if (key.equals("up") && upright(identity, variant) && value.type == SemanticValue.Type.TEXT) {
-                if (!Arrays.asList("up", "down", "north", "south", "west", "east").contains(value.text())) return "GT机壳固有上方无效";
-            } else if (key.equals("axis") && axial(identity, variant) && value.type == SemanticValue.Type.TEXT) {
-                if (!Arrays.asList("x", "y", "z").contains(value.text())) return "GT机壳固有轴无效";
-            } else if (key.equals("properties")) {
-                if (value.type != SemanticValue.Type.PROPERTIES) return "GT机壳附加属性必须是properties";
-                for (String property : value.propertyValues().keySet()) if (!property.equals(OBSERVATIONS)) return "GT机壳含未解释原生NBT属性：" + property;
-                String invalid = factsProblem(SemanticFields.get(value, OBSERVATIONS));
-                if (!invalid.isEmpty()) return invalid;
-            } else return "GT机壳含未声明字段或类型：" + key;
+            String invalid = fieldProblem(identity, variant, field.getKey(), field.getValue());
+            if (!invalid.isEmpty()) return invalid;
         }
         return "";
+    }
+    /** 单字段沿正式映射顺序校验，合同头与默认值只由外层解释一次。 */
+    private static String fieldProblem(String identity, String variant, String key, SemanticValue value) {
+        if (key.equals("variant")) return "";
+        if (key.equals("block_entity") && value.type == SemanticValue.Type.BOOLEAN) {
+            if (value.bits() != 0) return "GT活跃机壳不承载TE配置";
+        } else if (key.equals("semantic_complete") && value.type == SemanticValue.Type.BOOLEAN) {
+            if (value.bits() == 0) return "GT机壳正式状态明确不完整";
+        } else if (key.equals("semantic_gap") && value.type == SemanticValue.Type.TEXT) {
+            if (!value.text().isEmpty()) return value.text();
+        } else if (key.equals("up") && upright(identity, variant) && value.type == SemanticValue.Type.TEXT) {
+            if (!Arrays.asList("up", "down", "north", "south", "west", "east").contains(value.text())) return "GT机壳固有上方无效";
+        } else if (key.equals("axis") && axial(identity, variant) && value.type == SemanticValue.Type.TEXT) {
+            if (!Arrays.asList("x", "y", "z").contains(value.text())) return "GT机壳固有轴无效";
+        } else if (key.equals("properties")) return propertiesProblem(value);
+        else return "GT机壳含未声明字段或类型：" + key;
+        return "";
+    }
+    private static String propertiesProblem(SemanticValue value) {
+        if (value.type != SemanticValue.Type.PROPERTIES) return "GT机壳附加属性必须是properties";
+        for (String property : value.propertyValues().keySet()) if (!property.equals(OBSERVATIONS)) return "GT机壳含未解释原生NBT属性：" + property;
+        return factsProblem(SemanticFields.get(value, OBSERVATIONS));
     }
     // 机壳解释与姿态变换闭合；观测属性复用不可变树，线性资料归 Core 包络。
     @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
