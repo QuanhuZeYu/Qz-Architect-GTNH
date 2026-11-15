@@ -221,25 +221,49 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         }
 
         private void requireMethodDeclaration(Map.Entry<String, Method> entry, Class<?> mode) throws IOException {
-            String expected = centre && entry.getKey().equals("supportsSingleRecipeLocking") ? GregTechDroneBinding.CENTRE
-                : controller != null && entry.getKey().equals("supportsInputSeparation") ? controller.inputSeparationOwner()
-                : controller != null && entry.getKey().equals("getMaxParallelRecipes") ? controller.maxParallelOwner()
-                : parallelPerVoltageTier != 0 && entry.getKey().equals("getMaxInputVoltage") ? controller.maxInputVoltageOwner()
-                : controller != null && (java.util.Arrays.asList(FEATURES).contains(entry.getKey()) || entry.getKey().equals("isBatchModeEnabled") || entry.getKey().equals("getAllowedVoidingModes") || entry.getKey().equals("supportsMachineModeSwitch")) ? controller.configurationOwner(entry.getKey())
-                : !centre && (entry.getKey().equals("supportsBatchMode") || entry.getKey().equals("supportsVoidProtection"))
-                    ? controller == null ? GregTechAlignmentBinding.VACUUM : type.getName() : MULTI;
-            if (!entry.getValue().getDeclaringClass().getName().equals(expected)) {
-                throw gap("GT控制器公开方法声明者变化：" + entry.getKey());
-            }
+            String name = entry.getKey();
+            Method method = entry.getValue();
+            if (!method.getDeclaringClass().getName().equals(methodOwner(name)))
+                throw gap("GT控制器公开方法声明者变化：" + name);
+            // 旧真空与无人机控制器只沿既有owner核验；完整方法形态属于标准控制器声明。
+            if (controller != null && (method.getReturnType() != methodResult(name, mode)
+                || java.lang.reflect.Modifier.isStatic(method.getModifiers())))
+                throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
+        }
+
+        private String methodOwner(String name) {
+            if (centre && name.equals("supportsSingleRecipeLocking")) return GregTechDroneBinding.CENTRE;
             if (controller != null) {
-                String name = entry.getKey();
-                Class<?> result = name.startsWith("set") ? void.class : name.equals("getVoidingMode") ? mode
-                    : name.equals("getAllowedVoidingModes") ? Set.class
-                    : name.equals("getMaxInputVoltage") ? long.class
-                    : name.equals("getPowerPanelMaxParallel") || name.equals("getMaxParallelRecipes") ? int.class : boolean.class;
-                if (entry.getValue().getReturnType() != result || java.lang.reflect.Modifier.isStatic(entry.getValue().getModifiers())) {
-                    throw gap("GT控制器公开方法返回值或调用形态变化：" + name);
+                switch (name) {
+                    case "supportsInputSeparation": return controller.inputSeparationOwner();
+                    case "getMaxParallelRecipes": return controller.maxParallelOwner();
+                    case "getMaxInputVoltage":
+                        if (parallelPerVoltageTier != 0) return controller.maxInputVoltageOwner();
+                        break;
+                    case "supportsBatchMode":
+                    case "supportsVoidProtection":
+                    case "supportsSingleRecipeLocking":
+                    case "supportsPowerPanel":
+                    case "isBatchModeEnabled":
+                    case "getAllowedVoidingModes":
+                    case "supportsMachineModeSwitch": return controller.configurationOwner(name);
+                    default: break;
                 }
+            }
+            if (!centre && (name.equals("supportsBatchMode") || name.equals("supportsVoidProtection")))
+                return controller == null ? GregTechAlignmentBinding.VACUUM : type.getName();
+            return MULTI;
+        }
+
+        private static Class<?> methodResult(String name, Class<?> mode) {
+            if (name.startsWith("set")) return void.class;
+            switch (name) {
+                case "getVoidingMode": return mode;
+                case "getAllowedVoidingModes": return Set.class;
+                case "getMaxInputVoltage": return long.class;
+                case "getPowerPanelMaxParallel":
+                case "getMaxParallelRecipes": return int.class;
+                default: return boolean.class;
             }
         }
 
