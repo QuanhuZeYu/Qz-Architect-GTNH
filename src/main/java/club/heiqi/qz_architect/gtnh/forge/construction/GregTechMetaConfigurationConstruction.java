@@ -180,9 +180,13 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。
-        for (String field : definition.profiles.configuration().commonFields) state = SemanticFields.without(state, field);
+        java.util.Set<String> commonFields = definition.profiles.configuration().commonFields;
+        if (!commonFields.isEmpty()) state = SemanticFields.without(state, commonFields.toArray(new String[0]));
         if(commonConfiguration(definition))state=SemanticFields.without(state,"facing","color","work_allowed");
-        if (!definition.pipe) for (java.util.Map.Entry<String, String> flag : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.entrySet()) state = SemanticFields.without(state, flag.getKey());
+        if (!definition.pipe) {
+            java.util.Set<String> machineFields = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.keySet();
+            if (!machineFields.isEmpty()) state = SemanticFields.without(state, machineFields.toArray(new String[0]));
+        }
         // target与现场均已由本用途固定语义解释；比较只投影profile，不再次从来源迁移共同字段。
         SemanticValue profiles = SemanticFields.get(state, "profiles");
         if (profiles == null || profiles.type != SemanticValue.Type.PROPERTIES) return state;

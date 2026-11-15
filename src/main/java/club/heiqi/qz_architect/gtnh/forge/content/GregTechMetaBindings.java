@@ -615,7 +615,8 @@ public final class GregTechMetaBindings {
         }
         public SemanticValue localConfigurationRemainder(ForgeGregTechMachines.Definition definition, SemanticValue values) {
             if (definition == null || definition.profiles != this) throw new IllegalArgumentException("GT配置投影与用途Snapshot不一致");
-            for (String id : configuration.profileIds) values = SemanticFields.without(values, id);
+            if (!configuration.profileIds.isEmpty())
+                values = SemanticFields.without(values, configuration.profileIds.toArray(new String[0]));
             for (Entry entry : entries) if (entry.configuration == null && entry.binding.supportsProfileConfiguration(definition)) values = SemanticFields.without(values, entry.id);
             return values;
         }
