@@ -269,15 +269,18 @@ final class GregTechMachineTextures {
             float shade = shade(side);
             if (uv != null) {
                 // 自有完整cube的有向四角，绕序独立于UV镜像；不调用RenderBlocks或改变图集sprite。
-                int normal = side / 2, sAxis = normal == 0 ? 0 : normal == 1 ? 0 : 2, tAxis = normal == 0 ? 2 : 1;
+                int normal = side / 2, plane = side % 2;
                 boolean sFirst = side == 0 || side == 3 || side == 4;
-                int normalAxis = normal == 0 ? 1 : normal == 1 ? 2 : 0;
                 for (int corner = 0; corner < 4; corner++) {
                     int first = corner == 1 || corner == 2 ? 1 : 0, second = corner >= 2 ? 1 : 0;
                     int s = sFirst ? first : second, t = sFirst ? second : first;
-                    int x = normalAxis == 0 ? side % 2 : sAxis == 0 ? s : t;
-                    int y = normalAxis == 1 ? side % 2 : sAxis == 1 ? s : t;
-                    int z = normalAxis == 2 ? side % 2 : sAxis == 2 ? s : t;
+                    // XZ、XY、ZY分别是Y、Z、X法向平面；只置换轴，不改变角点和UV顺序。
+                    int x = s, y = t, z = plane;
+                    switch (normal) {
+                        case 0: y = plane; z = t; break;
+                        case 1: break;
+                        default: x = plane; z = s; break;
+                    }
                     output.vertex(x, y, z, icon.getInterpolatedU(16 * uv.u(s, t)),
                         icon.getInterpolatedV(16 * uv.v(s, t)), color[0] * shade, color[1] * shade, color[2] * shade, 1);
                 }
