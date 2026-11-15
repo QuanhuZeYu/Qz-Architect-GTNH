@@ -270,13 +270,16 @@ final class GregTechMachineTextures {
             if (uv != null) {
                 // 自有完整cube的有向四角，绕序独立于UV镜像；不调用RenderBlocks或改变图集sprite。
                 int normal = side / 2, sAxis = normal == 0 ? 0 : normal == 1 ? 0 : 2, tAxis = normal == 0 ? 2 : 1;
-                int[][] corners = (side == 0 || side == 3 || side == 4)
-                    ? new int[][] {{0, 0}, {1, 0}, {1, 1}, {0, 1}} : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+                boolean sFirst = side == 0 || side == 3 || side == 4;
                 int normalAxis = normal == 0 ? 1 : normal == 1 ? 2 : 0;
-                for (int[] corner : corners) {
-                    int[] point = new int[3]; point[normalAxis] = side % 2; point[sAxis] = corner[0]; point[tAxis] = corner[1];
-                    output.vertex(point[0], point[1], point[2], icon.getInterpolatedU(16 * uv.u(corner[0], corner[1])),
-                        icon.getInterpolatedV(16 * uv.v(corner[0], corner[1])), color[0] * shade, color[1] * shade, color[2] * shade, 1);
+                for (int corner = 0; corner < 4; corner++) {
+                    int first = corner == 1 || corner == 2 ? 1 : 0, second = corner >= 2 ? 1 : 0;
+                    int s = sFirst ? first : second, t = sFirst ? second : first;
+                    int x = normalAxis == 0 ? side % 2 : sAxis == 0 ? s : t;
+                    int y = normalAxis == 1 ? side % 2 : sAxis == 1 ? s : t;
+                    int z = normalAxis == 2 ? side % 2 : sAxis == 2 ? s : t;
+                    output.vertex(x, y, z, icon.getInterpolatedU(16 * uv.u(s, t)),
+                        icon.getInterpolatedV(16 * uv.v(s, t)), color[0] * shade, color[1] * shade, color[2] * shade, 1);
                 }
                 return;
             }
