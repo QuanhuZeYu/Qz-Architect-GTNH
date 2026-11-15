@@ -136,8 +136,7 @@ public final class GregTechPipeAppearance {
             body.add(prototype.layers(side, connected, color, disabled));
         }
         List<GregTechPipeGeometry.Facet> geometry = GregTechPipeGeometry.describe(prototype.thickness, connections, coverMask);
-        List<List<List<GregTechMachineTextures.Layer>>> coverLayers = new ArrayList<>(6);
-        for (int side = 0; side < 6; side++) coverLayers.add(new ArrayList<>(Collections.nCopies(6, null)));
+        List<List<GregTechMachineTextures.Layer>> coverLayers = new ArrayList<>(Collections.nCopies(36, null));
         BlockAccess access = terrain ? new BlockAccess(part, true) : null;
         int x = terrain ? Math.toIntExact(cell.x) : 0, y = terrain ? Math.toIntExact(cell.y) : 0,
             z = terrain ? Math.toIntExact(cell.z) : 0;
@@ -147,12 +146,12 @@ public final class GregTechPipeAppearance {
             List<GregTechMachineTextures.Layer> layers;
             if (facet.coverSide < 0) layers = body.get(facet.normal);
             else {
-                List<List<GregTechMachineTextures.Layer>> normals = coverLayers.get(facet.coverSide);
-                layers = normals.get(facet.normal);
+                int key = facet.coverSide * 6 + facet.normal;
+                layers = coverLayers.get(key);
                 if (layers == null) {
                     // 盖板每个内、外、侧面按自身normal解层，保留Sided材质的真实朝向。
                     layers = GregTechMachineTextures.layers(new Object[] {coverTextures[facet.coverSide]}, facet.normal);
-                    normals.set(facet.normal, layers);
+                    coverLayers.set(key, layers);
                 }
             }
             if (terrain && facet.fullCubeFace()) {
@@ -202,7 +201,8 @@ public final class GregTechPipeAppearance {
         final List<DrawFace> faces;
         final long resourceRevision;
         Prepared(List<DrawFace> faces, long revision) {
-            this.faces = Collections.unmodifiableList(new ArrayList<>(faces));
+            // prepare转交独占的局部列表，此后仅通过只读视图访问。
+            this.faces = Collections.unmodifiableList(faces);
             resourceRevision = revision;
         }
         void requireResources() {
