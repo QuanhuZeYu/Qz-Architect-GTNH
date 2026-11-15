@@ -318,6 +318,10 @@ public final class GregTechMetaBindings {
         public GregTechConfiguration.Declaration configuration() { return configuration; }
         /** 声明身份独立于字段集合；空profile或仅共同字段的声明也受所属角色约束。 */
         public boolean hasConfigurationDeclaration() { return declaredConfiguration; }
+        /** 无显式声明的旧模块沿原重载路径；声明存在时统一遵守固定角色交集。 */
+        public boolean permitsReload(GregTechConfiguration.Role role) {
+            return !declaredConfiguration || configuration.reloadRoles.contains(role);
+        }
         private final Map<String, Entry> entriesById;
         private final Collection<Entry> entries;
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
@@ -582,12 +586,7 @@ public final class GregTechMetaBindings {
             return values;
         }
         boolean permitsEmptyCarrier(ForgeGregTechMachines.Definition definition) {
-            boolean declared = false;
-            for (Entry entry : entries) if (entry.configuration != null) {
-                declared = true;
-                if (!entry.configuration.permitsEmptyCarrier) return false;
-            }
-            return declared || supportsLocalConfiguration(definition);
+            return declaredConfiguration ? configuration.permitsEmptyCarrier : supportsLocalConfiguration(definition);
         }
         SemanticValue configurationState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             if (definition == null || definition.profiles != this) throw new ForgeBlockContent.HostEncodingGap("GT配置投影与用途Snapshot不一致");
