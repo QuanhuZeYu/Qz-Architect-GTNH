@@ -72,14 +72,14 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         if (expectedCovers != null && !expectedCovers.equals(GregTechCoverContent.observe(tile, definition.covers)))
             throw new IOException("压缩总线原load后附件读回不符");
     }
-    private static AppearanceFacts source(GregTechMetaBindings.Snapshot profiles) throws IOException {
+    private static GregTechCompressedInputBinding source(GregTechMetaBindings.Snapshot profiles) throws IOException {
         GregTechMetaBindings.Binding binding = profiles.binding(GregTechCompressedInputProfile.ID);
         if (!(binding instanceof GregTechCompressedInputBinding)) throw gap("压缩总线缺少所属固定 Binding");
         GregTechCompressedInputBinding own = (GregTechCompressedInputBinding) binding;
-        if (own.appearance == null) throw GregTechAbi.expectedGap("压缩总线外观来源不可用", own.appearanceFailure); return own.appearance;
+        if (own.appearance == null) throw GregTechAbi.expectedGap("压缩总线外观来源不可用", own.appearanceFailure); return own;
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
-        AppearanceFacts fixed = source(definition.profiles); fixed.definition(definition); return fixed.tierValue;
+        AppearanceFacts fixed = source(definition.profiles).appearance; fixed.definition(definition); return fixed.tierValue;
     }
     @Override public GregTechResourceOperations.LocalAction localResourceAction(ForgeGregTechMachines.Definition definition) {
         if (definition.compressedInput == null) return null;
@@ -132,13 +132,13 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
         if(!supported(definition.prototype()))return "";
         if(definition.compressedInput==null)return "压缩总线缺固定AE库存事实";
         String appearance=GregTechHatchBindings.requiredAppearance(definition,state);if(!appearance.isEmpty())return appearance;
-        for(String id:configurationIds(definition.prototype()))if(!definition.profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)return "压缩总线缺固定配置："+id;
+        for(String id:definition.compressedInput.configurationProfileIds())if(!definition.profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)return "压缩总线缺固定配置："+id;
         SemanticValue inventory=SemanticFields.get(state,"inventory"),items=SemanticFields.get(inventory,"items");if(inventory!=null&&(SemanticFields.integer(inventory,"slots",-1)!=(inputPrototype(definition.prototype())?1:0)||items==null||items.type!=SemanticValue.Type.LIST||!items.list().isEmpty()))return "压缩总线正式普通库存须保持本族backing且items为空";
         return GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));
     }
     static Store bind(Object[] registry,int id,Object prototype,String canonical,GregTechMetaBindings.Snapshot profiles){
         if(!supported(prototype))return null;
-        try{AppearanceFacts fixed=source(profiles);fixed.publication(registry,id,prototype,canonical);return new Store(fixed.policy==Policy.INPUT?new InputFacts(fixed):new OutputFacts(fixed),profiles);}
+        try{GregTechCompressedInputBinding own=source(profiles);AppearanceFacts fixed=own.appearance;fixed.publication(registry,id,prototype,canonical);return new Store(fixed.policy==Policy.INPUT?new InputFacts(fixed):new OutputFacts(fixed),profiles,own.configuration.profileIds);}
         catch(ReflectiveOperationException|IOException unavailable){ GregTechAbi.expectedFailure(unavailable);
             // 只在事实发布失败处保留原异常；现场仍使用固定快照，不重探或以宽owner回退。
             org.apache.logging.log4j.LogManager.getLogger(GregTechCompressedInputBinding.class).warn("本机压缩总线原生事实准入失败："+canonical+" #"+id,unavailable);
@@ -227,8 +227,11 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
     private static final class Decoded {final SemanticValue value;final String problem;Decoded(SemanticValue value,String problem){this.value=value;this.problem=problem;}}
     public static final class Store {
         private final Facts facts;private final GregTechMetaBindings.Snapshot profiles;
-        private Store(Facts facts,GregTechMetaBindings.Snapshot profiles){this.facts=facts;this.profiles=profiles;}
-        Store withProfiles(GregTechMetaBindings.Snapshot profiles){return new Store(facts,profiles);}
+        private final Set<String> configurationProfileIds;
+        private Store(Facts facts,GregTechMetaBindings.Snapshot profiles,Set<String> configurationProfileIds){this.facts=facts;this.profiles=profiles;this.configurationProfileIds=configurationProfileIds;}
+        Store withProfiles(GregTechMetaBindings.Snapshot profiles){return new Store(facts,profiles,configurationProfileIds);}
+        /** 所属固定Binding的有序配置维度；用途派生沿用同一不可变声明。 */
+        public Set<String> configurationProfileIds(){return configurationProfileIds;}
         public int slots(){return facts.slots;}
         public int ordinarySlots(){return facts.ordinarySlots(false);}
         NBTTagCompound ordinary(Object meta)throws IOException {facts.shape(meta);NBTTagCompound source=new NBTTagCompound();call(facts.save,meta,source);source.removeTag("inv");return source;}
@@ -271,7 +274,7 @@ public final class GregTechCompressedInputBinding implements GregTechMetaBinding
             }
         }
         public void require(SemanticValue state)throws IOException {
-            for(String id:configurationIds(facts.prototype))if(!profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)throw gap("压缩库缺固定或正式配置："+id);
+            for(String id:configurationProfileIds)if(!profiles.has(id)||GregTechMetaProfiles.values(state,id)==null)throw gap("压缩库缺固定或正式配置："+id);
             String cfg=GregTechCompressedInputProfile.INSTANCE.validate(GregTechMetaProfiles.values(state,GregTechCompressedInputProfile.ID));if(!cfg.isEmpty())throw gap(cfg);if(GregTechCompressedInputProfile.resource(state)!=null)requireResource(GregTechCompressedInputProfile.resource(state));
             SemanticValue resources=SemanticFields.get(state,"resources");if(resources!=null)for(String key:resources.propertyValues().keySet()){
                 if(key.equals(GregTechCompressedInputProfile.RESOURCE))continue;SemanticValue value=SemanticFields.get(resources,key);
