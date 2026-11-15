@@ -158,9 +158,9 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         public SemanticValue read(Object meta)throws IOException {
             facts.shape(meta);FluidStack[] raw=(FluidStack[])call(facts.stored,meta);SemanticValue result=SemanticValue.properties();NBTTagCompound saved=new NBTTagCompound();call(facts.save,meta,saved);
             for(int i=0;i<4;i++){if(call(facts.at,meta,i)!=raw[i])throw gap("MultiInput编号getter与原数组不一致");
-                if(raw[i]==null){if(saved.hasKey("mFluid"+i))throw gap("MultiInput空槽save出现额外资料");continue;}
+                if(raw[i]==null){if(saved.hasKey(GregTechMultiInputProfile.sourceRoot(i)))throw gap("MultiInput空槽save出现额外资料");continue;}
                 if(raw[i].amount<0||raw[i].amount>facts.capacity)throw gap("MultiInput现场流体数量越界");SemanticValue value=fluids.value(raw[i]).semantic();
-                if(!saved.hasKey("mFluid"+i,10)||!GregTechMetaCodec.fluidTag(value).equals(saved.getCompoundTag("mFluid"+i)))throw gap("MultiInput逐槽原save与公开getter完整读回不符");result=SemanticFields.with(result,GregTechMultiInputProfile.slot(i),value);}
+                if(!saved.hasKey(GregTechMultiInputProfile.sourceRoot(i),10)||!GregTechMetaCodec.fluidTag(value).equals(saved.getCompoundTag(GregTechMultiInputProfile.sourceRoot(i))))throw gap("MultiInput逐槽原save与公开getter完整读回不符");result=SemanticFields.with(result,GregTechMultiInputProfile.slot(i),value);}
             return result;
         }
         public void requireSurvival(SemanticValue state,SemanticValue before)throws IOException {requireSurvival(state,before,facts.prototype);}
@@ -180,8 +180,8 @@ public final class GregTechMultiInputBinding implements GregTechMetaBindings.Bin
         }
         public void verifyRestored(Object meta,SemanticValue state)throws IOException {require(state);if(GregTechMetaResources.resource(state,"fluids")!=null&&!fluidState(state).equals(read(meta)))throw new IOException("MultiInput新MTE四槽完整资源读回不符");}
         void writeTag(SemanticValue state,NBTTagCompound tag)throws IOException {
-            require(state);tag.removeTag("mFluid");for(int i=0;i<4;i++)tag.removeTag("mFluid"+i);
-            boolean mirror=false;for(int i=0;i<4;i++){SemanticValue value=SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i));if(value==null)continue;NBTTagCompound fluid=GregTechMetaCodec.fluidTag(value);tag.setTag("mFluid"+i,fluid);if(!mirror&&SemanticFields.integer(value,"amount",0)>0){tag.setTag("mFluid",fluid.copy());mirror=true;}}
+            require(state);tag.removeTag("mFluid");for(int i=0;i<4;i++)tag.removeTag(GregTechMultiInputProfile.sourceRoot(i));
+            boolean mirror=false;for(int i=0;i<4;i++){SemanticValue value=SemanticFields.get(fluidState(state),GregTechMultiInputProfile.slot(i));if(value==null)continue;NBTTagCompound fluid=GregTechMetaCodec.fluidTag(value);tag.setTag(GregTechMultiInputProfile.sourceRoot(i),fluid);if(!mirror&&SemanticFields.integer(value,"amount",0)>0){tag.setTag("mFluid",fluid.copy());mirror=true;}}
             projectInventory(tag);
         }
     }

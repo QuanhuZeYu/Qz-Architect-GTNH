@@ -260,7 +260,7 @@ public final class GregTechMetaContent {
             String slot=(String)key;
             if (definition.family.equals("basic") && slot.equals("mOutputFluid")) continue; // 配方待产物不成为初装料。
             if(!definition.profiles.localFluidSource(definition,slot))continue;
-            if(multi){int index=-1;for(int i=0;i<4;i++)if(slot.equals("mFluid"+i)){index=i;break;}
+            if(multi){int index=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.sourceIndex(slot);
                 if(index<0)continue;slot=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.slot(index);}
             NBTTagCompound fluid = data.getCompoundTag((String) key);
             if (fluid.hasKey("FluidName", 8) && fluid.hasKey("Amount", 3)) fluids.put(slot, ForgeSemanticNbt.project(fluid));
@@ -451,7 +451,7 @@ public final class GregTechMetaContent {
             throw new ForgeBlockContent.HostEncodingGap("燃气轮机只有input燃料槽");
         }
         if(definition.multiInput!=null){int index=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.index(tank);
-            if(index<0)throw new ForgeBlockContent.HostEncodingGap("MultiInput未声明正式槽："+tank);return "mFluid"+index;}
+            if(index<0)throw new ForgeBlockContent.HostEncodingGap("MultiInput未声明正式槽："+tank);return club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.sourceRoot(index);}
         if (definition.family.equals("basic")) {
             if (tank.equals("input")) return "mFluid";
             if (tank.equals("output")) return "mFluidOut";

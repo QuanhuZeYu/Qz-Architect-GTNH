@@ -10,9 +10,13 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 四槽来源布局只声明位置权威；资源和价格始终由共同fluids负责。 */
 public final class GregTechMultiInputProfile implements GregTechInvariantProfile {
     public static final String ID="gregtech:multi_input_layout";
-    private static final Set<String> SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluid0","mFluid1","mFluid2","mFluid3")));
+    private static final java.util.List<String> SOURCE_ROOTS=Collections.unmodifiableList(Arrays.asList("mFluid0","mFluid1","mFluid2","mFluid3"));
+    private static final Set<String> SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(SOURCE_ROOTS));
     // 原265逐槽持久根与父类首正量镜像均须在正常配置的原生 load 前保留。
-    private static final Set<String> RESOURCE_SOURCE=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluid","mFluid0","mFluid1","mFluid2","mFluid3")));
+    private static final Set<String> RESOURCE_SOURCE=resourceSources();
+    private static Set<String> resourceSources(){
+        Set<String> roots=new LinkedHashSet<>();roots.add("mFluid");roots.addAll(SOURCE_ROOTS);return Collections.unmodifiableSet(roots);
+    }
     public static final GregTechMultiInputProfile INSTANCE=new GregTechMultiInputProfile();
     private GregTechMultiInputProfile() {}
     public static SemanticValue values(){return SemanticValue.properties(SemanticValue.property("slot_count",SemanticValue.intValue(4)));}
@@ -27,5 +31,8 @@ public final class GregTechMultiInputProfile implements GregTechInvariantProfile
             &&profile.resourceKeys().isEmpty();
     }
     public static String slot(int index){return "input_"+index;}
-    public static int index(String slot){for(int i=0;i<4;i++)if(slot(i).equals(slot))return i;return -1;}
+    public static int index(String slot){for(int i=0;i<SOURCE_ROOTS.size();i++)if(slot(i).equals(slot))return i;return -1;}
+    /** 只接受声明的逐槽原根；父mFluid镜像与管道根由各自所属合同解释。 */
+    public static String sourceRoot(int index){return SOURCE_ROOTS.get(index);}
+    public static int sourceIndex(String root){return SOURCE_ROOTS.indexOf(root);}
 }
