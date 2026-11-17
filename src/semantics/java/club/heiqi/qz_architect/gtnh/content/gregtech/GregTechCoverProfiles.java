@@ -49,6 +49,7 @@ public final class GregTechCoverProfiles {
     static {
         builtin(DECORATIVE, new Passage());
         builtin(CRAFTING, new Empty());
+        builtin(GregTechCoverControlProfiles.WORK_CONTROLLER, GregTechCoverControlProfiles.workController());
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechCoverControlProfiles.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechCoverControlProfiles.activityDetector());
         builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechCoverControlProfiles.playerDetector());

@@ -51,8 +51,10 @@ public final class GregTechMachines {
         return observation(observed, target, GregTechMetaProfiles.defaults());
     }
     public static SemanticValue observation(SemanticValue observed, SemanticValue target, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
-        observed = GregTechMetaState.normalize(observed, profiles);
         target = GregTechMetaState.normalize(target, profiles);
+        // 初装前现场尚无控制盖板；先按目标归属剥离许可，避免来源认领冲突及后续interpret重新提升。
+        observed = GregTechCoverState.observation(observed, target);
+        observed = GregTechMetaState.normalize(observed, profiles);
         for (String key : Arrays.asList("facing", "main_facing", "work_allowed", "auto_output_items", "auto_output_fluids",
             "input_from_output_side", "filter_disabled", "multi_stack_disabled", "machine_input_disabled",
             "machine_output_disabled", "machine_muffled", "color", "redstone_outputs",

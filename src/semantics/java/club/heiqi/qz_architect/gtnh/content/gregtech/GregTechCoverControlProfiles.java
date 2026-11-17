@@ -10,6 +10,8 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** 控制盖板表达通行与检测策略；宿主位域、当前运行状态与红石输出分别归codec和现场。 */
 public final class GregTechCoverControlProfiles {
     public static final String SHUTTER = "gregtech:shutter", ACTIVITY_DETECTOR = "gregtech:activity_detector", PLAYER_DETECTOR = "gregtech:player_detector", LIQUID_METER = "gregtech:liquid_meter", ITEM_METER = "gregtech:item_meter", ENERGY_METER = "gregtech:energy_meter", MAINTENANCE_DETECTOR = "gregtech:maintenance_detector";
+    public static final String WORK_CONTROLLER = "gregtech:work_controller";
+    public static final List<String> WORK_CONDITIONS = Collections.unmodifiableList(Arrays.asList("enable_with_signal", "enable_without_signal", "disabled"));
     public static final List<String> DETECTIONS = Collections.unmodifiableList(Arrays.asList("recipe_progress", "machine_idle", "machine_enabled"));
     public static final List<String> SIGNALS = Collections.unmodifiableList(Arrays.asList("normal", "inverted"));
     public static final List<String> SHUTTER_MODES = Collections.unmodifiableList(Arrays.asList(
@@ -21,6 +23,18 @@ public final class GregTechCoverControlProfiles {
     public static final List<String> MAINTENANCE_CONDITIONS = Collections.unmodifiableList(Arrays.asList(
         "issues_at_least_1", "issues_at_least_2", "issues_at_least_3", "issues_at_least_4", "issues_at_least_5", "rotor_damage_at_least_80_percent", "rotor_near_failure"));
     private GregTechCoverControlProfiles() {}
+    public static GregTechCoverProfiles.Profile workController() { return new WorkController(); }
+    private static final class WorkController implements GregTechCoverProfiles.Profile {
+        @Override public long maximumInterpretationBytes() { return 0; }
+        @Override public String problem(SemanticValue values) {
+            SemanticValue safe = SemanticFields.get(values, "safe_mode");
+            return values != null && values.type == SemanticValue.Type.PROPERTIES && values.propertyValues().size() == 2
+                && WORK_CONDITIONS.contains(SemanticFields.text(values, "condition")) && safe != null && safe.type == SemanticValue.Type.BOOLEAN
+                ? "" : "工作控制盖板需要唯一命名condition与BOOLEAN safe_mode";
+        }
+        // 工作许可由正常tick派生；安全模式3/4遇严重故障会由原生自行改为disabled且退出安全模式。
+        @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return values; }
+    }
     public static GregTechCoverProfiles.Profile shutter() { return new Policy("mode", SHUTTER_MODES, "快门盖板需要唯一命名mode配置"); }
     public static GregTechCoverProfiles.Profile playerDetector() { return new Policy("player_scope", PLAYER_SCOPES, "玩家检测盖板需要唯一命名player_scope配置"); }
     public static GregTechCoverProfiles.Profile activityDetector() { return new SignalPolicy("detection", DETECTIONS, "活动检测"); }

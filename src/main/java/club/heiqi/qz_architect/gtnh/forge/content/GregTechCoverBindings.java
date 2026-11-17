@@ -136,6 +136,7 @@ public final class GregTechCoverBindings {
         // 静态内建装配不获取外部锁、不发回调；动态注册才沿唯一宿主外锁。
         builtin(GregTechCoverProfiles.DECORATIVE, standard("gregtech.common.covers.CoverDecorative", 0, false, new PassageData(), NO_HOOKS));
         builtin(GregTechCoverProfiles.CRAFTING, standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS));
+        builtin(GregTechCoverControlProfiles.WORK_CONTROLLER, GregTechControlCoverBindings.workController());
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());
         builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechControlCoverBindings.playerDetector());
@@ -171,13 +172,19 @@ public final class GregTechCoverBindings {
     public static Binding standard(String implementation, int minimum, boolean textureArgument, Data data, Hooks hooks) {
         return standard(implementation, minimum, minimum, textureArgument, data, hooks);
     }
+    enum PlacerAdmission { BUILTIN_ONLY, FIXED_REGISTERED }
     /** 共同构造分别核对最低与默认调度；默认增量仍由注册事实和正式tick_interval无损表达。 */
     public static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, Data data, Hooks hooks) {
+        return standard(implementation, minimum, initial, textureArgument, PlacerAdmission.BUILTIN_ONLY, data, hooks);
+    }
+    /** 仅明确核过专用predicate的binding准入固定placer；执行仍重核注册身份及新增许可。 */
+    static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, PlacerAdmission placerAdmission, Data data, Hooks hooks) {
+        Objects.requireNonNull(placerAdmission);
         return new Binding() {
             @Override public String implementation() { return implementation; }
             @Override public Prepared prepare(RegistrationFacts facts) throws IOException {
                 if (!implementation.equals(facts.implementation) || facts.minimumTickRate != minimum || facts.defaultTickRate != initial
-                    || !facts.allowsAddition || !facts.builtinPlacer) return null;
+                    || !facts.allowsAddition || placerAdmission == PlacerAdmission.BUILTIN_ONLY && !facts.builtinPlacer) return null;
                 try {
                     Class<?> contextType = Class.forName("gregtech.api.covers.CoverContext"), hostType = Class.forName("gregtech.api.interfaces.tileentity.ICoverable");
                     Constructor<?> context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, hostType);

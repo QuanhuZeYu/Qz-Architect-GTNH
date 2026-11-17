@@ -36,6 +36,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.gtnh.forge.construction.GregTechFrameConstruction;
 import club.heiqi.qz_architect.platform.forge.ForgeCaptureSource;
@@ -223,7 +224,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
             if (!Objects.equals(machineName(tile), SemanticFields.text(state, "machine"))) state = gap(state, "GT框架现场TE、材料与原型不一致");
             else { NBTTagCompound data = new NBTTagCompound(); tile.writeToNBT(data); state = extras(host, state, data, true, 0, 0, 0); }
         } else if (tile != null) state = gap(state, "GT普通框架现场出现未声明TE");
-        return semantics.interpret(new ContentRecord(new RecordRef(ContentRecord.ENTRY, 0), GregTechFrameSemantics.CONTRACT, state));
+        return semantics.observation(new ContentRecord(new RecordRef(ContentRecord.ENTRY, 0), GregTechFrameSemantics.CONTRACT, state), target == null ? null : target.state);
     }
     @Override public String installationProblem(Interpretation target, int metadata, boolean provider) {
         String problem = problem(target.state);
@@ -271,11 +272,12 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         GregTechCoverContent.afterRestore(this, tile, expected.prototype, state, metadata, covers, (GregTechCoverContent.RestoreToken) token);
     }
     private void write(SemanticValue state, NBTTagCompound tag) throws IOException {
+        state = GregTechCoverState.normalize(state);
         Binding binding = binding(state);
         if (!SemanticFields.flag(state, "block_entity")) throw gap("GT普通框架不写入TE资料");
         tag.setString("id", "BaseMetaPipeEntity"); tag.setInteger("mID", binding.id);
         tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
-        tag.setBoolean("mWorks", !SemanticFields.flag(state, "work_allowed"));
+        if (SemanticFields.get(state, "work_allowed") != null) tag.setBoolean("mWorks", !SemanticFields.flag(state, "work_allowed"));
         tag.setByte("mConnections", (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0)));
         tag.setByte("mStrongRedstone", (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
         byte[] outputs = new byte[6];
@@ -285,11 +287,13 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         if (restored != null) tag.setTag("gt.covers", restored);
     }
     public void configureNative(TileEntity base, SemanticValue state) throws IOException {
+        state = GregTechCoverState.normalize(state);
+        GregTechCoverContent.preflightWorkPermission(base, state);
         Binding binding = binding(state);
         if (!binding.machine.equals(machineName(base))) throw gap("GT框架配置前原型不符");
         Abi abi = table.abi; Object frame = call(abi.meta, base);
         call(abi.color, base, (byte) SemanticFields.integer(state, "color", -1));
-        call(SemanticFields.flag(state, "work_allowed") ? abi.enable : abi.disable, base);
+        if (SemanticFields.get(state, "work_allowed") != null) call(SemanticFields.flag(state, "work_allowed") ? abi.enable : abi.disable, base);
         byte connections = (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0));
         abi.setByte(abi.baseConnections, base, connections); abi.setByte(abi.frameConnections, frame, connections);
         call(abi.strong, base, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));

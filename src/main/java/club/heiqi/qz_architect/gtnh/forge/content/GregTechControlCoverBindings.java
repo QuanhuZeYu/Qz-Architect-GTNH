@@ -15,8 +15,61 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 命名通行与检测策略只保存配置；快门另沿原生入口刷新确切管道派生锁。 */
 public final class GregTechControlCoverBindings {
-    static final String ACTIVITY_TYPE = "gregtech.common.covers.CoverDoesWork";
+    static final String ACTIVITY_TYPE = "gregtech.common.covers.CoverDoesWork", WORK_TYPE = "gregtech.common.covers.CoverControlsWork";
     private GregTechControlCoverBindings() {}
+
+    public static GregTechCoverBindings.Binding workController() {
+        return new GregTechCoverBindings.Binding() {
+            @Override public String implementation() { return WORK_TYPE; }
+            @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
+                try {
+                    Class<?> type = facts.nativeType;
+                    String cover = "gregtech.common.covers.Cover", legacy = "gregtech.common.covers.CoverLegacyData";
+                    method(type, "getMinimumTickRate", WORK_TYPE, int.class);
+                    method(type, "getVariable", legacy, int.class);
+                    method(type, "readFromNbt", cover, void.class, NBTTagCompound.class);
+                    method(type, "onPlayerAttach", cover, void.class, net.minecraft.entity.player.EntityPlayer.class, net.minecraft.item.ItemStack.class);
+                    method(type, "onCoverRemoval", WORK_TYPE, void.class);
+                    method(type, "onCoverScrewdriverClick", WORK_TYPE, void.class, net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class);
+                    method(type, "doCoverThings", WORK_TYPE, void.class, byte.class, long.class);
+                    method(type, "isRedstoneSensitive", WORK_TYPE, boolean.class, long.class);
+                    method(type, "manipulatesSidedRedstoneOutput", cover, boolean.class);
+                    staticMethod(type, "isCoverPlaceable", WORK_TYPE, boolean.class, net.minecraftforge.common.util.ForgeDirection.class,
+                        net.minecraft.item.ItemStack.class, nativeClass("gregtech.api.interfaces.tileentity.ICoverable"));
+                } catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("工作控制盖板正常操作ABI不可用", failure); }
+                // 拆除hook会启用机器；施工只回放配置，许可与安全故障退档交正常tick处理。
+                GregTechPipeCoverHandling pipes = new GregTechPipeCoverHandling(facts.nativeType.getClassLoader());
+                return GregTechCoverBindings.standard(WORK_TYPE, 1, 1, true,
+                    GregTechCoverBindings.PlacerAdmission.FIXED_REGISTERED, new WorkData(), new GregTechCoverBindings.Hooks() {
+                        @Override public void preflightPrototype(Object prototype) throws IOException {
+                            if (GregTechPipeCoverHandling.isPipe(prototype)) pipes.prototype(prototype);
+                            else detectorMachine(prototype, GregTechMetaFacts.META);
+                        }
+                        @Override public void preflightCarrier(Object host) throws IOException {
+                            if (GregTechPipeCoverHandling.isPipe(host)) pipes.preflightCarrier(host);
+                            else detectorMachine(host, GregTechMetaFacts.BASE);
+                        }
+                        // Pipe/Frame同样实现IMachineProgress并自然派生许可；运输tick是否消费许可由原生管道决定。
+                    }).prepare(facts);
+            }
+        };
+    }
+    private static final class WorkData implements GregTechCoverBindings.Data {
+        private static final GregTechCoverProfiles.Profile PROFILE = GregTechCoverControlProfiles.workController();
+        @Override public SemanticValue decode(NBTBase data) throws IOException {
+            if (!(data instanceof NBTTagInt)) throw gap("工作控制盖板来源d需要INT");
+            int mode = ((NBTTagInt) data).func_150287_d();
+            if (mode < 0 || mode > 5) throw gap("工作控制盖板来源超出完整0..5范围");
+            return SemanticValue.properties(
+                SemanticValue.property("condition", SemanticValue.text(GregTechCoverControlProfiles.WORK_CONDITIONS.get(mode % 3))),
+                SemanticValue.property("safe_mode", SemanticValue.bool(mode >= 3)));
+        }
+        @Override public NBTBase encode(SemanticValue values) throws IOException {
+            String problem = PROFILE.problem(values); if (!problem.isEmpty()) throw gap(problem);
+            return new NBTTagInt((SemanticFields.flag(values, "safe_mode") ? 3 : 0)
+                + GregTechCoverControlProfiles.WORK_CONDITIONS.indexOf(SemanticFields.text(values, "condition")));
+        }
+    }
 
     public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, 5, new OrdinalSignalData(GregTechCoverControlProfiles.activityDetector(),
         "detection", GregTechCoverControlProfiles.DETECTIONS, "活动检测"), true); }
@@ -69,7 +122,7 @@ public final class GregTechControlCoverBindings {
         // 管道/框架仍把六面redstone_outputs作为正式目标；本族不扩展其派生输出归属，首写前明确拒绝。
         if (value != null) for (Class<?> type = value.getClass(); type != null; type = type.getSuperclass())
             if (expectedBase.equals(type.getName())) return;
-        throw gap("红石检测盖板施工只支持标准GT机器，管道和框架的红石派生输出尚未准入");
+        throw gap("控制与检测盖板施工只支持标准GT机器，管道和框架尚未准入");
     }
 
     private static final class QuantityData implements GregTechCoverBindings.Data {

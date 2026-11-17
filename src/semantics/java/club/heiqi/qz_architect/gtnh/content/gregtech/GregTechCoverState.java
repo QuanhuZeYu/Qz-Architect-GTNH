@@ -16,6 +16,7 @@ public final class GregTechCoverState {
     private GregTechCoverState() {}
     /** 只兼容已表达的空旧列表；非空数字来源不能跨存档猜身份。 */
     public static SemanticValue normalize(SemanticValue state) {
+        if (hasWorkController(state)) state = withoutWorkPermission(state);
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers != null && covers.type == SemanticValue.Type.LIST && covers.list().isEmpty()
             || covers == null && emptySourceList(SemanticFields.get(SemanticFields.get(state, "properties"), "gt.covers")))
@@ -36,6 +37,24 @@ public final class GregTechCoverState {
         }
         return state;
     }
+    /** 工作控制盖板拥有许可；同时去掉旧来源，避免后续解释重新提升mWorks。 */
+    public static SemanticValue withoutWorkPermission(SemanticValue state) {
+        state = SemanticFields.without(state, "work_allowed");
+        SemanticValue properties = SemanticFields.get(state, "properties");
+        return SemanticFields.get(properties, "mWorks") == null ? state
+            : SemanticFields.with(state, "properties", SemanticFields.without(properties, "mWorks"));
+    }
+    /** 目标接管许可时，初装前的现场也须剥除旧来源；后续interpret不得重新提升。 */
+    public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
+        return hasWorkController(target) ? withoutWorkPermission(observed) : observed;
+    }
+    public static boolean hasWorkController(SemanticValue state) {
+        SemanticValue covers = SemanticFields.get(state, "covers");
+        if (covers != null && covers.type == SemanticValue.Type.PROPERTIES)
+            for (SemanticValue cover : covers.propertyValues().values())
+                if (GregTechCoverControlProfiles.WORK_CONTROLLER.equals(SemanticFields.text(cover, "profile"))) return true;
+        return false;
+    }
     public static String problem(SemanticValue state, GregTechCoverProfiles.Snapshot profiles) {
         return problemNormalized(normalize(state), profiles);
     }
@@ -50,6 +69,7 @@ public final class GregTechCoverState {
         }
         if (covers.type != SemanticValue.Type.PROPERTIES) return "GT盖板需要命名侧面properties，非空旧列表缺少命名事实";
         if (covers.memoryBytes() > 512 * 1024) return "GT盖板正式资料超过512KiB";
+        boolean workController = false;
         for (Map.Entry<String, SemanticValue> side : covers.propertyValues().entrySet()) {
             if (!SIDES.contains(side.getKey())) return "GT盖板侧面未知：" + side.getKey();
             SemanticValue cover = side.getValue();
@@ -60,6 +80,10 @@ public final class GregTechCoverState {
             if (interval == null || interval.type != SemanticValue.Type.INT || interval.bits() < 0)
                 return "GT盖板调度需要非负INT间隔，0表示不调度";
             String identity = SemanticFields.text(cover, "profile");
+            if (GregTechCoverControlProfiles.WORK_CONTROLLER.equals(identity)) {
+                if (workController) return "每个GT载体最多声明一份工作控制盖板";
+                workController = true;
+            }
             GregTechCoverProfiles.Profile profile = profiles.find(identity);
             if (profile == null) return "GT盖板配置族当前缺少纯语义能力：" + identity;
             String problem = profile.problem(SemanticFields.get(cover, "configuration"));

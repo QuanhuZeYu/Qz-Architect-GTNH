@@ -46,9 +46,10 @@ public final class GregTechMetaState {
 
     public static SemanticValue normalize(SemanticValue state, club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles) {
         // 只正规化旧profile形状；此入口不回调MetaState，避免来源认领与共同提升互相递归。
-        state = GregTechMetaProfiles.normalize(state, profiles);
+        // 盖板派生许可先退出正式值与旧来源，再做profile来源认领和共同配置提升。
+        state = GregTechMetaProfiles.normalize(GregTechCoverState.normalize(state), profiles);
         // 仅原所属管族的旧接收历史退出正式语义；其它族/错族仍按未知正式字段拒绝。
-        // properties来源原样保留，不随空间变换或目标回放。
+        // 其余properties来源原样保留，不随空间变换或目标回放。
         String family = SemanticFields.text(state, "family");
         if ("item_pipe".equals(family)) state = SemanticFields.without(state, "last_received_facing");
         else if ("fluid_pipe".equals(family)) state = SemanticFields.without(state, "last_received_sides");
@@ -64,7 +65,7 @@ public final class GregTechMetaState {
                 state = SemanticFields.with(state, "semantic_gap", SemanticValue.text(previous == null || previous.isEmpty() ? conflict : previous + ";" + conflict));
         }
         state = promoteSourceConfiguration(state, claimed, machine);
-        return GregTechCoverState.normalize(GregTechMetaResources.normalize(state,profiles));
+        return GregTechMetaResources.normalize(state,profiles);
     }
 
     private static SemanticValue promoteSourceConfiguration(SemanticValue state, java.util.Set<String> claimed, boolean machine) {

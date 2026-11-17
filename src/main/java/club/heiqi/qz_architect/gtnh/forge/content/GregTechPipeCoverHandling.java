@@ -11,6 +11,7 @@ import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** MIT；同TE只刷新派生锁；完整替换另提交原生更新队列，不遍历图或写锁集合。 */
@@ -89,8 +90,13 @@ final class GregTechPipeCoverHandling {
         Object meta = carrier(tile, false);
         if (meta.getClass() != prototype.getClass() || !call(name, prototype).equals(call(name, meta))) throw gap("管道读取后的命名原型不符");
         connections(tile, meta, state); requireWorld(tile);
-        if (!Boolean.valueOf(SemanticFields.flag(state, "work_allowed")).equals(call(allowed, tile)))
-            throw gap("管道原生读取后的工作许可与正式目标不符");
+        requireDeclaredWorkPermission(tile, state, "管道原生读取后的工作许可与正式目标不符");
+    }
+    /** 凭据保留原始请求；验证只消费归一视图，控制盖板的派生许可不作为恢复后置条件。 */
+    private void requireDeclaredWorkPermission(TileEntity tile, SemanticValue state, String problem) throws IOException {
+        state = GregTechCoverState.normalize(state);
+        if (SemanticFields.get(state, "work_allowed") != null
+            && !Boolean.valueOf(SemanticFields.flag(state, "work_allowed")).equals(call(allowed, tile))) throw gap(problem);
     }
     /** detached新TE与旧TE是两个接收者；不复用同TE配置凭据，也不保存旧MTE。 */
     void beforeReplacement(ForgeBlockContent.RestoreContext context, Object prototype) throws IOException {
@@ -99,8 +105,7 @@ final class GregTechPipeCoverHandling {
         if (next == null || next.getClass() != prototype.getClass() || !call(name, prototype).equals(call(name, next)))
             throw gap("管道完整替换的新载体与固定原型不符");
         connections(context.replacement, next, context.target.state);
-        if (!Boolean.valueOf(SemanticFields.flag(context.target.state, "work_allowed")).equals(call(allowed, context.replacement)))
-            throw gap("管道完整替换候选工作许可与目标不符");
+        requireDeclaredWorkPermission(context.replacement, context.target.state, "管道完整替换候选工作许可与目标不符");
         if (context.previous != null) {
             if (context.previousBlock != context.targetBlock || context.previousMetadata != context.targetMetadata)
                 throw gap("已有管道完整替换尚不支持主体或metadata变化");

@@ -581,6 +581,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     private static void configure(TileEntity tile, SemanticValue state, Definition definition, EntityPlayer actor) throws ReflectiveOperationException, IOException {
         state = definition.profiles.normalize(state);
+        GregTechCoverContent.preflightWorkPermission(tile, state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         // 先校验固定profile和现场空闲边界，再改任何共同字段。
         definition.profiles.preflight(definition, state, meta);
@@ -650,6 +651,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition machine = definition(state);
+        GregTechCoverContent.preflightWorkPermission(tile, machine.profiles.normalize(state));
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
@@ -825,6 +827,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition desired = definition(state);
+        // 预检消费同一固定profile归一视图；token继续持原始请求，供afterConfiguration核对身份。
+        GregTechCoverContent.preflightWorkPermission(tile, desired.profiles.normalize(state));
         if (ordinaryLocalConfiguration(desired)) {
             return prepareExistingLocalConfiguration(tile, state, metadata, operator, desired);
         }

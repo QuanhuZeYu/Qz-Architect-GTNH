@@ -495,7 +495,8 @@ public final class GregTechCoverContent {
             if (bound == null || !exactClass(cover, bound)) throw gap("管道替换含未知盖板实现");
             String implementation = bound.prepared.implementation();
             boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation)
-                || GregTechTransportCoverBindings.transport(implementation) || GregTechControlCoverBindings.ACTIVITY_TYPE.equals(implementation),
+                || GregTechTransportCoverBindings.transport(implementation) || GregTechControlCoverBindings.ACTIVITY_TYPE.equals(implementation)
+                || GregTechControlCoverBindings.WORK_TYPE.equals(implementation),
                 empty = "gregtech.common.covers.CoverCrafting".equals(implementation);
             if (!integer && !empty || 2L * bound.registration.identity.length() + 512L > 65536)
                 throw gap("管道替换盖板载荷或物品身份超过有限观察合同");
@@ -677,21 +678,34 @@ public final class GregTechCoverContent {
                 || bronze && !binding.registration.primitive || (basic || bronze) && side.getKey().equals(main) && !binding.registration.guiClickable) throw gap("该盖板不允许安装在目标机器侧面：" + side.getKey());
         }
     }
+    /** covers缺席会保留同TE的fresh附件；保留控制盖板与显式软锤许可不能同时兑现。 */
+    static void preflightWorkPermission(Object host, SemanticValue state) throws IOException {
+        if (SemanticFields.get(state, "covers") != null || SemanticFields.get(state, "work_allowed") == null || !isCarrier(host)) return;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object cover = invoke(host, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, side);
+            if (cover != null && (Boolean) invoke(cover, "isValid", new Class<?>[0])
+                && ForgeGregTechMachines.inherits(cover.getClass(), GregTechControlCoverBindings.WORK_TYPE))
+                throw gap("目标未声明covers，将保留现场工作控制盖板；不能同时声明work_allowed，请明确盖板目标");
+        }
+    }
     public static void preflight(Object host, int side, SemanticValue cover, Snapshot snapshot) throws IOException {
         Bound binding = binding(cover, snapshot);
         configuration(cover, snapshot);
         ForgeDirection direction = ForgeDirection.getOrientation(side);
         binding.prepared.preflightCarrier(host);
         ItemStack item = stack(cover, binding);
+        if (!isCarrier(host)) throw gap("GT盖板当前载体无效");
+        Object current = invoke(host, "getCoverAtSide", new Class<?>[] { ForgeDirection.class }, direction);
+        boolean existing = current != null && (Boolean) invoke(current, "isValid", new Class<?>[0]);
+        if (existing && (((Number) invoke(current, "getCoverID", new Class<?>[0])).intValue() != nativeId(cover, snapshot) || !exactClass(current, binding)))
+            throw gap("现场已有异类盖板，保留原附件");
         try {
             if (type(REGISTRY).getMethod("getCoverPlacer", ItemStack.class).invoke(null, item) != binding.registration.placer) throw gap("盖板放置注册已变化，旧作业保留固定能力缺口");
         } catch (ReflectiveOperationException missing) { throw gap("盖板放置注册ABI不可读"); }
-        if (!isCarrier(host) || !(Boolean) invoke(binding.registration.placer, "isCoverPlaceable", new Class<?>[] { ForgeDirection.class, ItemStack.class, type(HOST) }, direction, item, host)
-            || !(Boolean) invoke(host, "allowCoverOnSide", new Class<?>[] { ForgeDirection.class, ItemStack.class }, direction, item)) throw gap("GT盖板当前不允许安装于该机器侧面");
-        Object current = invoke(host, "getCoverAtSide", new Class<?>[] { ForgeDirection.class }, direction);
-        if (current != null && (Boolean) invoke(current, "isValid", new Class<?>[0])
-            && (((Number) invoke(current, "getCoverID", new Class<?>[0])).intValue() != nativeId(cover, snapshot) || !exactClass(current, binding)))
-            throw gap("现场已有异类盖板，保留原附件");
+        // 同件配置仍重核注册身份和侧许可；新增predicate会把自身也计入唯一性，只在真正新增时执行。
+        if (!(Boolean) invoke(host, "allowCoverOnSide", new Class<?>[] { ForgeDirection.class, ItemStack.class }, direction, item)
+            || !existing && !(Boolean) invoke(binding.registration.placer, "isCoverPlaceable", new Class<?>[] { ForgeDirection.class, ItemStack.class, type(HOST) }, direction, item, host))
+            throw gap("GT盖板当前不允许安装于该机器侧面");
     }
     /** 与官方CoverPlacer相同的attach+onPlayerAttach；由固定Prepared构造，不调用后续未知注册工厂。 */
     public static void apply(Object host, int side, SemanticValue cover, Snapshot snapshot, net.minecraft.entity.player.EntityPlayer actor) throws IOException {

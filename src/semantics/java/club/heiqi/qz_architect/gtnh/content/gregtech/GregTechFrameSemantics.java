@@ -36,7 +36,9 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
         return covers.budget().fullyQuoted() ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
     }
 
-    @Override public Interpretation interpret(ContentRecord record) throws IOException {
+    @Override public Interpretation interpret(ContentRecord record) throws IOException { return observation(record, null); }
+    /** 先校验真实框架，再按目标投影；初装控制盖板前现场仍持有独立许可。 */
+    public Interpretation observation(ContentRecord record, SemanticValue target) throws IOException {
         SemanticValue state = GregTechCoverState.normalize(record.value);
         String problem = problem(state, true), material = SemanticFields.text(state, "material");
         // 纯语义给命名需求；完整盖板item仍在正式state，宿主materials负责物品根NBT编码。
@@ -49,6 +51,7 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
                 if (GregTechCoverState.itemProblem(item).isEmpty()) demand.add(new Material(
                     "gregtech:cover/" + SemanticFields.text(item, "identity"), SemanticFields.integer(item, "damage", 0), 1));
             }
+        state = GregTechCoverState.observation(state, target);
         return new Interpretation(CONTRACT, state, SemanticFields.flag(state, "block_entity"), demand,
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3},
             ContentSemantics.components(record), SemanticValue.properties(), problem.isEmpty());
@@ -79,7 +82,8 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
         if (machine == null || !MACHINE_PATTERN.matcher(machine).matches()) return "GT框架缺少实际命名MTE构造";
         SemanticValue color = SemanticFields.get(state, "color"), work = SemanticFields.get(state, "work_allowed"), flags = SemanticFields.get(state, "connection_flags");
         if (color == null || color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15) return "GT框架染色索引无效";
-        if (work == null || work.type != SemanticValue.Type.BOOLEAN) return "GT框架工作许可需要BOOLEAN";
+        if (work == null ? !GregTechCoverState.hasWorkController(state) : work.type != SemanticValue.Type.BOOLEAN)
+            return "GT框架独立工作许可需要BOOLEAN；工作控制盖板拥有时可缺席";
         if (flags == null || flags.type != SemanticValue.Type.INT || (flags.bits() & ~192L) != 0) return "GT框架非方向连接标志无效";
         for (String key : Arrays.asList("connections", "strong_redstone")) {
             SemanticValue sides = SemanticFields.get(state, key);
