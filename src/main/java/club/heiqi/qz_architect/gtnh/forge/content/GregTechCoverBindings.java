@@ -156,6 +156,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverControlProfiles.MAINTENANCE_DETECTOR, GregTechControlCoverBindings.maintenanceDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
+        builtin(GregTechCoverTransportProfiles.STEAM_VALVE, GregTechTransportCoverBindings.steamValve());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());

@@ -58,7 +58,10 @@ public final class GregTechCoverProfiles {
         builtin(GregTechCoverControlProfiles.ENERGY_METER, GregTechCoverControlProfiles.energyMeter());
         builtin(GregTechCoverControlProfiles.MAINTENANCE_DETECTOR, GregTechCoverControlProfiles.maintenanceDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.transport());
-        builtin(GregTechCoverTransportProfiles.PUMP, GregTechCoverTransportProfiles.transport());
+        Profile pump = GregTechCoverTransportProfiles.transport();
+        builtin(GregTechCoverTransportProfiles.PUMP, pump);
+        // 蒸汽阀的通流能力由原生类型决定；保存配置与Pump共用同一策略解释。
+        builtin(GregTechCoverTransportProfiles.STEAM_VALVE, pump);
         builtin(GregTechCoverTransportProfiles.ARM, GregTechCoverTransportProfiles.robotArm());
         builtin(GregTechCoverFluidProfiles.LIMITER, GregTechCoverFluidProfiles.limiter());
         builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());

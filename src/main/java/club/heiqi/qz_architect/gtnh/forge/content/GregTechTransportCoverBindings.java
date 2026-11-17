@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,13 +21,17 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 原生发布时冻结有限构造整数；重组与施工只消费固定事实，不缓存原生cover或注册factory。 */
 public final class GregTechTransportCoverBindings {
-    private static final String CONVEYOR = "gregtech.common.covers.CoverConveyor", PUMP = "gregtech.common.covers.CoverPump", ARM = "gregtech.common.covers.CoverArm",
+    private static final String CONVEYOR = "gregtech.common.covers.CoverConveyor", PUMP = "gregtech.common.covers.CoverPump",
+        STEAM_VALVE = "gregtech.common.covers.CoverSteamValve", ARM = "gregtech.common.covers.CoverArm",
         COVER = "gregtech.common.covers.Cover", LEGACY = "gregtech.common.covers.CoverLegacyData", IO = "gregtech.common.covers.CoverIOBase";
     private static final GregTechCoverBindings.Data DATA = new TransportData(), ARM_DATA = new ArmData();
     private GregTechTransportCoverBindings() {}
     public static GregTechCoverBindings.Binding conveyor() { return new TransportBinding(CONVEYOR); }
     public static GregTechCoverBindings.Binding pump() { return new TransportBinding(PUMP); }
+    public static GregTechCoverBindings.Binding steamValve() { return new TransportBinding(STEAM_VALVE); }
     public static GregTechCoverBindings.Binding robotArm() { return new TransportBinding(ARM); }
+    // SteamValve仅把原生流体predicate收窄为蒸汽，固定速率、调度和十二态配置仍属于Pump。
+    private static String constructorOwner(String type) { return STEAM_VALVE.equals(type) ? PUMP : type; }
     private static String[] constructorFields(String type) {
         return CONVEYOR.equals(type) ? new String[] {"tickRate", "stacksPerTransfer", "itemsPerStack"}
             : new String[] {ARM.equals(type) ? "mTickRate" : "mTransferRate"};
@@ -40,7 +45,7 @@ public final class GregTechTransportCoverBindings {
             Map<String, Integer> integers = new LinkedHashMap<>();
             try {
                 for (String name : constructorFields(implementation)) {
-                    Field field = constructorField(facts.nativeType, name);
+                    Field field = constructorField(facts.nativeType, constructorOwner(implementation), name);
                     int value = field.getInt(cover); if (value <= 0) throw gap("构造整数须为正INT：" + name);
                     integers.put(name, value);
                 }
@@ -56,7 +61,7 @@ public final class GregTechTransportCoverBindings {
                 Integer value = facts.constructorIntegers.get(names[i]);
                 if (value == null || value <= 0) throw gap("固定构造整数缺席或越域：" + names[i]); values[i] = value;
             }
-            int minimum = PUMP.equals(implementation) ? 1 : values[0];
+            int minimum = PUMP.equals(constructorOwner(implementation)) ? 1 : values[0];
             if (facts.minimumTickRate != minimum || facts.defaultTickRate != minimum) throw gap("发布调度与固定构造事实不符");
             try {
                 GregTechCoverBindings.Prepared prepared = new TransportPrepared(facts, names, values);
@@ -70,13 +75,31 @@ public final class GregTechTransportCoverBindings {
             catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("传输盖板固定构造ABI不可用", failure); }
         }
     }
-    private static Field constructorField(Class<?> type, String name) throws ReflectiveOperationException, IOException {
-        Field field = type.getDeclaredField(name); int modifiers = field.getModifiers();
-        if (field.getDeclaringClass() != type || field.getType() != int.class || !Modifier.isFinal(modifiers) || Modifier.isStatic(modifiers))
+    private static Field constructorField(Class<?> type, String owner, String name) throws ReflectiveOperationException, IOException {
+        // 不在子类盲查继承字段；SteamValve的声明类必须是直接父类CoverPump。
+        Class<?> declaration = STEAM_VALVE.equals(type.getName()) ? type.getSuperclass() : type;
+        if (declaration == null || !owner.equals(declaration.getName())) throw gap("构造字段父类owner不符：" + name);
+        Field field = declaration.getDeclaredField(name); int modifiers = field.getModifiers();
+        if (field.getDeclaringClass() != declaration || field.getType() != int.class || !Modifier.isFinal(modifiers) || Modifier.isStatic(modifiers)
+            || PUMP.equals(owner) && !Modifier.isPublic(modifiers))
             throw gap("构造字段owner、类型或final资格不符：" + name);
         try { field.setAccessible(true); }
         catch (RuntimeException denied) { throw new IOException("传输盖板构造字段不可访问：" + name, denied); }
         return field;
+    }
+    /** 只核最近声明及真实owner，不调用原生读取、tick或传输。 */
+    private static void inheritedBody(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments)
+        throws ReflectiveOperationException, IOException {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            final Method body;
+            try { body = current.getDeclaredMethod(name, arguments); }
+            catch (NoSuchMethodException absent) { continue; }
+            int modifiers = body.getModifiers();
+            if (!owner.equals(current.getName()) || body.getReturnType() != result || !Modifier.isProtected(modifiers) || Modifier.isStatic(modifiers))
+                throw gap("继承方法owner或签名不符：" + name);
+            return;
+        }
+        throw new NoSuchMethodException(name);
     }
     private static final class TransportPrepared implements GregTechCoverBindings.Prepared {
         private final GregTechCoverBindings.RegistrationFacts facts;
@@ -88,21 +111,28 @@ public final class GregTechTransportCoverBindings {
             this.facts = facts; this.values = values.clone(); parameters = new Field[names.length];
             data = ARM.equals(facts.implementation) ? ARM_DATA : DATA;
             Class<?> type = facts.nativeType;
-            for (int i = 0; i < names.length; i++) parameters[i] = constructorField(type, names[i]);
+            String owner = constructorOwner(facts.implementation);
+            for (int i = 0; i < names.length; i++) parameters[i] = constructorField(type, owner, names[i]);
             Class<?> contextType = nativeClass("gregtech.api.covers.CoverContext"), host = nativeClass("gregtech.api.interfaces.tileentity.ICoverable");
             context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, host);
             Class<?>[] arguments = new Class<?>[values.length + 2]; arguments[0] = contextType;
             for (int i = 1; i < arguments.length - 1; i++) arguments[i] = int.class;
             arguments[arguments.length - 1] = nativeClass("gregtech.api.interfaces.ITexture");
             constructor = type.getConstructor(arguments);
-            method(type, "getMinimumTickRate", facts.implementation, int.class);
+            method(type, "getMinimumTickRate", owner, int.class);
             method(type, "getDefaultTickRate", COVER, int.class); method(type, "allowsTickRateAddition", COVER, boolean.class);
             if (!ARM.equals(facts.implementation)) method(type, "getVariable", LEGACY, int.class);
             method(type, "readFromNbt", COVER, void.class, NBTTagCompound.class);
             method(type, "onPlayerAttach", COVER, void.class, net.minecraft.entity.player.EntityPlayer.class, ItemStack.class);
             method(type, "onCoverRemoval", COVER, void.class);
             method(type, "onCoverScrewdriverClick", ARM.equals(facts.implementation) ? ARM : IO, void.class, net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class);
-            method(type, "letsEnergyIn", facts.implementation, boolean.class); method(type, "letsEnergyOut", facts.implementation, boolean.class);
+            method(type, "letsEnergyIn", owner, boolean.class); method(type, "letsEnergyOut", owner, boolean.class);
+            if (PUMP.equals(owner)) {
+                method(type, "doCoverThings", IO, void.class, byte.class, long.class);
+                inheritedBody(type, "readDataFromNbt", LEGACY, void.class, NBTBase.class);
+                inheritedBody(type, "doTransfer", PUMP, void.class, host);
+                inheritedBody(type, "canTransferFluid", facts.implementation, boolean.class, net.minecraftforge.fluids.FluidStack.class);
+            }
         }
         @Override public String implementation() { return facts.implementation; }
         @Override public int minimumTickRate() { return facts.minimumTickRate; }

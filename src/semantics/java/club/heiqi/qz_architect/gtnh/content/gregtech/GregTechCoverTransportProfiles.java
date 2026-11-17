@@ -9,7 +9,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 传输方向相对盖板所在面；工作条件引用机器工作许可，不引用当前运行状态。 */
 public final class GregTechCoverTransportProfiles {
-    public static final String CONVEYOR = "gregtech:conveyor", PUMP = "gregtech:pump", ARM = "gregtech:robot_arm";
+    public static final String CONVEYOR = "gregtech:conveyor", PUMP = "gregtech:pump", STEAM_VALVE = "gregtech:steam_valve", ARM = "gregtech:robot_arm";
     public static final List<String> DIRECTIONS = Collections.unmodifiableList(Arrays.asList("export", "import"));
     public static final List<String> CONDITIONS = Collections.unmodifiableList(Arrays.asList("always", "when_enabled", "when_disabled"));
     public static final List<String> OPPOSITE_FLOWS = Collections.unmodifiableList(Arrays.asList("block", "allow"));
