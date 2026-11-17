@@ -5,6 +5,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.util.List;
 import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagInt;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -17,13 +18,16 @@ public final class GregTechControlCoverBindings {
     static final String ACTIVITY_TYPE = "gregtech.common.covers.CoverDoesWork";
     private GregTechControlCoverBindings() {}
 
-    public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, new ActivityData()); }
+    public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, 5, new ActivityData(), true); }
     public static GregTechCoverBindings.Binding playerDetector() {
-        return detector("gregtech.common.covers.CoverPlayerDetector", 20, new PolicyData(GregTechCoverControlProfiles.playerDetector(),
-            "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"));
+        return detector("gregtech.common.covers.CoverPlayerDetector", 20, 20, new PolicyData(GregTechCoverControlProfiles.playerDetector(),
+            "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"), true);
     }
-    private static GregTechCoverBindings.Binding detector(String implementation, int minimum, GregTechCoverBindings.Data data) {
-        GregTechCoverBindings.Binding delegate = GregTechCoverBindings.standard(implementation, minimum, true, data, new GregTechCoverBindings.Hooks() {
+    public static GregTechCoverBindings.Binding liquidMeter() {
+        return detector("gregtech.common.covers.CoverLiquidMeter", 1, 5, new LiquidData(), false);
+    }
+    private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy) {
+        GregTechCoverBindings.Binding delegate = GregTechCoverBindings.standard(implementation, minimum, initial, true, data, new GregTechCoverBindings.Hooks() {
             @Override public void preflightPrototype(Object prototype) throws IOException { detectorMachine(prototype, GregTechMetaFacts.META); }
             @Override public void preflightCarrier(Object host) throws IOException { detectorMachine(host, GregTechMetaFacts.BASE); }
         });
@@ -34,7 +38,7 @@ public final class GregTechControlCoverBindings {
                 try {
                     String cover = "gregtech.common.covers.Cover";
                     method(type, "getMinimumTickRate", implementation, int.class);
-                    method(type, "getVariable", "gregtech.common.covers.CoverLegacyData", int.class);
+                    if (legacy) method(type, "getVariable", "gregtech.common.covers.CoverLegacyData", int.class);
                     method(type, "onPlayerAttach", cover, void.class, net.minecraft.entity.player.EntityPlayer.class, net.minecraft.item.ItemStack.class);
                     method(type, "onCoverRemoval", cover, void.class);
                     method(type, "onCoverScrewdriverClick", implementation, void.class, net.minecraft.entity.player.EntityPlayer.class, float.class, float.class, float.class);
@@ -53,6 +57,28 @@ public final class GregTechControlCoverBindings {
         if (value != null) for (Class<?> type = value.getClass(); type != null; type = type.getSuperclass())
             if (expectedBase.equals(type.getName())) return;
         throw gap("红石检测盖板施工只支持标准GT机器，管道和框架的红石派生输出尚未准入");
+    }
+
+    private static final class LiquidData implements GregTechCoverBindings.Data {
+        private final GregTechCoverProfiles.Profile profile = GregTechCoverControlProfiles.liquidMeter();
+        @Override public SemanticValue decode(NBTBase data) throws IOException {
+            if (!(data instanceof NBTTagCompound)) throw gap("液量检测来源d需要COMPOUND");
+            NBTTagCompound tag = (NBTTagCompound) data;
+            if (tag.func_150296_c().size() != 2 || !tag.hasKey("invert", 1) || !tag.hasKey("threshold", 3)
+                || tag.getByte("invert") < 0 || tag.getByte("invert") > 1) throw gap("液量检测来源需要唯一BOOLEAN invert与INT threshold");
+            SemanticValue values = SemanticValue.properties(
+                SemanticValue.property("signal", SemanticValue.text(GregTechCoverControlProfiles.SIGNALS.get(tag.getByte("invert")))),
+                SemanticValue.property("minimum_amount", SemanticValue.intValue(tag.getInteger("threshold"))));
+            String problem = profile.problem(values); if (!problem.isEmpty()) throw gap(problem);
+            return values;
+        }
+        @Override public NBTBase encode(SemanticValue values) throws IOException {
+            String problem = profile.problem(values); if (!problem.isEmpty()) throw gap(problem);
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setBoolean("invert", "inverted".equals(SemanticFields.text(values, "signal")));
+            tag.setInteger("threshold", (int) SemanticFields.get(values, "minimum_amount").bits());
+            return tag;
+        }
     }
 
     private static final class ActivityData implements GregTechCoverBindings.Data {

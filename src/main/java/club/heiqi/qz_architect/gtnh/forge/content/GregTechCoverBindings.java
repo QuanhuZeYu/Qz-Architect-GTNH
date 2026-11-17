@@ -139,6 +139,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());
         builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechControlCoverBindings.playerDetector());
+        builtin(GregTechCoverControlProfiles.LIQUID_METER, GregTechControlCoverBindings.liquidMeter());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
@@ -162,12 +163,16 @@ public final class GregTechCoverBindings {
             registry = next; names = nextNames;
         }
     }
-    /** 三个已知族共用确切构造合同；数据与刷新职责由独立能力提供。 */
+    /** 既有默认间隔等于最低间隔的族沿用此入口。 */
     public static Binding standard(String implementation, int minimum, boolean textureArgument, Data data, Hooks hooks) {
+        return standard(implementation, minimum, minimum, textureArgument, data, hooks);
+    }
+    /** 共同构造分别核对最低与默认调度；默认增量仍由注册事实和正式tick_interval无损表达。 */
+    public static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, Data data, Hooks hooks) {
         return new Binding() {
             @Override public String implementation() { return implementation; }
             @Override public Prepared prepare(RegistrationFacts facts) throws IOException {
-                if (!implementation.equals(facts.implementation) || facts.minimumTickRate != minimum || facts.defaultTickRate != minimum
+                if (!implementation.equals(facts.implementation) || facts.minimumTickRate != minimum || facts.defaultTickRate != initial
                     || !facts.allowsAddition || !facts.builtinPlacer) return null;
                 try {
                     Class<?> contextType = Class.forName("gregtech.api.covers.CoverContext"), hostType = Class.forName("gregtech.api.interfaces.tileentity.ICoverable");
