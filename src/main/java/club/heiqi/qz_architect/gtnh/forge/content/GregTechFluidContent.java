@@ -67,11 +67,10 @@ public final class GregTechFluidContent {
                     if (facts.sameFacts(nextFacts)) return;
                     long nextGeneration = Math.incrementExact(generation);
                     // 默认fluid映射会直接rebind，World.Load补齐两种注册事件之外的失效通道。
-                    ForgeGregTechMachines machines = facts.sameFluids(nextFacts) ? null : ForgeGregTechMachines.recomposeFluids(nextFacts);
                     MaterialDemand.Row probe = new MaterialDemand.Row(GregTechFluidMaterials.ID, 0, 1);
                     boolean owned = ForgeMaterialSupplies.snapshot().provider(probe) == published;
                     Supply next = owned ? new Supply(nextGeneration, nextFacts) : null;
-                    ForgeGregTechMachines.publishReplacement(machines);
+                    GregTechCoverContent.republishFluids(nextFacts);
                     if (owned) ForgeMaterialSupplies.register(GregTechFluidMaterials.ID, OWNER, OWNER, next);
                     facts = nextFacts; generation = nextGeneration;
                     if (owned) published = next;

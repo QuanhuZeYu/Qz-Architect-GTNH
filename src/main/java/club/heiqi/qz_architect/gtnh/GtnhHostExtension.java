@@ -105,7 +105,6 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                         club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles.snapshot());
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.coordinatePublication(
                     this::publishCoverTable);
-                club.heiqi.qz_architect.gtnh.forge.content.GregTechFluidContent.install();
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechEnergyContent.install();
                 ForgeGregTechMachines.initialize(covers);
                 ContentSemantics.Capability capability = ContentSemantics.snapshot().capability(GregTechFrameSemantics.CONTRACT);
@@ -129,7 +128,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
         }
     }
-    /** 物品映射变更只重发原生表，纯能力仍由各自盖板依赖快照交付。 */
+    /** 物品或流体事实变更共同重发机器与框架盖板表，纯能力仍由各自依赖快照交付。 */
     private void publishCoverTable(club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers) {
         ForgeGregTechMachines.publishCoverTable(covers);
         synchronized (ForgeBlockContent.class) {

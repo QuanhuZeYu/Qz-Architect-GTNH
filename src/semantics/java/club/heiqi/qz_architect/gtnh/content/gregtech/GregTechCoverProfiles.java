@@ -61,6 +61,8 @@ public final class GregTechCoverProfiles {
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechCoverTransportProfiles.transport());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechCoverTransportProfiles.robotArm());
         builtin(GregTechCoverFluidProfiles.LIMITER, GregTechCoverFluidProfiles.limiter());
+        builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());
+        builtin(GregTechCoverFilterProfiles.FLUID, GregTechCoverFilterProfiles.fluid());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。
         DEFAULTS = new Snapshot(registry);
     }

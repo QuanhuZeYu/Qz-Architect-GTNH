@@ -62,10 +62,13 @@ public final class GregTechCoverBindings {
         public final boolean allowsAddition, builtinPlacer;
         public final Object overlay;
         public final Map<String, Integer> constructorIntegers;
+        // compose注入同次发布资源；capture只观察原生构造事实。
+        final GregTechItemNames itemNames;
+        final GregTechFluidFacts fluidFacts;
         RegistrationFacts(Class<?> type, int minimum, int initial, boolean allowsAddition, boolean builtinPlacer, Object overlay) {
-            this(type, minimum, initial, allowsAddition, builtinPlacer, overlay, Collections.emptyMap());
+            this(type, minimum, initial, allowsAddition, builtinPlacer, overlay, Collections.emptyMap(), null, null);
         }
-        private RegistrationFacts(Class<?> type, int minimum, int initial, boolean allowsAddition, boolean builtinPlacer, Object overlay, Map<String, Integer> integers) {
+        private RegistrationFacts(Class<?> type, int minimum, int initial, boolean allowsAddition, boolean builtinPlacer, Object overlay, Map<String, Integer> integers, GregTechItemNames items, GregTechFluidFacts fluids) {
             if (integers.size() > 16) throw new IllegalArgumentException("盖板构造整数事实超过16项");
             Map<String, Integer> copy = new LinkedHashMap<>();
             for (Map.Entry<String, Integer> entry : integers.entrySet()) {
@@ -74,15 +77,20 @@ public final class GregTechCoverBindings {
                 copy.put(key, Objects.requireNonNull(entry.getValue()));
             }
             constructorIntegers = Collections.unmodifiableMap(copy);
+            itemNames = items; fluidFacts = fluids;
             this.nativeType = type; this.implementation = type.getName(); this.minimumTickRate = minimum;
             this.defaultTickRate = initial; this.allowsAddition = allowsAddition; this.builtinPlacer = builtinPlacer; this.overlay = overlay;
+        }
+        RegistrationFacts withResources(GregTechItemNames items, GregTechFluidFacts fluids) {
+            return new RegistrationFacts(nativeType, minimumTickRate, defaultTickRate, allowsAddition, builtinPlacer, overlay, constructorIntegers,
+                Objects.requireNonNull(items), Objects.requireNonNull(fluids));
         }
         public RegistrationFacts withConstructorIntegers(Map<String, Integer> integers) throws IOException {
             if (integers == null || integers.size() > 16) throw gap("盖板构造整数事实须为至多16项的命名表");
             for (Map.Entry<String, Integer> entry : integers.entrySet())
                 if (entry.getKey() == null || entry.getKey().isEmpty() || entry.getKey().length() > 64 || entry.getValue() == null)
                     throw gap("盖板构造事实键值须非空且命名有界");
-            return new RegistrationFacts(nativeType, minimumTickRate, defaultTickRate, allowsAddition, builtinPlacer, overlay, integers);
+            return new RegistrationFacts(nativeType, minimumTickRate, defaultTickRate, allowsAddition, builtinPlacer, overlay, integers, itemNames, fluidFacts);
         }
     }
     public static final class Entry {
@@ -148,6 +156,8 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
     private GregTechCoverBindings() {}
     private static void builtin(String profile, Binding binding) { registry.register(profile, "qz:gregtech", null, binding); names.add(profile); }

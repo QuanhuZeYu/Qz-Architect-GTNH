@@ -146,22 +146,6 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         validateHostOwners();
         return previous.compose(catalog, null);
     }
-    /** 流体对象映射变化只为新用途派生资源视图；旧Definition继续持有原显式引用。 */
-    static ForgeGregTechMachines recomposeFluids(GregTechFluidFacts facts) {
-        if (assembling) throw new IllegalStateException("GT流体事实不能递归重组");
-        ForgeGregTechMachines previous = published;
-        if (previous == null) return null;
-        assembling = true;
-        try {
-            validateHostOwners();
-            Map<String, Definition> values = new HashMap<>();
-            for (Map.Entry<String, Definition> entry : previous.machines.entrySet()) {
-                Definition value = entry.getValue();
-                values.put(entry.getKey(), new Definition(value, value.profiles, value.covers, facts));
-            }
-            return new ForgeGregTechMachines(previous.registry, values, previous.names, previous.bindings, null, previous.covers);
-        } finally { assembling = false; }
-    }
     /** 只更新宿主原生表；纯profile变更由业务snapshot绑定，不互调注册信号。 */
     public static void publishCoverTable(GregTechCoverContent.Snapshot table) {
         java.util.Objects.requireNonNull(table);
@@ -174,7 +158,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 validateHostOwners();
                 Map<String, Definition> values = new HashMap<>();
                 for (Map.Entry<String, Definition> entry : published.machines.entrySet())
-                    values.put(entry.getKey(), new Definition(entry.getValue(), entry.getValue().profiles, table, entry.getValue().fluidFacts, table.itemNames()));
+                    values.put(entry.getKey(), new Definition(entry.getValue(), entry.getValue().profiles, table, table.fluidFacts(), table.itemNames()));
                 publish(new ForgeGregTechMachines(published.registry, values, published.names, published.bindings, null, table), false);
             } finally { assembling = false; }
         }
@@ -368,15 +352,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         static Definition publish(Object[] registry,int id,int baseType,Object prototype,String canonical,MaterialContainer.Key item,
             GregTechMetaBindings.Catalog catalog,GregTechCoverContent.Snapshot covers,GregTechItemNames itemNames,NativeEncoding nativeEncoding)throws ReflectiveOperationException {
             GregTechMetaBindings.Snapshot profiles=catalog.compose(prototype);
-            GregTechFluidFacts fluids=GregTechFluidContent.facts();
+            GregTechFluidFacts fluids=covers.fluidFacts();
             return new Definition(new Publication(registry,id,baseType,prototype,canonical,item,profiles,fluids,itemNames,nativeEncoding),profiles,covers,fluids,itemNames);
         }
         GregTechItemNames itemNames() { return itemNames; }
         private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers) {
             this(previous.publication,profiles,covers,previous.fluidFacts,previous.itemNames);
-        }
-        private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers,GregTechFluidFacts fluids) {
-            this(previous.publication,profiles,covers,fluids,previous.itemNames);
         }
         private Definition(Definition previous,GregTechMetaBindings.Snapshot profiles,GregTechCoverContent.Snapshot covers,GregTechFluidFacts fluids,GregTechItemNames items) {
             this(previous.publication,profiles,covers,fluids,items);

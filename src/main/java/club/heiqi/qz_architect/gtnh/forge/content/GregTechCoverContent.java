@@ -50,18 +50,21 @@ public final class GregTechCoverContent {
         // 同次FML数字映射发布闭包：机器与盖板共同固定此表，不限于盖板物品。
         private final GregTechItemNames itemNames;
         GregTechItemNames itemNames() { return itemNames; }
+        private final GregTechFluidFacts fluidFacts;
+        GregTechFluidFacts fluidFacts() { return fluidFacts; }
         private Snapshot(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
-            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries, Map<Integer, String> names, GregTechItemNames items) {
+            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries, Map<Integer, String> names, GregTechItemNames items, GregTechFluidFacts fluids) {
             this.profiles = profiles; this.nativeRevision = nativeRevision; this.mappingGeneration = generation; this.problem = problem;
             this.bindings = bindings; this.revision = Math.addExact(nativeRevision, bindings.revision());
             this.itemNames = java.util.Objects.requireNonNull(items);
+            this.fluidFacts = java.util.Objects.requireNonNull(fluids);
             this.registrations = Collections.unmodifiableMap(new HashMap<>(registrations));
             this.entries = Collections.unmodifiableMap(new HashMap<>(entries)); this.names = Collections.unmodifiableMap(new HashMap<>(names));
         }
         private Snapshot(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) {
             this.profiles = profiles; this.nativeRevision = previous.nativeRevision; this.revision = previous.revision;
             this.mappingGeneration = previous.mappingGeneration; this.problem = previous.problem; this.bindings = previous.bindings;
-            this.registrations = previous.registrations; this.entries = previous.entries; this.names = previous.names; this.itemNames = previous.itemNames;
+            this.registrations = previous.registrations; this.entries = previous.entries; this.names = previous.names; this.itemNames = previous.itemNames; this.fluidFacts = previous.fluidFacts;
         }
         private Bound find(String name, int damage) {
             String exact = key(name, damage);
@@ -136,10 +139,12 @@ public final class GregTechCoverContent {
         synchronized (ForgeBlockContent.class) {
             long next = revision = Math.incrementExact(revision);
             GregTechItemNames items = GregTechItemNames.capture();
+            GregTechFluidContent.install();
+            GregTechFluidFacts fluids = GregTechFluidContent.facts();
             GregTechCoverBindings.Snapshot bindings = GregTechCoverBindings.snapshot();
             Map<String, Registration> registrations = new HashMap<>(); Map<Integer, String> names = new HashMap<>();
             GregTechCoverBindings.markPublished();
-            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT5.09.54.265盖板ABI", bindings, registrations, names, items));
+            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT5.09.54.265盖板ABI", bindings, registrations, names, items, fluids));
             try {
                 Class<?> registryType = Class.forName(REGISTRY), hostType = Class.forName(HOST);
                 Field defaultPlacer = registryType.getDeclaredField("DEFAULT_COVER_PLACER"); defaultPlacer.setAccessible(true);
@@ -174,28 +179,41 @@ public final class GregTechCoverContent {
                             (Boolean) invoke(placer, "isGuiClickable", new Class<?>[0]), (Boolean) invoke(placer, "allowOnPrimitiveBlock", new Class<?>[0]), facts));
                     } catch (IOException | LinkageError unprobeable) { /* 生命周期探测不到事实的exact仍保留阻断项。 */ }
                 }
-                return remember(compose(profiles, next, mappingGeneration, "", bindings, registrations, names, items));
+                return remember(compose(profiles, next, mappingGeneration, "", bindings, registrations, names, items, fluids));
             } catch (ReflectiveOperationException missing) {
-                return remember(compose(profiles, next, mappingGeneration, "GT265盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap(), items));
+                return remember(compose(profiles, next, mappingGeneration, "GT265盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap(), items, fluids));
             }
         }
     }
     private static Snapshot compose(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
-        GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<Integer, String> names, GregTechItemNames items) throws IOException {
+        GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<Integer, String> names, GregTechItemNames items, GregTechFluidFacts fluids) throws IOException {
         Map<String, Bound> entries = new HashMap<>();
         for (Map.Entry<String, Registration> raw : registrations.entrySet()) {
             Registration registration = raw.getValue(); entries.put(raw.getKey(), null);
             if (registration.facts == null) continue;
-            GregTechCoverBindings.Entry prepared = bindings.prepare(registration.facts);
+            GregTechCoverBindings.Entry prepared = bindings.prepare(registration.facts.withResources(items, fluids));
             if (prepared != null) entries.put(raw.getKey(), new Bound(registration, prepared));
         }
-        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, names, items);
+        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, names, items, fluids);
     }
     /** 无锁、无发布副作用；旧Job和事件基表都不会被纯profile更新污染。 */
     public static Snapshot rebind(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) { return new Snapshot(previous, profiles); }
     /** binding注册的宿主prepare阶段调用，重用固定原生事实，不构造cover或读world。 */
     public static Snapshot reprepare(Snapshot previous, GregTechCoverBindings.Snapshot bindings) throws IOException {
-        return compose(previous.profiles, previous.nativeRevision, previous.mappingGeneration, previous.problem, bindings, previous.registrations, previous.names, previous.itemNames);
+        return compose(previous.profiles, previous.nativeRevision, previous.mappingGeneration, previous.problem, bindings, previous.registrations, previous.names, previous.itemNames, previous.fluidFacts);
+    }
+    /** 流体注册变化沿同一协调发布通道更新机器和框架；旧用途继续保留原表。 */
+    static void republishFluids(GregTechFluidFacts fluids) throws IOException {
+        synchronized (ForgeBlockContent.class) {
+            if (eventSnapshot == null) return;
+            requireCurrentMapping(eventSnapshot);
+            if (publication == null) throw new IllegalStateException("流体事实变化前必须绑定盖板协调发布回调");
+            Snapshot previous = eventSnapshot;
+            Snapshot next = compose(previous.profiles, Math.incrementExact(revision), previous.mappingGeneration, previous.problem,
+                previous.bindings, previous.registrations, previous.names, previous.itemNames, fluids);
+            publication.accept(next);
+            acceptPublication(next);
+        }
     }
     /** 主控已准备宿主publisher提交时更新事件基表；自身不反向触发任何pure注册。 */
     public static void acceptPublication(Snapshot next) {
@@ -217,7 +235,7 @@ public final class GregTechCoverContent {
                 if (items.require(name) != registration.item || numeric <= 0 || numeric > 65535) throw gap("盖板物品重映射后命名身份不可用");
                 names.put(numeric, name); registrations.put(raw.getKey(), registration.remapped(numeric));
             }
-            return compose(previous.profiles, Math.incrementExact(revision), mappingGeneration, previous.problem, previous.bindings, registrations, names, items);
+            return compose(previous.profiles, Math.incrementExact(revision), mappingGeneration, previous.problem, previous.bindings, registrations, names, items, previous.fluidFacts);
         }
     }
     /** 新捕获使用当前发布表；旧SOURCE即使数字恰好相同，也不能解释为当前物品。 */
@@ -482,7 +500,9 @@ public final class GregTechCoverContent {
         return false;
     }
 
-    /** 仅已核int/empty原载荷；先检查类型、字段owner和名称长度，绝不保存整个TE或任意扩展NBT。 */
+    /** 仅已核INT/empty公开字段的有限观察；先检查类型、字段owner和名称长度。
+     * COMPOUND（含过滤、机械臂和仪表）尚无先准入后读取的共同observer合同，须在保存前拒绝，
+     * 避免先分配任意原生NBT再计账；各配置族共用此边界，不复制专属替换分支。 */
     private static SemanticValue replacementCovers(TileEntity tile, Snapshot snapshot) throws IOException {
         requireAvailable(snapshot);
         if (!GregTechPipeCoverHandling.isPipe(tile) || !isCarrier(tile)) throw gap("管道替换盖板观察需要原管道载体");
