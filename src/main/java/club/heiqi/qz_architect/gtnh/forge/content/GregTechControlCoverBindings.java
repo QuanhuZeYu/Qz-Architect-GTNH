@@ -143,8 +143,10 @@ public final class GregTechControlCoverBindings {
                 if ("gregtech.common.covers.CoverPlayerDetector".equals(implementation)) {
                     if (coverable.getMethod("getWorld").getReturnType() != net.minecraft.world.World.class)
                         throw gap("玩家检测盖板世界ABI不符");
-                    for (String name : new String[] {"getXCoord", "getYCoord", "getZCoord"})
-                        if (coverable.getMethod(name).getReturnType() != int.class) throw gap("玩家检测盖板坐标ABI不符");
+                    // GT265仅Y坐标返回short；按真实接口逐项核对，不能把XYZ统一假定为int。
+                    if (coverable.getMethod("getXCoord").getReturnType() != int.class
+                        || coverable.getMethod("getYCoord").getReturnType() != short.class
+                        || coverable.getMethod("getZCoord").getReturnType() != int.class) throw gap("玩家检测盖板坐标ABI不符");
                 }
                 required = interfaces.toArray(new Class<?>[0]);
             } catch (ReflectiveOperationException | LinkageError missing) { throw new IOException("检测盖板标准载体接口不可用", missing); }
