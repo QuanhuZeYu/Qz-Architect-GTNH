@@ -140,6 +140,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
     }
     private GregTechCoverBindings() {}
     private static void builtin(String profile, Binding binding) { registry.register(profile, "qz:gregtech", null, binding); names.add(profile); }
