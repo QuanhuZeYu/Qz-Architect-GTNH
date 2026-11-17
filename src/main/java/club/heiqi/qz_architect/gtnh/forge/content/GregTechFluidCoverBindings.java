@@ -14,7 +14,9 @@ public final class GregTechFluidCoverBindings {
     private GregTechFluidCoverBindings() {}
 
     public static GregTechCoverBindings.Binding limiter() {
-        return GregTechCoverBindings.standard("gregtech.common.covers.CoverFluidLimiter", 0, true, new LimiterData(), new GregTechCoverBindings.Hooks() {});
+        // GT265原生保存仅一个FLOAT threshold；配置同样只有一个FLOAT。
+        return GregTechCoverObservation.fixed(GregTechCoverBindings.standard("gregtech.common.covers.CoverFluidLimiter", 0, true,
+            new LimiterData(), new GregTechCoverBindings.Hooks() {}), "gregtech.common.covers.CoverFluidLimiter", 1, 0, 1, 0);
     }
 
     private static final class LimiterData implements GregTechCoverBindings.Data {

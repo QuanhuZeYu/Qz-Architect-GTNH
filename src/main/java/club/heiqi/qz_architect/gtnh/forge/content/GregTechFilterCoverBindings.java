@@ -34,7 +34,9 @@ public final class GregTechFilterCoverBindings {
                 if (!FLUID.equals(facts.implementation)) return null;
                 try { verifyAbi(facts.nativeType, false); }
                 catch (ReflectiveOperationException failure) { throw gap("流体过滤盖板GT265 ABI缺席"); }
-                return GregTechCoverBindings.standard(FLUID, 0, true, new FluidData(facts.fluidFacts), NO_HOOKS).prepare(facts);
+                // GT265保存最多INT mode与现存流体名STRING；原decode为四个平面命名字段。
+                return GregTechCoverObservation.attach(GregTechCoverBindings.standard(FLUID, 0, true,
+                    new FluidData(facts.fluidFacts), NO_HOOKS).prepare(facts), facts, FLUID, 2, 4096, 4, 4096, facts.fluidFacts);
             }
         };
     }
@@ -81,6 +83,7 @@ public final class GregTechFilterCoverBindings {
                 throw gap("过滤盖板正文读写owner或签名变化：" + name);
         }
     }
+    // 模板decode会经ForgeStoredItems投影变量NBT；wire上限不能证明其投影峰值，本批不授予replacement观察资格。
     private static final class ItemPrepared implements GregTechCoverBindings.Prepared {
         private final GregTechCoverBindings.RegistrationFacts facts;
         private final boolean export;

@@ -39,7 +39,7 @@ public final class GregTechControlCoverBindings {
                 } catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("工作控制盖板正常操作ABI不可用", failure); }
                 // 拆除hook会启用机器；施工只回放配置，许可与安全故障退档交正常tick处理。
                 GregTechPipeCoverHandling pipes = new GregTechPipeCoverHandling(facts.nativeType.getClassLoader());
-                return GregTechCoverBindings.standard(WORK_TYPE, 1, 1, true,
+                return GregTechCoverObservation.fixed(GregTechCoverBindings.standard(WORK_TYPE, 1, 1, true,
                     GregTechCoverBindings.PlacerAdmission.FIXED_REGISTERED, new WorkData(), new GregTechCoverBindings.Hooks() {
                         @Override public void preflightPrototype(Object prototype) throws IOException {
                             if (GregTechPipeCoverHandling.isPipe(prototype)) pipes.prototype(prototype);
@@ -50,7 +50,8 @@ public final class GregTechControlCoverBindings {
                             else detectorMachine(host, GregTechMetaFacts.BASE);
                         }
                         // Pipe/Frame同样实现IMachineProgress并自然派生许可；运输tick是否消费许可由原生管道决定。
-                    }).prepare(facts);
+                    }), "gregtech.common.covers.CoverLegacyData", -1, 0, 2,
+                    GregTechCoverObservation.longest(GregTechCoverControlProfiles.WORK_CONDITIONS)).prepare(facts);
             }
         };
     }
@@ -211,7 +212,8 @@ public final class GregTechControlCoverBindings {
                     @Override public void preflightCarrier(Object host) throws IOException { pipes.preflightCarrier(host); }
                     @Override public void afterApply(Object host) throws IOException { pipes.afterApply(host); }
                 }).prepare(facts);
-                return delegate == null ? null : new ShutterPrepared(delegate, pipes);
+                return delegate == null ? null : new ShutterPrepared(GregTechCoverObservation.attach(delegate, facts,
+                    "gregtech.common.covers.CoverLegacyData", -1, 0, 1, GregTechCoverObservation.longest(GregTechCoverControlProfiles.SHUTTER_MODES), null), pipes);
             }
         };
     }
@@ -221,10 +223,11 @@ public final class GregTechControlCoverBindings {
         if (!(prepared instanceof ShutterPrepared)) throw gap("当前快门绑定未声明已核管道恢复能力");
         return ((ShutterPrepared) prepared).pipes;
     }
-    private static final class ShutterPrepared implements GregTechCoverBindings.Prepared {
+    private static final class ShutterPrepared implements GregTechCoverObservation.Qualified {
         final GregTechCoverBindings.Prepared delegate;
         final GregTechPipeCoverHandling pipes;
         ShutterPrepared(GregTechCoverBindings.Prepared delegate, GregTechPipeCoverHandling pipes) { this.delegate = delegate; this.pipes = pipes; }
+        @Override public GregTechCoverObservation.Fixed observation() { return ((GregTechCoverObservation.Qualified) delegate).observation(); }
         @Override public String implementation() { return delegate.implementation(); }
         @Override public int minimumTickRate() { return delegate.minimumTickRate(); }
         @Override public SemanticValue decode(NBTBase data) throws IOException { return delegate.decode(data); }

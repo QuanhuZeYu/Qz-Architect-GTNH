@@ -27,8 +27,6 @@ public final class GregTechTransportCoverBindings {
     public static GregTechCoverBindings.Binding conveyor() { return new TransportBinding(CONVEYOR); }
     public static GregTechCoverBindings.Binding pump() { return new TransportBinding(PUMP); }
     public static GregTechCoverBindings.Binding robotArm() { return new TransportBinding(ARM); }
-    // 管道替换的有限INT观察使用此资格；机械臂的COMPOUND不冒充legacy getVariable。
-    static boolean transport(String type) { return CONVEYOR.equals(type) || PUMP.equals(type); }
     private static String[] constructorFields(String type) {
         return CONVEYOR.equals(type) ? new String[] {"tickRate", "stacksPerTransfer", "itemsPerStack"}
             : new String[] {ARM.equals(type) ? "mTickRate" : "mTransferRate"};
@@ -60,7 +58,15 @@ public final class GregTechTransportCoverBindings {
             }
             int minimum = PUMP.equals(implementation) ? 1 : values[0];
             if (facts.minimumTickRate != minimum || facts.defaultTickRate != minimum) throw gap("发布调度与固定构造事实不符");
-            try { return new TransportPrepared(facts, names, values); }
+            try {
+                GregTechCoverBindings.Prepared prepared = new TransportPrepared(facts, names, values);
+                // GT265机械臂原生保存仅export BYTE和两个INT槽；原decode生成方向TEXT与两个INT。
+                return GregTechCoverObservation.attach(prepared, facts, ARM.equals(implementation) ? ARM : LEGACY,
+                    ARM.equals(implementation) ? 3 : -1, 0, 3, ARM.equals(implementation) ? "export".length()
+                        : Math.max(GregTechCoverObservation.longest(GregTechCoverTransportProfiles.DIRECTIONS),
+                            Math.max(GregTechCoverObservation.longest(GregTechCoverTransportProfiles.CONDITIONS),
+                                GregTechCoverObservation.longest(GregTechCoverTransportProfiles.OPPOSITE_FLOWS))), null);
+            }
             catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("传输盖板固定构造ABI不可用", failure); }
         }
     }

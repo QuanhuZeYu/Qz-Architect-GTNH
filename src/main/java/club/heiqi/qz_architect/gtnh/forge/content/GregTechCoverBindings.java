@@ -142,8 +142,10 @@ public final class GregTechCoverBindings {
     private static final Hooks NO_HOOKS = new Hooks() {};
     static {
         // 静态内建装配不获取外部锁、不发回调；动态注册才沿唯一宿主外锁。
-        builtin(GregTechCoverProfiles.DECORATIVE, standard("gregtech.common.covers.CoverDecorative", 0, false, new PassageData(), NO_HOOKS));
-        builtin(GregTechCoverProfiles.CRAFTING, standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS));
+        builtin(GregTechCoverProfiles.DECORATIVE, GregTechCoverObservation.fixed(standard("gregtech.common.covers.CoverDecorative", 0, false, new PassageData(), NO_HOOKS),
+            "gregtech.common.covers.CoverLegacyData", -1, 0, 4, 0));
+        builtin(GregTechCoverProfiles.CRAFTING, GregTechCoverObservation.fixed(standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS),
+            "gregtech.common.covers.Cover", 0, 0, 0, 0));
         builtin(GregTechCoverControlProfiles.WORK_CONTROLLER, GregTechControlCoverBindings.workController());
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());

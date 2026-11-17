@@ -1,0 +1,135 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
+
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.List;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+
+/** 仅包内provider显式声明的固定保存/原decode包络；不从native类名推导替换binding的资格。 */
+final class GregTechCoverObservation {
+    private static final String COVER = "gregtech.common.covers.Cover", LEGACY = "gregtech.common.covers.CoverLegacyData";
+    interface Qualified extends GregTechCoverBindings.Prepared { Fixed observation(); }
+    private GregTechCoverObservation() {}
+
+    static int longest(List<String> values) {
+        int result = 0;
+        for (String value : values) result = Math.max(result, value.length());
+        return result;
+    }
+    static GregTechCoverBindings.Binding fixed(GregTechCoverBindings.Binding delegate, String saveOwner,
+        int savedFields, int savedText, int configurationFields, int configurationText) {
+        return new GregTechCoverBindings.Binding() {
+            @Override public String implementation() { return delegate.implementation(); }
+            @Override public GregTechCoverBindings.RegistrationFacts capture(GregTechCoverBindings.RegistrationFacts facts, Object observed) throws IOException {
+                return delegate.capture(facts, observed);
+            }
+            @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
+                return attach(delegate.prepare(facts), facts, saveOwner, savedFields, savedText, configurationFields, configurationText, null);
+            }
+        };
+    }
+    static GregTechCoverBindings.Prepared attach(GregTechCoverBindings.Prepared delegate, GregTechCoverBindings.RegistrationFacts facts,
+        String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText, GregTechFluidFacts fluids) throws IOException {
+        if (delegate == null) return null;
+        return new Observed(delegate, new Fixed(facts.nativeType, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids));
+    }
+    static Fixed require(GregTechCoverBindings.Prepared prepared) throws IOException {
+        if (!(prepared instanceof Qualified)) throw gap("替换盖板尚未声明有界保存与解码资格");
+        return ((Qualified) prepared).observation();
+    }
+
+    static final class Fixed {
+        private final Class<?> nativeType;
+        private final Method save, fluidId;
+        private final GregTechFluidFacts fluids;
+        private final SemanticValue configuration;
+        private final long savedBytes;
+        Fixed(Class<?> type, String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText,
+            GregTechFluidFacts fluids) throws IOException {
+            nativeType = type; this.fluids = fluids;
+            try {
+                save = method(type, "writeToNBT", COVER, NBTTagCompound.class, NBTTagCompound.class);
+                if (!Modifier.isFinal(save.getModifiers())) throw gap("盖板共同保存入口需要final");
+                Class<?> owner = type;
+                while (owner != null && !saveOwner.equals(owner.getName())) owner = owner.getSuperclass();
+                if (owner == null) throw gap("有界盖板保存owner缺席");
+                Method body = owner.getDeclaredMethod("saveDataToNbt");
+                if (body.getReturnType() != NBTBase.class || Modifier.isStatic(body.getModifiers()) || !Modifier.isProtected(body.getModifiers()))
+                    throw gap("有界盖板正文保存签名变化");
+                // 中间子类不得盖过已核owner；外层确切类型由固定注册与每次执行共同重核。
+                for (Class<?> current = type; current != owner; current = current.getSuperclass()) {
+                    try { current.getDeclaredMethod("saveDataToNbt"); throw gap("有界盖板正文保存被未核实现覆盖"); }
+                    catch (NoSuchMethodException absent) { /* 继续寻找已核声明。 */ }
+                }
+                fluidId = fluids == null ? null : method(type, "getFluidId", type.getName(), int.class);
+                if (fluids != null && !Modifier.isFinal(method(Fluid.class, "getName", Fluid.class.getName(), String.class).getModifiers()))
+                    throw gap("流体注册名称读取需要已核final方法");
+                if (LEGACY.equals(saveOwner)) method(type, "getVariable", LEGACY, int.class);
+            } catch (ReflectiveOperationException failure) { throw new IOException("有界盖板保存ABI缺席", failure); }
+            configuration = flat(configurationFields, configurationText);
+            // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多三个标量/String节点，
+            // 不复制树；INT按语义口径计入，其余平面compound用含键值的properties结构保守报价。
+            SemanticValue body = savedFields < 0 ? SemanticValue.intValue(0) : flat(savedFields, savedText);
+            savedBytes = SemanticValue.properties(SemanticValue.property("tra", SemanticValue.intValue(0)),
+                SemanticValue.property("d", body)).memoryBytes();
+        }
+        void preflight(Object cover) throws IOException {
+            if (cover == null || cover.getClass() != nativeType) throw gap("有界盖板观察偏离固定确切类型");
+            if (fluids != null) {
+                int id = ((Number) call(fluidId, cover)).intValue();
+                if (id >= 0) {
+                    Fluid fluid = FluidRegistry.getFluid(id);
+                    if (fluid == null) throw gap("过滤盖板当前流体ID缺少注册引用");
+                    // GT265保存查当前注册表；Fluid.getName为final，只读固定名称且不分配变量树。
+                    String name = fluid.getName();
+                    if (name == null || name.isEmpty() || name.length() > 4096 || fluids.fluid(name) != fluid)
+                        throw gap("过滤盖板保存名称超出固定流体引用或4096字符包络");
+                }
+            }
+        }
+        SemanticValue maximumCover(SemanticValue item, String profile) {
+            return SemanticValue.properties(SemanticValue.property("item", item), SemanticValue.property("profile", SemanticValue.text(profile)),
+                SemanticValue.property("configuration", configuration), SemanticValue.property("tick_interval", SemanticValue.intValue(0)));
+        }
+        long workspaceBytes(long maximumCoverBytes) {
+            // 保存compound及调用外壳；原decode最多四个平面字段，with/校验临时容器按四份完整配置树覆盖。
+            // 外层cover的Property数组/TreeMap与返回值各计一份；covers的with临时容器由调用者另报。
+            return Math.addExact(Math.multiplyExact(savedBytes, 2L),
+                Math.addExact(Math.multiplyExact(configuration.memoryBytes(), 4L), Math.multiplyExact(maximumCoverBytes, 2L)));
+        }
+        NBTTagCompound save(Object cover) throws IOException { return (NBTTagCompound) call(save, cover, new NBTTagCompound()); }
+    }
+    /** 固定平面结构统一取16字符键、最长TEXT值；调用现有memoryBytes，不复制NBT投影计量算法。 */
+    private static SemanticValue flat(int fields, int textLength) {
+        if (fields < 0 || fields > 4 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
+        String text = new String(new char[textLength]);
+        SemanticValue.Property[] values = new SemanticValue.Property[fields];
+        for (int i = 0; i < fields; i++) values[i] = SemanticValue.property("bounded_field_0" + i, SemanticValue.text(text));
+        return SemanticValue.properties(values);
+    }
+    private static final class Observed implements Qualified {
+        private final GregTechCoverBindings.Prepared delegate;
+        private final Fixed observation;
+        Observed(GregTechCoverBindings.Prepared delegate, Fixed observation) { this.delegate = delegate; this.observation = observation; }
+        @Override public Fixed observation() { return observation; }
+        @Override public String implementation() { return delegate.implementation(); }
+        @Override public int minimumTickRate() { return delegate.minimumTickRate(); }
+        @Override public SemanticValue decode(NBTBase data) throws IOException { return delegate.decode(data); }
+        @Override public NBTBase encode(SemanticValue value) throws IOException { return delegate.encode(value); }
+        @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException { return delegate.create(item, side, host); }
+        @Override public void preflightPrototype(Object prototype) throws IOException { delegate.preflightPrototype(prototype); }
+        @Override public void preflightCarrier(Object host) throws IOException { delegate.preflightCarrier(host); }
+        @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
+    }
+    private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
+}

@@ -13,7 +13,6 @@ import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagInt;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -500,9 +499,7 @@ public final class GregTechCoverContent {
         return false;
     }
 
-    /** 仅已核INT/empty公开字段的有限观察；先检查类型、字段owner和名称长度。
-     * COMPOUND（含过滤、机械臂和仪表）尚无先准入后读取的共同observer合同，须在保存前拒绝，
-     * 避免先分配任意原生NBT再计账；各配置族共用此边界，不复制专属替换分支。 */
+    /** 固定Prepared先授予保存/原decode包络，取得共同工作区资格后才执行原生保存。 */
     private static SemanticValue replacementCovers(TileEntity tile, Snapshot snapshot) throws IOException {
         requireAvailable(snapshot);
         if (!GregTechPipeCoverHandling.isPipe(tile) || !isCarrier(tile)) throw gap("管道替换盖板观察需要原管道载体");
@@ -513,22 +510,26 @@ public final class GregTechCoverContent {
             int id = ((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue();
             Bound bound = snapshot.find(id);
             if (bound == null || !exactClass(cover, bound)) throw gap("管道替换含未知盖板实现");
-            String implementation = bound.prepared.implementation();
-            boolean integer = NATIVE_SHUTTER.equals(implementation) || "gregtech.common.covers.CoverDecorative".equals(implementation)
-                || GregTechTransportCoverBindings.transport(implementation) || GregTechControlCoverBindings.ACTIVITY_TYPE.equals(implementation)
-                || GregTechControlCoverBindings.WORK_TYPE.equals(implementation),
-                empty = "gregtech.common.covers.CoverCrafting".equals(implementation);
-            if (!integer && !empty || 2L * bound.registration.identity.length() + 512L > 65536)
-                throw gap("管道替换盖板载荷或物品身份超过有限观察合同");
             bound.prepared.preflightCarrier(tile);
-            NBTTagCompound saved = new NBTTagCompound();
-            saved.setInteger("tra", coverInteger(cover, "getTickRateAddition", COVER));
-            saved.setTag("d", integer ? new NBTTagInt(coverInteger(cover, "getVariable", "gregtech.common.covers.CoverLegacyData")) : new NBTTagCompound());
+            GregTechCoverObservation.Fixed observation = GregTechCoverObservation.require(bound.prepared);
+            observation.preflight(cover);
+            // namedItem只新增identity的TEXT引用；按原语义计量先报价，未知provider不借类名取得资格。
+            long itemBytes = Math.addExact(namedItem("", id >>> 16).memoryBytes(), Math.multiplyExact(2L, bound.registration.identity.length()));
+            if (itemBytes > 65536 || SemanticValue.text(bound.profile).memoryBytes() > 65536)
+                throw gap("管道替换盖板物品或profile身份超过64KiB");
             SemanticValue item = namedItem(bound.registration.identity, id >>> 16);
-            if (item.memoryBytes() > 65536) throw gap("管道替换盖板完整物品超过64KiB");
+            long maximum = observation.maximumCover(item, bound.profile).memoryBytes();
+            String sideName = GregTechCoverState.SIDES.get(side);
+            long entryBytes = Math.addExact(maximum, Math.addExact(128L, Math.multiplyExact(2L, sideName.length())));
+            if (entryBytes > COVER_WINDOW_BYTES - result.memoryBytes()) throw gap("管道替换盖板观察报价超过512KiB");
+            // token旧/目标与当前观察各留一窗口；with的旧Map、Property数组和新Map再各按完整窗口保守计入scratch。
+            long workspace = Math.addExact(observation.workspaceBytes(maximum), Math.multiplyExact(COVER_WINDOW_BYTES, 3L));
+            if (workspace > REPLACEMENT_WORKSPACE_BYTES - Math.multiplyExact(COVER_WINDOW_BYTES, 3L))
+                throw gap("管道替换盖板保存与解码报价超过共同4MiB工作区");
+            NBTTagCompound saved = observation.save(cover);
             SemanticValue decoded = decode(bound, item, saved);
-            if (decoded.memoryBytes() > COVER_WINDOW_BYTES - result.memoryBytes()) throw gap("管道替换盖板观察超过512KiB");
-            result = SemanticFields.with(result, GregTechCoverState.SIDES.get(side), decoded);
+            if (decoded.memoryBytes() > maximum) throw gap("盖板原decode偏离所属观察包络");
+            result = SemanticFields.with(result, sideName, decoded);
             if (result.memoryBytes() > COVER_WINDOW_BYTES) throw gap("管道替换盖板观察超过512KiB");
         }
         return result;
@@ -544,15 +545,6 @@ public final class GregTechCoverContent {
             if (!exactClass(cover, bound)) throw gap("保留盖板确切实现偏离固定注册");
             bound.prepared.preflightCarrier(host);
         }
-    }
-
-    private static int coverInteger(Object cover, String name, String owner) throws IOException {
-        try {
-            java.lang.reflect.Method method = cover.getClass().getMethod(name);
-            if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != int.class)
-                throw gap("管道替换盖板只读字段ABI归属不符：" + name);
-        } catch (ReflectiveOperationException failure) { throw gap("管道替换盖板只读字段ABI缺失：" + name); }
-        return ((Number) invoke(cover, name, new Class<?>[0])).intValue();
     }
 
     /** 仅同TE配置：原生NBT读取会替换内部MTE；token不用于正式UI的跨TE完整替换。 */
