@@ -30,7 +30,8 @@ public final class GregTechCoverControlProfiles {
             return threshold != null && threshold.type == SemanticValue.Type.INT && threshold.bits() >= 0
                 ? "" : "液量检测阈值需要非负INT毫桶数，0表示关闭门控";
         }
-        // 阈值是配置意图，不以当前载体容量截断；液位汇总、阈值门控和红石输出只由正常tick派生。
+        // 阈值是配置意图，不以当前载体容量截断；0禁用门控，正向低于阈值清零，反向达到阈值清零。
+        // 液位汇总、门控和红石输出只由正常tick派生。
         @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return values; }
     }
     private static final class ActivityDetector implements GregTechCoverProfiles.Profile {
