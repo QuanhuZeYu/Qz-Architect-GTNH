@@ -404,10 +404,10 @@ public final class GregTechCoverContent {
 
     static ReplacementToken prepareReplacement(Object owner, ForgeBlockContent.RestoreContext context,
         Object prototype, Snapshot snapshot) throws IOException {
-        if (!GregTechPipeCoverHandling.isPipe(prototype)) return null;
-        // 所有所属准入先于快门专属早返；缺席covers时仍检查候选保留的已知盖板。
+        // 目标与候选所属准入先于快门专属早返；缺席covers仍检查候选保留的已知盖板。
         preflightInstallation(prototype, context.target.state, snapshot);
-        preflightRetainedCarrier(context.replacement, snapshot);
+        preflightDerivedConfiguration(context.replacement, context.target.state, snapshot);
+        if (!GregTechPipeCoverHandling.isPipe(prototype)) return null;
         SemanticValue formal = covers(context.target.state, snapshot);
         GregTechCoverBindings.Prepared target = shutterBinding(formal, snapshot);
         if (target == null && !hasNativeShutter(context.previous, snapshot) && !hasNativeShutter(context.replacement, snapshot)) return null;
@@ -535,8 +535,10 @@ public final class GregTechCoverContent {
         return result;
     }
     /** 完整恢复也先消费已知固定模块的载体准入；仅看六面身份，不保存或推进原生盖板。 */
-    private static void preflightRetainedCarrier(Object host, Snapshot snapshot) throws IOException {
-        if (!GregTechPipeCoverHandling.isPipe(host) || !isCarrier(host)) return;
+    private static SemanticValue preflightRetainedCarrier(Object host, Snapshot snapshot) throws IOException {
+        SemanticValue retained = SemanticValue.properties();
+        if (!isCarrier(host)) return retained;
+        requireAvailable(snapshot);
         for (int side = 0; side < 6; side++) {
             Object cover = invoke(host, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, ForgeDirection.getOrientation(side));
             if (cover == null || !(Boolean) invoke(cover, "isValid", new Class<?>[0])) continue;
@@ -544,7 +546,10 @@ public final class GregTechCoverContent {
             if (bound == null) continue; // 未知实现仍沿原有完整恢复能力判定，不在此增设通用准入。
             if (!exactClass(cover, bound)) throw gap("保留盖板确切实现偏离固定注册");
             bound.prepared.preflightCarrier(host);
+            retained = SemanticFields.with(retained, GregTechCoverState.SIDES.get(side),
+                SemanticValue.properties(SemanticValue.property("profile", SemanticValue.text(bound.profile))));
         }
+        return retained;
     }
 
     /** 仅同TE配置：原生NBT读取会替换内部MTE；token不用于正式UI的跨TE完整替换。 */
@@ -567,6 +572,7 @@ public final class GregTechCoverContent {
     }
     static RestoreToken prepareRestore(Object owner, TileEntity tile, Object prototype, SemanticValue state,
         int metadata, Snapshot snapshot) throws IOException {
+        preflightDerivedConfiguration(tile, state, snapshot);
         if (!GregTechPipeCoverHandling.isPipe(tile)) return null;
         preflightInstallation(prototype, state, snapshot);
         SemanticValue desired = covers(state, snapshot), before = observe(tile, snapshot);
@@ -690,15 +696,16 @@ public final class GregTechCoverContent {
                 || bronze && !binding.registration.primitive || (basic || bronze) && side.getKey().equals(main) && !binding.registration.guiClickable) throw gap("该盖板不允许安装在目标机器侧面：" + side.getKey());
         }
     }
-    /** covers缺席会保留同TE的fresh附件；保留控制盖板与显式软锤许可不能同时兑现。 */
-    static void preflightWorkPermission(Object host, SemanticValue state) throws IOException {
-        if (SemanticFields.get(state, "covers") != null || SemanticFields.get(state, "work_allowed") == null || !isCarrier(host)) return;
-        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-            Object cover = invoke(host, "getCoverAtSide", new Class<?>[] {ForgeDirection.class}, side);
-            if (cover != null && (Boolean) invoke(cover, "isValid", new Class<?>[0])
-                && ForgeGregTechMachines.inherits(cover.getClass(), GregTechControlCoverBindings.WORK_TYPE))
-                throw gap("目标未声明covers，将保留现场工作控制盖板；不能同时声明work_allowed，请明确盖板目标");
-        }
+    /** covers缺席保留附件；首写前核原始请求，不让归一剥离掩盖相互冲突的明确意图。 */
+    static void preflightDerivedConfiguration(Object host, SemanticValue state, Snapshot snapshot) throws IOException {
+        SemanticValue retained = preflightRetainedCarrier(host, snapshot);
+        if (SemanticFields.get(state, "covers") != null) return;
+        SemanticValue ownership = SemanticValue.properties(SemanticValue.property("covers", retained));
+        if (GregTechCoverState.hasWorkController(ownership) && (SemanticFields.get(state, "work_allowed") != null
+            || SemanticFields.get(SemanticFields.get(state, "properties"), "mWorks") != null))
+            throw gap("目标未声明covers，将保留现场工作控制盖板；不能同时声明work_allowed，请明确盖板目标");
+        String conflict = GregTechCoverState.retainedOutputProblem(state, ownership);
+        if (!conflict.isEmpty()) throw gap(conflict);
     }
     public static void preflight(Object host, int side, SemanticValue cover, Snapshot snapshot) throws IOException {
         Bound binding = binding(cover, snapshot);

@@ -561,8 +561,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static void configure(TileEntity tile, SemanticValue state, Definition definition, EntityPlayer actor) throws ReflectiveOperationException, IOException {
+        GregTechCoverContent.preflightDerivedConfiguration(tile, state, definition.covers);
         state = definition.profiles.normalize(state);
-        GregTechCoverContent.preflightWorkPermission(tile, state);
         Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         // 先校验固定profile和现场空闲边界，再改任何共同字段。
         definition.profiles.preflight(definition, state, meta);
@@ -632,7 +632,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public boolean configure(TileEntity tile, NBTTagCompound fresh, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition machine = definition(state);
-        GregTechCoverContent.preflightWorkPermission(tile, machine.profiles.normalize(state));
+        GregTechCoverContent.preflightDerivedConfiguration(tile, state, machine.covers);
         if (metadata != machine.baseType || tile == null || !inherits(tile.getClass(), machine.pipe
             ? "gregtech.api.metatileentity.BaseMetaPipeEntity" : "gregtech.api.metatileentity.BaseMetaTileEntity"))
             throw new ForgeBlockContent.HostEncodingGap("GT创造配置的载体类型不符");
@@ -809,7 +809,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition desired = definition(state);
         // 预检消费同一固定profile归一视图；token继续持原始请求，供afterConfiguration核对身份。
-        GregTechCoverContent.preflightWorkPermission(tile, desired.profiles.normalize(state));
+        GregTechCoverContent.preflightDerivedConfiguration(tile, state, desired.covers);
         if (ordinaryLocalConfiguration(desired)) {
             return prepareExistingLocalConfiguration(tile, state, metadata, operator, desired);
         }
@@ -957,8 +957,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition bound = machines.get(SemanticFields.text(machine, "machine"));
         String contract = bound.family.equals("basic") ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.BASIC_MACHINE
             : bound.pipe ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE;
-        if (target != null && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) machine = GregTechMetaContent.observation(machine, target.state, bound.profiles);
-        return content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
+        // 先解释真实actual并保留错误与材料；target接管产生的稀疏图只用于比较，不能再interpret。
+        Interpretation actual = content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
+        if (target == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) return actual;
+        String conflict = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState.retainedOutputProblem(target.state, actual.state);
+        SemanticValue compared = GregTechMetaContent.observation(actual.state, target.state, bound.profiles);
+        return new Interpretation(actual.identity, compared, actual.tileEntity, actual.materials, actual.returned, actual.role,
+            actual.hasCompanion ? new int[] {actual.companionX, actual.companionY, actual.companionZ} : null, actual.dependent,
+            actual.problem.isEmpty() ? conflict : actual.problem, actual.localState, actual.localBasis(), actual.components, actual.relations, actual.semanticComplete);
     }
     /** 不以用户配置完整性判断物品是否存在，来源关系gap不能允许删除已消费成品。 */
     private String nativeResourceContents(TileEntity tile) throws IOException { return nativeResourceContents(tile, true, null); }

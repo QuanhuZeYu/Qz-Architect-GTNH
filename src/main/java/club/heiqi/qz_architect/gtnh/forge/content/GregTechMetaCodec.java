@@ -17,12 +17,7 @@ public final class GregTechMetaCodec {
     static void write(SemanticValue state, NBTTagCompound tag, ForgeGregTechMachines.Definition definition, boolean existing) throws IOException {
         state = definition.profiles.normalize(state);
         if (SemanticFields.get(state, "color") != null) tag.setByte("mColor", (byte) (SemanticFields.integer(state, "color", -1) + 1));
-        SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
-        if (outputs != null) {
-            byte[] values = new byte[6];
-            for (int i = 0; i < 6; i++) values[i] = (byte) SemanticFields.integer(outputs, GregTechMetaState.SIDES.get(i), 0);
-            tag.setByteArray("mRedstoneSided", values);
-        }
+        GregTechRedstoneOutputs.merge(state, tag);
         for (String[] field : new String[][] {{"strong_redstone", "mStrongRedstone"}, {"connections", "mConnections"}, {"input_disabled", "mDisableInput"}})
             if (SemanticFields.get(state, field[0]) != null && !(field[0].equals("connections")
                 && club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile.automaticTopology(state))) tag.setByte(field[1], (byte) (GregTechMetaState.bits(SemanticFields.get(state, field[0]))

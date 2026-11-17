@@ -240,7 +240,10 @@ public final class GregTechMetaState {
         if (color != null && (color.type != SemanticValue.Type.INT || color.bits() < -1 || color.bits() > 15)) return "GT染色索引无效";
         SemanticValue redstone = SemanticFields.get(state, "redstone_outputs");
         if (redstone != null) {
-            String problem = GregTechSides.redstoneProblem(redstone, "GT六侧红石状态不完整", "GT红石强度无效：");
+            // covers缺席沿Meta既有partial目标约定，只声明有限输出keys；现场归属由共同guard重核。
+            String problem = SemanticFields.get(state, "covers") == null
+                ? GregTechSides.redstoneValuesProblem(redstone, "GT红石输出需要侧面properties", "GT红石强度无效：")
+                : GregTechSides.redstoneProblem(redstone, GregTechCoverState.derivedRedstoneSides(state), "GT独立侧红石状态不完整", "GT红石强度无效：");
             if (!problem.isEmpty()) return problem;
         }
         for (String key : Arrays.asList("connections", "strong_redstone", "input_disabled")) {

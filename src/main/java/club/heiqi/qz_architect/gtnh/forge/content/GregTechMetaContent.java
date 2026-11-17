@@ -376,10 +376,7 @@ public final class GregTechMetaContent {
         definition.profiles.preflight(definition, state, meta);
         definition.profiles.machineConfiguration().preflight(state, meta);
         if (SemanticFields.get(state, "color") != null) tile.getClass().getMethod("setColorization", byte.class).invoke(tile, (byte) SemanticFields.integer(state, "color", -1));
-        SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
-        if (outputs != null) for (String side : GregTechMetaState.SIDES)
-            tile.getClass().getMethod("setOutputRedstoneSignal", ForgeDirection.class, byte.class).invoke(tile,
-                ForgeDirection.valueOf(side.toUpperCase(java.util.Locale.ROOT)), (byte) SemanticFields.integer(outputs, side, 0));
+        GregTechRedstoneOutputs.apply(tile, state, tile.getClass().getMethod("setOutputRedstoneSignal", ForgeDirection.class, byte.class));
         if (SemanticFields.get(state, "strong_redstone") != null) tile.getClass().getMethod("setStrongRedstone", byte.class).invoke(tile, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
         if (!definition.pipe) definition.profiles.machineConfiguration().apply(state, tile);
         definition.profiles.apply(definition, state, meta, actor);

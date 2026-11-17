@@ -272,7 +272,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         GregTechCoverContent.afterRestore(this, tile, expected.prototype, state, metadata, covers, (GregTechCoverContent.RestoreToken) token);
     }
     private void write(SemanticValue state, NBTTagCompound tag) throws IOException {
-        state = GregTechCoverState.normalize(state);
+        state = GregTechFrameSemantics.normalize(state);
         Binding binding = binding(state);
         if (!SemanticFields.flag(state, "block_entity")) throw gap("GT普通框架不写入TE资料");
         tag.setString("id", "BaseMetaPipeEntity"); tag.setInteger("mID", binding.id);
@@ -280,15 +280,14 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         if (SemanticFields.get(state, "work_allowed") != null) tag.setBoolean("mWorks", !SemanticFields.flag(state, "work_allowed"));
         tag.setByte("mConnections", (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0)));
         tag.setByte("mStrongRedstone", (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
-        byte[] outputs = new byte[6];
-        for (int i = 0; i < 6; i++) outputs[i] = (byte) SemanticFields.integer(SemanticFields.get(state, "redstone_outputs"), GregTechMetaState.SIDES.get(i), 0);
-        tag.setByteArray("mRedstoneSided", outputs); tag.setTag("Inventory", new NBTTagList());
+        GregTechRedstoneOutputs.merge(state, tag);
+        tag.setTag("Inventory", new NBTTagList());
         NBTTagList restored = GregTechCoverContent.encodeForRestore(state, covers);
         if (restored != null) tag.setTag("gt.covers", restored);
     }
     public void configureNative(TileEntity base, SemanticValue state) throws IOException {
-        state = GregTechCoverState.normalize(state);
-        GregTechCoverContent.preflightWorkPermission(base, state);
+        GregTechCoverContent.preflightDerivedConfiguration(base, state, covers);
+        state = GregTechFrameSemantics.normalize(state);
         Binding binding = binding(state);
         if (!binding.machine.equals(machineName(base))) throw gap("GT框架配置前原型不符");
         Abi abi = table.abi; Object frame = call(abi.meta, base);
@@ -297,8 +296,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         byte connections = (byte) (GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0));
         abi.setByte(abi.baseConnections, base, connections); abi.setByte(abi.frameConnections, frame, connections);
         call(abi.strong, base, (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
-        for (int side = 0; side < 6; side++) call(abi.redstone, base, ForgeDirection.getOrientation(side),
-            (byte) SemanticFields.integer(SemanticFields.get(state, "redstone_outputs"), GregTechMetaState.SIDES.get(side), 0));
+        GregTechRedstoneOutputs.apply(base, state, abi.redstone);
         base.markDirty();
     }
     public ItemStack stack(Binding binding) throws IOException {

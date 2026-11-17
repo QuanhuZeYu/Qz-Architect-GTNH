@@ -17,6 +17,7 @@ public final class GregTechCoverState {
     /** 只兼容已表达的空旧列表；非空数字来源不能跨存档猜身份。 */
     public static SemanticValue normalize(SemanticValue state) {
         if (hasWorkController(state)) state = withoutWorkPermission(state);
+        state = projectRedstone(state, derivedRedstoneSides(state));
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers != null && covers.type == SemanticValue.Type.LIST && covers.list().isEmpty()
             || covers == null && emptySourceList(SemanticFields.get(SemanticFields.get(state, "properties"), "gt.covers")))
@@ -44,9 +45,84 @@ public final class GregTechCoverState {
         return SemanticFields.get(properties, "mWorks") == null ? state
             : SemanticFields.with(state, "properties", SemanticFields.without(properties, "mWorks"));
     }
-    /** 目标接管许可时，初装前的现场也须剥除旧来源；后续interpret不得重新提升。 */
+    /** 只投影已经解释的现场；目标初装检测器时也退出其派生面，不重新校验稀疏比较视图。 */
     public static SemanticValue observation(SemanticValue observed, SemanticValue target) {
-        return hasWorkController(target) ? withoutWorkPermission(observed) : observed;
+        if (hasWorkController(target)) observed = withoutWorkPermission(observed);
+        java.util.Set<String> derived = derivedRedstoneSides(target);
+        if (!derived.isEmpty()) observed = projectRedstone(observed, derived);
+        // Meta/Pipe的covers缺席表示保留现场附件；输出按目标明确keys比较，不能扩大成其它独立面的目标。
+        SemanticValue wanted = SemanticFields.get(target, "redstone_outputs"), outputs = SemanticFields.get(observed, "redstone_outputs");
+        if (SemanticFields.get(target, "covers") == null && wanted != null && wanted.type == SemanticValue.Type.PROPERTIES
+            && outputs != null && outputs.type == SemanticValue.Type.PROPERTIES) {
+            for (String side : outputs.propertyValues().keySet())
+                if (SemanticFields.get(wanted, side) == null) outputs = SemanticFields.without(outputs, side);
+            observed = SemanticFields.with(observed, "redstone_outputs", outputs);
+        }
+        return observed;
+    }
+
+    /** 检测拥有原生输出面；维护同时拥有对面，重叠按并集，strong_redstone仍是独立配置。 */
+    public static java.util.Set<String> derivedRedstoneSides(SemanticValue state) {
+        java.util.Set<String> result = new java.util.LinkedHashSet<>();
+        SemanticValue covers = SemanticFields.get(state, "covers");
+        if (covers != null && covers.type == SemanticValue.Type.PROPERTIES)
+            for (Map.Entry<String, SemanticValue> side : covers.propertyValues().entrySet()) {
+                if (!SIDES.contains(side.getKey())) continue;
+                String profile = SemanticFields.text(side.getValue(), "profile");
+                if (!detector(profile)) continue;
+                result.add(side.getKey());
+                if (GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile))
+                    result.add(SIDES.get(SIDES.indexOf(side.getKey()) ^ 1));
+            }
+        return result;
+    }
+    private static boolean detector(String profile) {
+        return GregTechCoverControlProfiles.ACTIVITY_DETECTOR.equals(profile)
+            || GregTechCoverControlProfiles.PLAYER_DETECTOR.equals(profile)
+            || GregTechCoverControlProfiles.LIQUID_METER.equals(profile)
+            || GregTechCoverControlProfiles.ITEM_METER.equals(profile)
+            || GregTechCoverControlProfiles.ENERGY_METER.equals(profile)
+            || GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile);
+    }
+    private static SemanticValue projectRedstone(SemanticValue state, java.util.Set<String> derived) {
+        if (derived.isEmpty()) return state;
+        SemanticValue properties = SemanticFields.get(state, "properties");
+        SemanticValue raw = SemanticFields.get(properties, "mRedstoneSided");
+        // 合法旧来源先完整提升再剥离；损坏来源保留，由共同校验报告，不能靠删除洗白。
+        state = promoteRedstoneSource(state);
+        SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
+        if (raw != null && rawRedstoneProblem(raw).isEmpty())
+            state = SemanticFields.with(state, "properties", SemanticFields.without(properties, "mRedstoneSided"));
+        if (outputs != null && GregTechSides.redstoneValuesProblem(outputs, "GT红石输出需要侧面properties", "GT红石强度无效：").isEmpty()) {
+            for (String side : derived) outputs = SemanticFields.without(outputs, side);
+            state = SemanticFields.with(state, "redstone_outputs", outputs);
+        }
+        return state;
+    }
+    /** Frame恢复也可用合法旧raw表达独立输出；正式图一旦存在，就不从来源补缺侧。 */
+    static SemanticValue promoteRedstoneSource(SemanticValue state) {
+        if (SemanticFields.get(state, "redstone_outputs") != null) return state;
+        SemanticValue raw = SemanticFields.get(SemanticFields.get(state, "properties"), "mRedstoneSided");
+        if (raw == null || !rawRedstoneProblem(raw).isEmpty()) return state;
+        SemanticValue outputs = SemanticValue.properties();
+        byte[] values = raw.bytes();
+        for (int i = 0; i < SIDES.size(); i++) outputs = SemanticFields.with(outputs, SIDES.get(i), SemanticValue.intValue(values[i]));
+        return SemanticFields.with(state, "redstone_outputs", outputs);
+    }
+    private static String rawRedstoneProblem(SemanticValue raw) {
+        if (raw.type != SemanticValue.Type.BYTES || raw.bytes().length != SIDES.size()) return "GT来源红石数组需要六侧BYTES";
+        for (byte value : raw.bytes()) if (value < 0 || value > 15) return "GT来源红石强度无效";
+        return "";
+    }
+    /** covers缺席保留现场附件；在剥离前核显式意图，不能静默吞掉被托管侧的目标。 */
+    public static String retainedOutputProblem(SemanticValue intent, SemanticValue retained) {
+        if (SemanticFields.get(intent, "covers") != null) return "";
+        SemanticValue outputs = SemanticFields.get(intent, "redstone_outputs");
+        SemanticValue raw = SemanticFields.get(SemanticFields.get(intent, "properties"), "mRedstoneSided");
+        for (String side : derivedRedstoneSides(retained))
+            if (raw != null || SemanticFields.get(outputs, side) != null)
+                return "目标未声明covers，将保留现场检测盖板；不能同时声明其托管红石输出：" + side + "，请明确盖板目标";
+        return "";
     }
     public static boolean hasWorkController(SemanticValue state) {
         SemanticValue covers = SemanticFields.get(state, "covers");
@@ -61,6 +137,8 @@ public final class GregTechCoverState {
     /** 消费所属流程已经归一的盖板状态。 */
     static String problemNormalized(SemanticValue state, GregTechCoverProfiles.Snapshot profiles) {
         SemanticValue covers = SemanticFields.get(state, "covers");
+        SemanticValue rawRedstone = SemanticFields.get(SemanticFields.get(state, "properties"), "mRedstoneSided");
+        if (!derivedRedstoneSides(state).isEmpty() && rawRedstone != null && !rawRedstoneProblem(rawRedstone).isEmpty()) return rawRedstoneProblem(rawRedstone);
         if (covers == null) {
             SemanticValue raw = SemanticFields.get(SemanticFields.get(state, "properties"), "gt.covers");
             if (raw != null && !emptySourceList(raw))

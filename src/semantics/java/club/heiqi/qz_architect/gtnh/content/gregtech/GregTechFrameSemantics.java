@@ -39,8 +39,8 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
     @Override public Interpretation interpret(ContentRecord record) throws IOException { return observation(record, null); }
     /** 先校验真实框架，再按目标投影；初装控制盖板前现场仍持有独立许可。 */
     public Interpretation observation(ContentRecord record, SemanticValue target) throws IOException {
-        SemanticValue state = GregTechCoverState.normalize(record.value);
-        String problem = problem(state, true), material = SemanticFields.text(state, "material");
+        SemanticValue state = normalize(record.value);
+        String problem = problemNormalized(state), material = SemanticFields.text(state, "material");
         // 纯语义给命名需求；完整盖板item仍在正式state，宿主materials负责物品根NBT编码。
         List<Material> demand = new ArrayList<>();
         if (material != null) demand.add(new Material("gregtech:frame/" + material, 0, 1));
@@ -51,15 +51,21 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
                 if (GregTechCoverState.itemProblem(item).isEmpty()) demand.add(new Material(
                     "gregtech:cover/" + SemanticFields.text(item, "identity"), SemanticFields.integer(item, "damage", 0), 1));
             }
+        String conflict = GregTechCoverState.retainedOutputProblem(target, state);
+        if (problem.isEmpty()) problem = conflict;
         state = GregTechCoverState.observation(state, target);
         return new Interpretation(CONTRACT, state, SemanticFields.flag(state, "block_entity"), demand,
             Collections.emptyList(), "", null, false, problem, state, new int[] {1, 2, 3},
             ContentSemantics.components(record), SemanticValue.properties(), problem.isEmpty());
     }
 
-    public String problem(SemanticValue state) { return problem(state, false); }
+    /** 解释与宿主写入共用Frame正式状态；合法旧输出只在正式图缺席时提升。 */
+    public static SemanticValue normalize(SemanticValue state) {
+        return GregTechCoverState.normalize(GregTechCoverState.promoteRedstoneSource(state));
+    }
+    public String problem(SemanticValue state) { return problemNormalized(normalize(state)); }
 
-    private String problem(SemanticValue state, boolean normalized) {
+    private String problemNormalized(SemanticValue state) {
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return "GT框架缺少正式状态";
         String material = SemanticFields.text(state, "material");
         if (material == null || !MATERIAL_PATTERN.matcher(material).matches()) return "GT框架缺少命名材料";
@@ -91,15 +97,15 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
             if (!problem.isEmpty()) return problem;
         }
         SemanticValue outputs = SemanticFields.get(state, "redstone_outputs");
-        String redstoneProblem = GregTechSides.redstoneProblem(outputs, "GT框架缺少六侧红石输出", "GT框架红石强度无效：");
+        String redstoneProblem = GregTechSides.redstoneProblem(outputs, GregTechCoverState.derivedRedstoneSides(state), "GT框架缺少独立侧红石输出", "GT框架红石强度无效：");
         if (!redstoneProblem.isEmpty()) return redstoneProblem;
         if (SemanticFields.get(state, "covers") == null) return "GT框架缺少命名盖板观察";
-        return normalized ? GregTechCoverState.problemNormalized(state, covers) : GregTechCoverState.problem(state, covers);
+        return GregTechCoverState.problemNormalized(state, covers);
     }
 
     @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) throws IOException {
-        state = GregTechCoverState.normalize(state);
-        String problem = problem(state, true);
+        state = normalize(state);
+        String problem = problemNormalized(state);
         if (!problem.isEmpty()) return state;
         SemanticValue next = SpatialState.transform(state, transform);
         if (next == null || !SemanticFields.flag(state, "block_entity")) return next;

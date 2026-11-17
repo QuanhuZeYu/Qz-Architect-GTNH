@@ -43,11 +43,11 @@ public final class GregTechControlCoverBindings {
                     GregTechCoverBindings.PlacerAdmission.FIXED_REGISTERED, new WorkData(), new GregTechCoverBindings.Hooks() {
                         @Override public void preflightPrototype(Object prototype) throws IOException {
                             if (GregTechPipeCoverHandling.isPipe(prototype)) pipes.prototype(prototype);
-                            else detectorMachine(prototype, GregTechMetaFacts.META);
+                            else standardMachine(prototype, GregTechMetaFacts.META);
                         }
                         @Override public void preflightCarrier(Object host) throws IOException {
                             if (GregTechPipeCoverHandling.isPipe(host)) pipes.preflightCarrier(host);
-                            else detectorMachine(host, GregTechMetaFacts.BASE);
+                            else standardMachine(host, GregTechMetaFacts.BASE);
                         }
                         // Pipe/Frame同样实现IMachineProgress并自然派生许可；运输tick是否消费许可由原生管道决定。
                     }), "gregtech.common.covers.CoverLegacyData", -1, 0, 2,
@@ -94,10 +94,6 @@ public final class GregTechControlCoverBindings {
             GregTechCoverControlProfiles.maintenanceDetector(), "condition", GregTechCoverControlProfiles.MAINTENANCE_CONDITIONS, "维护检测"), true);
     }
     private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy) {
-        GregTechCoverBindings.Binding delegate = GregTechCoverBindings.standard(implementation, minimum, initial, true, data, new GregTechCoverBindings.Hooks() {
-            @Override public void preflightPrototype(Object prototype) throws IOException { detectorMachine(prototype, GregTechMetaFacts.META); }
-            @Override public void preflightCarrier(Object host) throws IOException { detectorMachine(host, GregTechMetaFacts.BASE); }
-        });
         return new GregTechCoverBindings.Binding() {
             @Override public String implementation() { return implementation; }
             @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
@@ -113,17 +109,59 @@ public final class GregTechControlCoverBindings {
                     method(type, "manipulatesSidedRedstoneOutput", implementation, boolean.class);
                     for (String name : new String[] {"letsEnergyIn", "letsEnergyOut"}) method(type, name, implementation, boolean.class);
                 } catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("红石检测盖板正常操作ABI不可用", failure); }
-                // 机器规范化已排除派生红石；只在正常tick更新，不在安装时主动推进tick或回放输出。
-                return delegate.prepare(facts);
+                // 输出归属由共同CoverState表达；六类均只等原生tick，不在安装或恢复中主动检测。
+                return GregTechCoverBindings.standard(implementation, minimum, initial, true, data,
+                    new DetectorCarrier(type.getClassLoader(), implementation)).prepare(facts);
             }
         };
     }
 
-    private static void detectorMachine(Object value, String expectedBase) throws IOException {
-        // 管道/框架仍把六面redstone_outputs作为正式目标；本族不扩展其派生输出归属，首写前明确拒绝。
+    private static void standardMachine(Object value, String expectedBase) throws IOException {
         if (value != null) for (Class<?> type = value.getClass(); type != null; type = type.getSuperclass())
             if (expectedBase.equals(type.getName())) return;
-        throw gap("控制与检测盖板施工只支持标准GT机器，管道和框架尚未准入");
+        throw gap("工作控制盖板需要标准GT机器载体");
+    }
+
+    /** 标准原型决定载体类型，实际载体另核所需接口；不借用快门的MTE窄名单。 */
+    private static final class DetectorCarrier implements GregTechCoverBindings.Hooks {
+        private final Class<?> machine, pipe, machineBase, pipeBase;
+        private final Class<?>[] required;
+        DetectorCarrier(ClassLoader loader, String implementation) throws IOException {
+            try {
+                machine = nativeClass(GregTechMetaFacts.META, loader);
+                pipe = nativeClass("gregtech.api.metatileentity.MetaPipeEntity", loader);
+                machineBase = nativeClass(GregTechMetaFacts.BASE, loader);
+                pipeBase = nativeClass("gregtech.api.metatileentity.BaseMetaPipeEntity", loader);
+                java.util.List<Class<?>> interfaces = new java.util.ArrayList<>();
+                Class<?> coverable = nativeClass("gregtech.api.interfaces.tileentity.ICoverable", loader);
+                interfaces.add(coverable);
+                // ItemMeter硬转IGregTechTileEntity；标准两类载体也由此取得MTE与原生库存事实。
+                interfaces.add(nativeClass(GregTechMetaFacts.TILE, loader));
+                if (ACTIVITY_TYPE.equals(implementation)) interfaces.add(nativeClass("gregtech.api.interfaces.tileentity.IMachineProgress", loader));
+                if ("gregtech.common.covers.CoverLiquidMeter".equals(implementation)) interfaces.add(nativeClass("net.minecraftforge.fluids.IFluidHandler", loader));
+                if ("gregtech.common.covers.CoverEUMeter".equals(implementation)) interfaces.add(nativeClass("gregtech.api.interfaces.tileentity.IBasicEnergyContainer", loader));
+                if ("gregtech.common.covers.CoverPlayerDetector".equals(implementation)) {
+                    if (coverable.getMethod("getWorld").getReturnType() != net.minecraft.world.World.class)
+                        throw gap("玩家检测盖板世界ABI不符");
+                    for (String name : new String[] {"getXCoord", "getYCoord", "getZCoord"})
+                        if (coverable.getMethod(name).getReturnType() != int.class) throw gap("玩家检测盖板坐标ABI不符");
+                }
+                required = interfaces.toArray(new Class<?>[0]);
+            } catch (ReflectiveOperationException | LinkageError missing) { throw new IOException("检测盖板标准载体接口不可用", missing); }
+        }
+        private void requireInterfaces(Class<?> type) throws IOException {
+            for (Class<?> capability : required)
+                if (!capability.isAssignableFrom(type)) throw gap("检测盖板标准载体缺少接口：" + capability.getName());
+        }
+        @Override public void preflightPrototype(Object prototype) throws IOException {
+            if (machine.isInstance(prototype)) requireInterfaces(machineBase);
+            else if (pipe.isInstance(prototype)) requireInterfaces(pipeBase);
+            else throw gap("检测盖板原型需要标准MetaTileEntity或MetaPipeEntity");
+        }
+        @Override public void preflightCarrier(Object host) throws IOException {
+            if (!machineBase.isInstance(host) && !pipeBase.isInstance(host)) throw gap("检测盖板载体需要标准BaseMetaTileEntity或BaseMetaPipeEntity");
+            requireInterfaces(host.getClass());
+        }
     }
 
     private static final class QuantityData implements GregTechCoverBindings.Data {

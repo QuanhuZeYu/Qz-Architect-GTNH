@@ -21,11 +21,19 @@ final class GregTechSides {
         return "";
     }
 
-    static String redstoneProblem(SemanticValue outputs, String shapeProblem, String strengthProblem) {
-        if (outputs == null || outputs.type != SemanticValue.Type.PROPERTIES || outputs.propertyValues().size() != 6) return shapeProblem;
-        for (String side : GregTechMetaState.SIDES) {
+    static String redstoneProblem(SemanticValue outputs, Set<String> derived, String shapeProblem, String strengthProblem) {
+        String problem = redstoneValuesProblem(outputs, shapeProblem, strengthProblem);
+        if (!problem.isEmpty()) return problem;
+        for (String side : GregTechMetaState.SIDES)
+            if (!derived.contains(side) && SemanticFields.get(outputs, side) == null) return shapeProblem + "：" + side;
+        return "";
+    }
+    static String redstoneValuesProblem(SemanticValue outputs, String shapeProblem, String strengthProblem) {
+        if (outputs == null || outputs.type != SemanticValue.Type.PROPERTIES) return shapeProblem;
+        for (String side : outputs.propertyValues().keySet()) {
+            if (!GregTechMetaState.SIDES.contains(side)) return shapeProblem + "：未知侧面" + side;
             SemanticValue strength = SemanticFields.get(outputs, side);
-            if (strength == null || strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return strengthProblem + side;
+            if (strength.type != SemanticValue.Type.INT || strength.bits() < 0 || strength.bits() > 15) return strengthProblem + side;
         }
         return "";
     }

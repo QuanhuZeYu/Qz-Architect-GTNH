@@ -82,7 +82,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         if (!intent.semanticComplete) return unsupported(intent.problem);
         if (!actual.problem.isEmpty()) return unsupported(actual.problem);
         if (actual.state == null || !actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("盖板局部动作要求完整单体现场");
-        SemanticValue target = GregTechCoverState.normalize(intent.comparisonState()), observed = GregTechCoverState.normalize(actual.state);
+        SemanticValue target = GregTechCoverState.normalize(intent.comparisonState()), observed = actual.state;
         if (!Objects.equals(SemanticFields.without(target, "covers"), SemanticFields.without(observed, "covers"))) return null;
         try { GregTechCoverContent.encode(intent.state, snapshot); }
         catch (ForgeBlockContent.HostEncodingGap gap) { return unsupported(gap.getMessage()); }
@@ -133,7 +133,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             if (observed == null || !observed.semanticComplete || !observed.problem.isEmpty()
                 || !action.expected.identity.equals(observed.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, observed.comparisonState())) return unchanged("盖板现场已变化，未发起写入");
-            SemanticValue state = GregTechCoverState.normalize(observed.comparisonState());
+            SemanticValue state = observed.comparisonState();
             if (!Objects.equals(SemanticFields.without(state, "covers"), SemanticFields.without(GregTechCoverState.normalize(action.target.interpretation.comparisonState()), "covers")))
                 return unchanged("机器主体或资源与目标不符，保留现场");
             List<Material> delta = additions(action.state, state, snapshot);
