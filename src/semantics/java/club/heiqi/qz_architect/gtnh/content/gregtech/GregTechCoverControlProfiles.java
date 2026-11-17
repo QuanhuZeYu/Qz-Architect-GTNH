@@ -9,7 +9,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 控制盖板表达通行与检测策略；宿主位域、当前运行状态与红石输出分别归codec和现场。 */
 public final class GregTechCoverControlProfiles {
-    public static final String SHUTTER = "gregtech:shutter", ACTIVITY_DETECTOR = "gregtech:activity_detector", PLAYER_DETECTOR = "gregtech:player_detector", LIQUID_METER = "gregtech:liquid_meter";
+    public static final String SHUTTER = "gregtech:shutter", ACTIVITY_DETECTOR = "gregtech:activity_detector", PLAYER_DETECTOR = "gregtech:player_detector", LIQUID_METER = "gregtech:liquid_meter", ITEM_METER = "gregtech:item_meter";
     public static final List<String> DETECTIONS = Collections.unmodifiableList(Arrays.asList("recipe_progress", "machine_idle", "machine_enabled"));
     public static final List<String> SIGNALS = Collections.unmodifiableList(Arrays.asList("normal", "inverted"));
     public static final List<String> SHUTTER_MODES = Collections.unmodifiableList(Arrays.asList(
@@ -20,15 +20,28 @@ public final class GregTechCoverControlProfiles {
     public static GregTechCoverProfiles.Profile shutter() { return new Policy("mode", SHUTTER_MODES, "快门盖板需要唯一命名mode配置"); }
     public static GregTechCoverProfiles.Profile playerDetector() { return new Policy("player_scope", PLAYER_SCOPES, "玩家检测盖板需要唯一命名player_scope配置"); }
     public static GregTechCoverProfiles.Profile activityDetector() { return new ActivityDetector(); }
-    public static GregTechCoverProfiles.Profile liquidMeter() { return new LiquidMeter(); }
-    private static final class LiquidMeter implements GregTechCoverProfiles.Profile {
+    public static GregTechCoverProfiles.Profile liquidMeter() { return new QuantityMeter("minimum_amount", false, "液量检测"); }
+    // 普通槽位按堆叠上限折算为每槽64单位负载；数字箱等特殊载体由原生计量，阈值不是通用原始件数。
+    public static GregTechCoverProfiles.Profile itemMeter() { return new QuantityMeter("load_threshold", true, "物品量检测"); }
+    private static final class QuantityMeter implements GregTechCoverProfiles.Profile {
+        private final String thresholdField, label;
+        private final boolean selectedSlot;
+        QuantityMeter(String thresholdField, boolean selectedSlot, String label) {
+            this.thresholdField = thresholdField; this.selectedSlot = selectedSlot; this.label = label;
+        }
         @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String problem(SemanticValue values) {
-            if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != 2
-                || !SIGNALS.contains(SemanticFields.text(values, "signal"))) return "液量检测盖板需要命名signal与minimum_amount配置";
-            SemanticValue threshold = SemanticFields.get(values, "minimum_amount");
-            return threshold != null && threshold.type == SemanticValue.Type.INT && threshold.bits() >= 0
-                ? "" : "液量检测阈值需要非负INT毫桶数，0表示关闭门控";
+            if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != (selectedSlot ? 3 : 2)
+                || !SIGNALS.contains(SemanticFields.text(values, "signal"))) return label + "盖板需要命名极性与计量配置";
+            SemanticValue threshold = SemanticFields.get(values, thresholdField);
+            if (threshold == null || threshold.type != SemanticValue.Type.INT || threshold.bits() < 0)
+                return label + "阈值需要非负INT，0表示关闭门控";
+            if (selectedSlot) {
+                SemanticValue slot = SemanticFields.get(values, "slot");
+                // -1选择全部可访问槽；螺丝刀可达slot==来源库存大小，不以来源或目标槽数裁剪配置意图。
+                if (slot == null || slot.type != SemanticValue.Type.INT || slot.bits() < -1) return "物品量检测槽需要-1或非负INT";
+            }
+            return "";
         }
         // 阈值是配置意图，不以当前载体容量截断；0禁用门控，正向低于阈值清零，反向达到阈值清零。
         // 液位汇总、门控和红石输出只由正常tick派生。

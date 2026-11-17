@@ -24,7 +24,12 @@ public final class GregTechControlCoverBindings {
             "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"), true);
     }
     public static GregTechCoverBindings.Binding liquidMeter() {
-        return detector("gregtech.common.covers.CoverLiquidMeter", 1, 5, new LiquidData(), false);
+        return detector("gregtech.common.covers.CoverLiquidMeter", 1, 5,
+            new QuantityData(GregTechCoverControlProfiles.liquidMeter(), "minimum_amount", false, "液量检测"), false);
+    }
+    public static GregTechCoverBindings.Binding itemMeter() {
+        return detector("gregtech.common.covers.CoverItemMeter", 1, 5,
+            new QuantityData(GregTechCoverControlProfiles.itemMeter(), "load_threshold", true, "物品量检测"), false);
     }
     private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy) {
         GregTechCoverBindings.Binding delegate = GregTechCoverBindings.standard(implementation, minimum, initial, true, data, new GregTechCoverBindings.Hooks() {
@@ -59,16 +64,23 @@ public final class GregTechControlCoverBindings {
         throw gap("红石检测盖板施工只支持标准GT机器，管道和框架的红石派生输出尚未准入");
     }
 
-    private static final class LiquidData implements GregTechCoverBindings.Data {
-        private final GregTechCoverProfiles.Profile profile = GregTechCoverControlProfiles.liquidMeter();
+    private static final class QuantityData implements GregTechCoverBindings.Data {
+        private final GregTechCoverProfiles.Profile profile;
+        private final String thresholdField, label;
+        private final boolean selectedSlot;
+        QuantityData(GregTechCoverProfiles.Profile profile, String thresholdField, boolean selectedSlot, String label) {
+            this.profile = profile; this.thresholdField = thresholdField; this.selectedSlot = selectedSlot; this.label = label;
+        }
         @Override public SemanticValue decode(NBTBase data) throws IOException {
-            if (!(data instanceof NBTTagCompound)) throw gap("液量检测来源d需要COMPOUND");
+            if (!(data instanceof NBTTagCompound)) throw gap(label + "来源d需要COMPOUND");
             NBTTagCompound tag = (NBTTagCompound) data;
-            if (tag.func_150296_c().size() != 2 || !tag.hasKey("invert", 1) || !tag.hasKey("threshold", 3)
-                || tag.getByte("invert") < 0 || tag.getByte("invert") > 1) throw gap("液量检测来源需要唯一BOOLEAN invert与INT threshold");
+            if (tag.func_150296_c().size() != (selectedSlot ? 3 : 2) || !tag.hasKey("invert", 1) || !tag.hasKey("threshold", 3)
+                || (selectedSlot && !tag.hasKey("slot", 3)) || tag.getByte("invert") < 0 || tag.getByte("invert") > 1)
+                throw gap(label + "来源需要唯一BOOLEAN invert、INT threshold和所属槽配置");
             SemanticValue values = SemanticValue.properties(
                 SemanticValue.property("signal", SemanticValue.text(GregTechCoverControlProfiles.SIGNALS.get(tag.getByte("invert")))),
-                SemanticValue.property("minimum_amount", SemanticValue.intValue(tag.getInteger("threshold"))));
+                SemanticValue.property(thresholdField, SemanticValue.intValue(tag.getInteger("threshold"))));
+            if (selectedSlot) values = SemanticFields.with(values, "slot", SemanticValue.intValue(tag.getInteger("slot")));
             String problem = profile.problem(values); if (!problem.isEmpty()) throw gap(problem);
             return values;
         }
@@ -76,7 +88,8 @@ public final class GregTechControlCoverBindings {
             String problem = profile.problem(values); if (!problem.isEmpty()) throw gap(problem);
             NBTTagCompound tag = new NBTTagCompound();
             tag.setBoolean("invert", "inverted".equals(SemanticFields.text(values, "signal")));
-            tag.setInteger("threshold", (int) SemanticFields.get(values, "minimum_amount").bits());
+            tag.setInteger("threshold", (int) SemanticFields.get(values, thresholdField).bits());
+            if (selectedSlot) tag.setInteger("slot", (int) SemanticFields.get(values, "slot").bits());
             return tag;
         }
     }
