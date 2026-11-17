@@ -18,7 +18,8 @@ public final class GregTechControlCoverBindings {
     static final String ACTIVITY_TYPE = "gregtech.common.covers.CoverDoesWork";
     private GregTechControlCoverBindings() {}
 
-    public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, 5, new ActivityData(), true); }
+    public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, 5, new OrdinalSignalData(GregTechCoverControlProfiles.activityDetector(),
+        "detection", GregTechCoverControlProfiles.DETECTIONS, "活动检测"), true); }
     public static GregTechCoverBindings.Binding playerDetector() {
         return detector("gregtech.common.covers.CoverPlayerDetector", 20, 20, new PolicyData(GregTechCoverControlProfiles.playerDetector(),
             "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"), true);
@@ -30,6 +31,13 @@ public final class GregTechControlCoverBindings {
     public static GregTechCoverBindings.Binding itemMeter() {
         return detector("gregtech.common.covers.CoverItemMeter", 1, 5,
             new QuantityData(GregTechCoverControlProfiles.itemMeter(), "load_threshold", true, "物品量检测"), false);
+    }
+    public static GregTechCoverBindings.Binding energyMeter() {
+        return detector("gregtech.common.covers.CoverEUMeter", 20, 20, new EnergyData(), false);
+    }
+    public static GregTechCoverBindings.Binding maintenanceDetector() {
+        return detector("gregtech.common.covers.CoverNeedMaintainance", 60, 60, new OrdinalSignalData(
+            GregTechCoverControlProfiles.maintenanceDetector(), "condition", GregTechCoverControlProfiles.MAINTENANCE_CONDITIONS, "维护检测"), true);
     }
     private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy) {
         GregTechCoverBindings.Binding delegate = GregTechCoverBindings.standard(implementation, minimum, initial, true, data, new GregTechCoverBindings.Hooks() {
@@ -94,21 +102,49 @@ public final class GregTechControlCoverBindings {
         }
     }
 
-    private static final class ActivityData implements GregTechCoverBindings.Data {
-        private static final GregTechCoverProfiles.Profile PROFILE = GregTechCoverControlProfiles.activityDetector();
+    private static final class OrdinalSignalData implements GregTechCoverBindings.Data {
+        private final GregTechCoverProfiles.Profile profile;
+        private final String field, label;
+        private final List<String> choices;
+        OrdinalSignalData(GregTechCoverProfiles.Profile profile, String field, List<String> choices, String label) {
+            this.profile = profile; this.field = field; this.choices = choices; this.label = label;
+        }
         @Override public SemanticValue decode(NBTBase data) throws IOException {
-            if (!(data instanceof NBTTagInt)) throw gap("活动检测盖板来源d需要INT");
+            if (!(data instanceof NBTTagInt)) throw gap(label + "来源d需要INT");
             int value = ((NBTTagInt) data).func_150287_d();
-            // 6/7同时置idle与enabled，原生getter和tick判断优先级不同；未知位保原资料并拒绝。
-            if (value < 0 || value > 5) throw gap("活动检测盖板来源d含未知位或互斥检测位");
+            // 活动旧6/7的互斥位不在命名域；维护完整保留七条件×两极性，未知编码保原资料并拒绝。
+            if (value < 0 || value >= choices.size() * 2) throw gap(label + "来源d超出正常命名策略域");
             return SemanticValue.properties(
-                SemanticValue.property("detection", SemanticValue.text(GregTechCoverControlProfiles.DETECTIONS.get(value / 2))),
+                SemanticValue.property(field, SemanticValue.text(choices.get(value / 2))),
                 SemanticValue.property("signal", SemanticValue.text(GregTechCoverControlProfiles.SIGNALS.get(value % 2))));
         }
         @Override public NBTBase encode(SemanticValue values) throws IOException {
-            String problem = PROFILE.problem(values); if (!problem.isEmpty()) throw gap(problem);
-            return new NBTTagInt(2 * GregTechCoverControlProfiles.DETECTIONS.indexOf(SemanticFields.text(values, "detection"))
+            String problem = profile.problem(values); if (!problem.isEmpty()) throw gap(problem);
+            return new NBTTagInt(2 * choices.indexOf(SemanticFields.text(values, field))
                 + GregTechCoverControlProfiles.SIGNALS.indexOf(SemanticFields.text(values, "signal")));
+        }
+    }
+    private static final class EnergyData implements GregTechCoverBindings.Data {
+        private static final GregTechCoverProfiles.Profile PROFILE = GregTechCoverControlProfiles.energyMeter();
+        @Override public SemanticValue decode(NBTBase data) throws IOException {
+            if (!(data instanceof NBTTagCompound)) throw gap("能源检测来源d需要COMPOUND");
+            NBTTagCompound tag = (NBTTagCompound) data;
+            if (tag.func_150296_c().size() != 3 || !tag.hasKey("typeOrdinal", 3) || !tag.hasKey("inverted", 1) || !tag.hasKey("threshold", 4)
+                || tag.getInteger("typeOrdinal") < 0 || tag.getInteger("typeOrdinal") >= GregTechCoverControlProfiles.ENERGY_MEASUREMENTS.size()
+                || tag.getByte("inverted") < 0 || tag.getByte("inverted") > 1 || tag.getLong("threshold") < 0)
+                throw gap("能源检测来源需要正常模式INT、BOOLEAN inverted与非负LONG threshold");
+            return SemanticValue.properties(
+                SemanticValue.property("measurement", SemanticValue.text(GregTechCoverControlProfiles.ENERGY_MEASUREMENTS.get(tag.getInteger("typeOrdinal")))),
+                SemanticValue.property("signal", SemanticValue.text(GregTechCoverControlProfiles.SIGNALS.get(tag.getByte("inverted")))),
+                SemanticValue.property("minimum_reading", SemanticValue.longValue(tag.getLong("threshold"))));
+        }
+        @Override public NBTBase encode(SemanticValue values) throws IOException {
+            String problem = PROFILE.problem(values); if (!problem.isEmpty()) throw gap(problem);
+            NBTTagCompound tag = new NBTTagCompound();
+            tag.setInteger("typeOrdinal", GregTechCoverControlProfiles.ENERGY_MEASUREMENTS.indexOf(SemanticFields.text(values, "measurement")));
+            tag.setBoolean("inverted", "inverted".equals(SemanticFields.text(values, "signal")));
+            tag.setLong("threshold", SemanticFields.get(values, "minimum_reading").bits());
+            return tag;
         }
     }
 

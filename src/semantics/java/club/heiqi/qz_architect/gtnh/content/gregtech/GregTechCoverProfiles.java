@@ -54,6 +54,8 @@ public final class GregTechCoverProfiles {
         builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechCoverControlProfiles.playerDetector());
         builtin(GregTechCoverControlProfiles.LIQUID_METER, GregTechCoverControlProfiles.liquidMeter());
         builtin(GregTechCoverControlProfiles.ITEM_METER, GregTechCoverControlProfiles.itemMeter());
+        builtin(GregTechCoverControlProfiles.ENERGY_METER, GregTechCoverControlProfiles.energyMeter());
+        builtin(GregTechCoverControlProfiles.MAINTENANCE_DETECTOR, GregTechCoverControlProfiles.maintenanceDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.transport());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechCoverTransportProfiles.transport());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechCoverTransportProfiles.robotArm());

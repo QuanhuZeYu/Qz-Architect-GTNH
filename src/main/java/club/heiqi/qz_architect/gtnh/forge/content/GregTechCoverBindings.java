@@ -141,6 +141,8 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechControlCoverBindings.playerDetector());
         builtin(GregTechCoverControlProfiles.LIQUID_METER, GregTechControlCoverBindings.liquidMeter());
         builtin(GregTechCoverControlProfiles.ITEM_METER, GregTechControlCoverBindings.itemMeter());
+        builtin(GregTechCoverControlProfiles.ENERGY_METER, GregTechControlCoverBindings.energyMeter());
+        builtin(GregTechCoverControlProfiles.MAINTENANCE_DETECTOR, GregTechControlCoverBindings.maintenanceDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
