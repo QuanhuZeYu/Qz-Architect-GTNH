@@ -143,6 +143,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverControlProfiles.ITEM_METER, GregTechControlCoverBindings.itemMeter());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
+        builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
     }
     private GregTechCoverBindings() {}
