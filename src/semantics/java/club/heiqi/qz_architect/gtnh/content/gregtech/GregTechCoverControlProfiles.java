@@ -9,13 +9,16 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 控制盖板表达通行与检测策略；宿主位域、当前运行状态与红石输出分别归codec和现场。 */
 public final class GregTechCoverControlProfiles {
-    public static final String SHUTTER = "gregtech:shutter", ACTIVITY_DETECTOR = "gregtech:activity_detector";
+    public static final String SHUTTER = "gregtech:shutter", ACTIVITY_DETECTOR = "gregtech:activity_detector", PLAYER_DETECTOR = "gregtech:player_detector";
     public static final List<String> DETECTIONS = Collections.unmodifiableList(Arrays.asList("recipe_progress", "machine_idle", "machine_enabled"));
     public static final List<String> SIGNALS = Collections.unmodifiableList(Arrays.asList("normal", "inverted"));
     public static final List<String> SHUTTER_MODES = Collections.unmodifiableList(Arrays.asList(
         "open_if_enabled", "open_if_disabled", "only_output", "only_input"));
+    // 按GT265实际tick策略排列；原生GUI枚举和聊天把owner/other_players标签反置，编码仍原样往返0/1/2。
+    public static final List<String> PLAYER_SCOPES = Collections.unmodifiableList(Arrays.asList("any_player", "owner", "other_players"));
     private GregTechCoverControlProfiles() {}
-    public static GregTechCoverProfiles.Profile shutter() { return new Shutter(); }
+    public static GregTechCoverProfiles.Profile shutter() { return new Policy("mode", SHUTTER_MODES, "快门盖板需要唯一命名mode配置"); }
+    public static GregTechCoverProfiles.Profile playerDetector() { return new Policy("player_scope", PLAYER_SCOPES, "玩家检测盖板需要唯一命名player_scope配置"); }
     public static GregTechCoverProfiles.Profile activityDetector() { return new ActivityDetector(); }
     private static final class ActivityDetector implements GregTechCoverProfiles.Profile {
         // 配置正文由共同语义体计账；只读校验和原值变换无需额外工作区。
@@ -30,14 +33,17 @@ public final class GregTechCoverControlProfiles {
         // 检测与极性不含内部世界方向，旋镜只变换外层盖板所在面。
         @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return values; }
     }
-    private static final class Shutter implements GregTechCoverProfiles.Profile {
+    private static final class Policy implements GregTechCoverProfiles.Profile {
+        private final String field, problem;
+        private final List<String> choices;
+        Policy(String field, List<String> choices, String problem) { this.field = field; this.choices = choices; this.problem = problem; }
         @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String problem(SemanticValue values) {
             if (values == null || values.type != SemanticValue.Type.PROPERTIES || values.propertyValues().size() != 1
-                || !SHUTTER_MODES.contains(SemanticFields.text(values, "mode"))) return "快门盖板需要唯一命名mode配置";
+                || !choices.contains(SemanticFields.text(values, field))) return problem;
             return "";
         }
-        // 输入/输出相对本盖板所在面，只有外层worldSide变换一次，策略本身无内部方向。
+        // 策略没有内部世界方向，只有外层worldSide变换；玩家名单、宿主owner、供能范围与红石输出均由正常tick派生。
         @Override public SemanticValue transform(SemanticValue values, SpatialTransform transform) { return values; }
     }
 }

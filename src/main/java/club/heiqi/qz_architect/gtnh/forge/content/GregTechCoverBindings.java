@@ -138,6 +138,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverProfiles.CRAFTING, standard("gregtech.common.covers.CoverCrafting", 0, true, new EmptyData(), NO_HOOKS));
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechControlCoverBindings.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechControlCoverBindings.activityDetector());
+        builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechControlCoverBindings.playerDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechTransportCoverBindings.conveyor());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechTransportCoverBindings.pump());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());

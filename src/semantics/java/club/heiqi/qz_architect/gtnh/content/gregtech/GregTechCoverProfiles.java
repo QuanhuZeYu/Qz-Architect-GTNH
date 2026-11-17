@@ -51,6 +51,7 @@ public final class GregTechCoverProfiles {
         builtin(CRAFTING, new Empty());
         builtin(GregTechCoverControlProfiles.SHUTTER, GregTechCoverControlProfiles.shutter());
         builtin(GregTechCoverControlProfiles.ACTIVITY_DETECTOR, GregTechCoverControlProfiles.activityDetector());
+        builtin(GregTechCoverControlProfiles.PLAYER_DETECTOR, GregTechCoverControlProfiles.playerDetector());
         builtin(GregTechCoverTransportProfiles.CONVEYOR, GregTechCoverTransportProfiles.transport());
         builtin(GregTechCoverTransportProfiles.PUMP, GregTechCoverTransportProfiles.transport());
         builtin(GregTechCoverFluidProfiles.LIMITER, GregTechCoverFluidProfiles.limiter());
