@@ -4,6 +4,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -159,6 +160,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverTransportProfiles.STEAM_VALVE, GregTechTransportCoverBindings.steamValve());
         builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.OVERFLOW_VALVE, GregTechFluidCoverBindings.overflowValve());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
@@ -192,6 +194,15 @@ public final class GregTechCoverBindings {
     }
     /** 仅明确核过专用predicate的binding准入固定placer；执行仍重核注册身份及新增许可。 */
     static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, PlacerAdmission placerAdmission, Data data, Hooks hooks) {
+        return standard(implementation, minimum, initial, textureArgument, placerAdmission, null, 0, data, hooks);
+    }
+    /** 包内已核构造规格：固定整数来自同次发布事实，仍沿共同Prepared与安装回证。 */
+    static Binding standard(String implementation, int minimum, Field parameter, int value, Data data, Hooks hooks) {
+        Objects.requireNonNull(parameter);
+        return standard(implementation, minimum, minimum, false, PlacerAdmission.BUILTIN_ONLY, parameter, value, data, hooks);
+    }
+    private static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, PlacerAdmission placerAdmission,
+        Field parameter, int value, Data data, Hooks hooks) {
         Objects.requireNonNull(placerAdmission);
         return new Binding() {
             @Override public String implementation() { return implementation; }
@@ -201,9 +212,10 @@ public final class GregTechCoverBindings {
                 try {
                     Class<?> contextType = Class.forName("gregtech.api.covers.CoverContext"), hostType = Class.forName("gregtech.api.interfaces.tileentity.ICoverable");
                     Constructor<?> context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, hostType);
-                    Constructor<?> constructor = textureArgument ? facts.nativeType.getConstructor(contextType, Class.forName("gregtech.api.interfaces.ITexture"))
+                    Constructor<?> constructor = parameter != null ? facts.nativeType.getConstructor(contextType, int.class)
+                        : textureArgument ? facts.nativeType.getConstructor(contextType, Class.forName("gregtech.api.interfaces.ITexture"))
                         : facts.nativeType.getConstructor(contextType);
-                    return new NativePrepared(implementation, minimum, constructor, context, textureArgument, facts.overlay, data, hooks);
+                    return new NativePrepared(facts, constructor, context, textureArgument, parameter, value, data, hooks);
                 } catch (ReflectiveOperationException missing) { throw gap("GT265盖板构造ABI缺席：" + implementation); }
             }
         };
@@ -214,12 +226,15 @@ public final class GregTechCoverBindings {
         private final Constructor<?> constructor, context;
         private final boolean textureArgument;
         private final Object overlay;
+        private final Field parameter;
+        private final int fixedInteger;
         private final Data data;
         private final Hooks hooks;
-        NativePrepared(String implementation, int minimum, Constructor<?> constructor, Constructor<?> context,
-            boolean textureArgument, Object overlay, Data data, Hooks hooks) {
-            this.implementation = implementation; this.minimum = minimum; this.constructor = constructor; this.context = context;
-            this.textureArgument = textureArgument; this.overlay = overlay; this.data = data; this.hooks = hooks;
+        NativePrepared(RegistrationFacts facts, Constructor<?> constructor, Constructor<?> context,
+            boolean textureArgument, Field parameter, int fixedInteger, Data data, Hooks hooks) {
+            this.implementation = facts.implementation; this.minimum = facts.minimumTickRate; this.overlay = facts.overlay;
+            this.constructor = constructor; this.context = context;
+            this.textureArgument = textureArgument; this.parameter = parameter; this.fixedInteger = fixedInteger; this.data = data; this.hooks = hooks;
         }
         @Override public String implementation() { return implementation; }
         @Override public int minimumTickRate() { return minimum; }
@@ -228,7 +243,11 @@ public final class GregTechCoverBindings {
         @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException {
             try {
                 Object nativeContext = context.newInstance(item, side, host);
-                return textureArgument ? constructor.newInstance(nativeContext, overlay) : constructor.newInstance(nativeContext);
+                Object cover = parameter != null ? constructor.newInstance(nativeContext, fixedInteger)
+                    : textureArgument ? constructor.newInstance(nativeContext, overlay) : constructor.newInstance(nativeContext);
+                if (cover.getClass() != constructor.getDeclaringClass() || parameter != null && parameter.getInt(cover) != fixedInteger)
+                    throw gap("盖板构造结果偏离固定类型或整数事实");
+                return cover;
             } catch (InvocationTargetException failure) { throw new IOException("已准入盖板构造执行失败：" + implementation, failure.getCause()); }
             catch (ReflectiveOperationException failure) { throw new IOException("已准入盖板构造失败：" + implementation, failure); }
         }

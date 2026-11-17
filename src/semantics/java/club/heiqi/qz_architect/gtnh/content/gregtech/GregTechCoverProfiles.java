@@ -64,6 +64,7 @@ public final class GregTechCoverProfiles {
         builtin(GregTechCoverTransportProfiles.STEAM_VALVE, pump);
         builtin(GregTechCoverTransportProfiles.ARM, GregTechCoverTransportProfiles.robotArm());
         builtin(GregTechCoverFluidProfiles.LIMITER, GregTechCoverFluidProfiles.limiter());
+        builtin(GregTechCoverFluidProfiles.OVERFLOW_VALVE, GregTechCoverFluidProfiles.overflowValve());
         builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());
         builtin(GregTechCoverFilterProfiles.FLUID, GregTechCoverFilterProfiles.fluid());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。
