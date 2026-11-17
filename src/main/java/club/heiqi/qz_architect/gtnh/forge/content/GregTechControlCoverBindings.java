@@ -73,27 +73,34 @@ public final class GregTechControlCoverBindings {
     }
 
     public static GregTechCoverBindings.Binding activityDetector() { return detector(ACTIVITY_TYPE, 5, 5, new OrdinalSignalData(GregTechCoverControlProfiles.activityDetector(),
-        "detection", GregTechCoverControlProfiles.DETECTIONS, "活动检测"), true); }
+        "detection", GregTechCoverControlProfiles.DETECTIONS, "活动检测"), true, -1, 2,
+        Math.max(GregTechCoverObservation.longest(GregTechCoverControlProfiles.DETECTIONS), GregTechCoverObservation.longest(GregTechCoverControlProfiles.SIGNALS))); }
     public static GregTechCoverBindings.Binding playerDetector() {
         return detector("gregtech.common.covers.CoverPlayerDetector", 20, 20, new PolicyData(GregTechCoverControlProfiles.playerDetector(),
-            "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"), true);
+            "player_scope", GregTechCoverControlProfiles.PLAYER_SCOPES, "玩家检测"), true, -1, 1,
+            GregTechCoverObservation.longest(GregTechCoverControlProfiles.PLAYER_SCOPES));
     }
     public static GregTechCoverBindings.Binding liquidMeter() {
         return detector("gregtech.common.covers.CoverLiquidMeter", 1, 5,
-            new QuantityData(GregTechCoverControlProfiles.liquidMeter(), "minimum_amount", false, "液量检测"), false);
+            new QuantityData(GregTechCoverControlProfiles.liquidMeter(), "minimum_amount", false, "液量检测"), false, 2, 2,
+            GregTechCoverObservation.longest(GregTechCoverControlProfiles.SIGNALS));
     }
     public static GregTechCoverBindings.Binding itemMeter() {
         return detector("gregtech.common.covers.CoverItemMeter", 1, 5,
-            new QuantityData(GregTechCoverControlProfiles.itemMeter(), "load_threshold", true, "物品量检测"), false);
+            new QuantityData(GregTechCoverControlProfiles.itemMeter(), "load_threshold", true, "物品量检测"), false, 3, 3,
+            GregTechCoverObservation.longest(GregTechCoverControlProfiles.SIGNALS));
     }
     public static GregTechCoverBindings.Binding energyMeter() {
-        return detector("gregtech.common.covers.CoverEUMeter", 20, 20, new EnergyData(), false);
+        return detector("gregtech.common.covers.CoverEUMeter", 20, 20, new EnergyData(), false, 3, 3,
+            Math.max(GregTechCoverObservation.longest(GregTechCoverControlProfiles.ENERGY_MEASUREMENTS), GregTechCoverObservation.longest(GregTechCoverControlProfiles.SIGNALS)));
     }
     public static GregTechCoverBindings.Binding maintenanceDetector() {
         return detector("gregtech.common.covers.CoverNeedMaintainance", 60, 60, new OrdinalSignalData(
-            GregTechCoverControlProfiles.maintenanceDetector(), "condition", GregTechCoverControlProfiles.MAINTENANCE_CONDITIONS, "维护检测"), true);
+            GregTechCoverControlProfiles.maintenanceDetector(), "condition", GregTechCoverControlProfiles.MAINTENANCE_CONDITIONS, "维护检测"), true, -1, 2,
+            Math.max(GregTechCoverObservation.longest(GregTechCoverControlProfiles.MAINTENANCE_CONDITIONS), GregTechCoverObservation.longest(GregTechCoverControlProfiles.SIGNALS)));
     }
-    private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy) {
+    private static GregTechCoverBindings.Binding detector(String implementation, int minimum, int initial, GregTechCoverBindings.Data data, boolean legacy,
+        int savedFields, int configurationFields, int configurationText) {
         return new GregTechCoverBindings.Binding() {
             @Override public String implementation() { return implementation; }
             @Override public GregTechCoverBindings.Prepared prepare(GregTechCoverBindings.RegistrationFacts facts) throws IOException {
@@ -110,8 +117,12 @@ public final class GregTechControlCoverBindings {
                     for (String name : new String[] {"letsEnergyIn", "letsEnergyOut"}) method(type, name, implementation, boolean.class);
                 } catch (ReflectiveOperationException | SecurityException failure) { throw new IOException("红石检测盖板正常操作ABI不可用", failure); }
                 // 输出归属由共同CoverState表达；六类均只等原生tick，不在安装或恢复中主动检测。
-                return GregTechCoverBindings.standard(implementation, minimum, initial, true, data,
-                    new DetectorCarrier(type.getClassLoader(), implementation)).prepare(facts);
+                // GT265三类legacy继承INT保存；其余确切类保存固定标量compound，正文无STRING。
+                // 原decode最多三个平面字段；物品量with的中间两字段树沿共同四份配置包络覆盖。
+                // 所有保存/配置键均不超过16字符；含LONG的标量统一由flat的TEXT结构保守报价，并非heap实测。
+                return GregTechCoverObservation.attach(GregTechCoverBindings.standard(implementation, minimum, initial, true, data,
+                    new DetectorCarrier(type.getClassLoader(), implementation)).prepare(facts), facts,
+                    legacy ? "gregtech.common.covers.CoverLegacyData" : implementation, savedFields, 0, configurationFields, configurationText, null);
             }
         };
     }
