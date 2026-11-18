@@ -124,11 +124,21 @@ final class GregTechCoverObservation {
         @Override public Fixed observation() { return observation; }
         @Override public String implementation() { return delegate.implementation(); }
         @Override public int minimumTickRate() { return delegate.minimumTickRate(); }
+        @Override public int decodeInterval(int addition, NBTBase body, SemanticValue value) throws IOException {
+            return delegate.decodeInterval(addition, body, value);
+        }
+        @Override public int encodeAddition(int interval, NBTBase body, SemanticValue value) throws IOException {
+            return delegate.encodeAddition(interval, body, value);
+        }
         @Override public SemanticValue decode(NBTBase data) throws IOException { return delegate.decode(data); }
         @Override public NBTBase encode(SemanticValue value) throws IOException { return delegate.encode(value); }
         @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException { return delegate.create(item, side, host); }
         @Override public void preflightPrototype(Object prototype) throws IOException { delegate.preflightPrototype(prototype); }
         @Override public void preflightCarrier(Object host) throws IOException { delegate.preflightCarrier(host); }
+        @Override public boolean requiresInstanceFacts() { return delegate.requiresInstanceFacts(); }
+        @Override public boolean requiresRestoreSideCheck() { return delegate.requiresRestoreSideCheck(); }
+        @Override public void preflightObserved(Object cover) throws IOException { delegate.preflightObserved(cover); }
+        @Override public void preflightRemoval(Object host) throws IOException { delegate.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }

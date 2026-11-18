@@ -11,7 +11,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 /** covers按世界侧面命名；完整物品、配置与调度是正式状态，原生数字ID仅保留在来源。 */
 public final class GregTechCoverState {
     private static final java.util.regex.Pattern ITEM_ID_PATTERN =
-        java.util.regex.Pattern.compile("[a-z0-9_.-]+:[A-Za-z0-9_./-]+");
+        java.util.regex.Pattern.compile("[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]+");
     public static final List<String> SIDES = java.util.Collections.unmodifiableList(Arrays.asList("down", "up", "north", "south", "west", "east"));
     private GregTechCoverState() {}
     /** 只兼容已表达的空旧列表；非空数字来源不能跨存档猜身份。 */

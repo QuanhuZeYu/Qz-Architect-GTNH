@@ -190,7 +190,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         if (redstone.length != 6) return gap(state, "GT框架来源红石数组不是六侧");
         SemanticValue outputs = SemanticValue.properties();
         for (int i = 0; i < 6; i++) outputs = SemanticFields.with(outputs, GregTechMetaState.SIDES.get(i), SemanticValue.intValue(redstone[i]));
-        return GregTechCoverContent.captureState(SemanticFields.with(state, "redstone_outputs", outputs), data, captured, covers);
+        return GregTechCoverContent.captureState(SemanticFields.with(state, "redstone_outputs", outputs), data, captured, binding.prototype, covers);
     }
     @Override public SemanticValue observe(int metadata, NBTTagCompound data) {
         try { return extras(GregTechFrameSemantics.CONTRACT, decode(GregTechFrameSemantics.CONTRACT, metadata), data, true, 0, 0, 0); }

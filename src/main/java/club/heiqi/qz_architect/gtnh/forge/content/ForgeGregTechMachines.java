@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -185,6 +186,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 new club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.BlockSnapshot() {
                     @Override public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); }
                     @Override public int inventorySlots(TileEntity tile) throws IOException { return value.captureInventorySlotsBound(tile); }
+                    @Override public SemanticValue observations(net.minecraft.world.chunk.Chunk chunk, Block block, int metadata, int x, int y, int z,
+                        club.heiqi.qz_architect.core.capture.CaptureRequest request, long maximumBytes) throws IOException {
+                        return GregTechCoverContent.captureInstanceFacts(chunk, x, y, z, value.covers, maximumBytes);
+                    }
                 });
             for (String contract : new String[] {club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE})
                 ForgeBlockContent.register(contract, "qz:gregtech-meta", first ? null : "qz:gregtech-meta", value);
@@ -1062,6 +1067,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         EntityPlayer operator = configurationActor(context.world, context.actor);
         Definition machine = definition(context.target.state);
+        GregTechCoverContent.preflightPlacement(context.world, context.x, context.y, context.z, context.target.state, machine.covers);
+        if (!machine.pipe) GregTechCoverContent.preflightReplacementCandidate(context.replacement, context.target.state, machine);
         GregTechConfiguration.Role role = restorationRole(context.phase);
         SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);

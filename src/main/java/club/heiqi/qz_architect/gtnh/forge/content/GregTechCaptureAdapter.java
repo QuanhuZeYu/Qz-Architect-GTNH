@@ -28,6 +28,7 @@ public final class GregTechCaptureAdapter {
             SemanticValue state = name == null ? ((ForgeGregTechMachines) selected).sourceGapBound(cell.machineName, data)
                 : ((ForgeGregTechMachines) selected).captureBound(name, data, cell.inventorySlots, true);
             if (state == null) return null;
+            state = GregTechCoverContent.validateCaptureInstanceFacts(state, cell.observations, ((ForgeGregTechMachines) selected).coverTable());
             RecordRef ref = assembler.content(contract, state);
             // 完整来源独立保留；正式配置、资源与六侧状态由内容职责解释。
             VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);

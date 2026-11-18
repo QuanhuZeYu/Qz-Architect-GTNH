@@ -23,6 +23,8 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidTransferCoverProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechVentCoverProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverTransportProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
@@ -39,20 +41,41 @@ public final class GregTechCoverBindings {
         SemanticValue decode(NBTBase data) throws IOException;
         NBTBase encode(SemanticValue configuration) throws IOException;
     }
+    /** 盖板周期在正式层只有tick_interval；所属codec解释原生tra与已校验正文的关系。 */
+    interface Timing {
+        int interval(int addition, NBTBase body, SemanticValue configuration) throws IOException;
+        // body为本次encode新建的正文，可写入该实现自有的原生调度字段。
+        int addition(int interval, NBTBase body, SemanticValue configuration) throws IOException;
+    }
     /** 所有刷新仅处理载体自身派生状态，不推进tick、触邻格或写机器工作许可。 */
     public interface Hooks {
         default void preflightPrototype(Object prototype) throws IOException {}
         default void preflightCarrier(Object host) throws IOException {}
+        default boolean requiresInstanceFacts() { return false; }
+        default boolean requiresRestoreSideCheck() { return false; }
+        default void preflightObserved(Object cover) throws IOException {}
+        default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         default void afterApply(Object host) throws IOException {}
     }
     public interface Prepared {
         String implementation();
+        // 发布时原生默认实例的最低周期，仅用于核对固定注册事实。
         int minimumTickRate();
+        default int decodeInterval(int addition, NBTBase body, SemanticValue configuration) throws IOException {
+            return Math.addExact(minimumTickRate(), addition);
+        }
+        default int encodeAddition(int interval, NBTBase body, SemanticValue configuration) throws IOException {
+            return Math.subtractExact(interval, minimumTickRate());
+        }
         SemanticValue decode(NBTBase data) throws IOException;
         NBTBase encode(SemanticValue configuration) throws IOException;
         Object create(ItemStack item, ForgeDirection side, Object host) throws IOException;
         void preflightPrototype(Object prototype) throws IOException;
         void preflightCarrier(Object host) throws IOException;
+        default boolean requiresInstanceFacts() { return false; }
+        default boolean requiresRestoreSideCheck() { return false; }
+        default void preflightObserved(Object cover) throws IOException {}
+        default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         void afterApply(Object host) throws IOException;
     }
     /** loadComplete唯一工厂探测所得事实；不保留可变cover对象、NBT或world/tile。 */
@@ -161,6 +184,10 @@ public final class GregTechCoverBindings {
         builtin(GregTechCoverTransportProfiles.ARM, GregTechTransportCoverBindings.robotArm());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.LIMITER, GregTechFluidCoverBindings.limiter());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFluidProfiles.OVERFLOW_VALVE, GregTechFluidCoverBindings.overflowValve());
+        builtin(GregTechFluidTransferCoverProfiles.DRAIN, GregTechFluidTransferCoverBindings.drain());
+        builtin(GregTechFluidTransferCoverProfiles.REGULATOR, GregTechFluidTransferCoverBindings.regulator());
+        builtin(GregTechFluidTransferCoverProfiles.STEAM_REGULATOR, GregTechFluidTransferCoverBindings.steamRegulator());
+        builtin(GregTechVentCoverProfile.ID, GregTechVentCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
@@ -203,19 +230,30 @@ public final class GregTechCoverBindings {
     }
     private static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, PlacerAdmission placerAdmission,
         Field parameter, int value, Data data, Hooks hooks) {
+        return standard(implementation, minimum, initial, true, textureArgument, placerAdmission, parameter, value, data, hooks, null);
+    }
+    /** 配置拥有原生周期的已核族仍沿共同构造、安装与回读；整数参数可与纹理一起使用。 */
+    static Binding configured(String implementation, int minimum, int initial, boolean allowsAddition, boolean textureArgument,
+        Field parameter, int value, Data data, Hooks hooks, Timing timing) {
+        return standard(implementation, minimum, initial, allowsAddition, textureArgument, PlacerAdmission.BUILTIN_ONLY,
+            parameter, value, data, hooks, Objects.requireNonNull(timing));
+    }
+    private static Binding standard(String implementation, int minimum, int initial, boolean allowsAddition, boolean textureArgument,
+        PlacerAdmission placerAdmission, Field parameter, int value, Data data, Hooks hooks, Timing timing) {
         Objects.requireNonNull(placerAdmission);
         return new Binding() {
             @Override public String implementation() { return implementation; }
             @Override public Prepared prepare(RegistrationFacts facts) throws IOException {
                 if (!implementation.equals(facts.implementation) || facts.minimumTickRate != minimum || facts.defaultTickRate != initial
-                    || !facts.allowsAddition || placerAdmission == PlacerAdmission.BUILTIN_ONLY && !facts.builtinPlacer) return null;
+                    || facts.allowsAddition != allowsAddition || placerAdmission == PlacerAdmission.BUILTIN_ONLY && !facts.builtinPlacer) return null;
                 try {
                     Class<?> contextType = Class.forName("gregtech.api.covers.CoverContext"), hostType = Class.forName("gregtech.api.interfaces.tileentity.ICoverable");
                     Constructor<?> context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, hostType);
-                    Constructor<?> constructor = parameter != null ? facts.nativeType.getConstructor(contextType, int.class)
-                        : textureArgument ? facts.nativeType.getConstructor(contextType, Class.forName("gregtech.api.interfaces.ITexture"))
-                        : facts.nativeType.getConstructor(contextType);
-                    return new NativePrepared(facts, constructor, context, textureArgument, parameter, value, data, hooks);
+                    Class<?> texture = textureArgument ? Class.forName("gregtech.api.interfaces.ITexture") : null;
+                    Constructor<?> constructor = parameter != null
+                        ? textureArgument ? facts.nativeType.getConstructor(contextType, int.class, texture) : facts.nativeType.getConstructor(contextType, int.class)
+                        : textureArgument ? facts.nativeType.getConstructor(contextType, texture) : facts.nativeType.getConstructor(contextType);
+                    return new NativePrepared(facts, constructor, context, textureArgument, parameter, value, data, hooks, timing);
                 } catch (ReflectiveOperationException missing) { throw gap("GT265盖板构造ABI缺席：" + implementation); }
             }
         };
@@ -230,29 +268,45 @@ public final class GregTechCoverBindings {
         private final int fixedInteger;
         private final Data data;
         private final Hooks hooks;
+        private final Timing timing;
         NativePrepared(RegistrationFacts facts, Constructor<?> constructor, Constructor<?> context,
-            boolean textureArgument, Field parameter, int fixedInteger, Data data, Hooks hooks) {
+            boolean textureArgument, Field parameter, int fixedInteger, Data data, Hooks hooks, Timing timing) {
             this.implementation = facts.implementation; this.minimum = facts.minimumTickRate; this.overlay = facts.overlay;
             this.constructor = constructor; this.context = context;
-            this.textureArgument = textureArgument; this.parameter = parameter; this.fixedInteger = fixedInteger; this.data = data; this.hooks = hooks;
+            this.textureArgument = textureArgument; this.parameter = parameter; this.fixedInteger = fixedInteger; this.data = data; this.hooks = hooks; this.timing = timing;
         }
         @Override public String implementation() { return implementation; }
         @Override public int minimumTickRate() { return minimum; }
+        @Override public int decodeInterval(int addition, NBTBase body, SemanticValue configuration) throws IOException {
+            return timing == null ? Prepared.super.decodeInterval(addition, body, configuration) : timing.interval(addition, body, configuration);
+        }
+        @Override public int encodeAddition(int interval, NBTBase body, SemanticValue configuration) throws IOException {
+            return timing == null ? Prepared.super.encodeAddition(interval, body, configuration) : timing.addition(interval, body, configuration);
+        }
         @Override public SemanticValue decode(NBTBase value) throws IOException { return data.decode(value); }
         @Override public NBTBase encode(SemanticValue configuration) throws IOException { return data.encode(configuration); }
         @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException {
             try {
                 Object nativeContext = context.newInstance(item, side, host);
-                Object cover = parameter != null ? constructor.newInstance(nativeContext, fixedInteger)
+                Object cover = parameter != null
+                    ? textureArgument ? constructor.newInstance(nativeContext, fixedInteger, overlay) : constructor.newInstance(nativeContext, fixedInteger)
                     : textureArgument ? constructor.newInstance(nativeContext, overlay) : constructor.newInstance(nativeContext);
-                if (cover.getClass() != constructor.getDeclaringClass() || parameter != null && parameter.getInt(cover) != fixedInteger)
-                    throw gap("盖板构造结果偏离固定类型或整数事实");
+                preflightObserved(cover);
                 return cover;
             } catch (InvocationTargetException failure) { throw new IOException("已准入盖板构造执行失败：" + implementation, failure.getCause()); }
             catch (ReflectiveOperationException failure) { throw new IOException("已准入盖板构造失败：" + implementation, failure); }
         }
         @Override public void preflightPrototype(Object prototype) throws IOException { hooks.preflightPrototype(prototype); }
         @Override public void preflightCarrier(Object host) throws IOException { hooks.preflightCarrier(host); }
+        @Override public boolean requiresInstanceFacts() { return parameter != null && timing != null || hooks.requiresInstanceFacts(); }
+        @Override public boolean requiresRestoreSideCheck() { return hooks.requiresRestoreSideCheck(); }
+        @Override public void preflightObserved(Object cover) throws IOException {
+            if (cover == null || cover.getClass() != constructor.getDeclaringClass()
+                || parameter != null && (Integer) read(parameter, cover) != fixedInteger)
+                throw gap("盖板实例偏离固定类型或构造整数");
+            hooks.preflightObserved(cover);
+        }
+        @Override public void preflightRemoval(Object host) throws IOException { hooks.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { hooks.afterApply(host); }
     }
     private static final class PassageData implements Data {

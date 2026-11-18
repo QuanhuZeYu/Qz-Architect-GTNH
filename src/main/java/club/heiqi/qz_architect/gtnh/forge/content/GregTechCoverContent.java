@@ -12,9 +12,13 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+import net.minecraft.world.ChunkPosition;
+import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLModIdMappingEvent;
@@ -237,18 +241,65 @@ public final class GregTechCoverContent {
             return compose(previous.profiles, Math.incrementExact(revision), mappingGeneration, previous.problem, previous.bindings, registrations, names, items, previous.fluidFacts);
         }
     }
+    private static final String INSTANCE_FACTS = "gregtech:cover_instance_facts";
+
+    /** 采集线程只传固定版本和通过实例复核的面掩码，后台继续沿同一正文codec解码。 */
+    static SemanticValue captureInstanceFacts(Chunk chunk, int x, int y, int z, Snapshot snapshot, long maximumBytes) throws IOException {
+        TileEntity tile = chunk.chunkTileEntityMap.get(new ChunkPosition(x & 15, y, z & 15));
+        if (!isCarrier(tile)) return null;
+        int verified = 0;
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object cover = validCoverAt(tile, side);
+            if (cover == null) continue;
+            Bound bound = snapshot.find(readNativeId(cover));
+            if (bound == null || !bound.prepared.requiresInstanceFacts()) continue;
+            try {
+                preflightObservedBinding(tile, cover, bound, "现场盖板确切实现偏离固定注册");
+                verified |= side.flag;
+            } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+                // 未通过的面在后台按单项能力缺口交付，原始来源照常保留。
+            }
+        }
+        if (verified == 0) return null;
+        SemanticValue facts = SemanticValue.properties(SemanticValue.property(INSTANCE_FACTS, SemanticValue.properties(
+            SemanticValue.property("revision", SemanticValue.longValue(snapshot.revision)),
+            SemanticValue.property("verified", SemanticValue.intValue(verified)))));
+        if (facts.memoryBytes() > maximumBytes)
+            throw new club.heiqi.qz_architect.core.capture.CaptureJob.SnapshotSpaceException("GT盖板实例事实超过本格字节预算");
+        return facts;
+    }
+
+    static SemanticValue validateCaptureInstanceFacts(SemanticValue state, SemanticValue observations, Snapshot snapshot) throws IOException {
+        if (SemanticFields.get(state, "semantic_gap") != null) return state;
+        SemanticValue values = SemanticFields.get(state, "covers");
+        if (values == null) return state;
+        SemanticValue facts = SemanticFields.get(observations, INSTANCE_FACTS), revision = SemanticFields.get(facts, "revision");
+        int verified = revision != null && revision.type == SemanticValue.Type.LONG && revision.bits() == snapshot.revision
+            ? SemanticFields.integer(facts, "verified", 0) : 0;
+        try {
+            for (Map.Entry<String, SemanticValue> side : values.propertyValues().entrySet()) {
+                Bound bound = resolveBinding(side.getValue(), snapshot);
+                if (bound.prepared.requiresInstanceFacts() && (verified & (1 << GregTechCoverState.SIDES.indexOf(side.getKey()))) == 0)
+                    throw gap("现场盖板实例缺少同一固定版本的构造事实：" + side.getKey());
+            }
+            return state;
+        } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+            return SemanticFields.with(state, "semantic_gap", SemanticValue.text(unavailable.getMessage()));
+        }
+    }
+
     /** 新捕获使用当前发布表；旧SOURCE即使数字恰好相同，也不能解释为当前物品。 */
-    public static SemanticValue captureInput(NBTTagCompound source, boolean captured, Snapshot snapshot) throws IOException {
+    private static SemanticValue captureInput(NBTTagCompound source, boolean captured, Object prototype, Snapshot snapshot) throws IOException {
         if (!captured) {
             if (!source.hasKey("gt.covers")) return null;
             if (!source.hasKey("gt.covers", 9) || ((NBTTagList) source.getTag("gt.covers")).tagCount() != 0)
                 throw gap("旧GT盖板数字来源缺少捕获时命名事实");
             return SemanticValue.properties();
         }
-        return captureFresh(source, snapshot);
+        return captureFresh(source, prototype, snapshot);
     }
     /** 捕获能力缺口保留在当前记录；来源由原链独立留存，不用异常中止整批内容。 */
-    public static SemanticValue captureState(SemanticValue state, NBTTagCompound source, boolean captured, Snapshot snapshot) throws IOException {
+    static SemanticValue captureState(SemanticValue state, NBTTagCompound source, boolean captured, Object prototype, Snapshot snapshot) throws IOException {
         try {
             if (!captured && SemanticFields.get(state, "covers") != null) {
                 // 历史SOURCE仅作备份；已有正式盖板无论合法与否，都不能被原始列表覆盖或洗白。
@@ -256,13 +307,13 @@ public final class GregTechCoverContent {
                 if (!problem.isEmpty()) throw gap(problem);
                 return state;
             }
-            SemanticValue values = captureInput(source, captured, snapshot);
+            SemanticValue values = captureInput(source, captured, prototype, snapshot);
             return values == null ? state : GregTechCoverState.normalize(SemanticFields.with(state, "covers", values));
         } catch (ForgeBlockContent.HostEncodingGap gap) {
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text(gap.getMessage()));
         }
     }
-    public static SemanticValue captureFresh(NBTTagCompound source, Snapshot snapshot) throws IOException {
+    private static SemanticValue captureFresh(NBTTagCompound source, Object prototype, Snapshot snapshot) throws IOException {
         requireAvailable(snapshot);
         if (!source.hasKey("gt.covers")) return SemanticValue.properties();
         if (!source.hasKey("gt.covers", 9)) throw gap("GT来源gt.covers不是LIST");
@@ -278,6 +329,7 @@ public final class GregTechCoverContent {
             for (Object field : tag.func_150296_c()) if (!java.util.Arrays.asList("s", "id", "tra", "d").contains(field)) throw gap("GT来源盖板字段未知：" + field);
             Bound binding = snapshot.find(tag.getInteger("id"));
             if (binding == null) throw gap("GT来源盖板缺少已准入的命名配置族");
+            binding.prepared.preflightPrototype(prototype);
             SemanticValue item = namedItem(binding.registration.identity, tag.getInteger("id") >>> 16);
             covers = SemanticFields.with(covers, GregTechCoverState.SIDES.get(side), decode(binding, item, tag));
         }
@@ -304,8 +356,10 @@ public final class GregTechCoverContent {
         if (!tag.hasKey("tra", 3) || !tag.hasKey("d")) throw gap("GT来源盖板缺少明确调度或配置数据");
         int addition = tag.getInteger("tra");
         if (addition < 0 || addition > 1200) throw gap("GT盖板调度会被原生裁剪");
-        int interval = Math.addExact(binding.prepared.minimumTickRate(), addition);
-        SemanticValue configuration = binding.prepared.decode(tag.getTag("d"));
+        NBTBase body = tag.getTag("d");
+        SemanticValue configuration = binding.prepared.decode(body);
+        int interval = binding.prepared.decodeInterval(addition, body, configuration);
+        if (interval < 0) throw gap("盖板实际调度间隔非法");
         return SemanticValue.properties(SemanticValue.property("item", item), SemanticValue.property("profile", SemanticValue.text(binding.profile)),
             SemanticValue.property("configuration", configuration), SemanticValue.property("tick_interval", SemanticValue.intValue(interval)));
     }
@@ -385,7 +439,8 @@ public final class GregTechCoverContent {
 
     /** 旧主体先核所属盖板离开资格；已有管道快门另拒移除或主体替换。 */
     static void checkReplacementRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
-        preflightRetainedCarrier(context.previous, snapshot);
+        preflightCarrierRemoval(context.previous, snapshot);
+        GregTechRegulatorConnections.check(context.world, context.x, context.y, context.z, nativeRegulatorSides(context.previous));
         if (!GregTechPipeCoverHandling.isPipe(context.previous) || !hasNativeShutter(context.previous, snapshot)) return;
         replacementContext(context, false);
         if (!GregTechPipeCoverHandling.isPipe(context.replacement)
@@ -530,6 +585,19 @@ public final class GregTechCoverContent {
         }
         return result;
     }
+    private static void preflightCarrierRemoval(Object host, Snapshot snapshot) throws IOException {
+        if (!isCarrier(host)) return;
+        requireAvailable(snapshot);
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object cover = validCoverAt(host, side);
+            if (cover == null) continue;
+            Bound bound = snapshot.find(readNativeId(cover));
+            if (bound == null) continue;
+            checkObservedType(cover, bound, "离开载体的盖板确切实现偏离固定注册");
+            bound.prepared.preflightRemoval(host);
+        }
+    }
+
     /** 完整恢复也先消费已知固定模块的载体准入；仅看六面身份，不保存或推进原生盖板。 */
     private static SemanticValue preflightRetainedCarrier(Object host, Snapshot snapshot) throws IOException {
         SemanticValue retained = SemanticValue.properties();
@@ -614,20 +682,33 @@ public final class GregTechCoverContent {
 
     public static int nativeId(SemanticValue cover, Snapshot snapshot) throws IOException {
         Bound binding = binding(cover, snapshot);
+        return nativeId(cover, binding);
+    }
+    private static int nativeId(SemanticValue cover, Bound binding) {
         int damage = SemanticFields.integer(SemanticFields.get(cover, "item"), "damage", -1);
         return binding.registration.itemId | (damage << 16);
     }
     public static NBTTagCompound configuration(SemanticValue cover, Snapshot snapshot) throws IOException {
-        Bound binding = binding(cover, snapshot);
-        NBTTagCompound tag = new NBTTagCompound();
+        return encodeConfiguration(cover, resolveBinding(cover, snapshot));
+    }
+    private static NBTTagCompound encodeConfiguration(SemanticValue cover, Bound binding) throws IOException {
+        SemanticValue configuration = SemanticFields.get(cover, "configuration");
+        NBTBase body = binding.prepared.encode(configuration);
         int interval = SemanticFields.integer(cover, "tick_interval", -1);
-        long addition = (long) interval - binding.prepared.minimumTickRate();
+        int addition = binding.prepared.encodeAddition(interval, body, configuration);
         if (addition < 0 || addition > 1200) throw gap("盖板实际调度间隔超出GT265有限精确编码范围");
-        tag.setInteger("tra", (int) addition);
-        tag.setTag("d", binding.prepared.encode(SemanticFields.get(cover, "configuration")));
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setInteger("tra", addition);
+        tag.setTag("d", body);
         return tag;
     }
     private static Bound binding(SemanticValue cover, Snapshot snapshot) throws IOException {
+        Bound binding = resolveBinding(cover, snapshot);
+        // 宿主codec共同验证正文及调度的无损范围。
+        encodeConfiguration(cover, binding);
+        return binding;
+    }
+    private static Bound resolveBinding(SemanticValue cover, Snapshot snapshot) throws IOException {
         requireAvailable(snapshot);
         SemanticValue state = SemanticValue.properties(SemanticValue.property("covers", SemanticValue.properties(SemanticValue.property("down", cover))));
         String problem = GregTechCoverState.problem(state, snapshot.profiles);
@@ -637,8 +718,6 @@ public final class GregTechCoverContent {
         if (material.data() != null || material.damage > 32767) throw gap("GT原生盖板存储不能完整表达该物品标签或damage");
         Bound binding = snapshot.find(material.identity, material.damage);
         if (binding == null || !binding.profile.equals(SemanticFields.text(cover, "profile"))) throw gap("命名盖板物品与固定配置族准入不符");
-        // 宿主codec独立验证其无损范围，纯profile合法不代表当前原生编码能表达。
-        binding.prepared.encode(SemanticFields.get(cover, "configuration"));
         return binding;
     }
     public static Object texture(SemanticValue cover, boolean pipe, Snapshot snapshot) throws IOException {
@@ -675,6 +754,10 @@ public final class GregTechCoverContent {
     private static void preflightInstallation(Object prototype, SemanticValue state, Snapshot snapshot, SidePolicy policy) throws IOException {
         SemanticValue values = covers(state, snapshot);
         if (values == null || values.propertyValues().isEmpty()) return;
+        for (Map.Entry<String, SemanticValue> side : values.propertyValues().entrySet())
+            preflightSide(prototype, state, side.getKey(), binding(side.getValue(), snapshot), policy);
+    }
+    private static void preflightSide(Object prototype, SemanticValue state, String side, Bound binding, SidePolicy policy) throws IOException {
         if (policy == SidePolicy.UNAVAILABLE) throw gap("机器自定义盖板侧许可尚未准入");
         if (policy == SidePolicy.NONE) throw gap("该机器禁止安装盖板");
         boolean basic = policy == SidePolicy.BASIC, bronze = policy == SidePolicy.BRONZE;
@@ -683,18 +766,23 @@ public final class GregTechCoverContent {
                 club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID), "forward")
             : SemanticFields.text(state, "main_facing");
         if ((basic || bronze || policy == SidePolicy.NON_FRONT) && !GregTechCoverState.SIDES.contains(main)) throw gap("机器盖板侧许可需要明确目标朝向");
-        for (Map.Entry<String, SemanticValue> side : values.propertyValues().entrySet()) {
-            Bound binding = binding(side.getValue(), snapshot);
-            configuration(side.getValue(), snapshot);
-            binding.prepared.preflightPrototype(prototype);
-            if (policy == SidePolicy.NON_FRONT && side.getKey().equals(main)
-                || bronze && !binding.registration.primitive || (basic || bronze) && side.getKey().equals(main) && !binding.registration.guiClickable) throw gap("该盖板不允许安装在目标机器侧面：" + side.getKey());
-        }
+        binding.prepared.preflightPrototype(prototype);
+        if (policy == SidePolicy.NON_FRONT && side.equals(main)
+            || bronze && !binding.registration.primitive || (basic || bronze) && side.equals(main) && !binding.registration.guiClickable)
+            throw gap("该盖板不允许安装在目标机器侧面：" + side);
     }
     /** covers缺席保留附件；首写前核原始请求，不让归一剥离掩盖相互冲突的明确意图。 */
     static void preflightDerivedConfiguration(Object host, SemanticValue state, Snapshot snapshot) throws IOException {
         SemanticValue retained = preflightRetainedCarrier(host, snapshot);
-        if (SemanticFields.get(state, "covers") != null) return;
+        SemanticValue wanted = SemanticFields.get(state, "covers");
+        if (wanted != null) {
+            if (host instanceof TileEntity && GregTechRegulatorConnections.installed((TileEntity) host)) {
+                TileEntity tile = (TileEntity) host;
+                GregTechRegulatorConnections.check(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord,
+                    nativeRegulatorSides(host) | boundRegulatorSides(covers(state, snapshot), snapshot));
+            }
+            return;
+        }
         SemanticValue ownership = SemanticValue.properties(SemanticValue.property("covers", retained));
         if (GregTechCoverState.hasWorkController(ownership) && (SemanticFields.get(state, "work_allowed") != null
             || SemanticFields.get(SemanticFields.get(state, "properties"), "mWorks") != null))
@@ -702,9 +790,58 @@ public final class GregTechCoverContent {
         String conflict = GregTechCoverState.retainedOutputProblem(state, ownership);
         if (!conflict.isEmpty()) throw gap(conflict);
     }
+    /** 完整恢复候选由宿主先原生构造；安装前用固定绑定核对显式目标与六面的实际附件。 */
+    static void preflightReplacementCandidate(Object host, SemanticValue state, ForgeGregTechMachines.Definition definition) throws IOException {
+        Snapshot snapshot = definition.covers;
+        SemanticValue wanted = covers(state, snapshot);
+        if (wanted == null) {
+            preflightRetainedCarrier(host, snapshot);
+            return;
+        }
+        if (!isCarrier(host)) throw gap("GT盖板完整恢复缺少正确候选载体");
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object current = validCoverAt(host, side);
+            String sideName = GregTechCoverState.SIDES.get(side.ordinal());
+            SemanticValue expected = SemanticFields.get(wanted, sideName);
+            if (expected == null) {
+                if (current != null) throw gap("完整恢复候选出现目标未声明的盖板：" + side);
+                continue;
+            }
+            Bound binding = resolveBinding(expected, snapshot);
+            if (binding.prepared.requiresRestoreSideCheck())
+                preflightSide(definition.prototype(), state, sideName, binding, definition.profiles.coverSidePolicy);
+            if (current == null || readNativeId(current) != nativeId(expected, binding))
+                throw gap("完整恢复候选缺少目标盖板：" + side);
+            preflightObservedBinding(host, current, binding, "完整恢复候选盖板的确切实现偏离固定注册");
+        }
+    }
+
+    /** 新机器首写前用真实安装格核对；不加载邻区块，不修改原生管道。 */
+    public static void preflightPlacement(World world, int x, int y, int z, SemanticValue state, Snapshot snapshot) throws IOException {
+        GregTechRegulatorConnections.check(world, x, y, z, boundRegulatorSides(covers(state, snapshot), snapshot));
+    }
+    private static int boundRegulatorSides(SemanticValue values, Snapshot snapshot) throws IOException {
+        if (values == null) return 0;
+        int sides = 0;
+        for (Map.Entry<String, SemanticValue> side : values.propertyValues().entrySet()) {
+            Bound bound = resolveBinding(side.getValue(), snapshot);
+            if (GregTechRegulatorConnections.regulator(bound.registration.facts.nativeType))
+                sides |= 1 << GregTechCoverState.SIDES.indexOf(side.getKey());
+        }
+        return sides;
+    }
+    private static int nativeRegulatorSides(Object host) throws IOException {
+        if (!isCarrier(host)) return 0;
+        int sides = 0;
+        for (int side = 0; side < GregTechCoverState.SIDES.size(); side++) {
+            Object cover = validCoverAt(host, ForgeDirection.getOrientation(side));
+            if (cover != null && GregTechRegulatorConnections.regulator(cover.getClass())) sides |= 1 << side;
+        }
+        return sides;
+    }
+
     public static void preflight(Object host, int side, SemanticValue cover, Snapshot snapshot) throws IOException {
         Bound binding = binding(cover, snapshot);
-        configuration(cover, snapshot);
         ForgeDirection direction = ForgeDirection.getOrientation(side);
         binding.prepared.preflightCarrier(host);
         ItemStack item = stack(cover, binding);
@@ -713,6 +850,11 @@ public final class GregTechCoverContent {
         boolean existing = current != null;
         if (existing && (readNativeId(current) != nativeId(cover, snapshot) || !exactClass(current, binding)))
             throw gap("现场已有异类盖板，保留原附件");
+        if (existing) binding.prepared.preflightObserved(current);
+        if (!existing && host instanceof TileEntity && GregTechRegulatorConnections.regulator(binding.registration.facts.nativeType)) {
+            TileEntity tile = (TileEntity) host;
+            GregTechRegulatorConnections.checkSide(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, direction);
+        }
         try {
             if (type(REGISTRY).getMethod("getCoverPlacer", ItemStack.class).invoke(null, item) != binding.registration.placer) throw gap("盖板放置注册已变化，旧作业保留固定能力缺口");
         } catch (ReflectiveOperationException missing) { throw gap("盖板放置注册ABI不可读"); }
@@ -734,6 +876,7 @@ public final class GregTechCoverContent {
             invoke(current, "onPlayerAttach", new Class<?>[] { net.minecraft.entity.player.EntityPlayer.class, ItemStack.class }, actor, item);
         } else {
             if (readNativeId(current) != nativeId(cover, snapshot) || !exactClass(current, binding)) throw gap("现场盖板在应用前发生变化");
+            binding.prepared.preflightObserved(current);
             invoke(current, "readFromNbt", new Class<?>[] { NBTTagCompound.class }, configuration(cover, snapshot));
         }
         binding.prepared.afterApply(host);
@@ -751,11 +894,15 @@ public final class GregTechCoverContent {
     }
     // 读取方按各自合同决定是否查绑定、跳过未知项或保存正文；已选择的绑定仍先核载体刷新能力。
     private static void preflightObservedBinding(Object host, Object cover, Bound bound, String problem) throws IOException {
-        if (bound == null || !exactClass(cover, bound)) throw gap(problem);
+        checkObservedType(cover, bound, problem);
         bound.prepared.preflightCarrier(host);
+        bound.prepared.preflightObserved(cover);
+    }
+    private static void checkObservedType(Object cover, Bound bound, String problem) throws IOException {
+        if (bound == null || !exactClass(cover, bound)) throw gap(problem);
     }
     private static boolean exactClass(Object cover, Bound binding) {
-        return cover.getClass().getName().equals(binding.prepared.implementation());
+        return cover.getClass() == binding.registration.facts.nativeType;
     }
     public static boolean isCarrier(Object host) {
         if (host == null) return false;
@@ -766,7 +913,7 @@ public final class GregTechCoverContent {
     private static Class<?> type(String name) throws IOException {
         try { return Class.forName(name); } catch (ClassNotFoundException missing) { throw gap("GT265盖板ABI类型缺席：" + name); }
     }
-    private static Object invoke(Object target, String name, Class<?>[] arguments, Object... values) throws IOException {
+    static Object invoke(Object target, String name, Class<?>[] arguments, Object... values) throws IOException {
         try { return target.getClass().getMethod(name, arguments).invoke(target, values); }
         catch (java.lang.reflect.InvocationTargetException failure) { throw new IOException("GT盖板公开方法执行失败：" + name, failure.getCause()); }
         catch (ReflectiveOperationException missing) { throw gap("GT265盖板公开ABI缺席：" + name); }

@@ -237,7 +237,7 @@ public final class GregTechMetaContent {
         state = captureFluids(definition, data, state);
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
         String previous = SemanticFields.text(state, "semantic_gap");
-        state = GregTechCoverContent.captureState(state, data, fresh, definition.covers);
+        state = GregTechCoverContent.captureState(state, data, fresh, definition.prototype(), definition.covers);
         String coverGap = SemanticFields.text(state, "semantic_gap");
         if (previous != null && coverGap != null && !previous.equals(coverGap)) state = gap(state, previous);
         state = definition.profiles.normalize(SemanticFields.with(state, "semantic_complete", SemanticValue.bool(true)));

@@ -124,6 +124,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechAirIntakeBinding.preflightPlacement(machine, action.state, world);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine, action.state, machines.coverTable());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightPlacement(world, p[0], p[1], p[2], action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         List<Material> required = machines.materials(action.target.interpretation);
         if (!GregTechConstructionSite.sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");
