@@ -54,6 +54,8 @@ public final class GregTechCoverBindings {
         default boolean requiresInstanceFacts() { return false; }
         default boolean requiresRestoreSideCheck() { return false; }
         default void preflightObserved(Object cover) throws IOException {}
+        /** 正式配置写入前核对实际载体的本地布局；不推进tick或触邻格。 */
+        default void preflightConfiguration(Object host, SemanticValue configuration) throws IOException {}
         default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         default void afterApply(Object host) throws IOException {}
     }
@@ -75,6 +77,8 @@ public final class GregTechCoverBindings {
         default boolean requiresInstanceFacts() { return false; }
         default boolean requiresRestoreSideCheck() { return false; }
         default void preflightObserved(Object cover) throws IOException {}
+        /** 正式配置写入前核对实际载体的本地布局；不推进tick或触邻格。 */
+        default void preflightConfiguration(Object host, SemanticValue configuration) throws IOException {}
         default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         void afterApply(Object host) throws IOException;
     }
@@ -189,6 +193,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechFluidTransferCoverProfiles.STEAM_REGULATOR, GregTechFluidTransferCoverBindings.steamRegulator());
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolarCoverProfile.ID, GregTechSolarCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMonitorCoverProfile.ID, GregTechFluidMonitorCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
@@ -307,6 +312,7 @@ public final class GregTechCoverBindings {
                 throw gap("盖板实例偏离固定类型或构造整数");
             hooks.preflightObserved(cover);
         }
+        @Override public void preflightConfiguration(Object host, SemanticValue configuration) throws IOException { hooks.preflightConfiguration(host, configuration); }
         @Override public void preflightRemoval(Object host) throws IOException { hooks.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { hooks.afterApply(host); }
     }

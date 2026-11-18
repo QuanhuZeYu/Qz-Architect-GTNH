@@ -77,7 +77,7 @@ final class GregTechCoverObservation {
                 if (LEGACY.equals(saveOwner)) method(type, "getVariable", LEGACY, int.class);
             } catch (ReflectiveOperationException failure) { throw new IOException("有界盖板保存ABI缺席", failure); }
             configuration = flat(configurationFields, configurationText);
-            // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多三个标量/String节点，
+            // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多五个标量/String节点，
             // 不复制树；INT按语义口径计入，其余平面compound用含键值的properties结构保守报价。
             SemanticValue body = savedFields < 0 ? SemanticValue.intValue(0) : flat(savedFields, savedText);
             savedBytes = SemanticValue.properties(SemanticValue.property("tra", SemanticValue.intValue(0)),
@@ -111,7 +111,7 @@ final class GregTechCoverObservation {
     }
     /** 固定平面结构统一取16字符键、最长TEXT值；调用现有memoryBytes，不复制NBT投影计量算法。 */
     private static SemanticValue flat(int fields, int textLength) {
-        if (fields < 0 || fields > 4 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
+        if (fields < 0 || fields > 5 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
         String text = new String(new char[textLength]);
         SemanticValue.Property[] values = new SemanticValue.Property[fields];
         for (int i = 0; i < fields; i++) values[i] = SemanticValue.property("bounded_field_0" + i, SemanticValue.text(text));
@@ -138,6 +138,7 @@ final class GregTechCoverObservation {
         @Override public boolean requiresInstanceFacts() { return delegate.requiresInstanceFacts(); }
         @Override public boolean requiresRestoreSideCheck() { return delegate.requiresRestoreSideCheck(); }
         @Override public void preflightObserved(Object cover) throws IOException { delegate.preflightObserved(cover); }
+        @Override public void preflightConfiguration(Object host, SemanticValue configuration) throws IOException { delegate.preflightConfiguration(host, configuration); }
         @Override public void preflightRemoval(Object host) throws IOException { delegate.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
     }

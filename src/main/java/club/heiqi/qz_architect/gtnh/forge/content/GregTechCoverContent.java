@@ -779,6 +779,9 @@ public final class GregTechCoverContent {
         SemanticValue retained = preflightRetainedCarrier(host, snapshot);
         SemanticValue wanted = SemanticFields.get(state, "covers");
         if (wanted != null) {
+            SemanticValue values = covers(state, snapshot);
+            for (SemanticValue next : values.propertyValues().values())
+                resolveBinding(next, snapshot).prepared.preflightConfiguration(host, SemanticFields.get(next, "configuration"));
             if (host instanceof TileEntity && GregTechRegulatorConnections.installed((TileEntity) host)) {
                 TileEntity tile = (TileEntity) host;
                 GregTechRegulatorConnections.check(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord,
@@ -816,6 +819,7 @@ public final class GregTechCoverContent {
             if (current == null || readNativeId(current) != nativeId(expected, binding))
                 throw gap("完整恢复候选缺少目标盖板：" + side);
             preflightObservedBinding(host, current, binding, "完整恢复候选盖板的确切实现偏离固定注册");
+            binding.prepared.preflightConfiguration(host, SemanticFields.get(expected, "configuration"));
         }
     }
 
@@ -847,6 +851,7 @@ public final class GregTechCoverContent {
         Bound binding = binding(cover, snapshot);
         ForgeDirection direction = ForgeDirection.getOrientation(side);
         binding.prepared.preflightCarrier(host);
+        binding.prepared.preflightConfiguration(host, SemanticFields.get(cover, "configuration"));
         ItemStack item = stack(cover, binding);
         if (!isCarrier(host)) throw gap("GT盖板当前载体无效");
         Object current = validCoverAt(host, direction);
@@ -870,6 +875,7 @@ public final class GregTechCoverContent {
     public static void apply(Object host, int side, SemanticValue cover, Snapshot snapshot, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
         Bound binding = binding(cover, snapshot);
         ForgeDirection direction = ForgeDirection.getOrientation(side);
+        binding.prepared.preflightConfiguration(host, SemanticFields.get(cover, "configuration"));
         Object current = validCoverAt(host, direction);
         if (current == null) {
             ItemStack item = stack(cover, binding);
