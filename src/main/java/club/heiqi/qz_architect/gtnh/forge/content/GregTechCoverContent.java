@@ -347,12 +347,7 @@ public final class GregTechCoverContent {
         for (int side = 0; side < 6; side++) {
             Object cover = validCoverAt(tile, ForgeDirection.getOrientation(side));
             if (cover == null) continue;
-            int nativeId = readNativeId(cover);
-            Bound binding = snapshot.find(nativeId);
-            preflightObservedBinding(tile, cover, binding, "现场盖板不在当前固定准入快照内");
-            NBTTagCompound saved = (NBTTagCompound) invoke(cover, "writeToNBT", new Class<?>[] { NBTTagCompound.class }, new NBTTagCompound());
-            SemanticValue item = namedItem(binding.registration.identity, nativeId >>> 16);
-            result = SemanticFields.with(result, GregTechCoverState.SIDES.get(side), decode(binding, item, saved));
+            result = observeCover(tile, cover, GregTechCoverState.SIDES.get(side), snapshot, result, false);
         }
         return result;
     }
@@ -563,30 +558,41 @@ public final class GregTechCoverContent {
         for (int side = 0; side < 6; side++) {
             Object cover = validCoverAt(tile, ForgeDirection.getOrientation(side));
             if (cover == null) continue;
-            int id = readNativeId(cover);
-            Bound bound = snapshot.find(id);
-            preflightObservedBinding(tile, cover, bound, "管道替换含未知盖板实现");
-            GregTechCoverObservation.Fixed observation = GregTechCoverObservation.require(bound.prepared);
-            observation.preflight(cover);
-            // namedItem只新增identity的TEXT引用；按原语义计量先报价，未知provider不借类名取得资格。
-            long itemBytes = Math.addExact(namedItem("", id >>> 16).memoryBytes(), Math.multiplyExact(2L, bound.registration.identity.length()));
-            if (itemBytes > 65536 || SemanticValue.text(bound.profile).memoryBytes() > 65536)
-                throw gap("管道替换盖板物品或profile身份超过64KiB");
-            SemanticValue item = namedItem(bound.registration.identity, id >>> 16);
-            long maximum = observation.maximumCover(item, bound.profile).memoryBytes();
-            String sideName = GregTechCoverState.SIDES.get(side);
-            long entryBytes = Math.addExact(maximum, Math.addExact(128L, Math.multiplyExact(2L, sideName.length())));
-            if (entryBytes > COVER_WINDOW_BYTES - result.memoryBytes()) throw gap("管道替换盖板观察报价超过512KiB");
-            // token旧/目标与当前观察各留一窗口；with的旧Map、Property数组和新Map再各按完整窗口保守计入scratch。
-            long workspace = Math.addExact(observation.workspaceBytes(maximum), Math.multiplyExact(COVER_WINDOW_BYTES, 3L));
-            if (workspace > REPLACEMENT_WORKSPACE_BYTES - Math.multiplyExact(COVER_WINDOW_BYTES, 3L))
-                throw gap("管道替换盖板保存与解码报价超过共同4MiB工作区");
-            NBTTagCompound saved = observation.save(cover);
-            SemanticValue decoded = decode(bound, item, saved);
-            if (decoded.memoryBytes() > maximum) throw gap("盖板原decode偏离所属观察包络");
-            result = SemanticFields.with(result, sideName, decoded);
-            if (result.memoryBytes() > COVER_WINDOW_BYTES) throw gap("管道替换盖板观察超过512KiB");
+            result = observeCover(tile, cover, GregTechCoverState.SIDES.get(side), snapshot, result, true);
         }
+        return result;
+    }
+    /** 普通现场与完整替换共用保存前报价；自定义provider仍保留自身观察资格，不借内建类名获权。 */
+    private static SemanticValue observeCover(Object host, Object cover, String sideName, Snapshot snapshot,
+        SemanticValue result, boolean boundedRequired) throws IOException {
+        int id = readNativeId(cover);
+        Bound bound = snapshot.find(id);
+        preflightObservedBinding(host, cover, bound, "现场盖板不在当前固定准入快照内");
+        GregTechCoverObservation.Fixed observation = bound.prepared instanceof GregTechCoverObservation.Qualified
+            ? GregTechCoverObservation.require(bound.prepared) : null;
+        if (boundedRequired && observation == null) throw gap("替换盖板尚未声明有界保存与解码资格");
+        long itemBytes = Math.addExact(namedItem("", id >>> 16).memoryBytes(), Math.multiplyExact(2L, bound.registration.identity.length()));
+        if (itemBytes > 65536 || SemanticValue.text(bound.profile).memoryBytes() > 65536)
+            throw gap("盖板物品或profile身份超过64KiB");
+        SemanticValue item = namedItem(bound.registration.identity, id >>> 16);
+        long maximum = COVER_WINDOW_BYTES;
+        if (observation != null) {
+            observation.preflight(cover);
+            GregTechCoverObservation.Quote quote = observation.quote(cover, item, bound.profile);
+            maximum = quote.maximumCoverBytes;
+            long entryBytes = Math.addExact(maximum, Math.addExact(128L, Math.multiplyExact(2L, sideName.length())));
+            if (entryBytes > COVER_WINDOW_BYTES - result.memoryBytes()) throw gap("盖板观察报价超过512KiB");
+            // 与替换token共享六个固定窗口的保守持有量；with临时Map与调用外壳先计后分配。
+            long workspace = Math.addExact(quote.workspaceBytes, Math.multiplyExact(COVER_WINDOW_BYTES, 3L));
+            if (workspace > REPLACEMENT_WORKSPACE_BYTES - Math.multiplyExact(COVER_WINDOW_BYTES, 3L))
+                throw gap("盖板保存与解码报价超过共同4MiB工作区");
+        }
+        NBTTagCompound saved = observation == null
+            ? (NBTTagCompound) invoke(cover, "writeToNBT", new Class<?>[] { NBTTagCompound.class }, new NBTTagCompound()) : observation.save(cover);
+        SemanticValue decoded = decode(bound, item, saved);
+        if (decoded.memoryBytes() > maximum) throw gap("盖板原decode偏离所属观察包络");
+        result = SemanticFields.with(result, sideName, decoded);
+        if (result.memoryBytes() > COVER_WINDOW_BYTES) throw gap("盖板观察超过512KiB");
         return result;
     }
     private static void preflightCarrierRemoval(Object host, Snapshot snapshot) throws IOException {
@@ -595,6 +601,8 @@ public final class GregTechCoverContent {
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object cover = validCoverAt(host, side);
             if (cover == null) continue;
+            if (GregTechWirelessCoverBindings.publishesSignal(cover.getClass()))
+                throw gap("无线发送状态需要原生注销，当前完整替换保留该载体");
             Bound bound = snapshot.find(readNativeId(cover));
             if (bound == null) continue;
             checkObservedType(cover, bound, "离开载体的盖板确切实现偏离固定注册");

@@ -194,6 +194,10 @@ public final class GregTechCoverBindings {
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolarCoverProfile.ID, GregTechSolarCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMonitorCoverProfile.ID, GregTechFluidMonitorCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechWirelessCoverBindings.receiverExternal());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverBindings.receiverInternal());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverBindings.controller());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverBindings.advancedController());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }

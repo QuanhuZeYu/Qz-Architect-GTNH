@@ -19,6 +19,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 final class GregTechCoverObservation {
     private static final String COVER = "gregtech.common.covers.Cover", LEGACY = "gregtech.common.covers.CoverLegacyData";
     interface Qualified extends GregTechCoverBindings.Prepared { Fixed observation(); }
+    /** 唯一可变TEXT只读长度；计量不复制原生字符串或创建对应正文树。 */
+    interface TextLength { int length(Object cover) throws IOException; }
     private GregTechCoverObservation() {}
 
     static int longest(List<String> values) {
@@ -40,8 +42,12 @@ final class GregTechCoverObservation {
     }
     static GregTechCoverBindings.Prepared attach(GregTechCoverBindings.Prepared delegate, GregTechCoverBindings.RegistrationFacts facts,
         String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText, GregTechFluidFacts fluids) throws IOException {
+        return attachMeasured(delegate, facts, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids, null);
+    }
+    static GregTechCoverBindings.Prepared attachMeasured(GregTechCoverBindings.Prepared delegate, GregTechCoverBindings.RegistrationFacts facts,
+        String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText, GregTechFluidFacts fluids, TextLength textLength) throws IOException {
         if (delegate == null) return null;
-        return new Observed(delegate, new Fixed(facts.nativeType, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids));
+        return new Observed(delegate, new Fixed(facts.nativeType, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids, textLength));
     }
     static Fixed require(GregTechCoverBindings.Prepared prepared) throws IOException {
         if (!(prepared instanceof Qualified)) throw gap("替换盖板尚未声明有界保存与解码资格");
@@ -54,9 +60,12 @@ final class GregTechCoverObservation {
         private final GregTechFluidFacts fluids;
         private final SemanticValue configuration;
         private final long savedBytes;
+        private final int savedText, configurationText;
+        private final TextLength textLength;
         Fixed(Class<?> type, String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText,
-            GregTechFluidFacts fluids) throws IOException {
-            nativeType = type; this.fluids = fluids;
+            GregTechFluidFacts fluids, TextLength textLength) throws IOException {
+            nativeType = type; this.fluids = fluids; this.textLength = textLength;
+            this.savedText = savedText; this.configurationText = configurationText;
             try {
                 save = method(type, "writeToNBT", COVER, NBTTagCompound.class, NBTTagCompound.class);
                 if (!Modifier.isFinal(save.getModifiers())) throw gap("盖板共同保存入口需要final");
@@ -85,6 +94,9 @@ final class GregTechCoverObservation {
         }
         void preflight(Object cover) throws IOException {
             if (cover == null || cover.getClass() != nativeType) throw gap("有界盖板观察偏离固定确切类型");
+            // 与正式盖板窗口同界；超额是宿主能力缺口，频道内容本身仍是合法TEXT。
+            if (configuration.memoryBytes() + textExtra(cover, configurationText) > 512L * 1024)
+                throw gap("盖板可变文本观察超过当前512KiB窗口");
             if (fluids != null) {
                 int id = ((Number) call(fluidId, cover)).intValue();
                 if (id >= 0) {
@@ -101,7 +113,20 @@ final class GregTechCoverObservation {
             return SemanticValue.properties(SemanticValue.property("item", item), SemanticValue.property("profile", SemanticValue.text(profile)),
                 SemanticValue.property("configuration", configuration), SemanticValue.property("tick_interval", SemanticValue.intValue(0)));
         }
-        long workspaceBytes(long maximumCoverBytes) {
+        Quote quote(Object cover, SemanticValue item, String profile) throws IOException {
+            long configurationExtra = textExtra(cover, configurationText);
+            long maximum = Math.addExact(maximumCover(item, profile).memoryBytes(), configurationExtra);
+            long workspace = Math.addExact(workspaceBytes(maximum), Math.addExact(
+                Math.multiplyExact(textExtra(cover, savedText), 2L), Math.multiplyExact(configurationExtra, 4L)));
+            return new Quote(maximum, workspace);
+        }
+        private long textExtra(Object cover, int baseline) throws IOException {
+            if (textLength == null) return 0;
+            int measured = textLength.length(cover);
+            if (measured < 0) throw new IOException("盖板TEXT长度声明为负");
+            return Math.multiplyExact(Math.max(0L, (long) measured - baseline), 2L);
+        }
+        private long workspaceBytes(long maximumCoverBytes) {
             // 保存compound及调用外壳；原decode最多四个平面字段，with/校验临时容器按四份完整配置树覆盖。
             // 外层cover的Property数组/TreeMap与返回值各计一份；covers的with临时容器由调用者另报。
             return Math.addExact(Math.multiplyExact(savedBytes, 2L),
@@ -109,7 +134,11 @@ final class GregTechCoverObservation {
         }
         NBTTagCompound save(Object cover) throws IOException { return (NBTTagCompound) call(save, cover, new NBTTagCompound()); }
     }
-    /** 固定平面结构统一取16字符键、最长TEXT值；调用现有memoryBytes，不复制NBT投影计量算法。 */
+    static final class Quote {
+        final long maximumCoverBytes, workspaceBytes;
+        Quote(long maximumCoverBytes, long workspaceBytes) { this.maximumCoverBytes = maximumCoverBytes; this.workspaceBytes = workspaceBytes; }
+    }
+    /** 固定平面结构统一取16字符键、最长TEXT值；可变字段仅补长度差，沿memoryBytes的每字符2B口径。 */
     private static SemanticValue flat(int fields, int textLength) {
         if (fields < 0 || fields > 5 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
         String text = new String(new char[textLength]);

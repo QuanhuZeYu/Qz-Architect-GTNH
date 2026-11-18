@@ -74,6 +74,10 @@ public final class GregTechCoverProfiles {
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverProfile.profile());
         builtin(GregTechSolarCoverProfile.ID, GregTechSolarCoverProfile.profile());
         builtin(GregTechFluidMonitorCoverProfile.ID, GregTechFluidMonitorCoverProfile.profile());
+        builtin(GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechWirelessCoverProfiles.receiver());
+        builtin(GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverProfiles.receiver());
+        builtin(GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverProfiles.controller());
+        builtin(GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverProfiles.controller());
         builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());
         builtin(GregTechCoverFilterProfiles.FLUID, GregTechCoverFilterProfiles.fluid());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。

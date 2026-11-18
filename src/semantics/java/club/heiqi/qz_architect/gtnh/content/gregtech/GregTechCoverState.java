@@ -82,7 +82,8 @@ public final class GregTechCoverState {
             || GregTechCoverControlProfiles.LIQUID_METER.equals(profile)
             || GregTechCoverControlProfiles.ITEM_METER.equals(profile)
             || GregTechCoverControlProfiles.ENERGY_METER.equals(profile)
-            || GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile);
+            || GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile)
+            || GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL.equals(profile);
     }
     private static SemanticValue projectRedstone(SemanticValue state, java.util.Set<String> derived) {
         if (derived.isEmpty()) return state;
@@ -128,7 +129,7 @@ public final class GregTechCoverState {
         SemanticValue covers = SemanticFields.get(state, "covers");
         if (covers != null && covers.type == SemanticValue.Type.PROPERTIES)
             for (SemanticValue cover : covers.propertyValues().values())
-                if (GregTechCoverControlProfiles.WORK_CONTROLLER.equals(SemanticFields.text(cover, "profile"))) return true;
+                if (workController(SemanticFields.text(cover, "profile"))) return true;
         return false;
     }
     public static String problem(SemanticValue state, GregTechCoverProfiles.Snapshot profiles) {
@@ -154,7 +155,7 @@ public final class GregTechCoverState {
             String entryProblem = entryProblem(cover, profiles);
             if (!entryProblem.isEmpty()) return entryProblem;
             String identity = SemanticFields.text(cover, "profile");
-            if (GregTechCoverControlProfiles.WORK_CONTROLLER.equals(identity)) {
+            if (workController(identity)) {
                 if (workController) return "每个GT载体最多声明一份工作控制盖板";
                 workController = true;
             }
@@ -177,6 +178,12 @@ public final class GregTechCoverState {
         GregTechCoverProfiles.Profile profile = profiles.find(identity);
         return profile == null ? "GT盖板配置族当前缺少纯语义能力：" + identity
             : profile.problem(SemanticFields.get(cover, "configuration"));
+    }
+    private static boolean workController(String profile) {
+        return GregTechCoverControlProfiles.WORK_CONTROLLER.equals(profile)
+            || GregTechWirelessCoverProfiles.RECEIVER_INTERNAL.equals(profile)
+            || GregTechWirelessCoverProfiles.CONTROLLER.equals(profile)
+            || GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER.equals(profile);
     }
     private static boolean emptySourceList(SemanticValue value) {
         if (value == null) return false;
