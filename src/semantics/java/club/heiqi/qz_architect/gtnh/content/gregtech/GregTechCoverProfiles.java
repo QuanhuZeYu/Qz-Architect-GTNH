@@ -16,6 +16,8 @@ public final class GregTechCoverProfiles {
     public static final String DECORATIVE = "gregtech:decorative_passage", CRAFTING = "gregtech:crafting";
     public interface Profile {
         String problem(SemanticValue configuration);
+        /** 配置自身合法后，核对其所在世界侧面；旋镜也消费同一资格。 */
+        default String placementProblem(String side, SemanticValue configuration) { return ""; }
         SemanticValue transform(SemanticValue configuration, SpatialTransform transform);
         /** 完整调用额外工作区上界，含保留输出；-1表示旧扩展未报价，沿 Core 全局保守额度。 */
         default long maximumInterpretationBytes() { return -1; }
@@ -70,6 +72,7 @@ public final class GregTechCoverProfiles {
         builtin(GregTechFluidTransferCoverProfiles.REGULATOR, regulator);
         builtin(GregTechFluidTransferCoverProfiles.STEAM_REGULATOR, regulator);
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverProfile.profile());
+        builtin(GregTechSolarCoverProfile.ID, GregTechSolarCoverProfile.profile());
         builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());
         builtin(GregTechCoverFilterProfiles.FLUID, GregTechCoverFilterProfiles.fluid());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。

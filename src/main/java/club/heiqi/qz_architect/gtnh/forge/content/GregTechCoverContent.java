@@ -308,7 +308,11 @@ public final class GregTechCoverContent {
                 return state;
             }
             SemanticValue values = captureInput(source, captured, prototype, snapshot);
-            return values == null ? state : GregTechCoverState.normalize(SemanticFields.with(state, "covers", values));
+            if (values == null) return state;
+            state = GregTechCoverState.normalize(SemanticFields.with(state, "covers", values));
+            String problem = GregTechCoverState.problem(state, snapshot.profiles);
+            if (!problem.isEmpty()) throw gap(problem);
+            return state;
         } catch (ForgeBlockContent.HostEncodingGap gap) {
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text(gap.getMessage()));
         }
@@ -710,8 +714,7 @@ public final class GregTechCoverContent {
     }
     private static Bound resolveBinding(SemanticValue cover, Snapshot snapshot) throws IOException {
         requireAvailable(snapshot);
-        SemanticValue state = SemanticValue.properties(SemanticValue.property("covers", SemanticValue.properties(SemanticValue.property("down", cover))));
-        String problem = GregTechCoverState.problem(state, snapshot.profiles);
+        String problem = GregTechCoverState.entryProblem(cover, snapshot.profiles);
         if (!problem.isEmpty()) throw gap(problem);
         SemanticValue item = SemanticFields.get(cover, "item"); Material material = material(item);
         // 原生ID只保留item/damage，完整标签仍参与材料键；不能以安装剥标签伪装成功。

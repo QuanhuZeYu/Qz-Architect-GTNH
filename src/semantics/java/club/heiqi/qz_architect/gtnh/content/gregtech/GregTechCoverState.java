@@ -151,23 +151,32 @@ public final class GregTechCoverState {
         for (Map.Entry<String, SemanticValue> side : covers.propertyValues().entrySet()) {
             if (!SIDES.contains(side.getKey())) return "GT盖板侧面未知：" + side.getKey();
             SemanticValue cover = side.getValue();
-            if (!only(cover, "item", "profile", "configuration", "tick_interval")) return "GT盖板条目包含未知字段或类型";
-            String itemProblem = itemProblem(SemanticFields.get(cover, "item"));
-            if (!itemProblem.isEmpty()) return itemProblem;
-            SemanticValue interval = SemanticFields.get(cover, "tick_interval");
-            if (interval == null || interval.type != SemanticValue.Type.INT || interval.bits() < 0)
-                return "GT盖板调度需要非负INT间隔，0表示不调度";
+            String entryProblem = entryProblem(cover, profiles);
+            if (!entryProblem.isEmpty()) return entryProblem;
             String identity = SemanticFields.text(cover, "profile");
             if (GregTechCoverControlProfiles.WORK_CONTROLLER.equals(identity)) {
                 if (workController) return "每个GT载体最多声明一份工作控制盖板";
                 workController = true;
             }
             GregTechCoverProfiles.Profile profile = profiles.find(identity);
-            if (profile == null) return "GT盖板配置族当前缺少纯语义能力：" + identity;
-            String problem = profile.problem(SemanticFields.get(cover, "configuration"));
+            SemanticValue configuration = SemanticFields.get(cover, "configuration");
+            String problem = profile.placementProblem(side.getKey(), configuration);
             if (!problem.isEmpty()) return problem;
         }
         return "";
+    }
+    /** 单件身份、配置与周期校验不假造安装侧；所在侧另由完整盖板图校验。 */
+    public static String entryProblem(SemanticValue cover, GregTechCoverProfiles.Snapshot profiles) {
+        if (!only(cover, "item", "profile", "configuration", "tick_interval")) return "GT盖板条目包含未知字段或类型";
+        String itemProblem = itemProblem(SemanticFields.get(cover, "item"));
+        if (!itemProblem.isEmpty()) return itemProblem;
+        SemanticValue interval = SemanticFields.get(cover, "tick_interval");
+        if (interval == null || interval.type != SemanticValue.Type.INT || interval.bits() < 0)
+            return "GT盖板调度需要非负INT间隔，0表示不调度";
+        String identity = SemanticFields.text(cover, "profile");
+        GregTechCoverProfiles.Profile profile = profiles.find(identity);
+        return profile == null ? "GT盖板配置族当前缺少纯语义能力：" + identity
+            : profile.problem(SemanticFields.get(cover, "configuration"));
     }
     private static boolean emptySourceList(SemanticValue value) {
         if (value == null) return false;
@@ -207,7 +216,10 @@ public final class GregTechCoverState {
             GregTechCoverProfiles.Profile profile = profiles.find(SemanticFields.text(cover, "profile"));
             SemanticValue configuration = profile.transform(SemanticFields.get(cover, "configuration"), transform);
             if (configuration == null || !profile.problem(configuration).isEmpty()) throw new IllegalArgumentException("盖板配置变换未保持正式合同");
-            result.put(SpatialState.direction(side.getKey(), transform), SemanticFields.with(cover, "configuration", configuration));
+            String targetSide = SpatialState.direction(side.getKey(), transform);
+            String placement = profile.placementProblem(targetSide, configuration);
+            if (!placement.isEmpty()) throw new IllegalArgumentException(placement);
+            result.put(targetSide, SemanticFields.with(cover, "configuration", configuration));
         }
         return SemanticFields.with(state, "covers", SemanticFields.value(result));
     }

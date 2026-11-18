@@ -188,6 +188,7 @@ public final class GregTechCoverBindings {
         builtin(GregTechFluidTransferCoverProfiles.REGULATOR, GregTechFluidTransferCoverBindings.regulator());
         builtin(GregTechFluidTransferCoverProfiles.STEAM_REGULATOR, GregTechFluidTransferCoverBindings.steamRegulator());
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolarCoverProfile.ID, GregTechSolarCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
