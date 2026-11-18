@@ -80,7 +80,8 @@ public final class GregTechFluidMonitorCoverBinding {
             this.fluids = fluids;
             hostType = nativeClass(GregTechMetaFacts.BASE, loader);
             metaType = nativeClass(GregTechMetaFacts.META, loader);
-            meta = method(hostType, "getMetaTileEntity", COMMON_BASE,
+            // getter声明在Base；canAccessData才声明在CommonBase，不能把两者的owner合并。
+            meta = method(hostType, "getMetaTileEntity", GregTechMetaFacts.BASE,
                 nativeClass("gregtech.api.interfaces.metatileentity.IMetaTileEntity", loader));
             method(hostType, "getTankInfo", GregTechMetaFacts.BASE, FluidTankInfo[].class, ForgeDirection.class);
             accessible = method(hostType, "canAccessData", COMMON_BASE, boolean.class);
