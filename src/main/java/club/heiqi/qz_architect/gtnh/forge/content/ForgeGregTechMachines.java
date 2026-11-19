@@ -1085,6 +1085,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);
         machine.profiles.preflightActor(machine, configuration, null, operator);
         machine.profiles.preflightLocalInventory(machine, configuration, context.world, context.actor);
+        if (GregTechStandardControllerType.find(machine.prototype()) == GregTechStandardControllerType.INDUSTRIAL_CHISEL
+            && context.replacement instanceof net.minecraft.inventory.IInventory) {
+            net.minecraft.inventory.IInventory inventory = (net.minecraft.inventory.IInventory) context.replacement;
+            for (int slot = 0; slot < inventory.getSizeInventory(); slot++)
+                if (inventory.getStackInSlot(slot) != null)
+                    throw new ForgeBlockContent.HostEncodingGap("工业复印机的保留槽不能安装实物");
+        }
         if (context.replacement != null && context.replacement == context.previous) throw new ForgeBlockContent.HostEncodingGap("完整恢复的新载体不能复用旧现场");
         machine.profiles.prepareNewCarrier(machine, context.replacement, operator);
         if (context.phase == 1) GregTechCraftingInputBinding.preflightPlacement(machine, context.target.state, context.world, context.x, context.y, context.z, operator);

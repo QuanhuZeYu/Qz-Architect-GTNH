@@ -53,7 +53,7 @@ final class GregTechStandardController {
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
-        method(type, "isValidSlot", MULTI, boolean.class, int.class);
+        method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
         method(type, "initDefaultModes", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "setItemNBT", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
@@ -107,6 +107,8 @@ final class GregTechStandardController {
         if (meta == null || meta.getClass() != type || !Integer.valueOf(2).equals(call(slots, meta))) throw gap("精确类或两槽布局变化");
         Object items = call(inventory, meta);
         if (!(items instanceof ItemStack[]) || ((ItemStack[]) items).length != 2) throw gap("两槽backing变化");
+        if (descriptor == GregTechStandardControllerType.INDUSTRIAL_CHISEL)
+            for (ItemStack item : (ItemStack[]) items) if (item != null) throw gap("工业复印机的两个保留槽不能重建或移除实物");
     }
     private static IOException gap(String detail) { return GregTechMetaFacts.gap("GT标准控制器：" + detail); }
 }

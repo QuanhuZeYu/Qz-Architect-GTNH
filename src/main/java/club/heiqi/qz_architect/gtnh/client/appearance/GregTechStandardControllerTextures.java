@@ -81,7 +81,13 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.ADVANCED_IMPLOSION, 0, 48,
             () -> TexturesGtBlock.oMCAAdvancedImplosion, () -> TexturesGtBlock.oMCAAdvancedImplosionGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_FISHING_POND, 0, 96,
-            () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW)
+            () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_COMPRESSOR, 16, 52,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHISEL, 0, 90,
+            () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
+        new Descriptor(GregTechStandardControllerType.MASS_SOLIDIFIER, 16, 61,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER, () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

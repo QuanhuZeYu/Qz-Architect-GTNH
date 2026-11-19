@@ -51,13 +51,17 @@ public final class GregTechStandardControllerType {
         MULTI_CANNER = new GregTechStandardControllerType(ROOT + "MTEMultiCanner", EXTENDED, EXTENDED, EXTENDED, 360, "multimachine.canner", true, ROOT + "MTEMultiCanner", tier -> 8 * tier),
         INDUSTRIAL_ROCK_BREAKER = new GregTechStandardControllerType(ROOT + "MTEIndustrialRockBreaker", EXTENDED, EXTENDED, EXTENDED, 15556, "industrialrockcrusher.controller.tier.single", true, ROOT + "MTEIndustrialRockBreaker", tier -> 8 * tier),
         ADVANCED_IMPLOSION = new GregTechStandardControllerType(ROOT + "MTEAdvImplosionCompressor", EXTENDED, EXTENDED, EXTENDED, 15547, "multimachine.adv.implosioncompressor", true, ROOT + "MTEAdvImplosionCompressor", tier -> 1 + tier / 2),
-        INDUSTRIAL_FISHING_POND = new GregTechStandardControllerType(ROOT + "MTEIndustrialFishingPond", EXTENDED, EXTENDED, EXTENDED, 15544, "industrial.fishpond.controller.tier.single", false, ROOT + "MTEIndustrialFishingPond", tier -> 2 * (tier + 1));
+        INDUSTRIAL_FISHING_POND = new GregTechStandardControllerType(ROOT + "MTEIndustrialFishingPond", EXTENDED, EXTENDED, EXTENDED, 15544, "industrial.fishpond.controller.tier.single", false, ROOT + "MTEIndustrialFishingPond", tier -> 2 * (tier + 1)),
+        INDUSTRIAL_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTEIndustrialCompressor", EXTENDED, EXTENDED, EXTENDED, 3005, "multimachine.basiccompressor", true, ROOT + "compressor.MTEIndustrialCompressor", tier -> 2 * tier),
+        INDUSTRIAL_CHISEL = new GregTechStandardControllerType(ROOT + "MTEIndustrialChisel", EXTENDED, EXTENDED, EXTENDED, 15554, "multimachine.adv.chisel", true, ROOT + "MTEIndustrialChisel", tier -> 16 * tier),
+        MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
-        INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND
+        INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
+        MASS_SOLIDIFIER
     };
 
     public final String type, parent;
@@ -112,12 +116,16 @@ public final class GregTechStandardControllerType {
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
     boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND; }
 
+    /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
+    String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }
+
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode":
             case "supportsVoidProtection": return type;
-            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND ? type : MULTI;
+            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
+                || this == INDUSTRIAL_CHISEL ? type : MULTI;
             case "supportsPowerPanel": return this == ALGAE_POND ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;

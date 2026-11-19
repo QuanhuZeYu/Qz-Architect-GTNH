@@ -233,6 +233,9 @@ public final class GregTechMetaContent {
         definition.profiles.projectOwnedInventory(definition, inventoryData, captured.resources);
         SemanticValue inventory = InventoryCapture.integerSlots(inventoryData, "Inventory", "IntSlot", slots);
         if (inventory == null) state = gap(state, "GT库存槽位或物品资料无法完整解释");
+        else if (GregTechStandardControllerType.find(definition.prototype()) == GregTechStandardControllerType.INDUSTRIAL_CHISEL
+            && !SemanticFields.get(inventory, "items").list().isEmpty())
+            state = gap(state, "工业复印机的保留槽含实物，保留原始库存来源");
         else state = SemanticFields.with(state, "inventory", inventory);
         state = captureFluids(definition, data, state);
         state = SemanticFields.with(state, "block_entity", SemanticValue.bool(true));
