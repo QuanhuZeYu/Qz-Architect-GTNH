@@ -1037,7 +1037,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             && target != null && target.digitalChest != null;
         boolean exactCompressedOverwrite=retained.equals(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile.RESOURCE)&&target!=null&&target.compressedInput!=null;
         if (!retained.isEmpty() && !exactChestOverwrite && !exactCompressedOverwrite) throw new ForgeBlockContent.HostEncodingGap("GT完整替换保留所属成品资源，尚无迁移/返还能力：" + retained);
-        GregTechCoverContent.checkReplacementRemoval(context, covers);
+        GregTechCoverContent.checkReplacementRemoval(this, context, covers);
     }
     private Definition targetDefinition(ForgeBlockContent.RestoreContext context) throws IOException {
         if (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(context.target.semanticIdentity)) return null;
@@ -1155,6 +1155,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        GregTechCoverContent.afterCarrierRemoval(context, covers);
         GregTechCoverContent.afterReload(context.replacement, context.target.state, covers);
         if (token == null) return;
         if (token instanceof ConfigurationToken) {

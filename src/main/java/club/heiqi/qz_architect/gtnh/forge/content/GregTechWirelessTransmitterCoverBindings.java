@@ -15,6 +15,8 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -144,10 +146,16 @@ public final class GregTechWirelessTransmitterCoverBindings {
     private static final class MachineCarrier implements GregTechCoverBindings.Hooks {
         private final Class<?> prototypeType, hostType;
         private final Field frequency;
+        private final Method removal, tile, side, coverAt;
         MachineCarrier(ClassLoader loader, Field frequency, Kind kind) throws ReflectiveOperationException, IOException {
             this.frequency = frequency;
             prototypeType = nativeClass(GregTechMetaFacts.META, loader);
             hostType = nativeClass(GregTechMetaFacts.BASE, loader);
+            removal = method(nativeClass(TRANSMITTER, loader), "onCoverRemoval", TRANSMITTER, void.class);
+            Class<?> coverType = nativeClass(COVER, loader);
+            tile = method(coverType, "getTile", COVER, nativeClass("gregtech.api.interfaces.tileentity.ICoverable", loader));
+            side = method(coverType, "getSide", COVER, ForgeDirection.class);
+            coverAt = method(hostType, "getCoverAtSide", COVERABLE, coverType, ForgeDirection.class);
             method(hostType, "getOutputRedstoneSignal", COVERABLE, byte.class, ForgeDirection.class);
             if (kind.detector()) method(hostType, "setOutputRedstoneSignal", COVERABLE, void.class, ForgeDirection.class, byte.class);
             String contract = kind == Kind.ACTIVITY ? "gregtech.api.interfaces.tileentity.IMachineProgress"
@@ -163,7 +171,21 @@ public final class GregTechWirelessTransmitterCoverBindings {
         @Override public void preflightObserved(Object cover) throws IOException { channel(frequency, cover); }
         @Override public boolean requiresInstanceFacts() { return true; }
         @Override public boolean requiresRestoreSideCheck() { return true; }
-        // 旧发送载体的离场继续由Content共同门禁拒绝；不在只读预检中回放原生注销。
+        @Override public boolean hasNativeRemoval() { return true; }
+        @Override public void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
+        @Override public void afterRemoval(Object host, Object cover) throws IOException {
+            if (host == null || host.getClass() != hostType || !(host instanceof TileEntity))
+                throw new IOException("无线发布离场旧载体不是固定BaseMetaTileEntity");
+            World world = ((TileEntity) host).getWorldObj();
+            if (world == null || world.provider == null) throw new IOException("无线发布离场旧载体缺少世界或维度");
+            if (cover == null || !removal.getDeclaringClass().isInstance(cover) || call(tile, cover) != host)
+                throw new IOException("无线发布离场盖板不属于本次旧载体");
+            ForgeDirection direction = (ForgeDirection) call(side, cover);
+            if (direction == null || direction == ForgeDirection.UNKNOWN || call(coverAt, host, direction) != cover)
+                throw new IOException("无线发布离场盖板侧面或旧载体附件身份变化");
+            // 共同Host写入后仍强持旧TE；按旧世界、坐标与侧注销，旧TE此时已不占据世界格位。
+            call(removal, cover);
+        }
     }
 
     private static final class WirelessData implements GregTechCoverBindings.Data {

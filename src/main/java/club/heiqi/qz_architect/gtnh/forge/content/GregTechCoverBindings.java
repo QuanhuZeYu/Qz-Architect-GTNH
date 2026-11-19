@@ -61,6 +61,9 @@ public final class GregTechCoverBindings {
         /** 原生正文生效后同步该实例的本地派生缓存；不推进tick、访问邻格或代替正式配置。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
+        default boolean hasNativeRemoval() { return false; }
+        default void afterRemoval(Object host, Object cover) throws IOException {}
     }
     public interface Prepared {
         String implementation();
@@ -87,6 +90,9 @@ public final class GregTechCoverBindings {
         /** 与Hooks同一声明：原生load后同步本地实例缓存，不推进运行行为。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
+        default boolean hasNativeRemoval() { return false; }
+        default void afterRemoval(Object host, Object cover) throws IOException {}
     }
     /** loadComplete唯一工厂探测所得事实；不保留可变cover对象、NBT或world/tile。 */
     public static final class RegistrationFacts {
@@ -335,6 +341,8 @@ public final class GregTechCoverBindings {
         @Override public void afterApply(Object host) throws IOException { hooks.afterApply(host); }
         @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { hooks.afterApplyCover(host, cover, configuration); }
         @Override public boolean requiresAfterReload() { return hooks.requiresAfterReload(); }
+        @Override public boolean hasNativeRemoval() { return hooks.hasNativeRemoval(); }
+        @Override public void afterRemoval(Object host, Object cover) throws IOException { hooks.afterRemoval(host, cover); }
     }
     private static final class PassageData implements Data {
         private static final String[] FIELDS = { "redstone", "energy", "fluids", "items" };

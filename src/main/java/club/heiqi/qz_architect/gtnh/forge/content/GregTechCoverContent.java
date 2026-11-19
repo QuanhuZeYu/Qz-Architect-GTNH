@@ -441,8 +441,8 @@ public final class GregTechCoverContent {
     }
 
     /** 旧主体先核所属盖板离开资格；已有管道快门另拒移除或主体替换。 */
-    static void checkReplacementRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
-        preflightCarrierRemoval(context, snapshot);
+    static void checkReplacementRemoval(Object owner, ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        preflightCarrierRemoval(owner, context, snapshot);
         GregTechRegulatorConnections.check(context.world, context.x, context.y, context.z, nativeRegulatorSides(context.previous));
         if (!GregTechPipeCoverHandling.isPipe(context.previous) || !hasNativeShutter(context.previous, snapshot)) return;
         replacementContext(context, false);
@@ -592,7 +592,7 @@ public final class GregTechCoverContent {
         if (result.memoryBytes() > COVER_WINDOW_BYTES) throw gap("盖板观察超过512KiB");
         return result;
     }
-    private static void preflightCarrierRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+    private static void preflightCarrierRemoval(Object owner, ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
         Object host = context.previous;
         if (!isCarrier(host)) return;
         requireAvailable(snapshot);
@@ -603,7 +603,11 @@ public final class GregTechCoverContent {
             boolean positionState = GregTechWirelessCoverBindings.publishesSignal(cover.getClass())
                 || "gtPlusPlus.xmod.gregtech.common.covers.CoverToggleVisual".equals(cover.getClass().getName());
             Bound bound = snapshot.find(readNativeId(cover));
-            if (positionState) {
+            // 写后回调按目标adapter分派；跨适配器替换不能仅凭旧方声明放行注销义务。
+            if (bound != null && bound.prepared.hasNativeRemoval()
+                && (context.content.adapter(context.target.semanticIdentity) != owner || !isCarrier(context.replacement)))
+                throw gap("盖板原生注销需要同一固定适配器的目标载体写后回调");
+            if (positionState && (bound == null || !bound.prepared.hasNativeRemoval())) {
                 // 最终TE替换仍占用同一原生地址：不离开频道/位置，也没有第二份发布归属。
                 // 初放阶段或任何配置差异仍须原生注销，不能借相同方块绕过离场义务。
                 if (context.phase != 1 || bound == null || context.replacement == null
@@ -620,11 +624,29 @@ public final class GregTechCoverContent {
                 continue;
             }
             if (bound == null) continue;
-            checkObservedType(cover, bound, "离开载体的盖板确切实现偏离固定注册");
+            if (bound.prepared.hasNativeRemoval())
+                preflightObservedBinding(host, cover, bound, "离开载体的盖板确切实现偏离固定注册");
+            else checkObservedType(cover, bound, "离开载体的盖板确切实现偏离固定注册");
             bound.prepared.preflightRemoval(host);
         }
     }
 
+    /** 宿主已替换主体后结束旧原生地址；旧主体由本次RestoreContext持有，不查询新格子的盖板。 */
+    static void afterCarrierRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        TileEntity previous = context.previous;
+        if (!isCarrier(previous)) return;
+        if (previous == context.replacement || previous.getWorldObj() != context.world
+            || previous.xCoord != context.x || previous.yCoord != context.y || previous.zCoord != context.z)
+            throw new IOException("盖板写后注销的旧主体上下文已变化");
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object cover = validCoverAt(previous, side);
+            if (cover == null) continue;
+            Bound bound = snapshot.find(readNativeId(cover));
+            if (bound == null || !bound.prepared.hasNativeRemoval()) continue;
+            checkObservedType(cover, bound, "盖板写后注销偏离固定确切实现");
+            bound.prepared.afterRemoval(previous, cover);
+        }
+    }
     /** 完整恢复也先消费已知固定模块的载体准入；仅看六面身份，不保存或推进原生盖板。 */
     private static SemanticValue preflightRetainedCarrier(Object host, Snapshot snapshot) throws IOException {
         SemanticValue retained = SemanticValue.properties();

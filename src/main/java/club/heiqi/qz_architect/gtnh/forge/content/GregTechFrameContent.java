@@ -232,7 +232,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     }
     @Override public long maximumRestoreWorkspaceBytes() { return GregTechCoverContent.REPLACEMENT_WORKSPACE_BYTES; }
     @Override public void checkRemoval(ForgeBlockContent.RestoreContext context) throws IOException {
-        GregTechCoverContent.checkReplacementRemoval(context, covers);
+        GregTechCoverContent.checkReplacementRemoval(this, context, covers);
     }
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         if (!context.target.tileEntity) return null;
@@ -240,6 +240,8 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         return GregTechCoverContent.prepareReplacement(this, context, binding(context.target.state).prototype, covers);
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        GregTechCoverContent.afterCarrierRemoval(context, covers);
+        GregTechCoverContent.afterReload(context.replacement, context.target.state, covers);
         if (token == null) return;
         Binding expected = binding(context.target.state);
         if (context.targetMetadata != encode(context.target.state) || !expected.machine.equals(machineName(context.replacement)))
@@ -265,6 +267,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         return GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
     }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+        GregTechCoverContent.afterReload(tile, state, covers);
         if (token == null) return;
         if (!(token instanceof GregTechCoverContent.RestoreToken)) throw gap("GT框架恢复token类型不符");
         Binding expected = binding(state);

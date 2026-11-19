@@ -172,6 +172,8 @@ final class GregTechCoverObservation {
         @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
         @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { delegate.afterApplyCover(host, cover, configuration); }
         @Override public boolean requiresAfterReload() { return delegate.requiresAfterReload(); }
+        @Override public boolean hasNativeRemoval() { return delegate.hasNativeRemoval(); }
+        @Override public void afterRemoval(Object host, Object cover) throws IOException { delegate.afterRemoval(host, cover); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }
