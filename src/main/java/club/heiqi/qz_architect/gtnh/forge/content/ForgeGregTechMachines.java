@@ -811,6 +811,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException { return prepareConfiguration(tile, state, metadata, null); }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
+        Object delegate = prepareNativeConfiguration(tile, state, metadata, actor);
+        return GregTechCoverContent.prepareNativeReload(this, tile, state, metadata, covers, delegate);
+    }
+    private Object prepareNativeConfiguration(TileEntity tile, SemanticValue state, int metadata, java.util.UUID actor) throws IOException {
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         Definition desired = definition(state);
         // 预检消费同一固定profile归一视图；token继续持原始请求，供afterConfiguration核对身份。
@@ -912,6 +916,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         afterConfiguration(tile, state, metadata, token, actor, false);
     }
     private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, boolean restoring) throws IOException {
+        token = GregTechCoverContent.afterNativeReload(this, tile, state, metadata, covers, token, !restoring);
         if (!restoring) GregTechCoverContent.afterReload(tile, state, covers);
         if (token == null) return;
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);

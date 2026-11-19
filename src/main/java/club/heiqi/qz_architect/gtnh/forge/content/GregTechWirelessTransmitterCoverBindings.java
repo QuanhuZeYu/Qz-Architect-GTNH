@@ -181,8 +181,9 @@ public final class GregTechWirelessTransmitterCoverBindings {
             if (cover == null || !removal.getDeclaringClass().isInstance(cover) || call(tile, cover) != host)
                 throw new IOException("无线发布离场盖板不属于本次旧载体");
             ForgeDirection direction = (ForgeDirection) call(side, cover);
-            if (direction == null || direction == ForgeDirection.UNKNOWN || call(coverAt, host, direction) != cover)
-                throw new IOException("无线发布离场盖板侧面或旧载体附件身份变化");
+            if (direction == null || direction == ForgeDirection.UNKNOWN)
+                throw new IOException("无线发布离场盖板侧面变化");
+            // 同TE重载已换成新附件数组；写前固定的旧引用与完整替换旧列表分别证明附件身份。
             // 共同Host写入后仍强持旧TE；按旧世界、坐标与侧注销，旧TE此时已不占据世界格位。
             call(removal, cover);
         }

@@ -264,9 +264,11 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     }
     @Override public Object prepareConfiguration(TileEntity tile, SemanticValue state, int metadata) throws IOException {
         if (metadata != encode(state)) throw gap("GT框架恢复前metadata不符");
-        return GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
+        Object delegate = GregTechCoverContent.prepareRestore(this, tile, binding(state).prototype, state, metadata, covers);
+        return GregTechCoverContent.prepareNativeReload(this, tile, state, metadata, covers, delegate);
     }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+        token = GregTechCoverContent.afterNativeReload(this, tile, state, metadata, covers, token, true);
         GregTechCoverContent.afterReload(tile, state, covers);
         if (token == null) return;
         if (!(token instanceof GregTechCoverContent.RestoreToken)) throw gap("GT框架恢复token类型不符");
