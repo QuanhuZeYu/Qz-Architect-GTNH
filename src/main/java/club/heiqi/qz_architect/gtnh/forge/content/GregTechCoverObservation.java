@@ -86,7 +86,7 @@ final class GregTechCoverObservation {
                 if (LEGACY.equals(saveOwner)) method(type, "getVariable", LEGACY, int.class);
             } catch (ReflectiveOperationException failure) { throw new IOException("有界盖板保存ABI缺席", failure); }
             configuration = flat(configurationFields, configurationText);
-            // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多五个标量/String节点，
+            // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多六个标量/String节点，
             // 不复制树；INT按语义口径计入，其余平面compound用含键值的properties结构保守报价。
             SemanticValue body = savedFields < 0 ? SemanticValue.intValue(0) : flat(savedFields, savedText);
             savedBytes = SemanticValue.properties(SemanticValue.property("tra", SemanticValue.intValue(0)),
@@ -127,7 +127,7 @@ final class GregTechCoverObservation {
             return Math.multiplyExact(Math.max(0L, (long) measured - baseline), 2L);
         }
         private long workspaceBytes(long maximumCoverBytes) {
-            // 保存compound及调用外壳；原decode最多四个平面字段，with/校验临时容器按四份完整配置树覆盖。
+            // 保存compound及调用外壳；原decode最多六个平面字段，with/校验临时容器按四份完整配置树覆盖。
             // 外层cover的Property数组/TreeMap与返回值各计一份；covers的with临时容器由调用者另报。
             return Math.addExact(Math.multiplyExact(savedBytes, 2L),
                 Math.addExact(Math.multiplyExact(configuration.memoryBytes(), 4L), Math.multiplyExact(maximumCoverBytes, 2L)));
@@ -140,7 +140,7 @@ final class GregTechCoverObservation {
     }
     /** 固定平面结构统一取16字符键、最长TEXT值；可变字段仅补长度差，沿memoryBytes的每字符2B口径。 */
     private static SemanticValue flat(int fields, int textLength) {
-        if (fields < 0 || fields > 5 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
+        if (fields < 0 || fields > 6 || textLength < 0 || textLength > 4096) throw new IllegalArgumentException("有界观察声明超出平面固定结构");
         String text = new String(new char[textLength]);
         SemanticValue.Property[] values = new SemanticValue.Property[fields];
         for (int i = 0; i < fields; i++) values[i] = SemanticValue.property("bounded_field_0" + i, SemanticValue.text(text));
@@ -166,10 +166,12 @@ final class GregTechCoverObservation {
         @Override public void preflightCarrier(Object host) throws IOException { delegate.preflightCarrier(host); }
         @Override public boolean requiresInstanceFacts() { return delegate.requiresInstanceFacts(); }
         @Override public boolean requiresRestoreSideCheck() { return delegate.requiresRestoreSideCheck(); }
-        @Override public void preflightObserved(Object cover) throws IOException { delegate.preflightObserved(cover); }
+        @Override public void preflightObserved(Object cover) throws IOException { delegate.preflightObserved(cover); observation.preflight(cover); }
         @Override public void preflightConfiguration(Object host, SemanticValue configuration) throws IOException { delegate.preflightConfiguration(host, configuration); }
         @Override public void preflightRemoval(Object host) throws IOException { delegate.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { delegate.afterApply(host); }
+        @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { delegate.afterApplyCover(host, cover, configuration); }
+        @Override public boolean requiresAfterReload() { return delegate.requiresAfterReload(); }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap(message); }
 }

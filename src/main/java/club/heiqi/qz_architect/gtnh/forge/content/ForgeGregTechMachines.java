@@ -912,6 +912,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         afterConfiguration(tile, state, metadata, token, actor, false);
     }
     private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, boolean restoring) throws IOException {
+        if (!restoring) GregTechCoverContent.afterReload(tile, state, covers);
         if (token == null) return;
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
@@ -1154,6 +1155,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        GregTechCoverContent.afterReload(context.replacement, context.target.state, covers);
         if (token == null) return;
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;

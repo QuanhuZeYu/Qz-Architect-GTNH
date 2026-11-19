@@ -83,7 +83,11 @@ public final class GregTechCoverState {
             || GregTechCoverControlProfiles.ITEM_METER.equals(profile)
             || GregTechCoverControlProfiles.ENERGY_METER.equals(profile)
             || GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile)
-            || GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL.equals(profile);
+            || GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL.equals(profile)
+            || GregTechWirelessTransmitterCoverProfiles.ACTIVITY.equals(profile)
+            || GregTechWirelessTransmitterCoverProfiles.FLUID.equals(profile)
+            || GregTechWirelessTransmitterCoverProfiles.ITEM.equals(profile)
+            || GregTechWirelessTransmitterCoverProfiles.MAINTENANCE.equals(profile);
     }
     private static SemanticValue projectRedstone(SemanticValue state, java.util.Set<String> derived) {
         if (derived.isEmpty()) return state;

@@ -58,6 +58,9 @@ public final class GregTechCoverBindings {
         default void preflightConfiguration(Object host, SemanticValue configuration) throws IOException {}
         default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         default void afterApply(Object host) throws IOException {}
+        /** 原生正文生效后同步该实例的本地派生缓存；不推进tick、访问邻格或代替正式配置。 */
+        default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
+        default boolean requiresAfterReload() { return false; }
     }
     public interface Prepared {
         String implementation();
@@ -81,6 +84,9 @@ public final class GregTechCoverBindings {
         default void preflightConfiguration(Object host, SemanticValue configuration) throws IOException {}
         default void preflightRemoval(Object host) throws IOException { preflightCarrier(host); }
         void afterApply(Object host) throws IOException;
+        /** 与Hooks同一声明：原生load后同步本地实例缓存，不推进运行行为。 */
+        default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
+        default boolean requiresAfterReload() { return false; }
     }
     /** loadComplete唯一工厂探测所得事实；不保留可变cover对象、NBT或world/tile。 */
     public static final class RegistrationFacts {
@@ -198,6 +204,13 @@ public final class GregTechCoverBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverBindings.receiverInternal());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverBindings.controller());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverBindings.advancedController());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverBindings.external());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverBindings.internal());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.ACTIVITY, GregTechWirelessTransmitterCoverBindings.activity());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.FLUID, GregTechWirelessTransmitterCoverBindings.fluid());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.ITEM, GregTechWirelessTransmitterCoverBindings.item());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.MAINTENANCE, GregTechWirelessTransmitterCoverBindings.maintenance());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.ITEM, GregTechFilterCoverBindings.item());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverFilterProfiles.FLUID, GregTechFilterCoverBindings.fluid());
     }
@@ -319,6 +332,8 @@ public final class GregTechCoverBindings {
         @Override public void preflightConfiguration(Object host, SemanticValue configuration) throws IOException { hooks.preflightConfiguration(host, configuration); }
         @Override public void preflightRemoval(Object host) throws IOException { hooks.preflightRemoval(host); }
         @Override public void afterApply(Object host) throws IOException { hooks.afterApply(host); }
+        @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { hooks.afterApplyCover(host, cover, configuration); }
+        @Override public boolean requiresAfterReload() { return hooks.requiresAfterReload(); }
     }
     private static final class PassageData implements Data {
         private static final String[] FIELDS = { "redstone", "energy", "fluids", "items" };

@@ -78,6 +78,13 @@ public final class GregTechCoverProfiles {
         builtin(GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverProfiles.receiver());
         builtin(GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverProfiles.controller());
         builtin(GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverProfiles.controller());
+        builtin(GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverProfile.profile());
+        builtin(GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());
+        builtin(GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());
+        builtin(GregTechWirelessTransmitterCoverProfiles.ACTIVITY, GregTechWirelessTransmitterCoverProfiles.activity());
+        builtin(GregTechWirelessTransmitterCoverProfiles.FLUID, GregTechWirelessTransmitterCoverProfiles.fluid());
+        builtin(GregTechWirelessTransmitterCoverProfiles.ITEM, GregTechWirelessTransmitterCoverProfiles.item());
+        builtin(GregTechWirelessTransmitterCoverProfiles.MAINTENANCE, GregTechWirelessTransmitterCoverProfiles.maintenance());
         builtin(GregTechCoverFilterProfiles.ITEM, GregTechCoverFilterProfiles.item());
         builtin(GregTechCoverFilterProfiles.FLUID, GregTechCoverFilterProfiles.fluid());
         // 类初始化直接冻结内建配置，避免便捷默认入口与Core持锁安装形成锁环。
