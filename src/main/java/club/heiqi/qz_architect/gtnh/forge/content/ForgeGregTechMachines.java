@@ -1039,6 +1039,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
         String retained = nativeResourceContents(context.previous, true, context, source, previousDefinition);
         Definition target = targetDefinition(context);
+        if (target == previousDefinition) GregTechCoverContent.preflightRetainedFrontOnReplacement(context.previous, target, context.target.state);
         // 两阶段恢复会再次替换已带目标能源的主体；只允许同固定原型、正式声明且严格等量的守恒替换。
         if ((retained.equals("stored_energy") || retained.equals("stored_steam")) && sameRestoreEnergy(context))
             retained = nativeResourceContents(context.previous, false, context, source, previousDefinition); // 其它所属资源与待产物继续独立把关。

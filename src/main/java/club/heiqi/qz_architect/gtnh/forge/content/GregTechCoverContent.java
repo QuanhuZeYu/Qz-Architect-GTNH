@@ -933,8 +933,23 @@ public final class GregTechCoverContent {
         if (next == null || next.equals(previous)) return "";
         SemanticValue covers = SemanticFields.get(target, "covers");
         if (covers == null) covers = SemanticFields.get(before, "covers");
-        return SemanticFields.get(covers, next) == null ? "" : "GT控制器的新正面不能保留盖板：" + next;
+        return SemanticFields.get(covers, next) == null ? "" : controllerFrontProblem(next);
     }
+
+    /** 完整替换时无正式附件目标可写回，不能借原生重建悄悄删掉同机新正面的现场附件。 */
+    static void preflightRetainedFrontOnReplacement(TileEntity previous, ForgeGregTechMachines.Definition definition,
+        SemanticValue target) throws IOException {
+        if (definition.profiles.coverSidePolicy != SidePolicy.NON_FRONT || SemanticFields.get(target, "covers") != null) return;
+        String next = controllerFront(target);
+        int side = GregTechCoverState.SIDES.indexOf(next);
+        if (side < 0) throw gap("GT控制器缺少合法目标正面");
+        ForgeDirection direction = ForgeDirection.getOrientation(side);
+        Object current = invoke(previous, "getFrontFacing", new Class<?>[0]);
+        if (!(current instanceof ForgeDirection) || current == ForgeDirection.UNKNOWN) throw gap("GT控制器现场正面无效");
+        if (current != direction && validCoverAt(previous, direction) != null) throw gap(controllerFrontProblem(next));
+    }
+
+    private static String controllerFrontProblem(String side) { return "GT控制器的新正面不能保留盖板：" + side; }
 
     private static String controllerFront(SemanticValue state) {
         return SemanticFields.text(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
@@ -995,6 +1010,10 @@ public final class GregTechCoverContent {
             return;
         }
         if (!isCarrier(host)) throw gap("GT盖板完整恢复缺少正确候选载体");
+        if (definition.profiles.coverSidePolicy == SidePolicy.NON_FRONT) {
+            String front = controllerFront(state);
+            if (SemanticFields.get(wanted, front) != null) throw gap(controllerFrontProblem(front));
+        }
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object current = validCoverAt(host, side);
             String sideName = GregTechCoverState.SIDES.get(side.ordinal());
