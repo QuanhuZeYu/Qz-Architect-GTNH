@@ -8,6 +8,8 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
@@ -16,9 +18,11 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 洗矿厂命名工作模式；固定原型和配方表身份，同机差异沿原生setter维护配方缓存。 */
+/** 标准控制器的命名工作模式。同机切换由原生setter维护配方锁缓存。 */
 public final class GregTechMachineModeBinding implements GregTechMetaBindings.Binding {
     private static final GregTechMachineModeProfile PROFILE = GregTechMachineModeProfile.INSTANCE;
+    private static final String MODE_KEY = "machineMode";
+    private static final int DEFAULT_MODE = 0;
     private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
         Collections.singleton(GregTechMachineModeProfile.ID), Collections.emptySet(), false,
         EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
@@ -27,21 +31,25 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     private final IOException unavailable;
 
     public GregTechMachineModeBinding() { prototype = null; access = null; unavailable = null; }
-    private GregTechMachineModeBinding(Object prototype) {
+    private GregTechMachineModeBinding(Object prototype, GregTechStandardControllerType descriptor) {
         this.prototype = prototype;
         Access found = null; IOException problem = null;
-        try { found = new Access(prototype); }
+        try { found = new Access(prototype, descriptor); }
         catch (ReflectiveOperationException | LinkageError failure) { problem = expectedGap("GT工作模式ABI未准入", failure); }
         catch (IOException failure) { problem = expectedGap("GT工作模式固定事实未准入", failure); }
         access = found; unavailable = problem;
     }
-    private static boolean supported(Object prototype) {
-        return GregTechStandardControllerType.find(prototype) == GregTechStandardControllerType.ORE_WASHING;
+    private static GregTechStandardControllerType descriptor(Object prototype) {
+        GregTechStandardControllerType type = GregTechStandardControllerType.find(prototype);
+        return type != null && !type.machineModes.isEmpty() ? type : null;
     }
-    @Override public boolean probe(Object prototype) { return supported(prototype); }
-    @Override public boolean requiredFor(Object prototype) { return supported(prototype); }
+    @Override public boolean probe(Object prototype) { return descriptor(prototype) != null; }
+    @Override public boolean requiredFor(Object prototype) { return descriptor(prototype) != null; }
     @Override public boolean requiresConfiguration() { return true; }
-    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechMachineModeBinding(prototype) : null; }
+    @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
+        GregTechStandardControllerType type = descriptor(prototype);
+        return type == null ? null : new GregTechMachineModeBinding(prototype, type);
+    }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
 
     /** 六配置与姿态在Definition阶段要求同一原型固定的模式模块；不在原型Access构造期循环组装。 */
@@ -62,15 +70,21 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         return access;
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        return PROFILE.validate(GregTechMetaProfiles.values(state, GregTechMachineModeProfile.ID));
+        SemanticValue value = GregTechMetaProfiles.values(state, GregTechMachineModeProfile.ID);
+        String problem = PROFILE.validate(value);
+        if (!problem.isEmpty()) return problem;
+        GregTechStandardControllerType type = descriptor(definition == null ? null : definition.prototype());
+        return type != null && type.machineModes.code(SemanticFields.text(value, "mode")) >= 0
+            ? "" : "目标工作模式不属于固定型号";
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition, null);
         if (slots != 2) throw gap("工作模式控制器须保留两槽布局");
-        // 原生自身先读旧mMode，父load仅在正式machineMode存在时覆盖；未选中的旧根不改变结果。
-        String selected = source.hasKey("machineMode") ? "machineMode" : source.hasKey("mMode") ? "mMode" : null;
+        // 型号先读取自己的旧键，父load再用存在的正式键覆盖。只校验生效的键。
+        String legacy = abi.modes.legacyKey;
+        String selected = source.hasKey(MODE_KEY) ? MODE_KEY : source.hasKey(legacy) ? legacy : null;
         if (selected != null && !source.hasKey(selected, 3)) throw gap("来源工作模式须为INT：" + selected);
-        return abi.value(selected == null ? abi.defaultMode : source.getInteger(selected));
+        return abi.value(selected == null ? DEFAULT_MODE : source.getInteger(selected));
     }
     @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException {
         Access abi = access(definition, meta);
@@ -94,8 +108,8 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
-        tag.removeTag("mMode");
-        tag.setInteger("machineMode", access.code(value));
+        tag.removeTag(access.modes.legacyKey);
+        tag.setInteger(MODE_KEY, access.code(value));
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
@@ -115,39 +129,41 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
 
     private static final class Access {
         final GregTechStandardController controller;
-        final GregTechStandardControllerType descriptor;
+        final GregTechStandardControllerType.MachineModes modes;
         final Method get, set, save, recipe, available, supports;
-        final Field oreMap, simpleMap;
+        final Field[] recipeFields;
         final Object[] recipes;
-        final int defaultMode;
-        Access(Object prototype) throws ReflectiveOperationException, IOException {
+        Access(Object prototype, GregTechStandardControllerType descriptor) throws ReflectiveOperationException, IOException {
             controller = new GregTechStandardController(prototype);
-            descriptor = GregTechStandardControllerType.find(prototype);
+            modes = descriptor.machineModes;
             Class<?> type = prototype.getClass(), map = nativeClass("gregtech.api.recipe.RecipeMap");
             String multi = GregTechStandardControllerType.MULTI, maps = "gregtech.api.recipe.RecipeMaps";
             get = method(type, "getMachineMode", multi, int.class);
             set = method(type, "setMachineMode", multi, void.class, int.class);
             save = method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
             method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
-            method(type, "nextMachineMode", descriptor.type, int.class);
+            method(type, "nextMachineMode", modes.nextOwner, int.class);
             method(type, "getMachineModeKey", descriptor.type, String.class);
             recipe = method(type, "getRecipeMap", descriptor.type, map);
             available = method(type, "getAvailableRecipeMaps", descriptor.type, Collection.class);
             supports = method(type, "supportsMachineModeSwitch", descriptor.type, boolean.class);
             Class<?> recipeMaps = nativeClass(maps);
-            oreMap = staticField(recipeMaps, "oreWasherRecipes", maps, map);
-            simpleMap = staticField(recipeMaps, "simpleWasherRecipes", maps, map);
-            recipes = new Object[] {read(oreMap, null), read(simpleMap, null)};
-            if (recipes[0] == null || recipes[1] == null || recipes[0] == recipes[1] || descriptor.machineModes.size() != recipes.length)
-                throw gap("固定工作模式配方表身份不完整");
-            defaultMode = current(prototype);
-            if (defaultMode != 0) throw gap("正常工作模式原型默认须为矿物洗涤");
+            recipeFields = new Field[modes.values.size()];
+            recipes = new Object[recipeFields.length];
+            Set<Object> identities = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (int i = 0; i < recipeFields.length; i++) {
+                recipeFields[i] = staticField(recipeMaps, modes.values.get(i).recipeField, maps, map);
+                recipes[i] = read(recipeFields[i], null);
+                if (recipes[i] == null || !identities.add(recipes[i])) throw gap("固定工作模式配方表身份不完整");
+            }
+            if (current(prototype) != DEFAULT_MODE) throw gap("工作模式原型默认值偏离固定声明");
             maps(prototype);
         }
         void require(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             controller.require(definition, meta);
             if (!Boolean.TRUE.equals(call(supports, meta))) throw gap("现场工作模式能力偏离固定声明");
-            if (read(oreMap, null) != recipes[0] || read(simpleMap, null) != recipes[1]) throw gap("固定配方表注册身份变化");
+            for (int i = 0; i < recipeFields.length; i++)
+                if (read(recipeFields[i], null) != recipes[i]) throw gap("固定配方表注册身份变化");
             maps(meta);
         }
         private void maps(Object meta) throws IOException {
@@ -158,11 +174,11 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             for (int i = 0; i < current.length; i++) if (current[i] != recipes[i]) throw gap("工作模式配方表身份或顺序变化");
         }
         SemanticValue value(int code) throws IOException {
-            if (code < 0 || code >= descriptor.machineModes.size()) throw gap("原生工作模式不在固定命名域");
-            return GregTechMachineModeProfile.value(descriptor.machineModes.get(code));
+            if (code < 0 || code >= modes.values.size()) throw gap("原生工作模式不在固定命名域");
+            return GregTechMachineModeProfile.value(modes.values.get(code).name);
         }
         int code(SemanticValue value) throws IOException {
-            int code = descriptor.machineModes.indexOf(SemanticFields.text(value, "mode"));
+            int code = modes.code(SemanticFields.text(value, "mode"));
             if (code < 0) throw gap("目标工作模式不属于固定型号");
             return code;
         }
@@ -176,7 +192,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             if (current(meta) != desired) throw gap("工作模式公开getter读回不符");
             NBTTagCompound saved = new NBTTagCompound();
             call(save, meta, saved);
-            if (!saved.hasKey("machineMode", 3) || saved.getInteger("machineMode") != desired) throw gap("工作模式原生保存读回不符");
+            if (!saved.hasKey(MODE_KEY, 3) || saved.getInteger(MODE_KEY) != desired) throw gap("工作模式原生保存读回不符");
         }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String detail) { return new ForgeBlockContent.HostEncodingGap("GT工作模式：" + detail); }

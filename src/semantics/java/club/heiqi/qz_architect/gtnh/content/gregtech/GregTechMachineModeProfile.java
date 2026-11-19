@@ -11,9 +11,10 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 public final class GregTechMachineModeProfile implements GregTechInvariantProfile {
     public static final String ID = "gregtech:machine_mode";
     public static final String ORE_WASHING = "ore_washing", SIMPLE_WASHING = "simple_washing";
+    public static final String PACKAGER = "packager", UNPACKAGER = "unpackager";
     public static final GregTechMachineModeProfile INSTANCE = new GregTechMachineModeProfile();
     private static final Set<String> FIELDS = Collections.singleton("mode");
-    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("machineMode", "mMode")));
+    private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("machineMode", "mMode", "packageMode")));
     private GregTechMachineModeProfile() {}
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
@@ -21,7 +22,8 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(FIELDS))
             return "GT工作模式配置只含mode";
         String mode = SemanticFields.text(value, "mode");
-        return ORE_WASHING.equals(mode) || SIMPLE_WASHING.equals(mode) ? "" : "GT工作模式须为命名ore_washing/simple_washing";
+        return ORE_WASHING.equals(mode) || SIMPLE_WASHING.equals(mode) || PACKAGER.equals(mode) || UNPACKAGER.equals(mode)
+            ? "" : "GT工作模式须使用已声明的模式名";
     }
     public static SemanticValue value(String mode) {
         return SemanticValue.properties(SemanticValue.property("mode", SemanticValue.text(mode)));

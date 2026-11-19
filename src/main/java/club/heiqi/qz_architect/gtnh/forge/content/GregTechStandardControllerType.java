@@ -1,6 +1,10 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.function.IntUnaryOperator;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile;
 
 /** 标准控制器的内部型号声明；来源操作与客户端材质共用身份，不在声明阶段装载原生类或探测能力。 */
 public final class GregTechStandardControllerType {
@@ -8,6 +12,8 @@ public final class GregTechStandardControllerType {
     static final String MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase",
         ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
+
+    private static final String WASHER = ROOT + "MTEOreWashingPlant", PACKAGER = ROOT + "MTEIndustrialPackager";
 
     public static final GregTechStandardControllerType
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
@@ -30,9 +36,14 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_MIXER = new GregTechStandardControllerType(ROOT + "MTEIndustrialMixer", EXTENDED, EXTENDED, EXTENDED, 15566, "industrialmixer.controller.tier.single", true, ROOT + "MTEIndustrialMixer", tier -> 8 * tier),
         INDUSTRIAL_WIREMILL = new GregTechStandardControllerType(ROOT + "MTEIndustrialWireMill", EXTENDED, EXTENDED, EXTENDED, 15511, "industrialwiremill.controller.tier.single", true, ROOT + "MTEIndustrialWireMill", tier -> 4 * tier),
         INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", tier -> 6 * tier),
-        ORE_WASHING = new GregTechStandardControllerType(ROOT + "MTEOreWashingPlant", EXTENDED, EXTENDED, ROOT + "MTEOreWashingPlant", 15550, "orewashingplant.controller.tier.single", true, ROOT + "MTEOreWashingPlant", tier -> 4 * tier,
-            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ORE_WASHING,
-            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.SIMPLE_WASHING),
+        ORE_WASHING = new GregTechStandardControllerType(WASHER, EXTENDED, EXTENDED, WASHER, 15550, "orewashingplant.controller.tier.single", true, WASHER, tier -> 4 * tier,
+            new MachineModes("mMode", WASHER,
+                new Mode(GregTechMachineModeProfile.ORE_WASHING, "oreWasherRecipes"),
+                new Mode(GregTechMachineModeProfile.SIMPLE_WASHING, "simpleWasherRecipes"))),
+        AMAZON_DEPOT = new GregTechStandardControllerType(PACKAGER, EXTENDED, EXTENDED, PACKAGER, 15513, "amazonprime.controller.tier.single", true, PACKAGER, tier -> 16 * tier,
+            new MachineModes("packageMode", MULTI,
+                new Mode(GregTechMachineModeProfile.PACKAGER, "packagerRecipes"),
+                new Mode(GregTechMachineModeProfile.UNPACKAGER, "unpackagerRecipes"))),
         INDUSTRIAL_EXTRUDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialExtruder", EXTENDED, EXTENDED, EXTENDED, 15549, "industrialextruder.controller.tier.single", true, ROOT + "MTEIndustrialExtruder", tier -> 6 * tier),
         INDUSTRIAL_BREWERY = new GregTechStandardControllerType(ROOT + "MTEIndustrialBrewery", EXTENDED, EXTENDED, EXTENDED, 3011, "multimachine.brewery", true, ROOT + "MTEIndustrialBrewery", tier -> 4 * tier),
         INDUSTRIAL_FORMING_PRESS = new GregTechStandardControllerType(ROOT + "MTEIndustrialFormingPress", EXTENDED, EXTENDED, EXTENDED, 15552, "industrialformingpress.controller.tier.single", true, ROOT + "MTEIndustrialFormingPress", tier -> 6 * tier),
@@ -44,7 +55,7 @@ public final class GregTechStandardControllerType {
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
-        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING,
+        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND
     };
@@ -54,8 +65,7 @@ public final class GregTechStandardControllerType {
     public final int id;
     /** 缺省沿固定原型并行资格；声明公式时按原生电压等级校验运行容量，配置仍独立保存。 */
     final IntUnaryOperator parallelCapacityByTier;
-    /** 按原生编码顺序固定所属命名域；空表保持既有无工作模式型号资格。 */
-    final java.util.List<String> machineModes;
+    final MachineModes machineModes;
     final boolean inputSeparation;
 
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
@@ -67,11 +77,36 @@ public final class GregTechStandardControllerType {
         this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, null);
     }
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
-        String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier, String... machineModes) {
+        String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier) {
+        this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, parallelCapacityByTier, MachineModes.NONE);
+    }
+    private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
+        String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier, MachineModes machineModes) {
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
         this.parallelCapacityByTier = parallelCapacityByTier;
-        this.machineModes = java.util.Collections.unmodifiableList(java.util.Arrays.asList(machineModes.clone()));
+        this.machineModes = machineModes;
+    }
+
+    /** 原生整数是有序表下标。每项同时固定蓝图名和配方表注册字段。 */
+    static final class MachineModes {
+        private static final MachineModes NONE = new MachineModes(null, null);
+        final String legacyKey, nextOwner;
+        final List<Mode> values;
+        private MachineModes(String legacyKey, String nextOwner, Mode... values) {
+            this.legacyKey = legacyKey;
+            this.nextOwner = nextOwner;
+            this.values = Collections.unmodifiableList(Arrays.asList(values.clone()));
+        }
+        boolean isEmpty() { return values.isEmpty(); }
+        int code(String name) {
+            for (int i = 0; i < values.size(); i++) if (values.get(i).name.equals(name)) return i;
+            return -1;
+        }
+    }
+    static final class Mode {
+        final String name, recipeField;
+        private Mode(String name, String recipeField) { this.name = name; this.recipeField = recipeField; }
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */

@@ -64,6 +64,8 @@ final class GregTechStandardControllerTextures {
         // blockCasings2Misc/meta4单独沿TAE.registerTexture(3,2)注册，不能按普通meta循环推算。
         new Descriptor(GregTechStandardControllerType.ORE_WASHING, 0, 114,
             () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow),
+        new Descriptor(GregTechStandardControllerType.AMAZON_DEPOT, 0, 105,
+            () -> TexturesGtBlock.oMCAAmazonPackager, () -> TexturesGtBlock.oMCAAmazonPackagerGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_EXTRUDER, 16, 118,
             () -> TexturesGtBlock.oMCDIndustrialExtruder, () -> TexturesGtBlock.oMCDIndustrialExtruderGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_BREWERY, 16, 63,
