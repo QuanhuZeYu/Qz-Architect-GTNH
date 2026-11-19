@@ -75,7 +75,11 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.MULTI_CANNER, 0, 16,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_ROCK_BREAKER, 0, 80,
-            () -> TexturesGtBlock.oMCAIndustrialRockBreaker, () -> TexturesGtBlock.oMCAIndustrialRockBreakerGlow)
+            () -> TexturesGtBlock.oMCAIndustrialRockBreaker, () -> TexturesGtBlock.oMCAIndustrialRockBreakerGlow),
+        new Descriptor(GregTechStandardControllerType.ADVANCED_IMPLOSION, 0, 48,
+            () -> TexturesGtBlock.oMCAAdvancedImplosion, () -> TexturesGtBlock.oMCAAdvancedImplosionGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_FISHING_POND, 0, 96,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

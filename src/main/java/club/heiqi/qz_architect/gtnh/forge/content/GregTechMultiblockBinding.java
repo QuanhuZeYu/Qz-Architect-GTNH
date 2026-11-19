@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.nbt.NBTTagCompound;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -96,7 +97,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 throw gap("该控制器电力面板只接受原生默认配置");
         }
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
-        if (abi.parallelPerVoltageTier == 0 && limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
+        if (abi.parallelCapacityByTier == null && limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
         if (!abi.allowedVoiding.contains(abi.voiding.get(SemanticFields.text(value, "voiding")))) throw gap("目标voiding模式未准入该控制器");
         if (meta != null) {
             if (meta.getClass() != abi.type) throw gap("GT现场不是已核控制器类");
@@ -178,22 +179,22 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final Map<String, Boolean> features;
         final SemanticValue defaults;
         final String defaultVoiding;
-        final int maxParallel, parallelPerVoltageTier;
+        final int maxParallel;
+        final IntUnaryOperator parallelCapacityByTier;
         final Method voltageTier;
         final boolean centre, inputSeparation;
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
             type = prototype.getClass(); this.centre = centre;
             controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
             inputSeparation = controller != null && controller.supportsInputSeparation();
-            parallelPerVoltageTier = controller == null ? 0 : controller.parallelPerVoltageTier();
-            if (parallelPerVoltageTier < 0) throw gap("GT控制器并行公式未声明");
+            parallelCapacityByTier = controller == null ? null : controller.parallelCapacityByTier();
             String utility = "gregtech.api.util.GTUtility";
-            voltageTier = parallelPerVoltageTier == 0 ? null
+            voltageTier = parallelCapacityByTier == null ? null
                 : staticMethod(Class.forName(utility, false, type.getClassLoader()), "getTier", utility, byte.class, long.class);
             Map<String, Method> entries = new HashMap<>();
             for (String name : new String[] {"isInputSeparationEnabled", "isBatchModeEnabled", "isRecipeLockingEnabled", "getVoidingMode", "isAlwaysMaxParallel", "getPowerPanelMaxParallel", "makesPowerfailEvents", "getMaxParallelRecipes", "supportsInputSeparation", "supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsMachineModeSwitch", "supportsPowerPanel"}) entries.put(name, type.getMethod(name));
             if (controller != null) entries.put("getAllowedVoidingModes", type.getMethod("getAllowedVoidingModes"));
-            if (parallelPerVoltageTier != 0) entries.put("getMaxInputVoltage", type.getMethod("getMaxInputVoltage"));
+            if (parallelCapacityByTier != null) entries.put("getMaxInputVoltage", type.getMethod("getMaxInputVoltage"));
             for (String name : new String[] {"setInputSeparation", "setBatchMode", "setRecipeLocking", "setAlwaysMaxParallel", "setPowerfailEventCreationStatus"}) entries.put(name, type.getMethod(name, boolean.class));
             entries.put("setPowerPanelMaxParallel", type.getMethod("setPowerPanelMaxParallel", int.class));
             Class<?> mode = Class.forName("gregtech.api.enums.VoidingMode", false, type.getClassLoader());
@@ -211,7 +212,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
             defaultVoiding = readDefaultVoiding(prototype, mode, modes);
             maxParallel = parallelCapacity(prototype);
-            if (parallelPerVoltageTier == 0 && (controller == null ? maxParallel != 1 : maxParallel < 1)) throw gap("GT控制器并行能力变化");
+            if (parallelCapacityByTier == null && (controller == null ? maxParallel != 1 : maxParallel < 1)) throw gap("GT控制器并行能力变化");
             // 型号资格与用途共同固定；原生缺少某开关时保留其默认值，不扩大该机型的可配置域。
             Map<String, Boolean> supported = new HashMap<>();
             if (controller != null) for (String name : FEATURES) supported.put(name, (Boolean) call(methods.get(name), prototype));
@@ -238,7 +239,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                     case "supportsInputSeparation": return controller.inputSeparationOwner();
                     case "getMaxParallelRecipes": return controller.maxParallelOwner();
                     case "getMaxInputVoltage":
-                        if (parallelPerVoltageTier != 0) return controller.maxInputVoltageOwner();
+                        if (parallelCapacityByTier != null) return controller.maxInputVoltageOwner();
                         break;
                     case "supportsBatchMode":
                     case "supportsVoidProtection":
@@ -269,11 +270,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
 
         int parallelCapacity(Object meta) throws IOException {
             int capacity = ((Number) call(methods.get("getMaxParallelRecipes"), meta)).intValue();
-            if (parallelPerVoltageTier != 0) {
-                // 运行容量随能源舱变化；玩家保存的正INT上限独立，原生getTrueParallel再作运行夹取。
+            if (parallelCapacityByTier != null) {
+                // 额定容量随能源舱变化。面板保存上限独立，是否参与配方运行由各原生控制器决定。
                 long voltage = ((Number) call(methods.get("getMaxInputVoltage"), meta)).longValue();
                 int tier = ((Number) call(voltageTier, null, voltage)).intValue();
-                if (tier < 0 || capacity != parallelPerVoltageTier * tier) throw gap("GT控制器现场并行容量偏离固定电压公式");
+                if (tier < 0 || capacity != parallelCapacityByTier.applyAsInt(tier)) throw gap("GT控制器现场并行容量偏离固定电压公式");
             }
             return capacity;
         }
@@ -309,7 +310,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static void requireFeatures(Access abi, Object meta) throws IOException {
         if (abi.controller != null) {
             int capacity = abi.parallelCapacity(meta);
-            if (abi.parallelPerVoltageTier == 0 && capacity != abi.maxParallel) throw gap("GT控制器现场并行能力偏离固定原型");
+            if (abi.parallelCapacityByTier == null && capacity != abi.maxParallel) throw gap("GT控制器现场并行能力偏离固定原型");
         }
         if (abi.controller != null && !abi.allowedVoiding.equals(abi.readAllowedVoiding(meta)))
             throw gap("GT控制器现场voiding允许集合偏离固定原型");

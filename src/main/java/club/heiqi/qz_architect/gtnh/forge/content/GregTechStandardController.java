@@ -5,6 +5,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.item.ItemStack;
@@ -29,7 +30,7 @@ final class GregTechStandardController {
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
     String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
-    int parallelPerVoltageTier() { return descriptor.parallelPerVoltageTier; }
+    IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
     String maxInputVoltageOwner() { return descriptor.parent; }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
