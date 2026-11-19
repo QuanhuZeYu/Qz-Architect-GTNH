@@ -640,6 +640,7 @@ public final class GregTechCoverContent {
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object cover = validCoverAt(host, side);
             if (cover == null) continue;
+            requireEmptyChest(cover);
             boolean positionState = GregTechWirelessCoverBindings.publishesSignal(cover.getClass())
                 || "gtPlusPlus.xmod.gregtech.common.covers.CoverToggleVisual".equals(cover.getClass().getName());
             Bound bound = snapshot.find(readNativeId(cover));
@@ -705,6 +706,7 @@ public final class GregTechCoverContent {
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object cover = validCoverAt(host, side);
             if (cover == null) continue;
+            requireEmptyChest(cover);
             int id = readNativeId(cover), index = side.ordinal();
             Bound bound = snapshot.find(id);
             if (bound == null) continue;
@@ -782,6 +784,7 @@ public final class GregTechCoverContent {
         for (int side = 0; side < 6; side++) {
             Object cover = validCoverAt(host, ForgeDirection.getOrientation(side));
             if (cover == null) continue;
+            requireEmptyChest(cover);
             Bound bound = snapshot.find(readNativeId(cover));
             if (bound == null) continue; // 未知实现仍沿原有完整恢复能力判定，不在此增设通用准入。
             preflightObservedBinding(host, cover, bound, "保留盖板确切实现偏离固定注册");
@@ -1108,6 +1111,11 @@ public final class GregTechCoverContent {
         Object cover = invoke(host, "getCoverAtSide", new Class<?>[] { ForgeDirection.class }, side);
         return cover != null && (Boolean) invoke(cover, "isValid", new Class<?>[0]) ? cover : null;
     }
+    // 有货盖板保留在现场。蓝图捕获仍沿既有原始来源合同，由正式空箱解码单独报告能力缺口。
+    private static void requireEmptyChest(Object cover) throws IOException {
+        if (GregTechChestCoverBinding.isChest(cover)) GregTechChestCoverBinding.requireEmpty(cover);
+    }
+
     private static int readNativeId(Object cover) throws IOException {
         return ((Number) invoke(cover, "getCoverID", new Class<?>[0])).intValue();
     }

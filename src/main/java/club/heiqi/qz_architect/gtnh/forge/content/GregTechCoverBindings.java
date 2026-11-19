@@ -216,6 +216,7 @@ public final class GregTechCoverBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverBindings.advancedController());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDebugEnergyCoverProfile.ID, GregTechDebugEnergyCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessEnergyCoverProfile.ID, GregTechWirelessEnergyCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChestCoverProfile.ID, GregTechChestCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverBindings.external());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverBindings.internal());
