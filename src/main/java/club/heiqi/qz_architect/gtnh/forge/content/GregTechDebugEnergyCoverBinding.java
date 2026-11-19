@@ -67,7 +67,7 @@ public final class GregTechDebugEnergyCoverBinding {
         method(base, "increaseStoredEnergyUnits", GregTechMetaFacts.BASE, boolean.class, long.class, boolean.class);
     }
 
-    private static final class BasicEuCarrier implements GregTechCoverBindings.Hooks {
+    static class BasicEuCarrier implements GregTechCoverBindings.Hooks {
         private final Class<?> basicType, hostType;
         private final Method meta;
         BasicEuCarrier(ClassLoader loader) throws ReflectiveOperationException, IOException {
@@ -77,20 +77,20 @@ public final class GregTechDebugEnergyCoverBinding {
         }
         @Override public void preflightPrototype(Object prototype) throws IOException { requireBasicEu(prototype); }
         @Override public void preflightCarrier(Object host) throws IOException {
-            if (host == null || host.getClass() != hostType) throw gap("调试能源盖板需要标准BaseMetaTileEntity载体");
+            if (host == null || host.getClass() != hostType) throw gap("无线能源盖板需要标准BaseMetaTileEntity载体");
             requireBasicEu(call(meta, host));
         }
         private void requireBasicEu(Object prototype) throws IOException {
-            if (prototype == null || !basicType.isInstance(prototype)) throw gap("调试能源盖板只接管既有BasicMachine EU机器");
+            if (prototype == null || !basicType.isInstance(prototype)) throw gap("无线能源盖板只接管既有BasicMachine EU机器");
             Class<?> type = prototype.getClass();
             String name = type.getName();
             if (GregTechEnergyContentBasicEnergyBinding.capacityOwner(name) == null || GregTechEnergyContentBasicEnergyBinding.steam(name))
-                throw gap("调试能源盖板需要已核Basic EU原始能源合同");
+                throw gap("无线能源盖板需要已核Basic EU原始能源合同");
             GregTechEnergyContentBasicEnergyBinding.ancestry(type, false);
             try {
                 Method steam = method(type, "isSteampowered", GregTechMetaFacts.META, boolean.class);
-                if ((Boolean) call(steam, prototype)) throw gap("调试能源盖板不接管蒸汽机器");
-            } catch (ReflectiveOperationException failure) { throw new IOException("调试能源盖板原生能源介质不可核", failure); }
+                if ((Boolean) call(steam, prototype)) throw gap("无线能源盖板不接管蒸汽机器");
+            } catch (ReflectiveOperationException failure) { throw new IOException("无线能源盖板原生能源介质不可核", failure); }
         }
         @Override public boolean requiresInstanceFacts() { return true; }
         @Override public boolean requiresRestoreSideCheck() { return true; }

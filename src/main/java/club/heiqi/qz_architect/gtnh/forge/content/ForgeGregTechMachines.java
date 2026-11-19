@@ -972,6 +972,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Interpretation actual = content.semantics().interpret(new club.heiqi.qz_architect.core.content.ContentRecord(new club.heiqi.qz_architect.core.content.RecordRef(club.heiqi.qz_architect.core.content.ContentRecord.ENTRY, 0), contract, machine), club.heiqi.qz_architect.core.space.SpatialTransform.identity(1, 1, 1));
         if (target == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.identity)) return actual;
         String conflict = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState.retainedOutputProblem(target.state, actual.state);
+        if (conflict.isEmpty() && SemanticFields.get(target.state, "covers") == null
+            && SemanticFields.text(target.state, "machine") != null
+            && SemanticFields.text(target.state, "machine").equals(SemanticFields.text(actual.state, "machine")))
+            conflict = GregTechCoverContent.retainedFrontProblem(bound, actual.state, target.state);
         SemanticValue compared = GregTechMetaContent.observation(actual.state, target.state, bound.profiles);
         return new Interpretation(actual.identity, compared, actual.tileEntity, actual.materials, actual.returned, actual.role,
             actual.hasCompanion ? new int[] {actual.companionX, actual.companionY, actual.companionZ} : null, actual.dependent,

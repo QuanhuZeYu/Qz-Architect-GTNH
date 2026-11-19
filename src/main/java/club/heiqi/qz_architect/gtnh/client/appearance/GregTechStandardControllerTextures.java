@@ -71,7 +71,9 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_FORMING_PRESS, 0, 50,
             () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHEMICAL_BATH, 0, 114,
-            () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow)
+            () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow),
+        new Descriptor(GregTechStandardControllerType.MULTI_CANNER, 0, 16,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

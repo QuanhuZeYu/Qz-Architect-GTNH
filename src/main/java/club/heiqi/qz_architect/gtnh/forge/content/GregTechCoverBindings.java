@@ -61,6 +61,8 @@ public final class GregTechCoverBindings {
         /** 原生正文生效后同步该实例的本地派生缓存；不推进tick、访问邻格或代替正式配置。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 同侧同件重载时，保留本地原生Legacy标记。 */
+        default boolean retainsBinaryLegacyMarker() { return false; }
         /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
         default boolean hasNativeRemoval() { return false; }
         default void afterRemoval(Object host, Object cover) throws IOException {}
@@ -90,6 +92,8 @@ public final class GregTechCoverBindings {
         /** 与Hooks同一声明：原生load后同步本地实例缓存，不推进运行行为。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 同侧同件重载时，保留本地原生Legacy标记。 */
+        default boolean retainsBinaryLegacyMarker() { return false; }
         /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
         default boolean hasNativeRemoval() { return false; }
         default void afterRemoval(Object host, Object cover) throws IOException {}
@@ -211,6 +215,7 @@ public final class GregTechCoverBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverBindings.controller());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverBindings.advancedController());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDebugEnergyCoverProfile.ID, GregTechDebugEnergyCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessEnergyCoverProfile.ID, GregTechWirelessEnergyCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverBindings.external());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverBindings.internal());
@@ -260,16 +265,22 @@ public final class GregTechCoverBindings {
     }
     private static Binding standard(String implementation, int minimum, int initial, boolean textureArgument, PlacerAdmission placerAdmission,
         Field parameter, int value, Data data, Hooks hooks) {
-        return standard(implementation, minimum, initial, true, textureArgument, placerAdmission, parameter, value, data, hooks, null);
+        return standard(implementation, minimum, initial, true, textureArgument, placerAdmission, parameter, parameter == null ? null : value, data, hooks, null);
     }
     /** 配置拥有原生周期的已核族仍沿共同构造、安装与回读；整数参数可与纹理一起使用。 */
     static Binding configured(String implementation, int minimum, int initial, boolean allowsAddition, boolean textureArgument,
         Field parameter, int value, Data data, Hooks hooks, Timing timing) {
         return standard(implementation, minimum, initial, allowsAddition, textureArgument, PlacerAdmission.BUILTIN_ONLY,
-            parameter, value, data, hooks, Objects.requireNonNull(timing));
+            parameter, parameter == null ? null : value, data, hooks, Objects.requireNonNull(timing));
+    }
+    /** 构造整数与实例字段形状不同时，所属Hook负责核对构造结果。 */
+    static Binding configuredInteger(String implementation, int minimum, int initial, boolean allowsAddition,
+        int value, Data data, Hooks hooks, Timing timing) {
+        return standard(implementation, minimum, initial, allowsAddition, false, PlacerAdmission.BUILTIN_ONLY,
+            null, value, data, hooks, Objects.requireNonNull(timing));
     }
     private static Binding standard(String implementation, int minimum, int initial, boolean allowsAddition, boolean textureArgument,
-        PlacerAdmission placerAdmission, Field parameter, int value, Data data, Hooks hooks, Timing timing) {
+        PlacerAdmission placerAdmission, Field parameter, Integer value, Data data, Hooks hooks, Timing timing) {
         Objects.requireNonNull(placerAdmission);
         return new Binding() {
             @Override public String implementation() { return implementation; }
@@ -280,7 +291,7 @@ public final class GregTechCoverBindings {
                     Class<?> contextType = Class.forName("gregtech.api.covers.CoverContext"), hostType = Class.forName("gregtech.api.interfaces.tileentity.ICoverable");
                     Constructor<?> context = contextType.getConstructor(ItemStack.class, ForgeDirection.class, hostType);
                     Class<?> texture = textureArgument ? Class.forName("gregtech.api.interfaces.ITexture") : null;
-                    Constructor<?> constructor = parameter != null
+                    Constructor<?> constructor = value != null
                         ? textureArgument ? facts.nativeType.getConstructor(contextType, int.class, texture) : facts.nativeType.getConstructor(contextType, int.class)
                         : textureArgument ? facts.nativeType.getConstructor(contextType, texture) : facts.nativeType.getConstructor(contextType);
                     return new NativePrepared(facts, constructor, context, textureArgument, parameter, value, data, hooks, timing);
@@ -295,12 +306,12 @@ public final class GregTechCoverBindings {
         private final boolean textureArgument;
         private final Object overlay;
         private final Field parameter;
-        private final int fixedInteger;
+        private final Integer fixedInteger;
         private final Data data;
         private final Hooks hooks;
         private final Timing timing;
         NativePrepared(RegistrationFacts facts, Constructor<?> constructor, Constructor<?> context,
-            boolean textureArgument, Field parameter, int fixedInteger, Data data, Hooks hooks, Timing timing) {
+            boolean textureArgument, Field parameter, Integer fixedInteger, Data data, Hooks hooks, Timing timing) {
             this.implementation = facts.implementation; this.minimum = facts.minimumTickRate; this.overlay = facts.overlay;
             this.constructor = constructor; this.context = context;
             this.textureArgument = textureArgument; this.parameter = parameter; this.fixedInteger = fixedInteger; this.data = data; this.hooks = hooks; this.timing = timing;
@@ -318,7 +329,7 @@ public final class GregTechCoverBindings {
         @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException {
             try {
                 Object nativeContext = context.newInstance(item, side, host);
-                Object cover = parameter != null
+                Object cover = fixedInteger != null
                     ? textureArgument ? constructor.newInstance(nativeContext, fixedInteger, overlay) : constructor.newInstance(nativeContext, fixedInteger)
                     : textureArgument ? constructor.newInstance(nativeContext, overlay) : constructor.newInstance(nativeContext);
                 preflightObserved(cover);
@@ -332,7 +343,7 @@ public final class GregTechCoverBindings {
         @Override public boolean requiresRestoreSideCheck() { return hooks.requiresRestoreSideCheck(); }
         @Override public void preflightObserved(Object cover) throws IOException {
             if (cover == null || cover.getClass() != constructor.getDeclaringClass()
-                || parameter != null && (Integer) read(parameter, cover) != fixedInteger)
+                || parameter != null && !fixedInteger.equals(read(parameter, cover)))
                 throw gap("盖板实例偏离固定类型或构造整数");
             hooks.preflightObserved(cover);
         }
@@ -341,6 +352,7 @@ public final class GregTechCoverBindings {
         @Override public void afterApply(Object host) throws IOException { hooks.afterApply(host); }
         @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { hooks.afterApplyCover(host, cover, configuration); }
         @Override public boolean requiresAfterReload() { return hooks.requiresAfterReload(); }
+        @Override public boolean retainsBinaryLegacyMarker() { return hooks.retainsBinaryLegacyMarker(); }
         @Override public boolean hasNativeRemoval() { return hooks.hasNativeRemoval(); }
         @Override public void afterRemoval(Object host, Object cover) throws IOException { hooks.afterRemoval(host, cover); }
     }

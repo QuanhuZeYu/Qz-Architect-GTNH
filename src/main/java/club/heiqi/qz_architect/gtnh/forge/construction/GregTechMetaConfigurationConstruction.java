@@ -29,6 +29,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDroneProfiles;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechAlignmentBinding;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechConfiguration;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 已核控制器和标准仓室只配置明确profile差异；成品、附件和真实库存保持共同职责。 */
@@ -77,6 +78,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
             if (!supported.isEmpty()) return unsupported(supported);
             if (mode == Mode.CREATIVE && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
                 return unsupported("GT Drone创造原位配置尚缺保留原MTE生命周期的宿主入口；生存同资源配置可用");
+            String frontProblem = GregTechCoverContent.retainedFrontProblem(definition, actual.state, intent.state);
+            if (!frontProblem.isEmpty()) return unsupported(frontProblem);
             preflight.check(definition, intent.state, null);
             return new Plan(Result.of(Status.NEEDED, "GT主体、资源与附件一致，仅配置已声明控制器或仓室字段"),
                 new Action(Operation.INSTALL, Collections.singletonList(new Placement(actual.target, actual.identity, intent.state, true, actual)), force,
@@ -119,6 +122,8 @@ public final class GregTechMetaConfigurationConstruction implements Construction
                 return unchanged("GT配置对象主体、资源、附件或其它配置存在差异");
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             if(mufflerConfiguration(definition))originalMuffler=meta;
+            String frontProblem = GregTechCoverContent.retainedFrontProblem(definition, before.localState, action.state);
+            if (!frontProblem.isEmpty()) return unchanged(frontProblem);
             preflight.check(definition, action.state, meta);
             if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unchanged("Muffler写前MTE实例已变化");
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");

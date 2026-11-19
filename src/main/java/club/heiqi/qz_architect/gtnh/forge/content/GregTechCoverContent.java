@@ -405,9 +405,24 @@ public final class GregTechCoverContent {
      * 正式covers未声明时返回null，调用者保留不写入约定。
      */
     public static NBTTagList encodeForRestore(SemanticValue state, Snapshot table) throws IOException {
+        return encodeForRestore(state, table, null);
+    }
+
+    /** fresh只来自同一载体的现场保存。按确切侧面和运行ID保留所属绑定已准入的标记。 */
+    static NBTTagList encodeForRestore(SemanticValue state, Snapshot table, NBTTagCompound fresh) throws IOException {
         SemanticValue covers = covers(state, table);
         if (covers == null) return null;
         NBTTagList result = encode(state, table);
+        NBTTagCompound[] previous = null;
+        if (fresh != null && fresh.hasKey("gt.covers")) for (int index = 0; index < result.tagCount(); index++) {
+            NBTTagCompound next = result.getCompoundTagAt(index);
+            int id = next.getInteger("id");
+            Bound bound = table.find(id);
+            if (bound == null || !bound.prepared.retainsBinaryLegacyMarker()) continue;
+            if (previous == null) previous = retainedCoverTags(fresh);
+            NBTTagCompound old = previous[next.getByte("s")];
+            if (old != null && old.getInteger("id") == id) retainLegacyMarker(old, next);
+        }
         for (int side = 0; side < GregTechCoverState.SIDES.size(); side++) {
             if (SemanticFields.get(covers, GregTechCoverState.SIDES.get(side)) != null) continue;
             NBTTagCompound empty = new NBTTagCompound();
@@ -419,6 +434,31 @@ public final class GregTechCoverContent {
         }
         return result;
     }
+    private static NBTTagCompound[] retainedCoverTags(NBTTagCompound fresh) throws IOException {
+        NBTBase value = fresh.getTag("gt.covers");
+        if (!(value instanceof NBTTagList)) throw gap("GT现场gt.covers不是LIST");
+        NBTTagList list = (NBTTagList) value;
+        if (list.tagCount() > 6 || list.tagCount() != 0 && list.func_150303_d() != 10)
+            throw gap("GT现场盖板列表类型或数量无效");
+        NBTTagCompound[] sides = new NBTTagCompound[6];
+        for (int index = 0; index < list.tagCount(); index++) {
+            NBTTagCompound cover = list.getCompoundTagAt(index);
+            if (!cover.hasKey("s", 1) || !cover.hasKey("id", 3)) throw gap("GT现场盖板缺少BYTE侧面或INT运行ID");
+            int side = cover.getByte("s");
+            if (side < 0 || side >= sides.length || sides[side] != null) throw gap("GT现场盖板侧面非法或重复");
+            sides[side] = cover;
+        }
+        return sides;
+    }
+
+    private static void retainLegacyMarker(NBTTagCompound old, NBTTagCompound next) throws IOException {
+        if (!old.hasKey("tra", 3) || old.getInteger("tra") != 0) throw gap("保留Legacy标记需要现场调度增量为INT 0");
+        if (!old.hasKey("d", 3)) throw gap("保留Legacy标记需要现场正文为INT");
+        int marker = old.getInteger("d");
+        if (marker != 0 && marker != 1) throw gap("Legacy标记必须为0或1");
+        next.setInteger("d", marker);
+    }
+
     // 两次有限观察、token和写后回读共享此纯工作区声明，不复制整个TE或任意盖板NBT。
     static final long REPLACEMENT_WORKSPACE_BYTES = 4L * 1024 * 1024;
     private static final long COVER_WINDOW_BYTES = 512L * 1024;
@@ -882,6 +922,22 @@ public final class GregTechCoverContent {
     public static void preflightInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state, Snapshot snapshot) throws IOException {
         preflightInstallation(definition.prototype(), state, snapshot, definition.profiles.coverSidePolicy);
     }
+    /** 原位配置只检查即将成为正面的世界侧。目标省略covers时使用完整现场附件。 */
+    public static String retainedFrontProblem(ForgeGregTechMachines.Definition definition, SemanticValue before,
+        SemanticValue target) {
+        if (definition.profiles.coverSidePolicy != SidePolicy.NON_FRONT) return "";
+        String previous = controllerFront(before), next = controllerFront(target);
+        if (next == null || next.equals(previous)) return "";
+        SemanticValue covers = SemanticFields.get(target, "covers");
+        if (covers == null) covers = SemanticFields.get(before, "covers");
+        return SemanticFields.get(covers, next) == null ? "" : "GT控制器的新正面不能保留盖板：" + next;
+    }
+
+    private static String controllerFront(SemanticValue state) {
+        return SemanticFields.text(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
+            club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID), "forward");
+    }
+
     /** 通用载体沿已核基类事实；机器用途沿固定Binding策略，按目标朝向预检。 */
     public static void preflightInstallation(Object prototype, SemanticValue state, Snapshot snapshot) throws IOException {
         preflightInstallation(prototype, state, snapshot, bindCommonSidePolicy(prototype));
@@ -897,8 +953,7 @@ public final class GregTechCoverContent {
         if (policy == SidePolicy.NONE) throw gap("该机器禁止安装盖板");
         boolean basic = policy == SidePolicy.BASIC, bronze = policy == SidePolicy.BRONZE;
         String main = policy == SidePolicy.NON_FRONT
-            ? SemanticFields.text(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,
-                club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID), "forward")
+            ? controllerFront(state)
             : SemanticFields.text(state, "main_facing");
         if ((basic || bronze || policy == SidePolicy.NON_FRONT) && !GregTechCoverState.SIDES.contains(main)) throw gap("机器盖板侧许可需要明确目标朝向");
         binding.prepared.preflightPrototype(prototype);
@@ -1018,7 +1073,10 @@ public final class GregTechCoverContent {
         } else {
             if (readNativeId(current) != nativeId(cover, snapshot) || !exactClass(current, binding)) throw gap("现场盖板在应用前发生变化");
             binding.prepared.preflightObserved(current);
-            invoke(current, "readFromNbt", new Class<?>[] { NBTTagCompound.class }, configuration(cover, snapshot));
+            NBTTagCompound next = configuration(cover, snapshot);
+            if (binding.prepared.retainsBinaryLegacyMarker())
+                retainLegacyMarker(GregTechCoverObservation.require(binding.prepared).save(current), next);
+            invoke(current, "readFromNbt", new Class<?>[] { NBTTagCompound.class }, next);
         }
         binding.prepared.afterApplyCover(host, current, SemanticFields.get(cover, "configuration"));
         binding.prepared.afterApply(host);
