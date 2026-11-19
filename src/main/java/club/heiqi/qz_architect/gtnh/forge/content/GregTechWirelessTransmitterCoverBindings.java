@@ -146,7 +146,7 @@ public final class GregTechWirelessTransmitterCoverBindings {
     private static final class MachineCarrier implements GregTechCoverBindings.Hooks {
         private final Class<?> prototypeType, hostType;
         private final Field frequency;
-        private final Method removal, tile, side, coverAt;
+        private final Method removal, tile, side;
         MachineCarrier(ClassLoader loader, Field frequency, Kind kind) throws ReflectiveOperationException, IOException {
             this.frequency = frequency;
             prototypeType = nativeClass(GregTechMetaFacts.META, loader);
@@ -155,7 +155,7 @@ public final class GregTechWirelessTransmitterCoverBindings {
             Class<?> coverType = nativeClass(COVER, loader);
             tile = method(coverType, "getTile", COVER, nativeClass("gregtech.api.interfaces.tileentity.ICoverable", loader));
             side = method(coverType, "getSide", COVER, ForgeDirection.class);
-            coverAt = method(hostType, "getCoverAtSide", COVERABLE, coverType, ForgeDirection.class);
+            method(hostType, "getCoverAtSide", COVERABLE, coverType, ForgeDirection.class);
             method(hostType, "getOutputRedstoneSignal", COVERABLE, byte.class, ForgeDirection.class);
             if (kind.detector()) method(hostType, "setOutputRedstoneSignal", COVERABLE, void.class, ForgeDirection.class, byte.class);
             String contract = kind == Kind.ACTIVITY ? "gregtech.api.interfaces.tileentity.IMachineProgress"
@@ -183,8 +183,7 @@ public final class GregTechWirelessTransmitterCoverBindings {
             ForgeDirection direction = (ForgeDirection) call(side, cover);
             if (direction == null || direction == ForgeDirection.UNKNOWN)
                 throw new IOException("无线发布离场盖板侧面变化");
-            // 同TE重载已换成新附件数组；写前固定的旧引用与完整替换旧列表分别证明附件身份。
-            // 共同Host写入后仍强持旧TE；按旧世界、坐标与侧注销，旧TE此时已不占据世界格位。
+            // 原位重载使用写前保留的旧附件，完整替换使用旧载体上的附件；两者均按原地址注销。
             call(removal, cover);
         }
     }

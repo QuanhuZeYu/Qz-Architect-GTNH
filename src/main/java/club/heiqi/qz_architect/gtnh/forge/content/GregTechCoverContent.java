@@ -631,8 +631,8 @@ public final class GregTechCoverContent {
         }
     }
 
-    /** 原位load会重建附件数组；固定六面旧引用供写后原生注销，不保存正文或复制正式状态。 */
-    static final class NativeReloadToken {
+    /** 同一载体原生重读会替换附件数组，写后按写前固定的六面旧对象注销地址。 */
+    private static final class NativeReloadToken {
         final Object owner, delegate;
         final TileEntity host;
         final SemanticValue state;
@@ -642,55 +642,84 @@ public final class GregTechCoverContent {
         final Object[] previous = new Object[6];
         final Bound[] bindings = new Bound[6];
         boolean attempted;
+
         NativeReloadToken(Object owner, TileEntity host, SemanticValue state, int metadata, Snapshot snapshot, Object delegate) {
-            this.owner=owner;this.host=host;this.state=state;this.metadata=metadata;this.snapshot=snapshot;this.delegate=delegate;
-            world=host.getWorldObj();x=host.xCoord;y=host.yCoord;z=host.zCoord;
+            this.owner = owner;
+            this.delegate = delegate;
+            this.host = host;
+            this.state = state;
+            this.snapshot = snapshot;
+            this.metadata = metadata;
+            world = host.getWorldObj();
+            x = host.xCoord;
+            y = host.yCoord;
+            z = host.zCoord;
         }
     }
-    static Object prepareNativeReload(Object owner, TileEntity host, SemanticValue state, int metadata, Snapshot snapshot, Object delegate) throws IOException {
+
+    static Object prepareNativeReload(Object owner, TileEntity host, SemanticValue state, int metadata,
+        Snapshot snapshot, Object delegate) throws IOException {
         if (!isCarrier(host)) return delegate;
         SemanticValue wanted = SemanticFields.get(state, "covers");
         NativeReloadToken token = null;
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
-            Object cover=validCoverAt(host,side);
-            if(cover==null)continue;
-            Bound bound=snapshot.find(readNativeId(cover));
-            if(bound==null)continue;
-            if(bound.prepared.requiresAfterReload() && wanted!=null){
-                SemanticValue next=SemanticFields.get(wanted,GregTechCoverState.SIDES.get(side.ordinal()));
-                if(next==null || nativeId(next,snapshot)!=readNativeId(cover) || !exactClass(cover,binding(next,snapshot)))
+            Object cover = validCoverAt(host, side);
+            if (cover == null) continue;
+            int id = readNativeId(cover), index = side.ordinal();
+            Bound bound = snapshot.find(id);
+            if (bound == null) continue;
+            if (bound.prepared.requiresAfterReload() && wanted != null) {
+                SemanticValue next = SemanticFields.get(wanted, GregTechCoverState.SIDES.get(index));
+                if (next == null || nativeId(next, snapshot) != id || !exactClass(cover, binding(next, snapshot)))
                     throw gap("原位重载尚不能移除或换面此位置缓存盖板");
             }
-            if(!bound.prepared.hasNativeRemoval())continue;
-            preflightObservedBinding(host,cover,bound,"原位重载旧盖板偏离固定注册");
+            if (!bound.prepared.hasNativeRemoval()) continue;
+            preflightObservedBinding(host, cover, bound, "原位重载旧盖板偏离固定注册");
             bound.prepared.preflightRemoval(host);
-            if(token==null)token=new NativeReloadToken(owner,host,state,metadata,snapshot,delegate);
-            token.previous[side.ordinal()]=cover;token.bindings[side.ordinal()]=bound;
+            if (token == null) token = new NativeReloadToken(owner, host, state, metadata, snapshot, delegate);
+            token.previous[index] = cover;
+            token.bindings[index] = bound;
         }
-        return token==null?delegate:token;
+        return token == null ? delegate : token;
     }
-    static Object afterNativeReload(Object owner, TileEntity host, SemanticValue state, int metadata, Snapshot snapshot, Object value, boolean execute) throws IOException {
-        if(!(value instanceof NativeReloadToken))return value;
-        NativeReloadToken token=(NativeReloadToken)value;
-        if(token.attempted)throw new IOException("原位重载注销token不能重复消费");
-        token.attempted=true;
-        if(token.owner!=owner || token.host!=host || token.snapshot!=snapshot || token.metadata!=metadata || !token.state.equals(state))
+
+    /** 两条写后入口均先注销旧地址，再刷新当前附件，最后交还各载体自己的配置凭据。 */
+    static Object afterConfigurationReload(Object owner, TileEntity host, SemanticValue state, int metadata,
+        Snapshot snapshot, Object token) throws IOException {
+        Object delegate = token instanceof NativeReloadToken
+            ? removeReplacedCovers(owner, host, state, metadata, snapshot, (NativeReloadToken) token) : token;
+        refreshReloadedCovers(host, state, snapshot);
+        return delegate;
+    }
+
+    private static Object removeReplacedCovers(Object owner, TileEntity host, SemanticValue state, int metadata,
+        Snapshot snapshot, NativeReloadToken token) throws IOException {
+        if (token.attempted) throw new IOException("原位重载注销token不能重复消费");
+        token.attempted = true;
+        if (token.owner != owner || token.host != host || token.snapshot != snapshot || token.metadata != metadata || !token.state.equals(state))
             throw new IOException("原位重载注销token与本次固定目标不符");
-        if(execute){
-            if(host.getWorldObj()!=token.world || token.world==null || host.xCoord!=token.x || host.yCoord!=token.y || host.zCoord!=token.z
-                || token.world.getTileEntity(token.x,token.y,token.z)!=host || token.world.getBlockMetadata(token.x,token.y,token.z)!=metadata)
-                throw new IOException("原位重载注销的世界或坐标已变化");
-            for(int side=0;side<6;side++)if(token.previous[side]!=null){
-                checkObservedType(token.previous[side],token.bindings[side],"原位重载旧盖板确切实现变化");
-                if(invoke(token.previous[side],"getSide",new Class<?>[0])!=ForgeDirection.VALID_DIRECTIONS[side])
-                    throw new IOException("原位重载注销的旧盖板侧面变化");
-                token.bindings[side].prepared.afterRemoval(host,token.previous[side]);
-            }
+        World world = token.world;
+        if (world == null || host.getWorldObj() != world || host.xCoord != token.x || host.yCoord != token.y || host.zCoord != token.z
+            || world.getTileEntity(token.x, token.y, token.z) != host || world.getBlockMetadata(token.x, token.y, token.z) != metadata)
+            throw new IOException("原位重载注销的世界或坐标已变化");
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            Object cover = token.previous[side.ordinal()];
+            if (cover == null) continue;
+            Bound bound = token.bindings[side.ordinal()];
+            checkObservedType(cover, bound, "原位重载旧盖板确切实现变化");
+            if (invoke(cover, "getSide", new Class<?>[0]) != side) throw new IOException("原位重载注销的旧盖板侧面变化");
+            bound.prepared.afterRemoval(host, cover);
         }
         return token.delegate;
     }
-    /** 宿主已替换主体后结束旧原生地址；旧主体由本次RestoreContext持有，不查询新格子的盖板。 */
-    static void afterCarrierRemoval(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+
+    static void afterReplacementReload(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        removePreviousCarrierCovers(context, snapshot);
+        refreshReloadedCovers(context.replacement, context.target.state, snapshot);
+    }
+
+    /** 使用RestoreContext强持有的旧主体注销地址，新格位只用于后续缓存刷新。 */
+    private static void removePreviousCarrierCovers(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
         TileEntity previous = context.previous;
         if (!isCarrier(previous)) return;
         if (previous == context.replacement || previous.getWorldObj() != context.world
@@ -998,7 +1027,7 @@ public final class GregTechCoverContent {
         invoke(host, "issueBlockUpdate", new Class<?>[0]);
     }
     /** 所有原生load之后、正式回证之前同步本地实例缓存；缺席covers沿保留语义读现有正文。 */
-    static void afterReload(Object host, SemanticValue state, Snapshot snapshot) throws IOException {
+    private static void refreshReloadedCovers(Object host, SemanticValue state, Snapshot snapshot) throws IOException {
         if (!isCarrier(host)) return;
         SemanticValue desired = covers(state, snapshot);
         for (int side = 0; side < GregTechCoverState.SIDES.size(); side++) {

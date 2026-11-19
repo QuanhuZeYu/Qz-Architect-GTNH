@@ -240,8 +240,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         return GregTechCoverContent.prepareReplacement(this, context, binding(context.target.state).prototype, covers);
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
-        GregTechCoverContent.afterCarrierRemoval(context, covers);
-        GregTechCoverContent.afterReload(context.replacement, context.target.state, covers);
+        GregTechCoverContent.afterReplacementReload(context, covers);
         if (token == null) return;
         Binding expected = binding(context.target.state);
         if (context.targetMetadata != encode(context.target.state) || !expected.machine.equals(machineName(context.replacement)))
@@ -268,8 +267,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         return GregTechCoverContent.prepareNativeReload(this, tile, state, metadata, covers, delegate);
     }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
-        token = GregTechCoverContent.afterNativeReload(this, tile, state, metadata, covers, token, true);
-        GregTechCoverContent.afterReload(tile, state, covers);
+        token = GregTechCoverContent.afterConfigurationReload(this, tile, state, metadata, covers, token);
         if (token == null) return;
         if (!(token instanceof GregTechCoverContent.RestoreToken)) throw gap("GT框架恢复token类型不符");
         Binding expected = binding(state);

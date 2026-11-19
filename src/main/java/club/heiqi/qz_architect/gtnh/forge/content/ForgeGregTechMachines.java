@@ -913,11 +913,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException { afterConfiguration(tile, state, metadata, token, null); }
     @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor) throws IOException {
-        afterConfiguration(tile, state, metadata, token, actor, false);
+        Object delegate = GregTechCoverContent.afterConfigurationReload(this, tile, state, metadata, covers, token);
+        verifyReloadedConfiguration(tile, state, metadata, delegate, actor, false);
     }
-    private void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token, java.util.UUID actor, boolean restoring) throws IOException {
-        token = GregTechCoverContent.afterNativeReload(this, tile, state, metadata, covers, token, !restoring);
-        if (!restoring) GregTechCoverContent.afterReload(tile, state, covers);
+    private void verifyReloadedConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token,
+        java.util.UUID actor, boolean restoring) throws IOException {
         if (token == null) return;
         EntityPlayer operator = configurationActor(tile == null ? null : tile.getWorldObj(), actor);
         if (token instanceof ChestToken) { afterChest(tile,state,metadata,(ChestToken)token);return; }
@@ -1160,14 +1160,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
-        GregTechCoverContent.afterCarrierRemoval(context, covers);
-        GregTechCoverContent.afterReload(context.replacement, context.target.state, covers);
+        GregTechCoverContent.afterReplacementReload(context, covers);
         if (token == null) return;
         if (token instanceof ConfigurationToken) {
             ConfigurationToken prepared=(ConfigurationToken)token;
             GregTechConfiguration.Role expectedRole = restorationRole(context.phase);
             if (prepared.role != expectedRole) throw new IOException("GT完整恢复阶段与配置token角色不符");
-            afterConfiguration(context.replacement,context.target.state,context.targetMetadata,token,context.actor,true);
+            verifyReloadedConfiguration(context.replacement, context.target.state, context.targetMetadata, token, context.actor, true);
             // 完整配置与资源回证后才收尾中间主体；外接或电池后续新充能仍由原资源门禁保留拒绝。
             if(prepared.role==GregTechConfiguration.Role.RESTORE_PLACEMENT&&GregTechAtmosphericReconditionerBinding.supported(prepared.definition.prototype())
                 &&prepared.definition.energyStore!=null)prepared.definition.energyStore.finishIntermediateRestore(context.replacement);
