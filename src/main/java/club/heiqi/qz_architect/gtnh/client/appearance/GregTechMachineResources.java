@@ -23,7 +23,10 @@ public final class GregTechMachineResources {
     private GregTechMachineResources() {}
 
     /** 图集生命周期归共同 owner；机器独立持有显示选项代次。 */
-    public static void install() { GregTechAtlasResources.install(); }
+    public static void install() {
+        GregTechAtlasResources.install();
+        GregTechDynamicMachineTextures.installResources();
+    }
 
     public static synchronized void publish() {
         GregTechAtlasResources.publish();

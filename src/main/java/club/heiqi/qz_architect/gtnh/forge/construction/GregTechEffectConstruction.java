@@ -45,12 +45,11 @@ public final class GregTechEffectConstruction implements ConstructionCapability 
             if (matched) return new Plan(Result.of(Status.SATISFIED, "GT特效完整正式状态已在场"), null);
             if (!plate) return unsupported("GT纯显示块由所属控制器生成；当前缺少控制器生成该目标显示的生存动作");
             if (!defaultPlate(wanted.state)) return unsupported("Laser_Plate材料可生存安装；目标含控制器派生光束或非默认姿态，当前缺少分离该显示职责的生存安装动作");
-        }
-        Plan plan = planning ? delegate.planStatic(target, actual, mode, force) : delegate.plan(target, actual, mode, force);
-        if (mode == Mode.CREATIVE && plan.result.status != Status.SATISFIED) {
+        } else {
             String problem = adapter.nativeProblem(wanted.state);
             if (!problem.isEmpty()) return unsupported(problem);
         }
+        Plan plan = planning ? delegate.planStatic(target, actual, mode, force) : delegate.plan(target, actual, mode, force);
         if (plan.action == null) return plan;
         try {
             List<Material> materials = mode == Mode.SURVIVAL ? content.materials(wanted) : Collections.emptyList();

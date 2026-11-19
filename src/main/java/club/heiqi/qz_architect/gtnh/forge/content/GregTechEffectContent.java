@@ -1,7 +1,5 @@
 package club.heiqi.qz_architect.gtnh.forge.content;
 
-import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
-
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.Collections;
@@ -14,6 +12,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
@@ -31,6 +30,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEffectSemantics;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechEffectState;
 import club.heiqi.qz_architect.gtnh.forge.construction.GregTechEffectConstruction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.RestoreContext;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
@@ -81,7 +81,9 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
             if (tile == null || !tileClass(identity).equals(tile.getClass().getName())) continue;
             NBTTagCompound probe = new NBTTagCompound();
             tile.writeToNBT(probe);
-            if (!GregTechEffectState.tileId(identity).equals(probe.getString("id"))) continue;
+            try {
+                if (!GregTechEffectState.sourceProblem(identity, ForgeSemanticNbt.project(probe)).isEmpty()) continue;
+            } catch (IOException invalid) { continue; }
             String item = null;
             int damage = 0;
             if (GregTechEffectSemantics.plate(identity) && ItemList.Laser_Plate.hasBeenSet()) {
@@ -92,7 +94,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
                     damage = stack.getItemDamage();
                 }
             }
-            next.put(identity, new Definition(block, item, damage, dimensions));
+            next.put(identity, new Definition(block, tile.getClass(), item, damage, dimensions));
         }
         definitions = Collections.unmodifiableMap(next);
         for (String identity : GregTechEffectSemantics.identities()) register(identity, definitions.get(identity), PROVIDER);
@@ -176,6 +178,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
             return "当前GT维度表缺少目标命名维度与缩写的对应项";
         return "";
     }
+    // metadata只编码承载本身，施工和完整替换分别在installationProblem/writeTag判定TE姿态。
     public int encode(SemanticValue state) { return problem(state).isEmpty() ? 0 : -1; }
     public boolean internalTileEntity() { return true; }
     public String installationProblem(Interpretation target, int metadata, boolean provider) {
@@ -196,29 +199,69 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
     }
     public Interpretation observe(ForgeBlockContent content, String hostIdentity, int metadata, TileEntity tile, Interpretation target) throws IOException {
         if (!identity.equals(hostIdentity)) return null;
-        SemanticValue state;
-        if (tile == null || !tileClass(identity).equals(tile.getClass().getName()))
-            state = SemanticFields.with(GregTechEffectState.empty(identity), "semantic_gap", SemanticValue.text("GT特效现场TE类型不符合265定义"));
-        else {
-            NBTTagCompound tag = new NBTTagCompound();
-            tile.writeToNBT(tag);
-            state = observe(metadata, tag);
+        SemanticValue state = readNative(metadata, tile);
+        if (target != null && identity.equals(target.identity) && invisibleWormhole(target.state)
+            && readbackProblem(target.state, state).isEmpty()) {
+            // 仅为本次比较认可几何等价，捕获继续报告实际可观测的原生基底。
+            state = SemanticFields.with(state, "effect_basis", SemanticFields.get(target.state, "effect_basis"));
         }
         return content.semantics().interpret(new ContentRecord(new RecordRef(ContentRecord.ENTRY, 0), identity, state), SpatialTransform.identity(1, 1, 1));
     }
-    /** 首批只回写原模型基底。旋镜的Q*R仍完整保存在语义与自有外观中。 */
+    private boolean nativeTile(TileEntity tile) {
+        return definition != null && tile != null && tile.getClass() == definition.tileType;
+    }
+    private SemanticValue readNative(int metadata, TileEntity tile) throws IOException {
+        if (!nativeTile(tile))
+            return SemanticFields.with(GregTechEffectState.empty(identity), "semantic_gap", SemanticValue.text("GT特效现场TE类型不符合265定义"));
+        NBTTagCompound tag = new NBTTagCompound();
+        tile.writeToNBT(tag);
+        return extras(identity, decode(identity, metadata), tag, true, 0, 0, 0);
+    }
+    private boolean invisibleWormhole(SemanticValue state) {
+        // 265 WormholeRenderer 在半径为零时直接返回，内外壳及核心均不绘制。
+        return GregTechEffectSemantics.WORMHOLE.equals(identity) && GregTechEffectSemantics.number(state, "radius") == 0;
+    }
     public String nativeProblem(SemanticValue state) {
         String problem = problem(state);
         if (!problem.isEmpty()) return problem;
         int[] basis = GregTechEffectSemantics.basis(state);
-        return basis[0] == 1 && basis[1] == 2 && basis[2] == 3 ? ""
-            : "GT265特效原生NBT尚未声明该effect_basis的等价几何编码；Q*R目标已保留";
+        if ((basis[0] == 1 && basis[1] == 2 && basis[2] == 3) || invisibleWormhole(state)) return "";
+        if (GregTechEffectSemantics.LASER.equals(identity))
+            return "GT265激光轴角仅旋转派生光束，板材六面的定向纹理没有对应的原生旋镜编码";
+        return "GT265可见特效使用固定原生绘制基底，目标effect_basis没有等价原生编码";
+    }
+    private String readbackProblem(SemanticValue expected, SemanticValue observed) {
+        String problem = nativeProblem(expected);
+        if (!problem.isEmpty()) return problem;
+        problem = problem(observed);
+        if (!problem.isEmpty()) return problem;
+        // 除已证明可折叠的基底，其余正式字段都必须由实际TE逐项读回，包括虫洞命名维度。
+        for (String field : GregTechEffectSemantics.fields(identity).keySet()) {
+            if ("effect_basis".equals(field) && invisibleWormhole(expected)) continue;
+            if (!SemanticFields.get(expected, field).equals(SemanticFields.get(observed, field)))
+                return "GT特效原生读回与目标字段不符：" + field;
+        }
+        return "";
     }
     public boolean configure(TileEntity tile, NBTTagCompound tag, SemanticValue state, int metadata) throws IOException {
-        if (tile == null || !tileClass(identity).equals(tile.getClass().getName())) throw new ForgeBlockContent.HostEncodingGap("GT特效配置TE类型不符合265定义");
+        if (metadata != 0 || !nativeTile(tile)) throw new ForgeBlockContent.HostEncodingGap("GT特效配置metadata或TE类型不符合265定义");
         // 只修改宿主提供的fresh tag；共同安装器负责脱离world后统一readFromNBT与回执。
         write(state, tag);
         return true;
+    }
+    @Override public void afterConfiguration(TileEntity tile, SemanticValue state, int metadata, Object token) throws IOException {
+        checkReadback(tile, state);
+    }
+    @Override public void afterRestore(RestoreContext context, Object token) throws IOException {
+        checkReadback(context.replacement, context.target.state);
+    }
+    private void checkReadback(TileEntity tile, SemanticValue state) throws IOException {
+        World world = tile == null ? null : tile.getWorldObj();
+        if (world == null || !nativeTile(tile) || world.getBlock(tile.xCoord, tile.yCoord, tile.zCoord) != definition.block
+            || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
+            throw new IOException("GT特效写后未读到已挂载的原生方块与TE");
+        String problem = readbackProblem(state, readNative(world.getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord), tile));
+        if (!problem.isEmpty()) throw new IOException(problem);
     }
     public void clearProjected(NBTTagCompound tag, Interpretation value) {
         for (GregTechEffectState.Field field : GregTechEffectState.fields(identity)) tag.removeTag(field.source);
@@ -261,11 +304,12 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
     }
     private static final class Definition {
         final Block block;
+        final Class<? extends TileEntity> tileType;
         final String item;
         final int damage;
         final Map<Integer, Dimension> dimensions;
-        Definition(Block block, String item, int damage, Map<Integer, Dimension> dimensions) {
-            this.block = block; this.item = item; this.damage = damage;
+        Definition(Block block, Class<? extends TileEntity> tileType, String item, int damage, Map<Integer, Dimension> dimensions) {
+            this.block = block; this.tileType = tileType; this.item = item; this.damage = damage;
             this.dimensions = Collections.unmodifiableMap(new LinkedHashMap<>(dimensions));
         }
     }

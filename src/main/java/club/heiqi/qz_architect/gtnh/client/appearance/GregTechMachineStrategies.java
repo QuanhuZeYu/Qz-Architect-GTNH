@@ -38,6 +38,7 @@ final class GregTechMachineStrategies {
         dedicated("Buffer", Scope.META, true, GregTechBufferTextures::matches, i -> GregTechBufferTextures.prepare(i.definition, i.color, i.direction("facing"))),
         dedicated("Storage", Scope.META, true, GregTechStorageTextures::matches, i -> GregTechStorageTextures.prepare(i.definition, i.color, i.direction("facing"))),
         dedicated("Vacuum", Scope.META, true, GregTechVacuumTextures::matches, i -> GregTechVacuumTextures.prepare(i.definition, i.state)),
+        dedicated("LineOfSight", Scope.META, false, GregTechDynamicMachineTextures::matchesLineOfSight, i -> GregTechDynamicMachineTextures.prepareLineOfSight(i.definition, i.state, i.color, i.content)),
         dedicated("DroneCentre", Scope.META, true, GregTechDroneCentreTextures::matches, i -> GregTechDroneCentreTextures.prepare(i.definition, i.state)),
         dedicated("StandardController", Scope.META, true, GregTechStandardControllerTextures::matches, i -> GregTechStandardControllerTextures.prepare(i.definition, i.state)),
         dedicated("Maintenance", Scope.META, true, GregTechMaintenanceTextures::matches, i -> GregTechMaintenanceTextures.prepare(i.definition, i.state, i.color, -1, i.content)),

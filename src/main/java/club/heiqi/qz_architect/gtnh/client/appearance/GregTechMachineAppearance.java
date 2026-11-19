@@ -92,7 +92,8 @@ public final class GregTechMachineAppearance {
             for (int side = 0; side < 6; side++) prepared.layers(side);
             GregTechCoverAppearance.prepare(prepared.state, false, prepared.host.coverTable(), Integer.MAX_VALUE);
             prepared.requireCurrent();
-            return GregTechMachineResources.contextProblem();
+            String dynamic = GregTechDynamicMachineTextures.problem(prepared.definition, prepared.state);
+            return dynamic.isEmpty() ? GregTechMachineResources.contextProblem() : dynamic + " " + GregTechMachineResources.contextProblem();
         } catch (VanillaBlockAppearance.Unavailable gap) { return gap.getMessage(); }
     }
 
@@ -103,7 +104,7 @@ public final class GregTechMachineAppearance {
         BlockAccess access = terrain ? new BlockAccess(part, true) : null;
         int x = terrain ? Math.toIntExact(cell.x) : 0, y = terrain ? Math.toIntExact(cell.y) : 0,
             z = terrain ? Math.toIntExact(cell.z) : 0;
-        long count = 0;
+        long count = prepared.objectModel == null ? 0 : prepared.objectModel.faceCount();
         for (int side = 0; side < 6; side++) {
             // 先解释六侧材质：隐藏面上的未知材质也保留准确的整机能力缺口。
             List<GregTechMachineTextures.Layer> layers = prepared.layers(side);
@@ -119,6 +120,7 @@ public final class GregTechMachineAppearance {
         GregTechCoverAppearance.Prepared covers = GregTechCoverAppearance.prepare(prepared.state, false,
             prepared.host.coverTable(), maximumFaces - (int) count);
         AppearanceMesh.Builder output = AppearanceMesh.builder();
+        if (prepared.objectModel != null) prepared.objectModel.append(output);
         for (int side = 0; side < 6; side++) if (faces[side] != null) {
             if (!covers.replacesSide(side))
                 for (GregTechMachineTextures.Layer layer : faces[side]) layer.append(output, side);
@@ -147,7 +149,10 @@ public final class GregTechMachineAppearance {
             || block == null || !identity.equals(Block.blockRegistry.getNameForObject(block))
             || !"gregtech.common.blocks.BlockMachines".equals(block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
-        return new Prepared(host, state, GregTechMachineStrategies.prepare(definition, basic, state, color, part.blockContent));
+        GregTechDynamicMachineTextures.Prepared objectModel = GregTechDynamicMachineTextures.matchesIceCream(definition)
+            ? GregTechDynamicMachineTextures.prepareIceCream(definition, state) : null;
+        return new Prepared(host, definition, state, objectModel, objectModel == null
+            ? GregTechMachineStrategies.prepare(definition, basic, state, color, part.blockContent) : side -> java.util.Collections.emptyList());
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
@@ -157,14 +162,22 @@ public final class GregTechMachineAppearance {
     private static final class Prepared {
         final GregTechMachineResources.Token resources = GregTechMachineResources.token();
         final ForgeGregTechMachines host;
+        final ForgeGregTechMachines.Definition definition;
         final SemanticValue state;
+        final GregTechDynamicMachineTextures.Prepared objectModel;
         final IntFunction<List<GregTechMachineTextures.Layer>> faces;
-        Prepared(ForgeGregTechMachines host, SemanticValue state, IntFunction<List<GregTechMachineTextures.Layer>> faces) {
+        Prepared(ForgeGregTechMachines host, ForgeGregTechMachines.Definition definition, SemanticValue state,
+            GregTechDynamicMachineTextures.Prepared objectModel, IntFunction<List<GregTechMachineTextures.Layer>> faces) {
             this.host = host;
+            this.definition = definition;
             this.state = state;
+            this.objectModel = objectModel;
             this.faces = faces;
         }
-        void requireCurrent() { resources.requireCurrent(GregTechMachineAppearance::gap); }
+        void requireCurrent() {
+            resources.requireCurrent(GregTechMachineAppearance::gap);
+            if (objectModel != null) objectModel.requireCurrent();
+        }
         List<GregTechMachineTextures.Layer> layers(int side) { return faces.apply(side); }
     }
 }
