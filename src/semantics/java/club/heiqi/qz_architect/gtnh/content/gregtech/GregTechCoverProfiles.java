@@ -78,6 +78,7 @@ public final class GregTechCoverProfiles {
         builtin(GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverProfiles.receiver());
         builtin(GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverProfiles.controller());
         builtin(GregTechWirelessCoverProfiles.ADVANCED_CONTROLLER, GregTechWirelessCoverProfiles.controller());
+        builtin(GregTechDebugEnergyCoverProfile.ID, GregTechDebugEnergyCoverProfile.profile());
         builtin(GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverProfile.profile());
         builtin(GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());
         builtin(GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());
