@@ -25,6 +25,13 @@ final class GregTechAlignedControllerCube {
     private GregTechAlignedControllerCube() {}
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, int page, int index, IIconContainer front, IIconContainer light) {
+        Object[][] pages = Textures.BlockIcons.casingTexturePages;
+        if (pages == null || page < 0 || page >= pages.length || pages[page] == null || index < 0
+            || index >= pages[page].length || pages[page][index] == null) throw gap("声明页与索引的实际机壳底纹缺失");
+        return prepare(definition, state, pages[page][index], front, light);
+    }
+    static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
+        SemanticValue state, Object background, IIconContainer front, IIconContainer light) {
         if (!definition.profiles.has(GregTechAlignmentProfile.ID) || !definition.profiles.has(GregTechMultiblockProfile.ID))
             throw gap("固定Definition缺少姿态或标准配置绑定");
         SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID),
@@ -39,10 +46,7 @@ final class GregTechAlignedControllerCube {
         int rotation = GregTechVacuumTextures.rotation(forward, up, mirrored);
         long revision = GregTechMachineResources.revision();
         boolean fixedBottom = GregTechMachineResources.fixedBottom(), glow = GregTechMachineResources.glowEnabled();
-        Object[][] pages = Textures.BlockIcons.casingTexturePages;
-        if (pages == null || page < 0 || page >= pages.length || pages[page] == null || index < 0
-            || index >= pages[page].length || pages[page][index] == null) throw gap("声明页与索引的实际机壳底纹缺失");
-        Object background = pages[page][index];
+        if (background == null) throw gap("原生机壳底纹缺失");
         @SuppressWarnings("unchecked")
         List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
         for (int side = 0; side < faces.length; side++) {

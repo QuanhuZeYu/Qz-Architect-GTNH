@@ -116,8 +116,15 @@ final class GregTechStandardControllerTextures {
         descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
+            if (descriptor.casingTextureMethod) {
+                // 消费已核精确getter的只读结果，避免机壳枚举变更后重复维护页表索引。
+                Object casing = definition.prototype().getClass().getMethod("getCasingTexture").invoke(definition.prototype());
+                return GregTechAlignedControllerCube.prepare(definition, state, casing, descriptor.front.get(), descriptor.glow.get());
+            }
             return GregTechAlignedControllerCube.prepare(definition, state, descriptor.page, descriptor.index,
                 descriptor.front.get(), descriptor.glow.get());
+        } catch (ReflectiveOperationException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("控制器原生机壳读取失败：" + descriptor.type.type, unavailable);
         } catch (LinkageError unavailable) {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);
             throw new VanillaBlockAppearance.Unavailable("控制器所属图标ABI不可用：" + descriptor.type.type, unavailable);
