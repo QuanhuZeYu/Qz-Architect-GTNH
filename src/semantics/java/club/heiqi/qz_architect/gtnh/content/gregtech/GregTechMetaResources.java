@@ -28,6 +28,13 @@ public final class GregTechMetaResources {
             SemanticValue declared = resources.get(key);
             if (key.equals("fluids")) {
                 if (legacy != null) legacy = legacyFluids(legacy, SemanticFields.text(state, "family"),GregTechMultiInputProfile.active(state,profiles));
+                // 微波机首次 tick 写出一个零量氮等离子占位，蓝图用空槽表达同一资源事实。
+                String machine = SemanticFields.text(state, "machine");
+                if (machine != null && machine.matches("basicmachine[.]microtransmitter[.]0[3-8]")) {
+                    legacy = withoutMicrowavePlaceholder(legacy);
+                    declared = withoutMicrowavePlaceholder(declared);
+                    if (declared != null) resources.put(key, declared);
+                }
                 // basic合同没有family字段；配方待产物只保原来源，新建目标采用正常初始态。
                 if (SemanticFields.get(state, "family") == null) {
                     if (legacy != null && legacy.type == SemanticValue.Type.PROPERTIES) legacy = SemanticFields.without(legacy, "recipe_output");
@@ -49,6 +56,15 @@ public final class GregTechMetaResources {
         }
         state = SemanticFields.without(state, "fluids", "stored_energy", "stored_steam");
         return value == null && resources.isEmpty() ? state : SemanticFields.with(state, "resources", SemanticFields.value(resources));
+    }
+
+    private static SemanticValue withoutMicrowavePlaceholder(SemanticValue fluids) {
+        SemanticValue input = SemanticFields.get(fluids, "input");
+        if (input == null || input.type != SemanticValue.Type.PROPERTIES || input.propertyValues().size() != 2
+            || !"plasma.nitrogen".equals(SemanticFields.text(input, "fluid"))) return fluids;
+        SemanticValue amount = SemanticFields.get(input, "amount");
+        return amount != null && amount.type == SemanticValue.Type.INT && amount.bits() == 0
+            ? SemanticFields.without(fluids, "input") : fluids;
     }
 
     /** 旧合同的宿主槽名和流体NBT字段在这里一次转换，后续只消费命名资源。 */

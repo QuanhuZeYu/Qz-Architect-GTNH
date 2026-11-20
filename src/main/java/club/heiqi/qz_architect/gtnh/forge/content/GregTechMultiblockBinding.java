@@ -15,6 +15,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRecipeLockProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 已核控制器的标准配置；内容族沿固定Binding分派，运行资料交原生命周期。 */
@@ -74,6 +75,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             : abi.controller != null && "next_recipe".equals(SemanticFields.text(abi.defaults, "recipe_lock"));
         SemanticValue value = values(separated, source.getBoolean("batchMode"), locked, voiding,
             source.getBoolean("alwaysMaxParallel"), source.getInteger("powerPanelMaxParallel"), source.getBoolean("makePowerfailEvents"));
+        if (source.hasKey(GregTechRecipeLockProfile.SOURCE_CHECK)) {
+            if (!supportsExact(abi)) throw gap("该控制器的具体锁来源尚未准入");
+            Object map = GregTechMachineModeBinding.resolveRecipeMapForLock(definition, null, source);
+            value = SemanticFields.with(value, "recipe_lock", GregTechRecipeLockBinding.capture(map, source, locked));
+        }
         preflight(definition, value, null);
         return value;
     }
@@ -85,6 +91,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (SemanticFields.flag(value, "input_separation") && !abi.inputSeparation) throw gap("该控制器未开放输入分离能力");
         if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
             || !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心只接受原公开能力支持的模式及固定默认voiding");
+        if (GregTechRecipeLockProfile.isExact(SemanticFields.get(value, "recipe_lock")) && !supportsExact(abi))
+            throw gap("该控制器未准入具体配方锁");
         if (abi.controller != null) {
             if (!abi.features.get("supportsBatchMode") && !SemanticFields.get(value, "batch").equals(SemanticFields.get(abi.defaults, "batch")))
                 throw gap("该控制器批处理只接受原生默认配置");
@@ -97,7 +105,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 throw gap("该控制器电力面板只接受原生默认配置");
         }
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
-        if (abi.parallelCapacityByTier == null && limit > abi.maxParallel) throw gap("目标并行上限超过首控制器固定能力");
+        if (abi.fixedParallelCapacity != null && limit > abi.fixedParallelCapacity) throw gap("目标并行上限超过首控制器固定能力");
         if (!abi.allowedVoiding.contains(abi.voiding.get(SemanticFields.text(value, "voiding")))) throw gap("目标voiding模式未准入该控制器");
         if (meta != null) {
             if (meta.getClass() != abi.type) throw gap("GT现场不是已核控制器类");
@@ -110,13 +118,14 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         // 所属能力决定输入分离是否开放；公开setter只请求本机配方检查，不立即构造结构。
         if (abi.inputSeparation) call(abi.methods.get("setInputSeparation"), meta, SemanticFields.flag(value, "input_separation"));
         call(abi.methods.get("setBatchMode"), meta, SemanticFields.flag(value, "batch"));
-        call(abi.methods.get("setRecipeLocking"), meta, "next_recipe".equals(SemanticFields.text(value, "recipe_lock")));
+        if (supportsExact(abi)) GregTechRecipeLockBinding.apply(meta, SemanticFields.get(value, "recipe_lock"));
+        else call(abi.methods.get("setRecipeLocking"), meta, "next_recipe".equals(SemanticFields.text(value, "recipe_lock")));
         call(abi.methods.get("setVoidingMode"), meta, abi.voiding.get(SemanticFields.text(value, "voiding")));
         SemanticValue parallel = SemanticFields.get(value, "parallel");
         call(abi.methods.get("setPowerPanelMaxParallel"), meta, SemanticFields.integer(parallel, "limit", -1));
         call(abi.methods.get("setAlwaysMaxParallel"), meta, SemanticFields.flag(parallel, "use_maximum"));
         call(abi.methods.get("setPowerfailEventCreationStatus"), meta, SemanticFields.flag(value, "powerfail_events"));
-        if (!value.equals(read(abi, meta))) throw gap("GT标准多方块模式公开getter读回不符");
+        if (!value.equals(observeConfiguration(definition, meta, value))) throw gap("GT标准多方块模式公开getter读回不符");
     }
     /** 只清本profile配置及旧别名；同TE的周期/历史/维修/诊断保持原现场。 */
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {
@@ -126,7 +135,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         preflight(definition, value, null);
         tag.removeTag("isBussesSeparate");
         tag.setBoolean("inputSeparation", SemanticFields.flag(value, "input_separation")); tag.setBoolean("batchMode", SemanticFields.flag(value, "batch"));
-        tag.setBoolean("mLockedToSingleRecipe", "next_recipe".equals(SemanticFields.text(value, "recipe_lock")));
+        tag.setBoolean("mLockedToSingleRecipe", GregTechRecipeLockProfile.isEnabled(SemanticFields.get(value, "recipe_lock")));
+        tag.removeTag(GregTechRecipeLockProfile.SOURCE_CHECK);
         tag.removeTag("voidExcess");
         tag.setString("voidingMode", SemanticFields.text(value, "voiding"));
         SemanticValue parallel = SemanticFields.get(value, "parallel");
@@ -135,6 +145,28 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         // 运行资料不回放或重置；fullnew由共同宿主清空来源骨架，sameTE沿原现场继续。
     }
     public void preflightState(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException { preflight(definition, GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID), meta); }
+    private static boolean supportsExact(Access abi) {
+        return abi.controller != null && Boolean.TRUE.equals(abi.features.get("supportsSingleRecipeLocking"));
+    }
+    @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException {
+        Access abi = access(definition.prototype());
+        SemanticValue observed = read(abi, meta);
+        return supportsExact(abi) ? SemanticFields.with(observed, "recipe_lock", GregTechRecipeLockBinding.observe(meta)) : observed;
+    }
+    @Override public void preflightTarget(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
+        prepareExactLock(definition, state, null);
+    }
+    @Override public void writeTarget(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {
+        prepareExactLock(definition, state, tag);
+    }
+    private static void prepareExactLock(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {
+        SemanticValue lock = SemanticFields.get(GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID), "recipe_lock");
+        if (!GregTechRecipeLockProfile.isExact(lock)) return;
+        SemanticValue mode = GregTechMetaProfiles.values(state, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ID);
+        Object map = GregTechMachineModeBinding.resolveRecipeMapForLock(definition, mode, null);
+        if (tag == null) GregTechRecipeLockBinding.preflight(map, lock);
+        else GregTechRecipeLockBinding.write(map, lock, tag);
+    }
     private static SemanticValue read(Access abi, Object meta) throws IOException {
         Object mode = call(abi.methods.get("getVoidingMode"), meta);
         String name = null;
@@ -179,8 +211,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final Map<String, Boolean> features;
         final SemanticValue defaults;
         final String defaultVoiding;
-        final int maxParallel;
+        final Integer fixedParallelCapacity;
         final IntUnaryOperator parallelCapacityByTier;
+        final GregTechDerivedControllerCapacity.Bound derivedCapacity;
         final Method voltageTier;
         final boolean centre, inputSeparation;
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
@@ -188,6 +221,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
             inputSeparation = controller != null && controller.supportsInputSeparation();
             parallelCapacityByTier = controller == null ? null : controller.parallelCapacityByTier();
+            derivedCapacity = controller == null ? null : controller.bindDerivedCapacity();
             String utility = "gregtech.api.util.GTUtility";
             voltageTier = parallelCapacityByTier == null ? null
                 : staticMethod(Class.forName(utility, false, type.getClassLoader()), "getTier", utility, byte.class, long.class);
@@ -211,8 +245,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             // 265 IVoidable：不支持void protection时默认VOID_ALL；allowed仍可含四种值，本首链仅开放原型默认。
             // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
             defaultVoiding = readDefaultVoiding(prototype, mode, modes);
-            maxParallel = parallelCapacity(prototype);
-            if (parallelCapacityByTier == null && (controller == null ? maxParallel != 1 : maxParallel < 1)) throw gap("GT控制器并行能力变化");
+            // 磁体舱容量随真实库存变化，且原生getter刷新磁体缓存。蓝图只读写独立的面板配置。
+            boolean magnetParallel = controller != null && controller.hasMagnetParallelCapacity();
+            fixedParallelCapacity = parallelCapacityByTier == null && derivedCapacity == null && !magnetParallel ? parallelCapacity(prototype) : null;
+            if (fixedParallelCapacity != null && (controller == null ? fixedParallelCapacity != 1 : fixedParallelCapacity < 1))
+                throw gap("GT控制器并行能力变化");
             // 型号资格与用途共同固定；原生缺少某开关时保留其默认值，不扩大该机型的可配置域。
             Map<String, Boolean> supported = new HashMap<>();
             if (controller != null) for (String name : FEATURES) supported.put(name, (Boolean) call(methods.get(name), prototype));
@@ -308,9 +345,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     }
     /** 仅核玩家配置的能力开关；维修、涡轮与消声运行字段不参与准入。 */
     private static void requireFeatures(Access abi, Object meta) throws IOException {
-        if (abi.controller != null) {
+        if (abi.derivedCapacity != null) abi.derivedCapacity.require(meta);
+        if (abi.controller != null && (abi.fixedParallelCapacity != null || abi.parallelCapacityByTier != null)) {
             int capacity = abi.parallelCapacity(meta);
-            if (abi.parallelCapacityByTier == null && capacity != abi.maxParallel) throw gap("GT控制器现场并行能力偏离固定原型");
+            if (abi.fixedParallelCapacity != null && capacity != abi.fixedParallelCapacity) throw gap("GT控制器现场并行能力偏离固定原型");
         }
         if (abi.controller != null && !abi.allowedVoiding.equals(abi.readAllowedVoiding(meta)))
             throw gap("GT控制器现场voiding允许集合偏离固定原型");

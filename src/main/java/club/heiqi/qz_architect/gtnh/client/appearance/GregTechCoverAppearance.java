@@ -47,9 +47,15 @@ public final class GregTechCoverAppearance {
             SemanticValue covers = GregTechCoverContent.covers(state, snapshot);
             if (covers != null) for (Map.Entry<String, SemanticValue> side : covers.propertyValues().entrySet()) {
                 int worldSide = GregTechCoverState.SIDES.indexOf(side.getKey());
-                Object texture = GregTechCoverContent.texture(side.getValue(), pipe, snapshot);
-                if (texture == null) throw new VanillaBlockAppearance.Unavailable("盖板注册缺少当前侧面纹理");
-                List<GregTechMachineTextures.Layer> face = GregTechMachineTextures.layers(new Object[] { texture }, worldSide);
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechFacadeCoverBinding.Resolved facade =
+                    GregTechCoverContent.facadeTarget(side.getValue(), snapshot);
+                List<GregTechMachineTextures.Layer> face;
+                if (facade != null) face = GregTechFacadeCoverAppearance.layers(facade.block, facade.metadata, worldSide);
+                else {
+                    Object texture = GregTechCoverContent.texture(side.getValue(), pipe, snapshot);
+                    if (texture == null) throw new VanillaBlockAppearance.Unavailable("盖板注册缺少当前侧面纹理");
+                    face = GregTechMachineTextures.layers(new Object[] { texture }, worldSide);
+                }
                 layers.set(worldSide, face); occupied[worldSide] = true;
                 count = Math.addExact(count, face.size());
                 if (count > maximumFaces) throw new VanillaBlockAppearance.BudgetUnavailable("盖板外观超过当前共享剩余面预算");

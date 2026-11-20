@@ -89,11 +89,12 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         catch (IOException error) { throw new IllegalArgumentException("GT盖板原生编码失败", error); }
         try {
             List<Material> delta = additions(intent.state, observed, snapshot);
+            List<Material> returned = removals(intent.state, observed, snapshot);
             if (Objects.equals(SemanticFields.get(target, "covers"), SemanticFields.get(observed, "covers")))
                 return new Plan(Result.of(Status.SATISFIED, "GT盖板正式配置已满足"), null);
             Action action = new Action(Operation.INSTALL,
                 Collections.singletonList(new Placement(actual.target, actual.identity, intent.state, true, actual)), force,
-                mode == Mode.SURVIVAL ? delta : Collections.emptyList(), Collections.emptyList());
+                mode == Mode.SURVIVAL ? delta : Collections.emptyList(), returned);
             return new Plan(Result.of(Status.NEEDED, "GT主体与资源保持一致，补装或配置盖板"), action);
         } catch (ForgeBlockContent.HostEncodingGap gap) { return new Plan(Result.of(Status.CONFLICT, gap.getMessage()), null); }
         catch (IOException error) { throw new IllegalArgumentException("GT盖板局部计划失败", error); }
@@ -105,14 +106,32 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         List<Material> result = new ArrayList<>();
         for (Map.Entry<String, SemanticValue> old : before.propertyValues().entrySet()) {
             SemanticValue next = SemanticFields.get(wanted, old.getKey());
-            if (next == null || !sameItem(SemanticFields.get(next, "item"), SemanticFields.get(old.getValue(), "item"))
-                || !Objects.equals(SemanticFields.text(next, "profile"), SemanticFields.text(old.getValue(), "profile")))
+            if (changedItem(old.getValue(), next) && !GregTechCoverContent.removableShutter(old.getValue(), snapshot))
                 throw new ForgeBlockContent.HostEncodingGap("盖板移除或异类替换保持现场冲突：" + old.getKey());
         }
-        for (Map.Entry<String, SemanticValue> next : wanted.propertyValues().entrySet())
-            if (SemanticFields.get(before, next.getKey()) == null) result.add(GregTechCoverContent.material(SemanticFields.get(next.getValue(), "item")));
+        for (Map.Entry<String, SemanticValue> next : wanted.propertyValues().entrySet()) {
+            SemanticValue old = SemanticFields.get(before, next.getKey());
+            boolean install = changedItem(old, next.getValue());
+            if (install) result.add(GregTechCoverContent.material(SemanticFields.get(next.getValue(), "item")));
+            result.addAll(GregTechCoverContent.coverInventoryAdditions(install ? null : old, next.getValue()));
+        }
         return result;
     }
+    private static boolean changedItem(SemanticValue old, SemanticValue next) throws IOException {
+        if (old == null || next == null) return old != next;
+        return !sameItem(SemanticFields.get(old, "item"), SemanticFields.get(next, "item"))
+            || !Objects.equals(SemanticFields.text(old, "profile"), SemanticFields.text(next, "profile"));
+    }
+
+    private static List<Material> removals(SemanticValue target, SemanticValue observed, GregTechCoverContent.Snapshot snapshot) throws IOException {
+        SemanticValue wanted = GregTechCoverContent.covers(target, snapshot), before = GregTechCoverContent.covers(observed, snapshot);
+        List<Material> result = new ArrayList<>();
+        for (Map.Entry<String, SemanticValue> entry : before.propertyValues().entrySet())
+            if (changedItem(entry.getValue(), SemanticFields.get(wanted, entry.getKey())))
+                result.add(GregTechCoverContent.material(SemanticFields.get(entry.getValue(), "item")));
+        return result;
+    }
+
     private static boolean sameItem(SemanticValue left, SemanticValue right) throws IOException {
         Material a = GregTechCoverContent.material(left), b = GregTechCoverContent.material(right);
         return a.identity.equals(b.identity) && a.damage == b.damage && java.util.Arrays.equals(a.data(), b.data());
@@ -126,6 +145,7 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
         if (!GregTechCoverContent.isCarrier(tile)) return unchanged("现场已失去GT盖板载体");
         EntityPlayer player = GregTechConstructionSite.player(world, actor);
         if (player == null) return unchanged("盖板操作玩家已失效");
+        List<GregTechCoverContent.ShutterRemoval> detachments;
         try {
             ForgeGregTechMachines.Definition machine = ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state);
             if (!machine.matches(tile) || !ownerMatches(tile, ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state), actor)) return unchanged("机器身份或当前玩家归属不符");
@@ -138,32 +158,56 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
                 return unchanged("机器主体或资源与目标不符，保留现场");
             List<Material> delta = additions(action.state, state, snapshot);
             if (!GregTechConstructionSite.sameMaterials(survival ? delta : Collections.emptyList(), action.materials)) return unchanged("盖板预扣材料与实际附件差量不符");
-            preflight(tile, action.state, snapshot);
+            if (!GregTechConstructionSite.sameMaterials(removals(action.state, state, snapshot), action.returned))
+                return unchanged("盖板预期退料与现场附件差量不符");
+            detachments = prepareLocal(tile, action.state, snapshot);
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("盖板所属机器公开ABI失败", invalid); }
         if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])) return unchanged("盖板写入前现场或授权已变化");
+        List<Material> returned = new ArrayList<>();
         try {
-            applyInstalled(tile, action.state, snapshot, player);
+            for (GregTechCoverContent.ShutterRemoval removal : detachments) {
+                returned.add(removal.detach());
+                removal.finish();
+            }
+        } catch (IOException | RuntimeException error) {
+            return returned.isEmpty() ? unknown("快门退料未能确认", error)
+                : new Outcome(Disposition.APPLIED, false, Collections.emptyList(), returned, "已确认部分快门退料", error);
+        }
+        try {
+            preflight(tile, action.state, snapshot);
+        } catch (IOException | RuntimeException error) {
+            return incomplete(Collections.emptyList(), returned, "盖板二次预检失败", error);
+        }
+        boolean applied = false;
+        try {
+            applyInstalled(tile, action.state, snapshot, player, returned);
+            applied = true;
             world.markBlockForUpdate(p[0], p[1], p[2]);
-            world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
+            if (detachments.isEmpty()) world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !ownerMatches(tile, ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state), actor)) return unknown("盖板应用后现场或授权变化", null);
+                || !ownerMatches(tile, ForgeGregTechMachines.from(content, action.target.interpretation.identity).definition(action.state), actor)) return incomplete(action.materials, returned, "盖板应用后现场或授权变化", null);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty()
                 || !action.target.interpretation.identity.equals(after.identity)
-                || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("盖板应用后正式状态读回不符", null);
-            return new Outcome(Disposition.APPLIED, true, action.materials, Collections.emptyList(), "GT盖板应用完成");
-        } catch (IOException | RuntimeException error) { return unknown("GT盖板应用或读回异常，保留共同预扣", error); }
+                || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return incomplete(action.materials, returned, "盖板应用后正式状态读回不符", null);
+            return new Outcome(Disposition.APPLIED, true, action.materials, returned, "GT盖板应用完成");
+        } catch (IOException | RuntimeException error) {
+            if (applied || action.materials.isEmpty())
+                return incomplete(applied ? action.materials : Collections.emptyList(), returned, "GT盖板应用或读回异常", error);
+            return unknown("GT盖板物料去向未能核定，保留共同预扣", error);
+        }
     }
     /** 新机放置后调用；外层原机器动作统一报告成品与盖板用量，不在此再扣库存。 */
-    public static void applyInstalled(TileEntity tile, SemanticValue state, GregTechCoverContent.Snapshot snapshot, EntityPlayer actor) throws IOException {
+    public static void applyInstalled(TileEntity tile, SemanticValue state, GregTechCoverContent.Snapshot snapshot, EntityPlayer actor,
+        List<Material> returned) throws IOException {
         preflight(tile, state, snapshot);
         SemanticValue wanted = GregTechCoverContent.covers(state, snapshot);
         if (wanted == null) return;
         SemanticValue before = GregTechCoverContent.observe(tile, snapshot);
         for (Map.Entry<String, SemanticValue> side : wanted.propertyValues().entrySet()) {
             if (Objects.equals(SemanticFields.get(before, side.getKey()), side.getValue())) continue;
-            GregTechCoverContent.apply(tile, GregTechCoverState.SIDES.indexOf(side.getKey()), side.getValue(), snapshot, actor);
+            GregTechCoverContent.apply(tile, GregTechCoverState.SIDES.indexOf(side.getKey()), side.getValue(), snapshot, actor, returned);
         }
         tile.markDirty();
         if (!wanted.equals(GregTechCoverContent.observe(tile, snapshot))) throw new IOException("盖板正式配置读回不符");
@@ -178,11 +222,28 @@ public final class GregTechCoverConstruction implements ConstructionCapability {
             if (!Objects.equals(SemanticFields.get(before, side.getKey()), side.getValue()))
                 GregTechCoverContent.preflight(tile, GregTechCoverState.SIDES.indexOf(side.getKey()), side.getValue(), snapshot);
     }
+    private static List<GregTechCoverContent.ShutterRemoval> prepareLocal(TileEntity tile, SemanticValue state,
+        GregTechCoverContent.Snapshot snapshot) throws IOException {
+        SemanticValue wanted = GregTechCoverContent.covers(state, snapshot), before = GregTechCoverContent.observe(tile, snapshot);
+        List<GregTechCoverContent.ShutterRemoval> removals = new ArrayList<>();
+        for (int side = 0; side < GregTechCoverState.SIDES.size(); side++) {
+            String name = GregTechCoverState.SIDES.get(side);
+            SemanticValue old = SemanticFields.get(before, name), next = SemanticFields.get(wanted, name);
+            GregTechCoverContent.ShutterRemoval removal = old != null && changedItem(old, next)
+                ? GregTechCoverContent.prepareShutterRemoval(tile, side, old, state, snapshot) : null;
+            if (removal != null) removals.add(removal);
+            if (next != null && !next.equals(old)) GregTechCoverContent.preflight(tile, side, next, snapshot, removal);
+        }
+        return removals;
+    }
     private static boolean ownerMatches(TileEntity tile, ForgeGregTechMachines.Definition machine, UUID actor) throws IOException {
         try { return ForgeGregTechConstruction.allowsAccess(tile, machine, actor); }
         catch (ReflectiveOperationException failure) { throw new IOException("GT盖板玩家归属不可读", ForgeGregTechMachines.cause(failure)); }
     }
     private static Plan unsupported(String reason) { return new Plan(Result.of(Status.UNSUPPORTED, reason), null); }
     private static Outcome unchanged(String reason) { return new Outcome(Disposition.UNCHANGED, false, Collections.emptyList(), Collections.emptyList(), reason); }
+    private static Outcome incomplete(List<Material> used, List<Material> returned, String reason, Throwable error) {
+        return new Outcome(Disposition.APPLIED, false, used, returned, reason, error);
+    }
     private static Outcome unknown(String reason, Throwable error) { return new Outcome(Disposition.UNKNOWN, false, Collections.emptyList(), Collections.emptyList(), reason, error); }
 }

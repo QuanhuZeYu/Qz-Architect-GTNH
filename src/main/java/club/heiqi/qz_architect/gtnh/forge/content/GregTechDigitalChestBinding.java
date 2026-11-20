@@ -38,7 +38,7 @@ public final class GregTechDigitalChestBinding implements GregTechMetaBindings.B
     @Override public void preflightResources(ForgeGregTechMachines.Definition definition,SemanticValue resources)throws IOException{store(definition).require(SemanticFields.get(resources,GregTechDigitalChestProfile.RESOURCE));}
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue values,Object meta)throws IOException{
         String problem=PROFILE.validate(values);if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);
-        if(meta!=null)store(definition).configuration(meta);
+        if(meta!=null)store(definition).preflightConfiguration(meta,values);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition,SemanticValue values,Object meta)throws IOException{preflight(definition,values,meta);store(definition).applyConfiguration(meta,values);}
     @Override public void write(ForgeGregTechMachines.Definition definition,SemanticValue values,NBTTagCompound tag)throws IOException{preflight(definition,values,null);tag.setBoolean("mVoidOverflow",SemanticFields.flag(values,"void_overflow"));tag.setBoolean("mDisableFilter",!SemanticFields.flag(values,"filter_enabled"));}

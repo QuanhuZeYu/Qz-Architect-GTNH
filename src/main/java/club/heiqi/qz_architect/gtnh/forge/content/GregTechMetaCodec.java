@@ -33,8 +33,8 @@ public final class GregTechMetaCodec {
         SemanticValue fluids = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state, "fluids");
         if (fluids != null && !GregTechFluidPipeBinding.supported(definition.prototype())) for (java.util.Map.Entry<String, SemanticValue> fluid : fluids.propertyValues().entrySet())
             tag.setTag(GregTechMetaContent.tankField(definition, fluid.getKey()), fluidTag(fluid.getValue()));
-        if (SemanticFields.get(state, "covers") != null)
-            tag.setTag("gt.covers", GregTechCoverContent.encodeForRestore(state, definition.covers, existing ? tag : null));
+        net.minecraft.nbt.NBTTagList attachments = GregTechCoverContent.encodeForRestore(state, definition.covers, existing ? tag : null);
+        if (attachments != null) tag.setTag("gt.covers", attachments);
     }
 
     static NBTTagCompound fluidTag(SemanticValue fluid) throws IOException {

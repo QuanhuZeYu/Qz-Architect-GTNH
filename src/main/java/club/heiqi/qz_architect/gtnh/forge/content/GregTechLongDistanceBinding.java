@@ -6,12 +6,16 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Map;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.fluids.FluidStack;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -21,7 +25,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
-/** 长距端点仅还原正常本地结构；Item公开库存是远端代理，本地残留只读并报价。 */
+/** 固定长距端点的本地存量和同格操作，配对由 GT 原生管网维护。 */
 public final class GregTechLongDistanceBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineFluid";
     public static final String ITEM_TYPE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineItem";
@@ -29,20 +33,24 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     private static final String TANK="gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED="gregtech.api.metatileentity.implementations.MTETieredMachineBlock";
     private static final String META="gregtech.api.metatileentity.MetaTileEntity", COMMON="gregtech.api.metatileentity.CommonMetaTileEntity";
     private static final String PIPE="gregtech:gt.block.longdistancepipe";
+    private static final String NATIVE_BASE="gregtech.common.tileentities.machines.long_distance.MTELongDistancePipelineBase";
+    private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
+        Collections.singleton(GregTechLongDistanceProfile.ID), Arrays.asList("facing", "color", "work_allowed"),
+        true, EnumSet.allOf(GregTechConfiguration.Role.class));
     public static boolean item(Object prototype){return prototype!=null&&ITEM_TYPE.equals(prototype.getClass().getName());}
     public static boolean supported(Object prototype){return prototype!=null&&(TYPE.equals(prototype.getClass().getName())||item(prototype));}
     @Override public boolean probe(Object prototype){return supported(prototype);}
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition,Object meta)throws IOException{
-        if(!item(definition.prototype()))return -1;
         return facts(definition).localInventory(meta==null?definition.prototype():meta,meta==null).length;
     }
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition,SemanticValue state,TileEntity tile,Object meta)throws IOException{
-        if(!item(definition.prototype()))return null;
-        try{if(!definition.matches(tile))throw gap("长距Item库存缺固定本地身份");}
-        catch(ReflectiveOperationException failure){throw new IOException("长距Item库存身份读取失败",ForgeGregTechMachines.cause(failure));}
-        return facts(definition).localAccess(meta);
+        Facts facts = facts(definition);
+        if (facts.liveCarrier(meta) != tile) throw gap("长距端点库存缺固定本地身份");
+        return facts.itemMedium ? facts.localAccess(meta) : new GregTechInventoryAccess(tile, meta, definition, Collections.emptySet());
     }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
     @Override public boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition){return configurationAvailable(definition);}
+    @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) { return "mFluid".equals(root); }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition,SemanticValue state){return required(definition,state);}
     public static boolean configurationAvailable(ForgeGregTechMachines.Definition definition){return definition!=null&&supported(definition.prototype())&&definition.longDistanceFacts!=null&&definition.profiles.has(GregTechLongDistanceProfile.ID);}
     public static String required(ForgeGregTechMachines.Definition definition,SemanticValue state){
@@ -54,17 +62,40 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     }
     private static Facts facts(ForgeGregTechMachines.Definition definition)throws IOException{if(definition.longDistanceFacts==null)throw gap("长距端点缺固定本机事实");return definition.longDistanceFacts;}
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition,NBTTagCompound source,NBTTagCompound physical,int slots)throws IOException{
-        Facts facts=facts(definition);facts.source(source,slots);return facts.value;
+        Facts facts=facts(definition);facts.source(definition,source,slots);return facts.value;
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{
         String invalid=GregTechLongDistanceProfile.INSTANCE.validate(value);if(!invalid.isEmpty())throw gap(invalid);
         Facts facts=facts(definition);if(!facts.medium.equals(SemanticFields.text(value,"medium")))throw gap("长距medium与固定成品类型不符");
-        facts.shape(meta==null?definition.prototype():meta,meta==null);
+        if (meta == null) facts.shape(definition.prototype(), true);
+        else {
+            facts.inspectLocal(meta, false);
+            FluidStack held = facts.localFluid(meta);
+            if (held != null && (held.getFluid() == null || held.amount < 0
+                || definition.fluidFacts().fluid(held.getFluid().getName()) != held.getFluid()))
+                throw gap("长距端点本地持液不属于固定命名流体");
+            facts.requireNoActivePair(meta);
+        }
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition,SemanticValue value,Object meta)throws IOException{preflight(definition,value,meta);}
     @Override public void write(ForgeGregTechMachines.Definition definition,SemanticValue value,NBTTagCompound tag)throws IOException{preflight(definition,value,null);}
+    @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile,
+        Object meta, GregTechConfiguration.Role role) throws IOException {
+        if (meta == null) return; // 未绑定 MTE 的载体沿共同初始化资格。
+        Facts facts = facts(definition);
+        facts.shape(meta, role != GregTechConfiguration.Role.EXISTING_LOAD);
+        if (role == GregTechConfiguration.Role.EXISTING_LOAD) facts.requireNoActivePair(meta);
+    }
+    @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
+        Facts facts = facts(definition);
+        if (tile == null || tile.getClass() != facts.baseType) throw gap("长距端点离场缺固定载体");
+        Object meta = call(facts.baseMeta, tile);
+        facts.shape(meta, false);
+        facts.requireNoActivePair(meta);
+    }
     @Override public void clearSource(GregTechMetaProfiles.Profile profile,NBTTagCompound tag){
-        // 同TE的fresh来自当前现场，保原缓存；fullnew已由共同正式编码清源。不清缓存再凭目标补写。
+        // 此入口只服务会新建 MTE 的原生 load。旧缓存不随新实例重放，同 MTE 的 setter 保持原生行为。
+        for (String root : profile.sourceFields()) tag.removeTag(root);
     }
     static Facts bind(Object[] registry,int id,int metadata,Object prototype,String canonical,MaterialContainer.Key item){
         if(!supported(prototype))return null;
@@ -73,9 +104,9 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     }
     static final class Facts {
         final Object[] registry;final Object prototype;final int id,metadata,itemId,pipeItemId,pipeMetadata;final String canonical,itemName,pipeItemName,medium;final SemanticValue value;final boolean itemMedium;
-        final Class<?> type,baseType;final Field registryField,tier,fluid;
+        final Class<?> type,baseType;final Field registryField,tier,fluid,target,sender;
         final Item item,pipeItem;final Block pipeBlock;
-        final Method name,real,size,get,capacity,energy,steam,euCapacity,steamCapacity,electric,pipeMeta,base,baseMeta,baseId;
+        final Method name,real,size,get,capacity,energy,steam,euCapacity,steamCapacity,electric,pipeMeta,base,baseMeta,baseId,dead;
         Facts(Object[] registry,int id,int metadata,Object prototype,String canonical,MaterialContainer.Key itemKey)throws ReflectiveOperationException,IOException{
             this.registry=registry;this.prototype=prototype;this.metadata=metadata;this.canonical=canonical;type=prototype.getClass();
             itemMedium=item(prototype);medium=itemMedium?"item":"fluid";this.id=itemMedium?2701:2700;pipeMetadata=itemMedium?1:0;
@@ -86,7 +117,10 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
             registryField=staticField(api,"METATILEENTITIES",api.getName(),nativeClass("[Lgregtech.api.interfaces.metatileentity.IMetaTileEntity;",loader));
             tier=field(type,"mTier",TIERED,byte.class);
             fluid=field(type,"mFluid",TANK,FluidStack.class);
-            if(Modifier.isFinal(fluid.getModifiers()))throw gap("长距端点继承mFluid不可写");
+            Class<?> endpoint = nativeClass(NATIVE_BASE, loader);
+            target = pairingField(endpoint, "mTarget", false);
+            sender = pairingField(endpoint, "mSender", true);
+            dead = method(type, "isDead", NATIVE_BASE, boolean.class);
             name=method(type,"getMetaName",COMMON,String.class);real=method(type,"getRealInventory",COMMON,ItemStack[].class);
             // Item的size/get/set会checkTarget，实物仅消费Common.getRealInventory。
             size=itemMedium?null:GregTechInventoryAbi.size(type,COMMON);get=itemMedium?null:GregTechInventoryAbi.get(type,COMMON);
@@ -122,19 +156,54 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
                 return slots;
             }catch(IllegalAccessException failure){throw new IOException("长距本地形状读取失败",failure);}
         }
-        void shape(Object value,boolean detached)throws IOException{
-            ItemStack[] slots=localInventory(value,detached);
-            if(itemMedium&&slots[0]!=null)throw gap("长距Item本地残留物品保留，缺少正常玩家本地库存恢复入口");
-            try{if(fluid.get(value)!=null)throw gap("长距端点继承mFluid非空，缺少正常本地流体恢复入口");}
-            catch(IllegalAccessException failure){throw new IOException("长距本地持液读取失败",failure);}
-            if((Long)call(energy,value)!=0||(Long)call(steam,value)!=0)throw gap("长距非电端点保留异常raw能源，缺少正常恢复入口");
+        TileEntity liveCarrier(Object meta) throws IOException {
+            localInventory(meta, false);
+            return (TileEntity) call(base, meta);
         }
-        void source(NBTTagCompound source,int slots)throws IOException{
-            published();if(slots!=1)throw gap("长距端点来源须声明真实本地一槽");
-            // 四根cache只认raw归属，不解析历史；本地残留仍由共同InventoryCapture保留已知报价。
-            if(itemMedium&&source.hasKey("Inventory",9)&&source.getTagList("Inventory",10).tagCount()!=0)throw gap("长距Item本地物品没有正常恢复入口，保留来源与已知报价");
-            if(source.hasKey("mFluid"))throw gap("长距端点继承mFluid资料保留，缺少正常本地流体恢复入口");
-            for(String field:new String[]{"mStoredEnergy","mStoredSteam"})if(source.hasKey(field)&&(!source.hasKey(field,4)||source.getLong(field)!=0))throw gap("长距非电端点来源能源须为LONG0："+field);
+        ItemStack[] inspectLocal(Object meta, boolean detached) throws IOException {
+            ItemStack[] slots = localInventory(meta, detached);
+            if ((Long) call(energy, meta) != 0 || (Long) call(steam, meta) != 0)
+                throw gap("长距非电端点保留异常raw能源，缺少正常恢复入口");
+            return slots;
+        }
+        FluidStack localFluid(Object meta) throws IOException { return (FluidStack) read(fluid, meta); }
+        void shape(Object meta, boolean detached) throws IOException {
+            ItemStack[] slots = inspectLocal(meta, detached);
+            if (itemMedium && slots[0] != null) throw gap("长距Item本地残留物品只支持原MTE保留，不能重载或移除");
+            if (localFluid(meta) != null) throw gap("长距端点本地持液只支持原MTE保留，不能重载或移除");
+        }
+        void source(ForgeGregTechMachines.Definition definition, NBTTagCompound source, int slots) throws IOException {
+            published();
+            if (slots != 1) throw gap("长距端点来源须声明真实本地一槽");
+            // 正常保存的实物留给共同库存/流体读取器，复用其完整资料和报价。
+            if (source.hasKey("mFluid")) {
+                NBTTagCompound held = source.getCompoundTag("mFluid");
+                if (!source.hasKey("mFluid", 10) || !held.hasKey("FluidName", 8) || held.getString("FluidName").isEmpty()
+                    || !held.hasKey("Amount", 3) || held.getInteger("Amount") < 0 || held.hasKey("Tag") && !held.hasKey("Tag", 10))
+                    throw gap("长距端点本地持液资料不完整，保留原来源");
+                definition.fluidFacts().fluid(held.getString("FluidName"));
+            }
+            for (String field : new String[] {"mStoredEnergy", "mStoredSteam"})
+                if (source.hasKey(field) && (!source.hasKey(field, 4) || source.getLong(field) != 0))
+                    throw gap("长距非电端点来源能源须为LONG0：" + field);
+        }
+        void requireNoActivePair(Object meta) throws IOException {
+            World world = ((TileEntity) call(base, meta)).getWorldObj();
+            if (world == null) return;
+            // checkTarget/debug 会扫管并认领对端；只读取原生已经建立的双向关系。
+            Object receiver = read(target, meta);
+            if (livePeer(meta, receiver, world) && read(sender, receiver) == meta)
+                throw gap("长距发送端存在活动配对，须先通过原生管网解除配对");
+            Object origin = read(sender, meta);
+            if (livePeer(meta, origin, world) && read(target, origin) == meta)
+                throw gap("长距接收端存在活动配对，须先通过原生管网解除配对");
+        }
+        private boolean livePeer(Object meta, Object peer, World world) throws IOException {
+            if (peer == null || peer == meta || peer.getClass() != type || Boolean.TRUE.equals(call(dead, peer))) return false;
+            Object carrier = call(base, peer);
+            if (carrier == null || carrier.getClass() != baseType || call(baseMeta, carrier) != peer || (Integer) call(baseId, carrier) != id) return false;
+            TileEntity tile = (TileEntity) carrier;
+            return tile.getWorldObj() == world && world.blockExists(tile.xCoord, tile.yCoord, tile.zCoord);
         }
         String targetProblem(SemanticValue state){
             if(!medium.equals(SemanticFields.text(SemanticFields.get(SemanticFields.get(state,"profiles"),GregTechLongDistanceProfile.ID),"medium")))return "长距medium与固定成品类型不符";
@@ -175,8 +244,17 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
     }
     public static final class ConfigurationGuard {
         private final Facts facts;private final Object meta;private final ItemStack[] slots;private final NBTTagCompound retained;
-        private ConfigurationGuard(Facts facts,Object meta)throws IOException{this.facts=facts;this.meta=meta;facts.shape(meta,false);slots=(ItemStack[])call(facts.real,meta);retained=facts.retained(meta);}
-        public void verify()throws IOException{facts.shape(meta,false);if(call(facts.real,meta)!=slots||!retained.equals(facts.retained(meta)))throw new IOException("长距本地配置改变原MTE、库存、附件、归属或其它状态");}
+        private ConfigurationGuard(Facts facts, Object meta) throws IOException {
+            this.facts = facts;
+            this.meta = meta;
+            slots = facts.inspectLocal(meta, false);
+            facts.requireNoActivePair(meta);
+            retained = (NBTTagCompound) facts.retained(meta).copy();
+        }
+        public void verify() throws IOException {
+            if (facts.inspectLocal(meta, false) != slots || !retained.equals(facts.retained(meta)))
+                throw new IOException("长距本地配置改变原MTE、库存、持液、附件、归属或其它状态");
+        }
     }
     public static ConfigurationGuard configurationGuard(ForgeGregTechMachines.Definition definition,Object meta)throws IOException{return new ConfigurationGuard(facts(definition),meta);}
     static void verifyRestored(ForgeGregTechMachines.Definition definition,Object meta,SemanticValue state,boolean detached)throws IOException{
@@ -185,6 +263,14 @@ public final class GregTechLongDistanceBinding implements GregTechMetaBindings.B
         if(expected!=null){NBTTagCompound data=new NBTTagCompound();((TileEntity)call(facts(definition).base,meta)).writeToNBT(data);
             SemanticValue actual=club.heiqi.qz_architect.platform.forge.content.InventoryCapture.integerSlots(data,"Inventory","IntSlot",1);
             if(!expected.equals(actual))throw new IOException("长距端点本地slot0完整物品读回不符");}
+    }
+    private static Field pairingField(Class<?> owner, String name, boolean isVolatile) throws ReflectiveOperationException, IOException {
+        Field field = owner.getDeclaredField(name);
+        int flags = field.getModifiers();
+        if (field.getType() != owner || !Modifier.isProtected(flags) || Modifier.isStatic(flags)
+            || Modifier.isVolatile(flags) != isVolatile) throw gap("长距配对缓存字段ABI不符：" + name);
+        field.setAccessible(true);
+        return field;
     }
     private static ForgeBlockContent.HostEncodingGap gap(String message){return new ForgeBlockContent.HostEncodingGap(message);}
 }

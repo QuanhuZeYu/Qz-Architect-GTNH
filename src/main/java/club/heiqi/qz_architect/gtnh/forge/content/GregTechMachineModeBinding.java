@@ -24,7 +24,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     private static final String MODE_KEY = "machineMode";
     private static final int DEFAULT_MODE = 0;
     private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
-        Collections.singleton(GregTechMachineModeProfile.ID), Collections.emptySet(), false,
+        Collections.singleton(GregTechMachineModeProfile.ID), Collections.singleton("work_allowed"), false,
         EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     private final Object prototype;
     private final Access access;
@@ -69,6 +69,16 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         access.require(definition, meta == null ? prototype : meta);
         return access;
     }
+    static Object resolveRecipeMapForLock(ForgeGregTechMachines.Definition definition, SemanticValue mode, NBTTagCompound source) throws IOException {
+        GregTechMetaBindings.Binding selected = definition.profiles.binding(GregTechMachineModeProfile.ID);
+        if (selected == null) return GregTechRecipeLockBinding.currentMap(definition.prototype());
+        return selected.recipeMapForLock(definition, mode, source);
+    }
+    @Override public Object recipeMapForLock(ForgeGregTechMachines.Definition definition, SemanticValue mode, NBTTagCompound source) throws IOException {
+        Access abi = access(definition, null);
+        SemanticValue target = source == null ? mode : capture(definition, source, null, 2);
+        return abi.recipes[abi.code(target)];
+    }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         SemanticValue value = GregTechMetaProfiles.values(state, GregTechMachineModeProfile.ID);
         String problem = PROFILE.validate(value);
@@ -81,10 +91,17 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         Access abi = access(definition, null);
         if (slots != 2) throw gap("工作模式控制器须保留两槽布局");
         // 型号先读取自己的旧键，父load再用存在的正式键覆盖。只校验生效的键。
+        if (source.hasKey(MODE_KEY)) {
+            if (!source.hasKey(MODE_KEY, 3)) throw gap("来源工作模式须为INT：" + MODE_KEY);
+            return abi.value(source.getInteger(MODE_KEY));
+        }
         String legacy = abi.modes.legacyKey;
-        String selected = source.hasKey(MODE_KEY) ? MODE_KEY : source.hasKey(legacy) ? legacy : null;
-        if (selected != null && !source.hasKey(selected, 3)) throw gap("来源工作模式须为INT：" + selected);
-        return abi.value(selected == null ? DEFAULT_MODE : source.getInteger(selected));
+        if (!source.hasKey(legacy)) return abi.value(DEFAULT_MODE);
+        GregTechStandardControllerType.LegacyMode legacyMode = abi.modes.legacyMode;
+        if (!source.hasKey(legacy, legacyMode.nbtType)) throw gap("来源旧工作模式NBT类型不符：" + legacy);
+        int code = legacyMode == GregTechStandardControllerType.LegacyMode.BOOLEAN
+            ? (source.getBoolean(legacy) ? 1 : 0) : source.getInteger(legacy);
+        return abi.value(code);
     }
     @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException {
         Access abi = access(definition, meta);
@@ -148,11 +165,11 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             available = method(type, "getAvailableRecipeMaps", descriptor.type, Collection.class);
             supports = method(type, "supportsMachineModeSwitch", descriptor.type, boolean.class);
             Class<?> recipeMaps = nativeClass(maps);
-            recipeFields = new Field[modes.values.size()];
+            recipeFields = new Field[modes.byCode.size()];
             recipes = new Object[recipeFields.length];
             Set<Object> identities = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0; i < recipeFields.length; i++) {
-                recipeFields[i] = staticField(recipeMaps, modes.values.get(i).recipeField, maps, map);
+                recipeFields[i] = staticField(recipeMaps, modes.byCode.get(i).recipeField, maps, map);
                 recipes[i] = read(recipeFields[i], null);
                 if (recipes[i] == null || !identities.add(recipes[i])) throw gap("固定工作模式配方表身份不完整");
             }
@@ -171,11 +188,12 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             if (!(value instanceof Collection)) throw gap("工作模式配方表集合缺失");
             Object[] current = ((Collection<?>) value).toArray();
             if (current.length != recipes.length) throw gap("工作模式配方表数量变化");
-            for (int i = 0; i < current.length; i++) if (current[i] != recipes[i]) throw gap("工作模式配方表身份或顺序变化");
+            for (int i = 0; i < current.length; i++)
+                if (current[i] != recipes[modes.availableOrder.get(i).code]) throw gap("工作模式配方表身份或顺序变化");
         }
         SemanticValue value(int code) throws IOException {
-            if (code < 0 || code >= modes.values.size()) throw gap("原生工作模式不在固定命名域");
-            return GregTechMachineModeProfile.value(modes.values.get(code).name);
+            if (code < 0 || code >= modes.byCode.size()) throw gap("原生工作模式不在固定命名域");
+            return GregTechMachineModeProfile.value(modes.byCode.get(code).name);
         }
         int code(SemanticValue value) throws IOException {
             int code = modes.code(SemanticFields.text(value, "mode"));

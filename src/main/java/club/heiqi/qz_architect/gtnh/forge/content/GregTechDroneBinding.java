@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,10 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 public final class GregTechDroneBinding implements GregTechMetaBindings.Binding {
     public static final String CENTRE = "gregtech.common.tileentities.machines.multi.drone.MTEDroneCentre";
     public static final String DOWNLINK = "gregtech.common.tileentities.machines.multi.drone.MTEHatchDroneDownLink";
+    private static final String CENTRE_NAME = "multimachine_dronecentre";
+    private static final GregTechConfiguration.Declaration CENTRE_CONFIGURATION = new GregTechConfiguration.Declaration(
+        Collections.singleton(GregTechDroneProfiles.CENTRE_ID), Collections.emptySet(), true,
+        EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     private static final String MAINTENANCE = "gregtech.api.metatileentity.implementations.MTEHatchMaintenance";
     private final boolean centre;
     private final GregTechMetaProfiles.Profile profile;
@@ -38,6 +43,12 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
         return centre && isCentre(prototype) ? GregTechCoverContent.standardControllerSidePolicy(prototype) : null;
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() { return centre ? CENTRE_CONFIGURATION : null; }
+    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {
+        return centre && definition != null && !definition.pipe && (definition.id == 9400 || definition.id == 15568)
+            && CENTRE_NAME.equals(definition.nativeCanonical) && definition.profiles.binding(GregTechDroneProfiles.CENTRE_ID) == this
+            && accesses.containsKey(definition.prototype().getClass());
+    }
     @Override public boolean requiredFor(Object prototype) { return centre ? isCentre(prototype) : isDownlink(prototype); }
     @Override public boolean probe(Object prototype) {
         if (!(centre ? isCentre(prototype) : isDownlink(prototype))) return false;
@@ -52,6 +63,9 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
         }
     }
     private Access access(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (centre && (definition.pipe || definition.id != 9400 && definition.id != 15568
+            || !CENTRE_NAME.equals(definition.nativeCanonical) || definition.profiles.binding(GregTechDroneProfiles.CENTRE_ID) != this))
+            throw gap("GT中心配置不属于固定 9400/15568 机主");
         Access access = accesses.get(definition.prototype().getClass());
         if (access == null) throw gap("GT Drone原型没有固定配置ABI");
         return access;
@@ -86,40 +100,55 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     @Override public SemanticValue captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
         if (!centre) return SemanticValue.properties();
         if (!source.hasKey("drone", 3)) throw gap("GT中心缺少INT成品Drone来源");
-        int grade = source.getInteger("drone");
-        if (grade < 0 || grade > 4) throw gap("GT中心Drone等级没有原成品映射");
         access(definition); // 来源等级映射只消费固定事实，不由当前注册变化改判旧输入。
+        return resource(source.getInteger("drone"));
+    }
+    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+        if (!centre) return SemanticValue.properties();
+        Access abi = access(definition);
+        if (meta == null || meta.getClass() != abi.type) throw gap("GT中心成品资源现场不属固定精确原型");
+        return resource((Integer) call(abi.level, meta));
+    }
+    private static SemanticValue resource(int grade) throws IOException {
+        if (grade < 0 || grade > GregTechDroneProfiles.ITEMS.size()) throw gap("GT中心Drone等级没有原成品映射");
         return SemanticValue.properties(SemanticValue.property(GregTechDroneProfiles.RESOURCE, GregTechDroneProfiles.item(grade)));
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String problem = profile.validate(values); if (!problem.isEmpty()) throw gap(problem);
         Access abi = access(definition);
         if (meta != null && meta.getClass() != abi.type) throw gap("GT Drone配置现场不属固定精确原型");
-        if (centre) standard.preflight(definition, SemanticFields.get(values, "standard"), meta);
-        if (meta != null) {
-            NBTTagCompound observed = new NBTTagCompound(); call(abi.save, meta, observed);
-        }
+        if (centre) {
+            standard.preflight(definition, SemanticFields.get(values, "standard"), meta);
+            if (meta != null) abi.local.preflight(meta, values);
+        } else if (meta != null) save(abi, meta);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         preflight(definition, values, meta);
         if (meta == null) throw gap("GT Drone配置缺少现场MTE");
         Access abi = access(definition);
-        SemanticValue previousResources = centre ? captureResources(definition, save(abi, meta)) : SemanticValue.properties();
         if (!centre) {
             call(abi.setKey, meta, SemanticFields.text(values, "key")); // 原setter清连接并重寻，不能仅写NBT key。
             call(abi.setRotation, meta, abi.extended(SemanticFields.text(values, "rotation"), meta));
         } else {
-            standard.apply(definition, SemanticFields.get(values, "standard"), meta);
-            NBTTagCompound current = new NBTTagCompound(); call(abi.save, meta, current);
-            // 同一MTE的原load保留所有非所属资源、运行周期、维修和统计；不重建载体或手动改世界表。
-            writeUser(values, current); call(abi.load, meta, current);
+            int held = (Integer) call(abi.level, meta);
+            SemanticValue standardValues = SemanticFields.get(values, "standard");
+            if (!standardValues.equals(standard.observeConfiguration(definition, meta, standardValues)))
+                standard.apply(definition, standardValues, meta);
+            abi.local.apply(meta, values);
+            if (!Integer.valueOf(held).equals(call(abi.level, meta))) throw gap("GT中心用户配置改变了所属成品资源");
         }
-        NBTTagCompound observed = new NBTTagCompound(); call(abi.save, meta, observed);
-        if (centre && !previousResources.equals(captureResources(definition, observed))) throw gap("GT中心用户配置改变了所属成品资源");
-        if (!values.equals(capture(definition, observed, new NBTTagCompound(), centre ? 2 : 0))) throw gap("GT Drone用户配置完整读回不符");
+        SemanticValue observed = centre ? observeConfiguration(definition, meta, values)
+            : capture(definition, save(abi, meta), new NBTTagCompound(), 0);
+        if (!values.equals(observed)) throw gap("GT Drone用户配置完整读回不符");
+    }
+    @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException {
+        if (!centre) return values;
+        Access abi = access(definition);
+        if (meta == null || meta.getClass() != abi.type) throw gap("GT Drone配置观察现场不属固定精确原型");
+        return abi.local.observe(meta, standard.observeConfiguration(definition, meta, SemanticFields.get(values, "standard")));
     }
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {
-        // 用户意图写回保留现场的周期、Drone、空统计观察时钟和维修派生位；各字段仍由同一profile认领。
+        // 完整恢复消费新载体的运行根；各正式字段仍由同一 profile 认领。
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue values, NBTTagCompound tag) throws IOException {
         preflight(definition, values, null);
@@ -130,7 +159,8 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
             if (!history.isEmpty()) throw gap(history);
         }
         for (String key : new String[] {"connectionNames", "connectionGroups"})
-            if (tag.hasKey(key) && tag.getTagList(key, 10).tagCount() != 0) throw gap("GT中心用户连接元数据需要位置关系，不能在首链写入：" + key);
+            if (tag.hasKey(key) && (!(tag.getTag(key) instanceof NBTTagList) || ((NBTTagList) tag.getTag(key)).tagCount() != 0))
+                throw gap("GT中心原生连接元数据不能随完整恢复重放：" + key);
         writeUser(values, tag);
         // 新机维修状态由正常构造与原生命周期生成；sameTE保留fresh运行根。
         if (!tag.hasKey("mEUt")) tag.setLong("mEUt", 0L);
@@ -164,16 +194,17 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
     }
     private static final class Access {
         final Class<?> type;
-        final Method save, load, setKey, setRotation, getExtended, withRotation;
+        final Method save, setKey, setRotation, getExtended, withRotation, level;
+        final GregTechDroneLocalConfiguration local;
         final Map<String, Object> rotations;
         final Map<Integer, Item> items;
         Access(Class<?> type, boolean centre) throws ReflectiveOperationException, IOException {
             this.type = type;
-            save = type.getMethod("saveNBTData", NBTTagCompound.class); load = type.getMethod("loadNBTData", NBTTagCompound.class);
-            requireOwner(save, centre ? CENTRE : DOWNLINK); requireOwner(load, centre ? CENTRE : DOWNLINK);
+            save = method(type, "saveNBTData", centre ? CENTRE : DOWNLINK, void.class, NBTTagCompound.class);
             setKey = type.getMethod("setKey", String.class); requireOwner(setKey, centre ? CENTRE : DOWNLINK);
             if (centre) {
-                Method level = type.getMethod("getDroneLevel"); requireOwner(level, CENTRE); if (level.getReturnType() != int.class) throw gap("GT Drone等级getter类型变化");
+                level = method(type, "getDroneLevel", CENTRE, int.class);
+                local = new GregTechDroneLocalConfiguration(type);
                 Map<Integer, Item> captured = new HashMap<>();
                 Class<?> drone = Class.forName("gregtech.common.items.ItemTierDrone", false, type.getClassLoader());
                 Method grade = drone.getMethod("getLevel");
@@ -187,6 +218,7 @@ public final class GregTechDroneBinding implements GregTechMetaBindings.Binding 
                 }
                 items = Collections.unmodifiableMap(captured); setRotation = null; getExtended = null; withRotation = null; rotations = Collections.emptyMap();
             } else {
+                level = null; local = null;
                 items = Collections.emptyMap();
                 Class<?> extended = Class.forName("com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing", false, type.getClassLoader());
                 Class<?> rotation = Class.forName("com.gtnewhorizon.structurelib.alignment.enumerable.Rotation", false, type.getClassLoader());

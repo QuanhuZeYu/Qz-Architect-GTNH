@@ -63,6 +63,46 @@ public final class GregTechDigitalChestProfile implements GregTechInvariantProfi
         }
         return Collections.unmodifiableMap(result);
     }
+    /** 原tick可搬运正量；只比较正量之外独立存在的零身份。 */
+    public static boolean sameOwnedState(SemanticValue first, SemanticValue second) {
+        Map<SemanticValue,Long> firstTotals = totals(first), secondTotals = totals(second);
+        return firstTotals.equals(secondTotals)
+            && zeroIdentities(first, firstTotals).equals(zeroIdentities(second, secondTotals));
+    }
+    /** 保留既有零身份，允许同位置同键随所属总量的正差额补为正量。 */
+    public static boolean retainsZeroIdentities(SemanticValue target, SemanticValue before) {
+        Map<SemanticValue,Long> wantedTotals = totals(target), heldTotals = totals(before);
+        Map<Integer,SemanticValue> wantedZeros = zeroIdentities(target, wantedTotals);
+        Map<Integer,SemanticValue> heldZeros = zeroIdentities(before, heldTotals);
+        if (!heldZeros.entrySet().containsAll(wantedZeros.entrySet())) return false;
+        for (Map.Entry<Integer,SemanticValue> entry : heldZeros.entrySet()) {
+            int location = entry.getKey();
+            if (wantedZeros.containsKey(location)) continue;
+            SemanticValue item = entry.getValue();
+            if (!item.equals(itemAt(target, location))
+                || wantedTotals.getOrDefault(item, 0L) <= heldTotals.getOrDefault(item, 0L)) return false;
+        }
+        return true;
+    }
+    private static final int BULK_LOCATION = -1;
+    private static Map<Integer,SemanticValue> zeroIdentities(SemanticValue value, Map<SemanticValue,Long> positive) {
+        Map<Integer,SemanticValue> identities = new LinkedHashMap<>();
+        SemanticValue key = itemAt(value, BULK_LOCATION);
+        // bulk归零后模板可暂留到下一tick；同key的正量已承载该身份。
+        if (key != null && !positive.containsKey(key)) identities.put(BULK_LOCATION, key);
+        for (SemanticValue slot : SemanticFields.get(value, "slots").list()) {
+            if (SemanticFields.integer(slot, "count", -1) == 0)
+                identities.put(SemanticFields.integer(slot, "slot", -1), SemanticFields.get(slot, "item"));
+        }
+        return identities;
+    }
+    private static SemanticValue itemAt(SemanticValue value, int location) {
+        if (location == BULK_LOCATION) return SemanticFields.get(SemanticFields.get(value, "template"), "item");
+        for (SemanticValue slot : SemanticFields.get(value, "slots").list()) {
+            if (SemanticFields.integer(slot, "slot", -1) == location) return SemanticFields.get(slot, "item");
+        }
+        return null;
+    }
     public static List<Material> materials(Map<SemanticValue,Long> totals) {
         return GregTechItemResources.positiveMaterials(totals);
     }

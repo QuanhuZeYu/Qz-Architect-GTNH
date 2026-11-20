@@ -16,6 +16,8 @@ public final class GregTechCoverProfiles {
     public static final String DECORATIVE = "gregtech:decorative_passage", CRAFTING = "gregtech:crafting";
     public interface Profile {
         String problem(SemanticValue configuration);
+        /** 通用物品校验之后补充所属配置族的成品资格。 */
+        default String itemProblem(SemanticValue item) { return ""; }
         /** 配置自身合法后，核对其所在世界侧面；旋镜也消费同一资格。 */
         default String placementProblem(String side, SemanticValue configuration) { return ""; }
         SemanticValue transform(SemanticValue configuration, SpatialTransform transform);
@@ -74,6 +76,14 @@ public final class GregTechCoverProfiles {
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverProfile.profile());
         builtin(GregTechSolarCoverProfile.ID, GregTechSolarCoverProfile.profile());
         builtin(GregTechFluidMonitorCoverProfile.ID, GregTechFluidMonitorCoverProfile.profile());
+        builtin(GregTechTecTechCoverProfiles.TESLA_COIL, GregTechTecTechCoverProfiles.teslaCoil());
+        builtin(GregTechTecTechCoverProfiles.TESLA_COIL_ULTIMATE, GregTechTecTechCoverProfiles.teslaCoilUltimate());
+        builtin(GregTechTecTechCoverProfiles.ENDER_FLUID_LINK, GregTechTecTechCoverProfiles.enderFluidLink());
+        builtin(GregTechTecTechCoverProfiles.POWER_PASS_UPGRADE, GregTechTecTechCoverProfiles.powerPassUpgrade());
+        builtin(GregTechFacadeCoverProfile.ID, GregTechFacadeCoverProfile.profile());
+        builtin(GregTechLegacyWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechLegacyWirelessCoverProfiles.profile());
+        builtin(GregTechLegacyWirelessCoverProfiles.TRANSMITTER_EXTERNAL, GregTechLegacyWirelessCoverProfiles.profile());
+        builtin(GregTechLegacyWirelessCoverProfiles.TRANSMITTER_INTERNAL, GregTechLegacyWirelessCoverProfiles.profile());
         builtin(GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechWirelessCoverProfiles.receiver());
         builtin(GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverProfiles.receiver());
         builtin(GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverProfiles.controller());
@@ -81,6 +91,7 @@ public final class GregTechCoverProfiles {
         builtin(GregTechDebugEnergyCoverProfile.ID, GregTechDebugEnergyCoverProfile.profile());
         builtin(GregTechWirelessEnergyCoverProfile.ID, GregTechWirelessEnergyCoverProfile.profile());
         builtin(GregTechChestCoverProfile.ID, GregTechChestCoverProfile.profile());
+        builtin(GregTechMetricsCoverProfile.ID, GregTechMetricsCoverProfile.profile());
         builtin(GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverProfile.profile());
         builtin(GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());
         builtin(GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverProfiles.transmitter());

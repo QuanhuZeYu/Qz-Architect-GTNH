@@ -13,7 +13,9 @@ public final class GregTechStandardControllerType {
         ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
 
-    private static final String WASHER = ROOT + "MTEOreWashingPlant", PACKAGER = ROOT + "MTEIndustrialPackager";
+    private static final String WASHER = ROOT + "MTEOreWashingPlant", PACKAGER = ROOT + "MTEIndustrialPackager",
+        SEPARATOR = ROOT + "MTEIndustrialElectromagneticSeparator", CENTRIFUGE = ROOT + "MTEIndustrialCentrifuge",
+        MEGA_DISTILLATION = ROOT + "MTEMegaDistillationTower";
 
     public static final GregTechStandardControllerType
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
@@ -38,12 +40,17 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_BENDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialBendingMachine", EXTENDED, EXTENDED, EXTENDED, 15553, "industrialbender.controller.tier.single", true, ROOT + "MTEIndustrialBendingMachine", tier -> 6 * tier),
         ORE_WASHING = new GregTechStandardControllerType(WASHER, EXTENDED, EXTENDED, WASHER, 15550, "orewashingplant.controller.tier.single", true, WASHER, tier -> 4 * tier,
             new MachineModes("mMode", WASHER,
-                new Mode(GregTechMachineModeProfile.ORE_WASHING, "oreWasherRecipes"),
-                new Mode(GregTechMachineModeProfile.SIMPLE_WASHING, "simpleWasherRecipes"))),
+                new Mode(0, GregTechMachineModeProfile.ORE_WASHING, "oreWasherRecipes"),
+                new Mode(1, GregTechMachineModeProfile.SIMPLE_WASHING, "simpleWasherRecipes"))),
         AMAZON_DEPOT = new GregTechStandardControllerType(PACKAGER, EXTENDED, EXTENDED, PACKAGER, 15513, "amazonprime.controller.tier.single", true, PACKAGER, tier -> 16 * tier,
             new MachineModes("packageMode", MULTI,
-                new Mode(GregTechMachineModeProfile.PACKAGER, "packagerRecipes"),
-                new Mode(GregTechMachineModeProfile.UNPACKAGER, "unpackagerRecipes"))),
+                new Mode(0, GregTechMachineModeProfile.PACKAGER, "packagerRecipes"),
+                new Mode(1, GregTechMachineModeProfile.UNPACKAGER, "unpackagerRecipes"))),
+        ELECTROMAGNETIC_SEPARATOR = new GregTechStandardControllerType(SEPARATOR, EXTENDED, EXTENDED, SEPARATOR, 358,
+            "multimachine.electromagneticseparator", true, SEPARATOR, null,
+            new MachineModes("polarizerMode", LegacyMode.BOOLEAN, MULTI,
+                new Mode(1, GregTechMachineModeProfile.POLARIZER, "polarizerRecipes"),
+                new Mode(0, GregTechMachineModeProfile.ELECTROMAGNETIC_SEPARATOR, "electroMagneticSeparatorRecipes"))),
         INDUSTRIAL_EXTRUDER = new GregTechStandardControllerType(ROOT + "MTEIndustrialExtruder", EXTENDED, EXTENDED, EXTENDED, 15549, "industrialextruder.controller.tier.single", true, ROOT + "MTEIndustrialExtruder", tier -> 6 * tier),
         INDUSTRIAL_BREWERY = new GregTechStandardControllerType(ROOT + "MTEIndustrialBrewery", EXTENDED, EXTENDED, EXTENDED, 3011, "multimachine.brewery", true, ROOT + "MTEIndustrialBrewery", tier -> 4 * tier),
         INDUSTRIAL_FORMING_PRESS = new GregTechStandardControllerType(ROOT + "MTEIndustrialFormingPress", EXTENDED, EXTENDED, EXTENDED, 15552, "industrialformingpress.controller.tier.single", true, ROOT + "MTEIndustrialFormingPress", tier -> 6 * tier),
@@ -54,14 +61,28 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_FISHING_POND = new GregTechStandardControllerType(ROOT + "MTEIndustrialFishingPond", EXTENDED, EXTENDED, EXTENDED, 15544, "industrial.fishpond.controller.tier.single", false, ROOT + "MTEIndustrialFishingPond", tier -> 2 * (tier + 1)),
         INDUSTRIAL_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTEIndustrialCompressor", EXTENDED, EXTENDED, EXTENDED, 3005, "multimachine.basiccompressor", true, ROOT + "compressor.MTEIndustrialCompressor", tier -> 2 * tier),
         INDUSTRIAL_CHISEL = new GregTechStandardControllerType(ROOT + "MTEIndustrialChisel", EXTENDED, EXTENDED, EXTENDED, 15554, "multimachine.adv.chisel", true, ROOT + "MTEIndustrialChisel", tier -> 16 * tier),
-        MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier);
+        MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier),
+        MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
+        MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
+        INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
+        INDUSTRIAL_FORGE_HAMMER = new GregTechStandardControllerType("MTEIndustrialForgeHammer", 15555, "industrialhammer.controller.tier.single", GregTechDerivedControllerCapacity.FORGE_HAMMER),
+        INDUSTRIAL_THERMAL_CENTRIFUGE = new GregTechStandardControllerType("MTEIndustrialThermalCentrifuge", 15538, "industrialthermalcentrifuge.controller.tier.single", GregTechDerivedControllerCapacity.THERMAL_CENTRIFUGE),
+        INDUSTRIAL_COKE_OVEN = new GregTechStandardControllerType("MTEIndustrialCokeOven", 15543, "industrialcokeoven.controller.tier.single", GregTechDerivedControllerCapacity.COKE_OVEN),
+        INDUSTRIAL_CENTRIFUGE = new GregTechStandardControllerType(CENTRIFUGE, EXTENDED, CENTRIFUGE, CENTRIFUGE, 15512,
+            "industrialcentrifuge.controller.tier.single", true, CENTRIFUGE, null, MachineModes.NONE, GregTechDerivedControllerCapacity.CENTRIFUGE),
+        MEGA_DISTILLATION_TOWER = new GregTechStandardControllerType(MEGA_DISTILLATION, EXTENDED, EXTENDED, EXTENDED, 15516,
+            "multimachine.mega_distillation_tower", true, MEGA_DISTILLATION, null,
+            new MachineModes("machineMode", MEGA_DISTILLATION,
+                new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
+                new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, THERMAL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
-        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT,
+        INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
-        MASS_SOLIDIFIER
+        MASS_SOLIDIFIER, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER
     };
 
     public final String type, parent;
@@ -70,6 +91,7 @@ public final class GregTechStandardControllerType {
     /** 缺省沿固定原型并行资格；声明公式时按原生电压等级校验运行容量，配置仍独立保存。 */
     final IntUnaryOperator parallelCapacityByTier;
     final MachineModes machineModes;
+    final GregTechDerivedControllerCapacity derivedCapacity;
     final boolean inputSeparation;
 
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
@@ -86,35 +108,69 @@ public final class GregTechStandardControllerType {
     }
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
         String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier, MachineModes machineModes) {
+        this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, parallelCapacityByTier, machineModes, null);
+    }
+    private GregTechStandardControllerType(String leaf, int id, String machine, GregTechDerivedControllerCapacity derivedCapacity) {
+        this(ROOT + leaf, EXTENDED, EXTENDED, EXTENDED, id, machine, true, ROOT + leaf, null, MachineModes.NONE, derivedCapacity);
+    }
+    private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
+        String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier,
+        MachineModes machineModes, GregTechDerivedControllerCapacity derivedCapacity) {
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
+        this.derivedCapacity = derivedCapacity;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
         this.parallelCapacityByTier = parallelCapacityByTier;
         this.machineModes = machineModes;
     }
 
-    /** 原生整数是有序表下标。每项同时固定蓝图名和配方表注册字段。 */
+    enum LegacyMode {
+        INT(3), BOOLEAN(1);
+        final int nbtType;
+        LegacyMode(int nbtType) { this.nbtType = nbtType; }
+    }
+
+    /** 按原生公布顺序声明配方表，模式编号独立固定。 */
     static final class MachineModes {
         private static final MachineModes NONE = new MachineModes(null, null);
         final String legacyKey, nextOwner;
-        final List<Mode> values;
-        private MachineModes(String legacyKey, String nextOwner, Mode... values) {
-            this.legacyKey = legacyKey;
-            this.nextOwner = nextOwner;
-            this.values = Collections.unmodifiableList(Arrays.asList(values.clone()));
+        final LegacyMode legacyMode;
+        final List<Mode> availableOrder, byCode;
+        private MachineModes(String legacyKey, String nextOwner, Mode... available) {
+            this(legacyKey, LegacyMode.INT, nextOwner, available);
         }
-        boolean isEmpty() { return values.isEmpty(); }
+        private MachineModes(String legacyKey, LegacyMode legacyMode, String nextOwner, Mode... available) {
+            this.legacyKey = legacyKey;
+            this.legacyMode = legacyMode;
+            this.nextOwner = nextOwner;
+            availableOrder = Collections.unmodifiableList(Arrays.asList(available.clone()));
+            Mode[] indexed = new Mode[available.length];
+            for (Mode mode : available) {
+                if (mode.code < 0 || mode.code >= indexed.length || indexed[mode.code] != null)
+                    throw new IllegalArgumentException("GT工作模式声明编号须连续且唯一");
+                indexed[mode.code] = mode;
+            }
+            byCode = Collections.unmodifiableList(Arrays.asList(indexed));
+        }
+        boolean isEmpty() { return byCode.isEmpty(); }
         int code(String name) {
-            for (int i = 0; i < values.size(); i++) if (values.get(i).name.equals(name)) return i;
+            for (Mode mode : byCode) if (mode.name.equals(name)) return mode.code;
             return -1;
         }
     }
     static final class Mode {
+        final int code;
         final String name, recipeField;
-        private Mode(String name, String recipeField) { this.name = name; this.recipeField = recipeField; }
+        private Mode(int code, String name, String recipeField) {
+            this.code = code;
+            this.name = name;
+            this.recipeField = recipeField;
+        }
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
     boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND; }
+
+    boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
     /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
     String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }

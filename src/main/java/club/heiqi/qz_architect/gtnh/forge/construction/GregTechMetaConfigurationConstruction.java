@@ -18,6 +18,8 @@ import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles;
@@ -59,24 +61,38 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     /** null表示交还盖板/主体职责；仅已声明的控制器或仓室profile变化且其它正式维度相同才受理。 */
     public static Plan local(Actual actual, Mode mode, boolean force, ForgeBlockContent content, Preflight preflight) {
-        if (actual == null || actual.target == null || actual.target.interpretation == null || actual.state == null || !actual.tileEntity) return null;
+        if (actual == null || actual.target == null || actual.target.interpretation == null) return null;
         Interpretation intent = actual.target.interpretation;
         if (mode == null || mode != Mode.SURVIVAL && mode != Mode.CREATIVE) return null;
-        if (!actual.identity.equals(intent.identity)) return null;
         try {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, intent.identity).definition(intent.state);
+            String direct = mode == Mode.CREATIVE ? definition.profiles.creativeDirectProfile(definition) : null;
+            if (direct != null) {
+                if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem.isEmpty() ? "GT目标正式配置不完整" : intent.problem);
+                if (!actual.problem.isEmpty()) return unsupported(actual.problem);
+                if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
+                if (actual.state == null || !actual.tileEntity || !actual.identity.equals(intent.identity))
+                    return unsupported("GT创造直配需要同型现场载体；新建或替换请使用完整恢复");
+                if (!ForgeGregTechMachines.sameCreativeDirectRemainder(intent.comparisonState(), actual.state, direct))
+                    return unsupported("GT创造直配只允许改变所属配置，现场其它正式状态须一致");
+                if (intent.comparisonState().equals(actual.state)) return new Plan(Result.of(Status.SATISFIED, ""), null);
+            } else if (actual.state == null || !actual.tileEntity || !actual.identity.equals(intent.identity)) return null;
             if (!changed(intent.state, actual.state, definition)) return null;
             if (!declared(intent.state,definition) || !declared(actual.state,definition)) return null;
             if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem);
             if (!actual.problem.isEmpty()) return unsupported(actual.problem);
             if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
-            // 创造原位配置由共同宿主load；显式角色声明必须先准入，不能回退成可执行的配置动作。
-            if (mode == Mode.CREATIVE && !definition.profiles.permitsReload(GregTechConfiguration.Role.EXISTING_LOAD))
-                return unsupported("GT所属配置不支持创造原位重载；可用生存配置或完整恢复");
-            if (!Objects.equals(remainder(intent.comparisonState(), definition), remainder(actual.state, definition))) return null;
+            if (direct != null) {
+                if (GregTechMetaProfiles.values(intent.state, direct) == null || GregTechMetaProfiles.values(actual.state, direct) == null)
+                    return unsupported("GT创造直配需要完整所属配置");
+            } else {
+                if (mode == Mode.CREATIVE && !definition.profiles.permitsReload(GregTechConfiguration.Role.EXISTING_LOAD))
+                    return unsupported("GT所属配置不支持创造原位重载；可用生存配置或完整恢复");
+                if (!Objects.equals(remainder(intent.comparisonState(), definition), remainder(actual.state, definition))) return null;
+            }
             String supported = supported(definition, intent.state);
             if (!supported.isEmpty()) return unsupported(supported);
-            if (mode == Mode.CREATIVE && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
+            if (mode == Mode.CREATIVE && direct == null && (GregTechDroneBinding.isCentre(definition.prototype()) || GregTechDroneBinding.isDownlink(definition.prototype())))
                 return unsupported("GT Drone创造原位配置尚缺保留原MTE生命周期的宿主入口；生存同资源配置可用");
             String frontProblem = GregTechCoverContent.retainedFrontProblem(definition, actual.state, intent.state);
             if (!frontProblem.isEmpty()) return unsupported(frontProblem);
@@ -111,39 +127,54 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
         EntityPlayer player = GregTechConstructionSite.player(world, actor);
         if (tile == null || player == null) return unchanged("GT配置对象或操作玩家已失效");
-        Object originalMuffler=null;
+        boolean modeConfiguration = definition.profiles.configuration().profileIds.contains(GregTechMachineModeProfile.ID);
+        boolean muffler = mufflerConfiguration(definition);
+        Object originalMeta, originalOwner;
         try {
             if (!supported(definition, action.state).isEmpty() || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象身份或玩家归属不符");
+            originalMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            originalOwner = modeConfiguration ? ownerUuid(tile) : null;
             Interpretation before = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (before == null || !before.semanticComplete || !before.problem.isEmpty() || !action.expected.problem.isEmpty()
                 || !action.expected.identity.equals(before.identity) || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken
                 || !Objects.equals(action.expected.state, before.comparisonState())) return unchanged("GT配置对象expected已变化");
             if (!Objects.equals(remainder(before.comparisonState(), definition), remainder(action.target.interpretation.comparisonState(), definition)))
                 return unchanged("GT配置对象主体、资源、附件或其它配置存在差异");
-            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
-            if(mufflerConfiguration(definition))originalMuffler=meta;
+            if (modeConfiguration && SemanticFields.get(action.state, "covers") == null
+                && SemanticFields.get(action.state, "work_allowed") != null && GregTechCoverState.hasWorkController(before.localState))
+                return unchanged("GT保留的现场工作控制盖板拥有工作许可");
             String frontProblem = GregTechCoverContent.retainedFrontProblem(definition, before.localState, action.state);
             if (!frontProblem.isEmpty()) return unchanged(frontProblem);
-            preflight.check(definition, action.state, meta);
-            if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unchanged("Muffler写前MTE实例已变化");
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");
+            preflight.check(definition, action.state, originalMeta);
+            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile)
+                || !GregTechConstructionSite.owner(tile, actor)) return unchanged("GT配置对象写入前现场或授权变化");
+            if ((modeConfiguration || muffler) && !sameMeta(tile, originalMeta)) return unchanged("GT原位配置写前MTE实例已变化");
+            if (modeConfiguration && !Objects.equals(originalOwner, ownerUuid(tile))) return unchanged("GT原位配置写前所有者已变化");
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         catch (ReflectiveOperationException invalid) { throw new IOException("GT配置对象公开身份ABI失败", ForgeGregTechMachines.cause(invalid)); }
         try {
             machines.configureBound(tile, action.state, player);
-            if(originalMuffler!=null&&tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler原位配置后MTE实例变化",null);
+            if ((modeConfiguration || muffler) && !sameMeta(tile, originalMeta)) return unknown("GT原位配置后MTE实例变化", null);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2]) || !definition.matches(tile) || !GregTechConstructionSite.owner(tile, actor)
                 || world.getBlockMetadata(p[0], p[1], p[2]) != action.expected.sourceToken) return unknown("GT配置对象配置后现场或归属变化", null);
             Interpretation after = GregTechConstructionSite.observe(world, p, tile, action, content);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty() || !action.target.interpretation.identity.equals(after.identity)
                 || !Objects.equals(action.target.interpretation.comparisonState(), after.comparisonState())) return unknown("GT配置对象正式配置读回不符", null);
-            if(originalMuffler!=null){
-                if(tile!=world.getTileEntity(p[0],p[1],p[2])||tile.getClass().getMethod("getMetaTileEntity").invoke(tile)!=originalMuffler)return unknown("Muffler完整观察后MTE引用变化",null);
-                GregTechHatchBindings.mufflerNativeAvailable(definition,originalMuffler);
-            }
+            if ((modeConfiguration || muffler) && (tile != world.getTileEntity(p[0], p[1], p[2])
+                || !sameMeta(tile, originalMeta))) return unknown("GT完整观察后原位实例变化", null);
+            if (modeConfiguration && !Objects.equals(originalOwner, ownerUuid(tile))) return unknown("GT完整观察后所有者变化", null);
+            if (muffler) GregTechHatchBindings.mufflerNativeAvailable(definition, originalMeta);
             return new Outcome(Disposition.APPLIED, true, Collections.emptyList(), Collections.emptyList(), "GT配置对象配置完成");
         } catch (IOException | ReflectiveOperationException | RuntimeException error) { return unknown("GT配置对象配置已发起但未完整确认", ForgeGregTechMachines.cause(error)); }
+    }
+
+    private static boolean sameMeta(TileEntity tile, Object meta) throws ReflectiveOperationException {
+        return meta != null && tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == meta;
+    }
+
+    private static Object ownerUuid(TileEntity tile) throws ReflectiveOperationException {
+        return tile.getClass().getMethod("getOwnerUuid").invoke(tile);
     }
 
     private static boolean controller(SemanticValue state) {

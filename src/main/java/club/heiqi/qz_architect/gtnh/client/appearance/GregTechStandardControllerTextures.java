@@ -66,6 +66,8 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow),
         new Descriptor(GregTechStandardControllerType.AMAZON_DEPOT, 0, 105,
             () -> TexturesGtBlock.oMCAAmazonPackager, () -> TexturesGtBlock.oMCAAmazonPackagerGlow),
+        new Descriptor(GregTechStandardControllerType.ELECTROMAGNETIC_SEPARATOR, 16, 48,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_EMS, () -> Textures.BlockIcons.OVERLAY_FRONT_EMS_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_EXTRUDER, 16, 118,
             () -> TexturesGtBlock.oMCDIndustrialExtruder, () -> TexturesGtBlock.oMCDIndustrialExtruderGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_BREWERY, 16, 63,
@@ -87,7 +89,23 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHISEL, 0, 90,
             () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
         new Descriptor(GregTechStandardControllerType.MASS_SOLIDIFIER, 16, 61,
-            () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER, () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER_GLOW)
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER, () -> Textures.BlockIcons.OVERLAY_FRONT_MASS_SOLIDIFIER_GLOW),
+        new Descriptor(GregTechStandardControllerType.MULTI_LATHE, 0, 16,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_LATHE, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_LATHE_GLOW),
+        new Descriptor(GregTechStandardControllerType.MULTI_AUTOCLAVE, 16, 51,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_AUTOCLAVE, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_AUTOCLAVE_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_EXTRACTOR, 0, 49,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_INDUSTRIAL_EXTRACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_INDUSTRIAL_EXTRACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_FORGE_HAMMER, 1, 43,
+            () -> TexturesGtBlock.oMCAIndustrialForgeHammer, () -> TexturesGtBlock.oMCAIndustrialForgeHammerGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_THERMAL_CENTRIFUGE, 0, 80,
+            () -> TexturesGtBlock.oMCDIndustrialThermalCentrifuge, () -> TexturesGtBlock.oMCDIndustrialThermalCentrifugeGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_COKE_OVEN, 0, 65,
+            () -> TexturesGtBlock.oMCACokeOven, () -> TexturesGtBlock.oMCACokeOvenGlow),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE, 0, 64,
+            () -> Textures.BlockIcons.LARGETURBINE_NEW5, () -> null),
+        new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

@@ -80,7 +80,22 @@ public final class GregTechCompressedInputProfile implements GregTechMetaProfile
         return slots;
     }
     public static long amount(SemanticValue entry){SemanticValue count=SemanticFields.get(entry,"count");return count==null?0:count.bits();}
-    public static boolean addsZero(SemanticValue target,SemanticValue before){for(int i=0;i<196;i++){SemanticValue wanted=slot(target,i);if(wanted!=null&&amount(wanted)==0&&slot(before,i)==null)return true;}return false;}
+    public static boolean addsZero(SemanticValue target,SemanticValue before) {
+        for (SemanticValue wanted : SemanticFields.get(target, "slots").list()) {
+            if (amount(wanted) == 0 && slot(before, SemanticFields.integer(wanted, "slot", -1)) == null) return true;
+        }
+        return false;
+    }
+    /** 同位恢复只承认现有槽位与完整key的零身份，允许同key已有零槽补入正量。 */
+    public static boolean retainsZeroIdentities(SemanticValue target,SemanticValue before) {
+        SemanticValue[] wanted = indexedSlots(target), held = indexedSlots(before);
+        for (int index = 0; index < wanted.length; index++) {
+            if (wanted[index] != null && amount(wanted[index]) == 0 && !wanted[index].equals(held[index])) return false;
+            if (held[index] != null && amount(held[index]) == 0
+                && !SemanticFields.get(held[index], "item").equals(SemanticFields.get(wanted[index], "item"))) return false;
+        }
+        return true;
+    }
     private static boolean only(SemanticValue value,String...keys){return value!=null&&value.type==SemanticValue.Type.PROPERTIES&&value.propertyValues().keySet().equals(new java.util.LinkedHashSet<>(java.util.Arrays.asList(keys)));}
     private static IllegalArgumentException bad(String message){return new IllegalArgumentException(message);}
 }

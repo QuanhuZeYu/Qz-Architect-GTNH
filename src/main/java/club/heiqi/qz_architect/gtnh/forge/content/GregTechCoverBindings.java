@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTBase;
 import net.minecraft.nbt.NBTTagCompound;
@@ -61,6 +62,11 @@ public final class GregTechCoverBindings {
         /** 原生正文生效后同步该实例的本地派生缓存；不推进tick、访问邻格或代替正式配置。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 只在实际载体提交后应用有网络副作用的原生正文。 */
+        default boolean defersNativeBodyOnCandidate() { return false; }
+        default void writeDeferredBody(Object cover, SemanticValue values, boolean reconfigure) throws IOException {
+            throw new IOException("盖板未提供延后写入正文的能力");
+        }
         /** 同侧同件重载时，保留本地原生Legacy标记。 */
         default boolean retainsBinaryLegacyMarker() { return false; }
         /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
@@ -79,6 +85,15 @@ public final class GregTechCoverBindings {
         }
         SemanticValue decode(NBTBase data) throws IOException;
         NBTBase encode(SemanticValue configuration) throws IOException;
+        default SemanticValue decodeItem(SemanticValue registeredItem, NBTBase body) throws IOException { return registeredItem; }
+        default NBTBase encode(SemanticValue item, SemanticValue configuration) throws IOException {
+            if (GregTechCoverContent.material(item).data() != null) throw gap("固定盖板能力不接受带标签的成品");
+            return encode(configuration);
+        }
+        default ItemStack stack(Item nativeItem, SemanticValue item) throws IOException {
+            if (GregTechCoverContent.material(item).data() != null) throw gap("固定盖板不能恢复成品标签");
+            return new ItemStack(nativeItem, 1, SemanticFields.integer(item, "damage", -1));
+        }
         Object create(ItemStack item, ForgeDirection side, Object host) throws IOException;
         void preflightPrototype(Object prototype) throws IOException;
         void preflightCarrier(Object host) throws IOException;
@@ -92,6 +107,11 @@ public final class GregTechCoverBindings {
         /** 与Hooks同一声明：原生load后同步本地实例缓存，不推进运行行为。 */
         default void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException {}
         default boolean requiresAfterReload() { return false; }
+        /** 只在实际载体提交后应用有网络副作用的原生正文。 */
+        default boolean defersNativeBodyOnCandidate() { return false; }
+        default void writeDeferredBody(Object cover, SemanticValue values, boolean reconfigure) throws IOException {
+            throw new IOException("盖板未提供延后写入正文的能力");
+        }
         /** 同侧同件重载时，保留本地原生Legacy标记。 */
         default boolean retainsBinaryLegacyMarker() { return false; }
         /** 仅已核原生地址注销者声明；回调位于实际主体替换之后，失败沿写后回执返回。 */
@@ -210,6 +230,14 @@ public final class GregTechCoverBindings {
         builtin(GregTechVentCoverProfile.ID, GregTechVentCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolarCoverProfile.ID, GregTechSolarCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMonitorCoverProfile.ID, GregTechFluidMonitorCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTecTechCoverProfiles.TESLA_COIL, GregTechTecTechCoverBindings.teslaCoil());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTecTechCoverProfiles.TESLA_COIL_ULTIMATE, GregTechTecTechCoverBindings.teslaCoilUltimate());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTecTechCoverProfiles.ENDER_FLUID_LINK, GregTechTecTechCoverBindings.enderFluidLink());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTecTechCoverProfiles.POWER_PASS_UPGRADE, GregTechTecTechCoverBindings.powerPassUpgrade());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFacadeCoverProfile.ID, GregTechFacadeCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLegacyWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechLegacyWirelessCoverBinding.receiverExternal());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLegacyWirelessCoverProfiles.TRANSMITTER_EXTERNAL, GregTechLegacyWirelessCoverBinding.transmitterExternal());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechLegacyWirelessCoverProfiles.TRANSMITTER_INTERNAL, GregTechLegacyWirelessCoverBinding.transmitterInternal());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL, GregTechWirelessCoverBindings.receiverExternal());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.RECEIVER_INTERNAL, GregTechWirelessCoverBindings.receiverInternal());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessCoverProfiles.CONTROLLER, GregTechWirelessCoverBindings.controller());
@@ -217,6 +245,7 @@ public final class GregTechCoverBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDebugEnergyCoverProfile.ID, GregTechDebugEnergyCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessEnergyCoverProfile.ID, GregTechWirelessEnergyCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChestCoverProfile.ID, GregTechChestCoverBinding.binding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetricsCoverProfile.ID, GregTechMetricsCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechToggleVisualCoverProfile.ID, GregTechToggleVisualCoverBinding.binding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.EXTERNAL, GregTechWirelessTransmitterCoverBindings.external());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWirelessTransmitterCoverProfiles.INTERNAL, GregTechWirelessTransmitterCoverBindings.internal());
@@ -354,6 +383,8 @@ public final class GregTechCoverBindings {
         @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { hooks.afterApplyCover(host, cover, configuration); }
         @Override public boolean requiresAfterReload() { return hooks.requiresAfterReload(); }
         @Override public boolean retainsBinaryLegacyMarker() { return hooks.retainsBinaryLegacyMarker(); }
+        @Override public boolean defersNativeBodyOnCandidate() { return hooks.defersNativeBodyOnCandidate(); }
+        @Override public void writeDeferredBody(Object cover, SemanticValue values, boolean reconfigure) throws IOException { hooks.writeDeferredBody(cover, values, reconfigure); }
         @Override public boolean hasNativeRemoval() { return hooks.hasNativeRemoval(); }
         @Override public void afterRemoval(Object host, Object cover) throws IOException { hooks.afterRemoval(host, cover); }
     }

@@ -125,6 +125,9 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             checkedSet = alignment.getMethod("checkedSetExtendedFacing", extended);
             getBase = type.getMethod("getBaseMetaTileEntity");
             getFront = baseType.getMethod("getFrontFacing"); setFront = baseType.getMethod("setFrontFacing", ForgeDirection.class);
+            // 工业离心机的叶setter仍调用父实现，只额外维护客户端渲染覆盖层。
+            String facingWriter = GregTechStandardControllerType.find(prototype) == GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE
+                ? type.getName() : ENHANCED;
             if (controller != null) {
                 Class<?> tile = Class.forName(GregTechMetaFacts.TILE, false, loader);
                 method(type, "getAlignment", alignment.getName(), alignment);
@@ -132,7 +135,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 method(type, "isNewExtendedFacingValid", alignment.getName(), boolean.class, extended);
                 method(type, "checkedSetExtendedFacing", alignment.getName(), boolean.class, extended);
                 method(type, "getBaseMetaTileEntity", GregTechMetaFacts.META, tile);
-                method(type, "setExtendedFacing", ENHANCED, void.class, extended);
+                method(type, "setExtendedFacing", facingWriter, void.class, extended);
                 method(type, "onFacingChange", ENHANCED, void.class);
                 method(type, "isFacingValid", ENHANCED, boolean.class, ForgeDirection.class);
                 method(type, "onMachineBlockUpdate", GregTechStandardController.MULTI, void.class);
@@ -141,7 +144,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 method(baseType, "setFrontFacing", GregTechMetaFacts.BASE, void.class, ForgeDirection.class);
             }
             relativeForward = extended.getMethod("getRelativeForwardInWorld"); relativeUp = extended.getMethod("getRelativeUpInWorld"); relativeRight = extended.getMethod("getRelativeRightInWorld");
-            requireOwner(getExtended, ENHANCED); requireOwner(type.getMethod("setExtendedFacing", extended), ENHANCED);
+            requireOwner(getExtended, ENHANCED); requireOwner(type.getMethod("setExtendedFacing", extended), facingWriter);
             requireOwner(type.getMethod("getAlignmentLimits"), ENHANCED); requireOwner(type.getMethod("onFacingChange"), ENHANCED);
             requireOwner(type.getMethod("onMachineBlockUpdate"), "gregtech.api.metatileentity.implementations.MTEMultiBlockBase");
             requireOwner(type.getMethod("shouldTriggerBlockUpdate"), "gregtech.api.metatileentity.MetaTileEntity");

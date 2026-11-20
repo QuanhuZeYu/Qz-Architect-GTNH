@@ -4,8 +4,10 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBlackHoleUtilityProfile;
@@ -40,6 +42,10 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
             ? "" : LABEL + "须为原生metadata3及无电路零槽布局";
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {
+        return available(definition) && definition.baseType == GregTechBlackHoleUtilityProfile.METADATA
+            && definition.circuitSlot == -1;
+    }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
     @Override protected String requiredState(ForgeGregTechMachines.Definition definition, SemanticValue state) { return required(definition, state); }
     @Override protected Facts bindPrototype(Source source) throws ReflectiveOperationException, IOException { return new Facts(source); }
@@ -62,7 +68,7 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
         if (call(fixed.base, meta) != tile) throw gap(LABEL + "移除载体引用变化");
     }
     @Override public void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile,
-        net.minecraft.entity.player.EntityPlayer actor) throws IOException {
+        EntityPlayer actor) throws IOException {
         Facts fixed = facts(definition);
         if (tile == null || tile.getClass() != fixed.baseType || tile.getWorldObj() != null || tile.isInvalid())
             throw gap(LABEL + "默认初始化仅允许独立新载体");
@@ -74,19 +80,22 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
     @Override protected SemanticValue decode(Facts facts, NBTTagCompound source) throws IOException {
         return GregTechBlackHoleUtilityProfile.value(semanticMode(source.getInteger("mode")));
     }
+    @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta,
+        EntityPlayer actor) throws IOException {
+        if (meta != null) facts(definition).checkedSaved(meta);
+    }
     @Override protected void configure(Facts facts, SemanticValue value, Object meta) throws IOException {
-        call(facts.setMode, meta, staticMode(value));
+        boolean target = staticMode(value);
+        if (!Boolean.valueOf(target).equals(call(facts.getMode, meta))) call(facts.setMode, meta, target);
     }
     @Override protected boolean configurationMatches(Facts facts, SemanticValue value, Object meta) throws IOException {
-        NBTTagCompound saved = facts.saved(meta);
-        return Boolean.valueOf(staticMode(value)).equals(call(facts.getMode, meta))
-            && saved.getInteger("mode") == nativeMode(value);
+        return facts.checkedSaved(meta).getInteger("mode") == nativeMode(value);
     }
     // fresh只覆盖mode，运行输出与父背景不由目标配置回放。
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {}
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
-        throw gap(LABEL + "创造原位配置缺少保持原MTE及控制器关系的宿主入口");
+        throw gap(LABEL + "原位模式配置须对同一MTE调用公开setter");
     }
     @Override protected void encode(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) {
         tag.setInteger("mode", nativeMode(value));
@@ -119,15 +128,18 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
             Object fresh = call(create, prototype, (Object) null);
             if (fresh == null || fresh.getClass() != type || call(base, fresh) != null) throw gap(LABEL + "正常新MTE构造不是独立实例");
             layout.shape(fresh, GregTechBlackHoleUtilityProfile.TIER, LABEL);
-            NBTTagCompound initial = saved(fresh);
-            if (initial.getInteger("mode") != 1 || initial.getBoolean("isOn") || !Boolean.TRUE.equals(call(getMode, fresh)))
+            NBTTagCompound initial = checkedSaved(fresh);
+            if (initial.getInteger("mode") != 1 || initial.getBoolean("isOn"))
                 throw gap(LABEL + "正常新机默认须为静态模式及关闭输出");
             shape(prototype, true);
         }
-        NBTTagCompound saved(Object meta) throws IOException {
+        NBTTagCompound checkedSaved(Object meta) throws IOException {
             NBTTagCompound tag = new NBTTagCompound(); call(save, meta, tag);
             if (!tag.hasKey("mode", 3) || !tag.hasKey("isOn", 1)) throw gap(LABEL + "公开save须返回INT模式及BYTE输出观察");
-            semanticMode(tag.getInteger("mode")); return tag;
+            int mode = tag.getInteger("mode");
+            semanticMode(mode);
+            if (!Boolean.valueOf(mode == 1).equals(call(getMode, meta))) throw gap(LABEL + "公开getter与存档模式不一致");
+            return tag;
         }
         @Override void resources(Object meta) throws IOException {
             layout.shape(meta, GregTechBlackHoleUtilityProfile.TIER, LABEL); resources.verify(meta);
@@ -146,14 +158,19 @@ public final class GregTechBlackHoleUtilityBinding extends GregTechSensorBinding
         }
         @Override ApplyGuard beforeApply(Object meta) throws IOException {
             ApplyGuard common = super.beforeApply(meta);
-            Object carrier = call(base, meta);
+            // 压缩机的 utilityHatches 直接持有工具舱 MTE，原位配置通过保留该实例维持关联。
+            TileEntity carrier = linked.live(meta, META_ID, layout.metadata, false, LABEL);
+            World world = carrier.getWorldObj();
+            int x = carrier.xCoord, y = carrier.yCoord, z = carrier.zCoord;
             Object retainedActive = call(active, carrier);
-            NBTTagCompound retained = saved(meta); retained.removeTag("mode");
+            NBTTagCompound retained = checkedSaved(meta); retained.removeTag("mode");
             return () -> {
                 common.verify();
-                if (call(base, meta) != carrier || call(baseMeta, carrier) != meta) throw new IOException(LABEL + "模式配置更改了原MTE/载体引用");
+                if (call(base, meta) != carrier || call(baseMeta, carrier) != meta || carrier.getWorldObj() != world
+                    || carrier.xCoord != x || carrier.yCoord != y || carrier.zCoord != z)
+                    throw new IOException(LABEL + "模式配置更改了原MTE、载体或现场位置");
                 if (!retainedActive.equals(call(active, carrier))) throw new IOException(LABEL + "模式配置改变了原载体激活状态");
-                NBTTagCompound after = saved(meta); after.removeTag("mode");
+                NBTTagCompound after = checkedSaved(meta); after.removeTag("mode");
                 if (!retained.equals(after)) throw new IOException(LABEL + "模式配置改变了运行输出或父背景持久资料");
             };
         }

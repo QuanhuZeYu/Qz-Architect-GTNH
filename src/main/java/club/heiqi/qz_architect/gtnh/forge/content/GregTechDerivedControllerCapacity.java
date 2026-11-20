@@ -1,0 +1,156 @@
+package club.heiqi.qz_architect.gtnh.forge.content;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.function.IntBinaryOperator;
+import java.util.function.IntUnaryOperator;
+
+/** 原生控制器的派生并行容量。固定型号声明公式，现场只读结构、运行和配置结果。 */
+enum GregTechDerivedControllerCapacity {
+    LATHE("pipeTier", Modifier.PROTECTED, false, tier -> 8 * tier),
+    AUTOCLAVE("itemPipeTier", Modifier.PROTECTED, true, tier -> 12 * tier),
+    EXTRACTOR("itemPipeTier", Modifier.PRIVATE, false, tier -> Math.max(8 * tier, 0)),
+    FORGE_HAMMER((solenoid, voltage) -> 6 * (solenoid == 0 ? 1 : solenoid) * voltage),
+    THERMAL_CENTRIFUGE((solenoid, voltage) -> 8 * voltage + 2 * solenoid),
+    COKE_OVEN("tier", int.class, Modifier.PRIVATE, false,
+        (tier, width) -> tier == 0 ? 16 + 8 * width : 32 + 16 * width),
+    CENTRIFUGE("momentum", int.class, Modifier.PRIVATE, true,
+        (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
+    MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
+        (height, configuredMax) -> configuredMax * (1 + height / 2));
+
+    private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
+    private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
+    private final String tierField;
+    private final Class<?> tierType;
+    private final int visibility;
+    private final boolean startsAtZero;
+    private final IntBinaryOperator parallelByStructure;
+
+    GregTechDerivedControllerCapacity(String tierField, int visibility, boolean startsAtZero, IntUnaryOperator parallelByTier) {
+        this(tierField, int.class, visibility, startsAtZero, (tier, unused) -> parallelByTier.applyAsInt(tier));
+    }
+
+    GregTechDerivedControllerCapacity(IntBinaryOperator parallelByStructure) {
+        this("solenoidLevel", Byte.class, Modifier.PRIVATE, false, parallelByStructure);
+    }
+
+    GregTechDerivedControllerCapacity(String tierField, Class<?> tierType, int visibility, boolean startsAtZero,
+        IntBinaryOperator parallelByStructure) {
+        this.tierField = tierField;
+        this.tierType = tierType;
+        this.visibility = visibility;
+        this.startsAtZero = startsAtZero;
+        this.parallelByStructure = parallelByStructure;
+    }
+
+    Bound bind(Class<?> type) throws ReflectiveOperationException, IOException {
+        Field tier = bindField(type, tierField, tierType, visibility);
+        Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
+        Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
+        Field width = null, configuredMax = null;
+        if (tierType == Byte.class || this == CENTRIFUGE) {
+            inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
+            Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
+            voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
+        } else if (this == COKE_OVEN) {
+            width = bindField(type, "width", int.class, Modifier.PRIVATE);
+            coilTier = GregTechAbi.method(type, "getCoilTier", type.getName(), int.class);
+        } else if (this == MEGA_DISTILLATION) {
+            Class<?> config = GregTechAbi.nativeClass(BARTWORKS_MULTIBLOCKS, type.getClassLoader());
+            configuredMax = GregTechAbi.staticField(config, "megaMachinesMax", BARTWORKS_MULTIBLOCKS, int.class);
+            if (Modifier.isFinal(configuredMax.getModifiers())) throw gap("巨型机器并行配置必须可变");
+            machineMode = GregTechAbi.method(type, "getMachineMode", GregTechStandardControllerType.MULTI, int.class);
+        }
+        return new Bound(this, tier, capacity, inputVoltage, voltageTier, width, coilTier, configuredMax, machineMode);
+    }
+
+    private static Field bindField(Class<?> type, String name, Class<?> fieldType, int visibility)
+        throws ReflectiveOperationException, IOException {
+        Field field = type.getDeclaredField(name);
+        int modifiers = field.getModifiers();
+        if (field.getType() != fieldType || (modifiers & (Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE)) != visibility
+            || Modifier.isStatic(modifiers) || Modifier.isFinal(modifiers)) {
+            throw gap("结构字段声明变化：" + name);
+        }
+        field.setAccessible(true);
+        return field;
+    }
+
+    static final class Bound {
+        private final GregTechDerivedControllerCapacity descriptor;
+        private final Field tierField, widthField, configuredMax;
+        private final Method capacity, inputVoltage, voltageTier, coilTier, machineMode;
+
+        private Bound(GregTechDerivedControllerCapacity descriptor, Field tierField, Method capacity,
+            Method inputVoltage, Method voltageTier, Field widthField, Method coilTier, Field configuredMax, Method machineMode) {
+            this.descriptor = descriptor;
+            this.tierField = tierField;
+            this.capacity = capacity;
+            this.inputVoltage = inputVoltage;
+            this.voltageTier = voltageTier;
+            this.widthField = widthField;
+            this.coilTier = coilTier;
+            this.configuredMax = configuredMax;
+            this.machineMode = machineMode;
+        }
+
+        void require(Object meta) throws IOException {
+            if (meta == null || meta.getClass() != tierField.getDeclaringClass()) {
+                throw gap("现场精确类变化");
+            }
+            int expected = expectedCapacity(meta);
+            int actual = (Integer) GregTechAbi.call(capacity, meta);
+            if (actual != expected) {
+                throw gap("原生并行容量偏离固定派生公式");
+            }
+        }
+
+        private int expectedCapacity(Object meta) throws IOException {
+            Number nativeTier = (Number) GregTechAbi.read(tierField, meta);
+            if (inputVoltage != null) {
+                int value = nativeTier == null ? 0 : nativeTier.intValue();
+                if (descriptor == CENTRIFUGE) {
+                    if (value < 0 || value > 100) throw gap("离心机动量超出原生范围：" + value);
+                } else if (nativeTier != null && (value < 2 || value > 17)) {
+                    // 原生扫描以 metadata + 2 取电磁线圈等级，尚未匹配时字段为 null。
+                    throw gap("电磁线圈等级超出原生范围：" + value);
+                }
+                long voltage = (Long) GregTechAbi.call(inputVoltage, meta);
+                int energyTier = (Byte) GregTechAbi.call(voltageTier, null, voltage);
+                if (energyTier < 0 || energyTier > 15) throw gap("能源舱电压等级超出原生范围：" + energyTier);
+                return descriptor.parallelByStructure.applyAsInt(value, energyTier);
+            }
+            if (machineMode != null) {
+                int height = nativeTier.intValue();
+                // 原型高度为 0，原生检查从 1 扫描至 5，第 5 层检查后仍可递增到 6。
+                if (height < 0 || height > 6) throw gap("巨型蒸馏塔高度超出原生范围：" + height);
+                int mode = (Integer) GregTechAbi.call(machineMode, meta);
+                if (mode < 0 || mode > 1) throw gap("巨型蒸馏塔模式超出原生范围：" + mode);
+                int max = (Integer) GregTechAbi.read(configuredMax, null);
+                return mode == 1 ? descriptor.parallelByStructure.applyAsInt(height, max) : max;
+            }
+            int tier = nativeTier.intValue();
+            if (widthField != null) {
+                if (tier < -1 || tier > 1) throw gap("焦炉机壳等级超出原生范围：" + tier);
+                int width = (Integer) GregTechAbi.read(widthField, meta);
+                // MAX 线圈（原生 getCoilTier 为 14）允许超过普通扫描的 15 个扩展段。
+                if (width < 0 || (width > 15 && (Integer) GregTechAbi.call(coilTier, meta) < 14)) {
+                    throw gap("焦炉扩展段数超出原生范围：" + width);
+                }
+                return descriptor.parallelByStructure.applyAsInt(tier, width);
+            }
+            // 物品管壳 metadata 0..7 对应等级 1..8，未匹配为 -1，高压釜首次扫描前为 0。
+            if (tier != -1 && !(tier == 0 && descriptor.startsAtZero) && (tier < 1 || tier > 8)) {
+                throw gap("物品管壳等级超出原生范围：" + tier);
+            }
+            return descriptor.parallelByStructure.applyAsInt(tier, 0);
+        }
+    }
+
+    private static IOException gap(String detail) {
+        return GregTechMetaFacts.gap("GT控制器派生容量：" + detail);
+    }
+}

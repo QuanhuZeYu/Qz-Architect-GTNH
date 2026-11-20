@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -69,6 +70,7 @@ public final class GregTechFrameConstruction implements ConstructionCapability {
         if (!GregTechConstructionSite.sameMaterials(exact, action.materials)) return unchanged("GT框架生存原生安装必须完整预扣主体与附件");
         if (!live.getAsBoolean()) return unchanged("GT框架写入前授权失效");
         boolean accepted = false;
+        List<Material> returned = new ArrayList<>();
         try {
             // ItemFrames.placeBlockAt继承已核ItemBlock，不扣库存；共同材料层拥有唯一结算。
             boolean placed = adapter.placeNative(binding, stack, player, world, p);
@@ -85,14 +87,14 @@ public final class GregTechFrameConstruction implements ConstructionCapability {
                 TileEntity base = adapter.spawnNative(binding, world, player, p);
                 if (!binding.machine.equals(adapter.machineName(base))) return unknown("GT框架原生升级构造不符", null);
                 adapter.configureNative(base, action.state);
-                GregTechCoverConstruction.applyInstalled(base, action.state, adapter.covers(), player);
+                GregTechCoverConstruction.applyInstalled(base, action.state, adapter.covers(), player, returned);
             } else if (world.getTileEntity(p[0], p[1], p[2]) != null) return unknown("GT普通框架受理后出现未声明TE", null);
             if (!live.getAsBoolean()) return unknown("GT框架完成时授权失效", null);
             Interpretation after = adapter.observe(content, (String) Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])),
                 world.getBlockMetadata(p[0], p[1], p[2]), world.getTileEntity(p[0], p[1], p[2]), action.target.interpretation);
             if (after == null || !after.semanticComplete || !after.problem.isEmpty()
                 || !action.target.interpretation.comparisonState().equals(after.comparisonState())) return unknown("GT框架安装正式状态读回不符", null);
-            return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT框架原生安装完成");
+            return new Outcome(Disposition.APPLIED, true, action.materials, returned, "GT框架原生安装完成");
         } catch (IOException | RuntimeException failure) {
             boolean unchanged = !accepted && before == world.getBlock(p[0], p[1], p[2]) && beforeMetadata == world.getBlockMetadata(p[0], p[1], p[2]) && beforeTile == world.getTileEntity(p[0], p[1], p[2]);
             return unchanged ? unchanged("GT框架写入前拒绝：" + failure.getMessage()) : unknown("GT框架原生受理或读回异常，保留预扣", failure);

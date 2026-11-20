@@ -70,15 +70,14 @@ public final class GregTechDigitalChestStore {
     }
     public void require(SemanticValue resource) throws IOException {
         try { GregTechDigitalChestProfile.totals(resource); } catch(IllegalArgumentException|ArithmeticException invalid){throw gap(invalid.getMessage());}
-        if(SemanticFields.integer(resource,"bulk",-1)>limit) throw gap("数字箱bulk超过原生INT容量");
         SemanticValue template=SemanticFields.get(resource,"template"); if(!template.propertyValues().isEmpty()) restore(SemanticFields.get(template,"item"),1);
         for(SemanticValue slot:SemanticFields.get(resource,"slots").list()) restore(SemanticFields.get(slot,"item"),1);
     }
     SemanticValue capture(NBTTagCompound source) throws IOException {
         if(source.hasKey("mItemCount")&&!source.hasKey("mItemCount",3)) throw gap("数字箱mItemCount必须为原生INT");
-        int bulk=source.getInteger("mItemCount"); if(bulk<0||bulk>limit) throw gap("数字箱原生bulk数量越界");
-        SemanticValue template=source.hasKey("mItemStack")?encoded(source.getCompoundTag("mItemStack")):SemanticValue.properties();
+        int bulk=source.getInteger("mItemCount"); if(bulk<0) throw gap("数字箱原生bulk是负数");
         if(source.hasKey("mItemStack")&&!source.hasKey("mItemStack",10)) throw gap("数字箱原生模板不是compound");
+        SemanticValue template=source.hasKey("mItemStack")?encoded(source.getCompoundTag("mItemStack")):SemanticValue.properties();
         if(!source.hasKey("Inventory",9)) throw gap("数字箱来源缺少完整原槽列表");
         NBTTagList list=(NBTTagList)source.getTag("Inventory"); if(list.tagCount()>3||list.tagCount()!=0&&list.func_150303_d()!=10) throw gap("数字箱来源槽布局超出原三槽");
         SemanticValue[] slots=new SemanticValue[2]; boolean[] seen=new boolean[3];
@@ -125,6 +124,11 @@ public final class GregTechDigitalChestStore {
         try{return SemanticValue.properties(SemanticValue.property("void_overflow",SemanticValue.bool(voidFlag.getBoolean(meta))),SemanticValue.property("filter_enabled",SemanticValue.bool(!disableFilter.getBoolean(meta))));}
         catch(IllegalAccessException failure){throw new IOException("读取数字箱配置失败",failure);}
     }
+    void preflightConfiguration(Object meta,SemanticValue cfg) throws IOException {
+        SemanticValue current=configuration(meta);
+        if(SemanticFields.flag(cfg,"void_overflow")&&!SemanticFields.flag(current,"void_overflow"))
+            requireVoidSafe(observe(meta),cfg);
+    }
     void applyConfiguration(Object meta,SemanticValue cfg) throws IOException {
         nativeAvailable(meta); String problem=new GregTechDigitalChestProfile().validate(cfg); if(!problem.isEmpty())throw gap(problem);
         // 两个exact owner字段只改配置，不loadNBT重设lastTrueCount，资源增量留给原自然tick通知。
@@ -135,7 +139,7 @@ public final class GregTechDigitalChestStore {
         SemanticValue wanted=GregTechDigitalChestProfile.resource(state); require(wanted); nativeAvailable(meta);
         if(!before.equals(observe(meta))) throw gap("数字箱实际布局已变化");
         try{GregTechDigitalChestProfile.delta(wanted,before);}catch(IllegalArgumentException|ArithmeticException conflict){throw gap(conflict.getMessage());}
-        validateLayout(meta,state,false);
+        if (validateLocalChange(meta,state,before)) return;
         if (newInput(wanted,before)) inputAllowed(state);
         SemanticValue oldTemplate=SemanticFields.get(SemanticFields.get(before,"template"),"item"),newTemplate=SemanticFields.get(SemanticFields.get(wanted,"template"),"item");
         if(!java.util.Objects.equals(oldTemplate,newTemplate)&&!GregTechDigitalChestProfile.totals(before).isEmpty()) throw gap("数字箱有存量时切换模板尚无已确认AE通知合同，保留现场");
@@ -143,6 +147,23 @@ public final class GregTechDigitalChestStore {
         if(!Boolean.TRUE.equals(call(pull,meta,tile,1,side,(Object)null))) throw gap("数字箱原生外部访问或AE关系资格拒绝");
     }
     public void validateLayout(Object meta,SemanticValue state,boolean survival) throws IOException {
+        validateChange(meta,state,GregTechDigitalChestProfile.empty(),survival);
+    }
+    public void validateExistingLayout(Object meta,SemanticValue state) throws IOException {
+        validateChange(meta,state,observe(meta),false);
+        preflightConfiguration(meta,GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID));
+    }
+    public void validateLocalLayout(SemanticValue state,SemanticValue before) throws IOException {
+        if (!validateLocalChange(prototype,state,before)&&newInput(GregTechDigitalChestProfile.resource(state),before))
+            inputAllowed(state);
+    }
+    /** 等量动作实际只改配置，按现场将继续运行的布局核准。 */
+    private boolean validateLocalChange(Object meta,SemanticValue state,SemanticValue before) throws IOException {
+        boolean same=GregTechDigitalChestProfile.sameOwnedState(GregTechDigitalChestProfile.resource(state),before);
+        validateChange(meta,same?withOwnedResource(state,before):state,before,false);
+        return same;
+    }
+    private void validateChange(Object meta,SemanticValue state,SemanticValue before,boolean survival) throws IOException {
         SemanticValue value=GregTechDigitalChestProfile.resource(state);
         nativeAvailable(meta);
         for(String key:new String[]{"stored_energy","stored_steam"}) { SemanticValue energy=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources.resource(state,key);
@@ -153,10 +174,12 @@ public final class GregTechDigitalChestStore {
         SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID); String problem=new GregTechDigitalChestProfile().validate(cfg); if(!problem.isEmpty())throw gap(problem);
         if(value==null)return; // 未声明布局目标仍先核配置与其它资源归属，不读取原型库存。
         require(value);
+        if(!GregTechDigitalChestProfile.retainsZeroIdentities(value,before))
+            throw gap("数字箱零身份须原位保留或由同键正差额补量");
+        int bulk=SemanticFields.integer(value,"bulk",-1);
+        if(bulk>limit&&!value.equals(before)) throw gap("数字箱bulk超过原生容量，只能原位保留历史库存");
         ItemStack template=restoreStack(SemanticFields.get(value,"template"));
         if(template!=null&&matter(template))throw gap("数字箱MatterCluster内含转换尚无完整恢复合同");
-        int bulk=SemanticFields.integer(value,"bulk",-1);
-        if(template!=null&&GregTechDigitalChestProfile.totals(value).isEmpty())throw gap("数字箱零总量模板仅为原tick暂态，尚无持久锁恢复合同");
         SemanticValue in=slot(value,0),out=slot(value,1);
         for(int index=0;index<2;index++) { ItemStack item=restoreStack(index==0?in:out); if(item==null)continue;
             if(matter(item))throw gap("数字箱MatterCluster槽内转换未声明");
@@ -171,10 +194,16 @@ public final class GregTechDigitalChestStore {
                 throw gap("数字箱原tick会合并不同完整物品key，尚无无损恢复合同");
         }
         if(survival) inputAllowed(state);
-        // 精确原insertInputItems只读小流图；不手调tick，不接收void-clamp造成未声明销毁的布局。
-        if(SemanticFields.flag(cfg,"void_overflow")&&in!=null) {
+        requireVoidSafe(value,cfg);
+    }
+    // 按原insertInputItems判定void-clamp会否销毁待处理输入。
+    private void requireVoidSafe(SemanticValue value,SemanticValue cfg) throws IOException {
+        SemanticValue in=slot(value,0);
+        int bulk=SemanticFields.integer(value,"bulk",-1);
+        if(SemanticFields.flag(cfg,"void_overflow")&&in!=null&&SemanticFields.integer(in,"count",0)>0) {
             SemanticValue key=bulk==0?null:SemanticFields.get(SemanticFields.get(value,"template"),"item");
-            if(key==null||key.equals(SemanticFields.get(in,"item"))) {
+            SemanticValue input=SemanticFields.get(in,"item");
+            if(key==null||key.equals(input)||Boolean.TRUE.equals(call(equal,null,restore(key,1),restore(input,1)))) {
                 long moved=Math.min((long)SemanticFields.integer(in,"count",0),(long)limit);
                 if(Math.addExact((long)bulk,moved)>limit)throw gap("数字箱待处理输入会被void销毁，当前动作保留完整资源");
             }
@@ -182,10 +211,12 @@ public final class GregTechDigitalChestStore {
     }
     /** 仅供generic空库存unit所属主体确认；创造与正式写后读回仍核精确布局。 */
     public boolean sameOwnedTotals(Object meta,SemanticValue target,SemanticValue observed)throws IOException {
-        if(GregTechDigitalChestProfile.resource(target)==null)return true;
-        validateLayout(meta,target,false);validateLayout(meta,observed,false);
-        return GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(target))
-            .equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(observed)));
+        SemanticValue wanted=GregTechDigitalChestProfile.resource(target), held=GregTechDigitalChestProfile.resource(observed);
+        if(wanted==null)return true;
+        if(held==null||!GregTechDigitalChestProfile.sameOwnedState(wanted,held))return false;
+        validateChange(meta,target,wanted,false);
+        validateChange(meta,observed,held,false);
+        return true;
     }
     public static SemanticValue withoutOwnedResource(SemanticValue state) {
         SemanticValue resources=SemanticFields.get(state,"resources");
@@ -193,18 +224,23 @@ public final class GregTechDigitalChestStore {
     }
     /** 原配置流程只核现有资源；付费owner随后一次写入目标布局，不扩大其它profile资源权限。 */
     public SemanticValue configurationState(Object meta,SemanticValue state) throws IOException {
+        return withOwnedResource(state,observe(meta));
+    }
+    private static SemanticValue withOwnedResource(SemanticValue state,SemanticValue resource) {
         SemanticValue resources=SemanticFields.get(state,"resources");
-        resources=SemanticFields.with(resources,"digital_items",observe(meta));
-        return SemanticFields.with(state,"resources",resources);
+        return SemanticFields.with(state,"resources",SemanticFields.with(resources,GregTechDigitalChestProfile.RESOURCE,resource));
     }
     public void write(Object meta,SemanticValue state,boolean survival) throws IOException { write(meta,state,survival,null); }
     public void write(Object meta,SemanticValue state,boolean survival,GregTechResourceOperations.WriteBoundary boundary) throws IOException {
         if(GregTechDigitalChestProfile.resource(state)==null)return; // 缺席不是空布局，配置不写真实存量。
-        validateLayout(meta,state,false); SemanticValue value=GregTechDigitalChestProfile.resource(state);
-        boolean inserting=survival&&newInput(value,observe(meta));
-        if(inserting)inputAllowed(state);
+        SemanticValue value=GregTechDigitalChestProfile.resource(state),before=observe(meta);
+        boolean configurationOnly=survival&&validateLocalChange(meta,state,before);
+        if(!survival)validateChange(meta,state,before,false);
         SemanticValue cfg=GregTechMetaProfiles.values(state,GregTechDigitalChestProfile.ID);
         if(!cfg.equals(configuration(meta)))throw gap("数字箱资源写入前目标配置尚未生效");
+        if(configurationOnly||value.equals(before))return;
+        boolean inserting=survival&&newInput(value,before);
+        if(inserting)inputAllowed(state);
         ItemStack template=restoreStack(SemanticFields.get(value,"template"));
         if(boundary!=null)boundary.begin();call(setTemplate,meta,template);
         if(boundary!=null)boundary.begin();call(setCount,meta,SemanticFields.integer(value,"bulk",0));

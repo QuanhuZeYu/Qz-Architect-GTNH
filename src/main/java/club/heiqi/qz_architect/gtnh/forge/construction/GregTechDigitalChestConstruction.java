@@ -41,10 +41,12 @@ public final class GregTechDigitalChestConstruction {
             if(!target.semanticComplete||!target.problem.isEmpty()||!actual.problem.isEmpty())return unsupported("数字箱需要完整目标与现场资源解释");
             if(!actual.members.isEmpty()||!actual.target.members.isEmpty())return unsupported("数字箱仅受理单主体布局owner");
             if(!remainder(target.comparisonState(),true).equals(remainder(actual.state,true)))return null;
-            definition.digitalChest.validateLayout(definition.prototype(),target.state,false);
+            SemanticValue wanted = GregTechDigitalChestProfile.resource(target.state);
+            SemanticValue held = GregTechDigitalChestProfile.resource(actual.state);
             Map<SemanticValue,Long> delta;
-            try{delta=GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(target.state),GregTechDigitalChestProfile.resource(actual.state));}
+            try{delta=GregTechDigitalChestProfile.delta(wanted,held);}
             catch(IllegalArgumentException|ArithmeticException conflict){return new Plan(Result.of(Status.CONFLICT,conflict.getMessage()),null);}
+            definition.digitalChest.validateLocalLayout(target.state,held);
             boolean configuration=!Objects.equals(cfg(target.state),cfg(actual.state));
             if(delta.isEmpty()&&!configuration)return new Plan(Result.of(Status.SATISFIED,"数字箱完整key总量已满足，原tick布局搬运不重复收费"),null);
             List<Material> materials=GregTechDigitalChestProfile.materials(delta);
@@ -74,13 +76,18 @@ public final class GregTechDigitalChestConstruction {
             return Collections.singletonList(new Session() {
                 public List<Material> materials() { return used; }
                 public List<Material> write(WriteBoundary boundary) throws IOException {
-                    context.configure(context.definition.digitalChest.configurationState(context.meta, context.target()), boundary);
-                    boundary.check(); context.definition.digitalChest.write(context.meta, context.target(), true, boundary);
+                    SemanticValue configuration = context.definition.digitalChest.configurationState(context.meta, context.target());
+                    if (!held.equals(GregTechDigitalChestProfile.resource(configuration))) throw new IOException("数字箱持有布局在配置前已变化");
+                    context.configure(configuration, boundary);
+                    boundary.check();
+                    if (!held.equals(context.definition.digitalChest.observe(context.meta))) throw new Uncertain("数字箱配置改变了已持有布局");
+                    context.definition.digitalChest.write(context.meta, context.target(), true, boundary);
                     return used;
                 }
                 public boolean verify(LocalContext current, Interpretation after) {
                     Map<SemanticValue, Long> actual = GregTechDigitalChestProfile.delta(GregTechDigitalChestProfile.resource(after.state), held);
-                    return GregTechConstructionSite.sameMaterials(used, GregTechDigitalChestProfile.materials(actual));
+                    return GregTechDigitalChestProfile.sameOwnedState(GregTechDigitalChestProfile.resource(context.target()), GregTechDigitalChestProfile.resource(after.state))
+                        && GregTechConstructionSite.sameMaterials(used, GregTechDigitalChestProfile.materials(actual));
                 }
             });
         }
@@ -89,7 +96,7 @@ public final class GregTechDigitalChestConstruction {
         if(definition.digitalChest==null || GregTechDigitalChestProfile.resource(state)==null)return;
         Object meta=tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
         SemanticValue before=definition.digitalChest.observe(meta);
-        if(!GregTechDigitalChestProfile.totals(before).isEmpty())throw new IOException("数字箱新机出现未归属原资源");
+        if(!before.equals(GregTechDigitalChestProfile.empty()))throw new IOException("数字箱新机出现未归属原资源或零身份");
         definition.digitalChest.prepare(meta,state,before);definition.digitalChest.write(meta,state,true);
         tile.markDirty();
     }
@@ -99,6 +106,10 @@ public final class GregTechDigitalChestConstruction {
         if(removeCfg){SemanticValue profiles=SemanticFields.get(state,"profiles");if(profiles!=null){profiles=SemanticFields.without(profiles,GregTechDigitalChestProfile.ID);state=profiles.propertyValues().isEmpty()?SemanticFields.without(state,"profiles"):SemanticFields.with(state,"profiles",profiles);}}
         return state;
     }
-    private static boolean equivalent(SemanticValue a,SemanticValue b){return remainder(a,false).equals(remainder(b,false))&&GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(a)).equals(GregTechDigitalChestProfile.totals(GregTechDigitalChestProfile.resource(b)));}
+    private static boolean equivalent(SemanticValue a,SemanticValue b){
+        if(!remainder(a,false).equals(remainder(b,false)))return false;
+        SemanticValue expected=GregTechDigitalChestProfile.resource(a),observed=GregTechDigitalChestProfile.resource(b);
+        return expected==null||observed==null?expected==observed:GregTechDigitalChestProfile.sameOwnedState(expected,observed);
+    }
     private static Plan unsupported(String reason){return new Plan(Result.of(Status.UNSUPPORTED,reason),null);}
 }

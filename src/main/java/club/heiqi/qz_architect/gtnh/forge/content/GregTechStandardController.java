@@ -4,7 +4,6 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
-import java.util.UUID;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.tileentity.TileEntity;
@@ -21,7 +20,8 @@ final class GregTechStandardController {
     private final GregTechStandardControllerType descriptor;
     private final Class<?> type;
     private final GregTechMetaFacts.Registry registry;
-    private final Method slots, inventory, ownerName, ownerUuid, setOwnerName, setOwnerUuid;
+    private final Method slots, inventory;
+    private final GregTechControllerOwners owners;
     private final GregTechMetaFacts.Carrier carrier;
 
     static boolean supported(Object prototype) { return GregTechStandardControllerType.find(prototype) != null; }
@@ -31,6 +31,10 @@ final class GregTechStandardController {
     String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
     IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
+    GregTechDerivedControllerCapacity.Bound bindDerivedCapacity() throws ReflectiveOperationException, IOException {
+        return descriptor.derivedCapacity == null ? null : descriptor.derivedCapacity.bind(type);
+    }
+    boolean hasMagnetParallelCapacity() { return descriptor.hasMagnetParallelCapacity(); }
     String maxInputVoltageOwner() { return descriptor.parent; }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
@@ -60,11 +64,7 @@ final class GregTechStandardController {
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         carrier = GregTechMetaFacts.carrier(type);
-        Class<?> base = carrier.carrierType;
-        ownerName = method(base, "getOwnerName", GregTechMetaFacts.BASE, String.class);
-        ownerUuid = method(base, "getOwnerUuid", GregTechMetaFacts.BASE, UUID.class);
-        setOwnerName = method(base, "setOwnerName", GregTechMetaFacts.BASE, String.class, String.class);
-        setOwnerUuid = method(base, "setOwnerUuid", GregTechMetaFacts.BASE, void.class, UUID.class);
+        owners = new GregTechControllerOwners(carrier, "标准控制器");
         shape(prototype);
     }
     void require(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -74,22 +74,10 @@ final class GregTechStandardController {
         if (hasMachineModes()) GregTechMachineModeBinding.requireBound(definition);
     }
     void preflightRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
-        Object meta = meta(definition, tile);
-        carrier.live(meta, registry.id, definition.baseType, false, "标准控制器移除");
-        requireOwner(tile);
+        owners.preflightRemoval(tile, meta(definition, tile), registry.id, definition.baseType);
     }
     void prepareNew(ForgeGregTechMachines.Definition definition, TileEntity tile, EntityPlayer actor) throws IOException {
-        // 原生NBT缺ownerUuid会读成null，拆机powerfail回调必需它；新机沿正常物品放置规则绑定本次真实操作者。
-        if (tile == null || tile.getWorldObj() != null || tile.isInvalid()) throw gap("新机归属初始化仅允许脱离世界的独立载体");
-        Object meta = meta(definition, tile);
-        carrier.live(meta, registry.id, definition.baseType, true, "标准控制器新机");
-        if (actor == null || actor.worldObj == null || actor.worldObj.isRemote || actor.getUniqueID() == null) throw gap("新机归属缺少真实服务端操作者");
-        String name = actor.getDisplayName();
-        if (name == null || name.trim().isEmpty()) throw gap("新机归属缺少有效操作者名");
-        call(setOwnerName, tile, name);
-        call(setOwnerUuid, tile, actor.getUniqueID());
-        if (!name.equals(call(ownerName, tile)) || !actor.getUniqueID().equals(call(ownerUuid, tile))) throw gap("新机正常归属setter读回不符");
-        requireOwner(tile);
+        owners.prepareNew(tile, meta(definition, tile), registry.id, definition.baseType, actor);
     }
     private Object meta(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
         if (tile == null || tile.getClass() != carrier.carrierType) throw gap("归属载体精确类变化");
@@ -97,11 +85,6 @@ final class GregTechStandardController {
         require(definition, meta);
         if (!carrier.identity(meta, tile, registry.id)) throw gap("归属载体与固定原型双向身份不符");
         return meta;
-    }
-    private void requireOwner(TileEntity tile) throws IOException {
-        Object name = call(ownerName, tile);
-        if (!(call(ownerUuid, tile) instanceof UUID) || !(name instanceof String) || ((String) name).trim().isEmpty())
-            throw gap("原生载体缺少合法owner，不能安全执行拆机生命周期");
     }
     private void shape(Object meta) throws IOException {
         if (meta == null || meta.getClass() != type || !Integer.valueOf(2).equals(call(slots, meta))) throw gap("精确类或两槽布局变化");

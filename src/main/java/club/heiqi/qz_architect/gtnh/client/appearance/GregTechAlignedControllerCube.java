@@ -51,7 +51,7 @@ final class GregTechAlignedControllerCube {
             if (side == forward) {
                 GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, mirrored, fixedBottom);
                 add(layers, front, uv, false);
-                if (glow) add(layers, light, uv, true);
+                if (glow && light != null) add(layers, light, uv, true);
             }
             faces[side] = Collections.unmodifiableList(layers);
         }

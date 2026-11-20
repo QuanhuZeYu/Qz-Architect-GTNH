@@ -5,9 +5,10 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import net.minecraft.world.World;
+import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
@@ -20,8 +21,9 @@ final class GregTechPipeCoverHandling {
     private final Class<?> base, pipe, cable, frame;
     private final Method current, reload, name, allowed;
     private final Field baseConnections, metaConnections;
-    private final ReplacementAbi replacement;
-    private final String replacementProblem;
+    private final GregTechPipeGraphRestore graph;
+    private final ShutterRemovalAbi shutterRemoval;
+    private final String shutterRemovalProblem;
 
     GregTechPipeCoverHandling(ClassLoader loader) throws IOException {
         try {
@@ -40,10 +42,15 @@ final class GregTechPipeCoverHandling {
                 || baseConnections.getType() != byte.class || metaConnections.getType() != byte.class)
                 throw new NoSuchFieldException("mConnections字段归属不符");
         } catch (ReflectiveOperationException | LinkageError failure) { throw gap("管道盖板派生刷新ABI不可用：" + failure.getMessage()); }
-        ReplacementAbi prepared = null; String problem = "";
-        try { prepared = new ReplacementAbi(loader); }
-        catch (ReflectiveOperationException | LinkageError failure) { problem = "管道完整替换通知ABI不可用：" + failure.getMessage(); }
-        replacement = prepared; replacementProblem = problem;
+        graph = new GregTechPipeGraphRestore(loader, base);
+        ShutterRemovalAbi prepared = null;
+        String problem = "";
+        try { prepared = new ShutterRemovalAbi(loader, base); }
+        catch (ReflectiveOperationException | IOException | LinkageError failure) {
+            problem = "管道快门拆除ABI不可用：" + failure.getMessage();
+        }
+        shutterRemoval = prepared;
+        shutterRemovalProblem = problem;
     }
 
     static boolean isPipe(Object value) { return inherits(value, BASE) || inherits(value, PIPE); }
@@ -114,54 +121,103 @@ final class GregTechPipeCoverHandling {
                 throw gap("管道完整替换前后命名原型不符");
             connections(context.previous, old, context.target.state);
         }
-        requireUpdates(context.world, next.getClass() == frame);
+        graph.requireReplacement(context.world, next.getClass() == frame);
     }
-    /** before/after都读取原开关；不擅自开启被原系统禁用的更新。 */
-    private void requireUpdates(World world, boolean structural) throws IOException {
-        if (replacement == null) throw gap(replacementProblem);
-        if (world == null || world.isRemote || Boolean.TRUE.equals(call(replacement.dummy, null, world))
-            || !Boolean.TRUE.equals(call(replacement.enabled, null))
-            || structural && !Boolean.TRUE.equals(call(replacement.threadEnabled, null)))
-            throw gap("GT原生派生更新队列当前不接受完整替换通知");
-    }
+
     void submitReplacement(TileEntity tile) throws IOException {
-        Object meta = carrier(tile, false); requireWorld(tile);
-        boolean structural = meta.getClass() == frame;
-        requireUpdates(tile.getWorldObj(), structural);
-        // 此处只提交原生队列：GT自己的END tick和后续自然tick负责清旧图、建新图及重新计算锁。
-        // 新TE的reloadLocks可能因图尚未建立而无操作；返回不代表旧图已清或networkReady。
-        if (!Boolean.TRUE.equals(call(structural ? replacement.machineUpdate : replacement.cableUpdate, null,
-            tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord)))
-            throw new IOException("GT原生完整替换更新通知未受理");
+        Object meta = carrier(tile, false);
+        requireWorld(tile);
+        graph.submitReplacement(tile, meta.getClass() == frame);
     }
-    private static final class ReplacementAbi {
-        final Method dummy, enabled, threadEnabled, cableUpdate, machineUpdate;
-        ReplacementAbi(ClassLoader loader) throws ReflectiveOperationException {
-            Class<?> api = Class.forName("gregtech.api.GregTechAPI", false, loader),
-                updates = Class.forName("gregtech.api.threads.RunnableMachineUpdate", false, loader);
-            dummy = api.getMethod("isDummyWorld", World.class);
-            enabled = updates.getMethod("isEnabled"); threadEnabled = updates.getMethod("isCurrentThreadEnabled");
-            cableUpdate = api.getMethod("causeCableUpdate", World.class, int.class, int.class, int.class);
-            machineUpdate = api.getMethod("causeMachineUpdate", World.class, int.class, int.class, int.class);
-            for (Method method : new Method[] {dummy, cableUpdate, machineUpdate}) requireStatic(method, api);
-            requireStatic(enabled, updates); requireStatic(threadEnabled, updates);
-        }
-        private static void requireStatic(Method method, Class<?> owner) throws NoSuchMethodException {
-            require(method, owner, boolean.class);
-            if (!Modifier.isStatic(method.getModifiers())) throw new NoSuchMethodException(method.getName() + "不是原生静态入口");
+
+    void preflightShutterRemoval(TileEntity tile, ForgeDirection side, Object expectedCover, SemanticValue target,
+        ItemStack expectedStack) throws IOException {
+        if (shutterRemoval == null) throw gap(shutterRemovalProblem);
+        if (side == null || side == ForgeDirection.UNKNOWN || expectedCover == null || expectedCover.getClass() != shutterRemoval.shutter)
+            throw gap("管道拆除需要原位的确切原生快门");
+        Object meta = requireCurrentPipe(tile, target);
+        if (call(shutterRemoval.atSide, tile, side) != expectedCover || !Boolean.TRUE.equals(call(shutterRemoval.valid, expectedCover)))
+            throw gap("待拆快门不再占用原侧");
+        // 原生拆除会把本侧保存的输出置零。局部盖板动作仅准入无需覆盖独立或其它盖板输出的现场。
+        SemanticValue outputs = SemanticFields.get(target, "redstone_outputs");
+        if (SemanticFields.integer(outputs, GregTechCoverState.SIDES.get(side.ordinal()), 0) != 0
+            || ((Byte) call(shutterRemoval.sidedRedstone, tile) & side.flag) != 0)
+            throw gap("快门原生拆除会覆盖该侧红石输出");
+        if (meta.getClass() == cable && (wantedConnections(target) & side.flag) != 0) graph.requireEmptySideRelease();
+        // detachCover 会经过同一原生 ore unify，拆前先核其退料仍与固定注册的正式材料相符。
+        ItemStack original = (ItemStack) call(shutterRemoval.asItem, expectedCover);
+        ItemStack unified = (ItemStack) call(shutterRemoval.unify, null, true, original);
+        if (!matchesReturn(expectedStack, unified)) throw gap("快门原生退料与固定材料不符");
+    }
+
+    ItemStack detachShutter(TileEntity tile, ForgeDirection side, Object expectedCover, SemanticValue target,
+        ItemStack expectedStack) throws IOException {
+        preflightShutterRemoval(tile, side, expectedCover, target, expectedStack);
+        // 原生 detach 返回物品并处理盖板生命周期，不在世界生成 EntityItem。
+        ItemStack returned = (ItemStack) call(shutterRemoval.detach, tile, side);
+        if (!matchesReturn(expectedStack, returned)) throw new IOException("快门实际原生退料与拆前预检不符");
+        return returned;
+    }
+
+    void finishShutterRemoval(TileEntity tile, ForgeDirection side, SemanticValue target) throws IOException {
+        if (shutterRemoval == null || side == null || side == ForgeDirection.UNKNOWN) throw gap("管道拆除侧缺少有效入口");
+        Object meta = requireCurrentPipe(tile, target);
+        Object currentCover = call(shutterRemoval.atSide, tile, side);
+        if (currentCover == null || Boolean.TRUE.equals(call(shutterRemoval.valid, currentCover)))
+            throw new IOException("快门原生拆除后该侧未读回为空");
+        if (meta.getClass() == cable && (wantedConnections(target) & side.flag) != 0) graph.releaseEmptyCableSide(tile, side);
+        afterApply(tile);
+        requireCurrentPipe(tile, target);
+    }
+
+    private Object requireCurrentPipe(TileEntity tile, SemanticValue target) throws IOException {
+        if (tile == null || tile.getClass() != base) throw gap("快门拆除只支持原生管道载体");
+        requireWorld(tile);
+        Object meta = carrier(tile, false);
+        connections(tile, meta, target);
+        return meta;
+    }
+
+    private static boolean matchesReturn(ItemStack expected, ItemStack actual) {
+        return expected != null && actual != null && expected.stackSize == 1 && ItemStack.areItemStacksEqual(expected, actual);
+    }
+
+    private static final class ShutterRemovalAbi {
+        final Class<?> shutter;
+        final Method atSide, valid, asItem, unify, detach, sidedRedstone;
+
+        ShutterRemovalAbi(ClassLoader loader, Class<?> base) throws ReflectiveOperationException, IOException {
+            Class<?> owner = nativeClass("gregtech.api.metatileentity.CoverableTileEntity", loader);
+            Class<?> cover = nativeClass("gregtech.common.covers.Cover", loader);
+            Class<?> unificator = nativeClass("gregtech.api.util.GTOreDictUnificator", loader);
+            shutter = nativeClass("gregtech.common.covers.CoverShutter", loader);
+            // 确切快门使用基类的无副作用拆除 hook 和无配置物品表示。
+            method(shutter, "onCoverRemoval", cover.getName(), void.class);
+            asItem = method(shutter, "asItemStack", cover.getName(), ItemStack.class);
+            valid = method(shutter, "isValid", cover.getName(), boolean.class);
+            atSide = method(base, "getCoverAtSide", owner.getName(), cover, ForgeDirection.class);
+            detach = method(base, "detachCover", owner.getName(), ItemStack.class, ForgeDirection.class);
+            sidedRedstone = method(base, "getSidedRedstoneMask", owner.getName(), byte.class);
+            unify = staticMethod(unificator, "get", unificator.getName(), ItemStack.class, boolean.class, ItemStack.class);
         }
     }
 
+    private static int wantedConnections(SemanticValue state) {
+        return GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0);
+    }
+
     private void connections(TileEntity tile, Object meta, SemanticValue state) throws IOException {
-        int wanted = GregTechMetaState.bits(SemanticFields.get(state, "connections")) | SemanticFields.integer(state, "connection_flags", 0);
+        int wanted = wantedConnections(state);
         try {
             if ((baseConnections.getByte(tile) & 255) != wanted || (metaConnections.getByte(meta) & 255) != wanted)
-                throw gap("已有管道连接掩码变化尚无单格图恢复合同");
+                throw gap("管道连接掩码变化需要共同受理两端既存配置");
         } catch (IllegalAccessException failure) { throw gap("管道连接字段不可读取"); }
     }
     static void requireWorld(TileEntity tile) throws IOException {
-        if (tile.getWorldObj() == null || tile.getWorldObj().isRemote
-            || tile.getWorldObj().getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
+        World world = tile.getWorldObj();
+        if (world == null || world.isRemote || tile.isInvalid()
+            || !world.getChunkProvider().chunkExists(tile.xCoord >> 4, tile.zCoord >> 4)
+            || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile)
             throw gap("管道盖板刷新需要原世界中的同一现场TE");
     }
     private static void require(Method method, Class<?> owner, Class<?> result) throws NoSuchMethodException {

@@ -27,7 +27,10 @@ final class GregTechResourceCarrierChecks {
         if (GregTechLongDistanceBinding.supported(definition.prototype())) try {
             if (definition.longDistanceFacts == null)
                 throw new ForgeBlockContent.HostEncodingGap("长距端点移除前缺固定本地事实");
-            definition.longDistanceFacts.shape(tile.getClass().getMethod("getMetaTileEntity").invoke(tile), false);
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            definition.longDistanceFacts.shape(meta, false);
+            // 活动配对属于原生载体，不能由公开替换的配置Binding移除保护。
+            definition.longDistanceFacts.requireNoActivePair(meta);
         } catch (ReflectiveOperationException failure) {
             throw new IOException("长距本地端点移除资格读取失败", cause(failure));
         }

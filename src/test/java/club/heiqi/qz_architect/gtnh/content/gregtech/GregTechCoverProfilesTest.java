@@ -19,6 +19,9 @@ public class GregTechCoverProfilesTest {
     };
     private static final String ORIGINAL_PROVIDER = "qz:gregtech";
     private static final String TEST_PROVIDER = "qz:cover-profiles-test";
+    private static final long BUILTIN_COVER_BYTES = GregTechChestCoverProfile.MAX_CONFIGURATION_BYTES;
+    private static final long BUILTIN_BUDGET = 6 * BUILTIN_COVER_BYTES;
+    private static final long REPLACEMENT_BYTES = BUILTIN_COVER_BYTES + 7;
 
     @Test public void defaultAndCurrentSnapshotsContainSixQuotedBuiltins() {
         for (GregTechCoverProfiles.Snapshot snapshot : new GregTechCoverProfiles.Snapshot[] {
@@ -30,7 +33,7 @@ public class GregTechCoverProfilesTest {
                 assertEquals(identity, 0, profile.maximumInterpretationBytes());
             }
             assertTrue(snapshot.budget().fullyQuoted());
-            assertEquals(0, snapshot.budget().maximumBytes());
+            assertEquals(BUILTIN_BUDGET, snapshot.budget().maximumBytes());
         }
     }
 
@@ -41,18 +44,18 @@ public class GregTechCoverProfilesTest {
             long oldRevision = old.revision();
             String provider = ORIGINAL_PROVIDER;
             try {
-                GregTechCoverProfiles.Profile quoted = profile(7);
+                GregTechCoverProfiles.Profile quoted = profile(REPLACEMENT_BYTES);
                 GregTechCoverProfiles.register(identity, TEST_PROVIDER, provider, quoted);
                 provider = TEST_PROVIDER;
                 GregTechCoverProfiles.Snapshot next = GregTechCoverProfiles.snapshot();
                 assertSame(quoted, next.find(identity));
                 assertTrue(next.revision() > oldRevision);
                 assertTrue(next.budget().fullyQuoted());
-                assertEquals(42, next.budget().maximumBytes());
+                assertEquals(6 * REPLACEMENT_BYTES, next.budget().maximumBytes());
                 assertSame(original, old.find(identity));
                 assertEquals(oldRevision, old.revision());
                 assertTrue(old.budget().fullyQuoted());
-                assertEquals(0, old.budget().maximumBytes());
+                assertEquals(BUILTIN_BUDGET, old.budget().maximumBytes());
 
                 GregTechCoverProfiles.Profile unquoted = profile(-1);
                 GregTechCoverProfiles.register(identity, TEST_PROVIDER, provider, unquoted);
@@ -61,16 +64,16 @@ public class GregTechCoverProfilesTest {
                 assertFalse(latest.budget().fullyQuoted());
                 assertSame(quoted, next.find(identity));
                 assertTrue(next.budget().fullyQuoted());
-                assertEquals(42, next.budget().maximumBytes());
+                assertEquals(6 * REPLACEMENT_BYTES, next.budget().maximumBytes());
                 assertSame(original, GregTechCoverProfiles.defaults().find(identity));
                 assertTrue(GregTechCoverProfiles.defaults().budget().fullyQuoted());
-                assertEquals(0, GregTechCoverProfiles.defaults().budget().maximumBytes());
+                assertEquals(BUILTIN_BUDGET, GregTechCoverProfiles.defaults().budget().maximumBytes());
             } finally {
                 GregTechCoverProfiles.register(identity, ORIGINAL_PROVIDER, provider, original);
             }
             assertSame(original, GregTechCoverProfiles.snapshot().find(identity));
             assertTrue(GregTechCoverProfiles.snapshot().budget().fullyQuoted());
-            assertEquals(0, GregTechCoverProfiles.snapshot().budget().maximumBytes());
+            assertEquals(BUILTIN_BUDGET, GregTechCoverProfiles.snapshot().budget().maximumBytes());
         }
     }
 

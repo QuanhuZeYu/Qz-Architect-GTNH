@@ -120,6 +120,8 @@ public final class GregTechMetaProfiles {
         builtin(GregTechMagnetProfile.ID, GregTechMagnetProfile.INSTANCE);
         builtin(GregTechPollutionDetectorProfile.ID, GregTechPollutionDetectorProfile.INSTANCE);
         builtin(GregTechElectrodeProfile.ID, GregTechElectrodeProfile.INSTANCE);
+        builtin(GregTechMaceratorProfile.ID, GregTechMaceratorProfile.INSTANCE);
+        builtin(GregTechTargetEndpointProfile.ID, GregTechTargetEndpointProfile.INSTANCE);
         builtin(GregTechBlackHoleUtilityProfile.ID, GregTechBlackHoleUtilityProfile.INSTANCE);
         PROFILE_NAMES = Collections.unmodifiableSet(new LinkedHashSet<>(PROFILE_NAMES));
         DEFAULTS = REGISTRY.snapshot();

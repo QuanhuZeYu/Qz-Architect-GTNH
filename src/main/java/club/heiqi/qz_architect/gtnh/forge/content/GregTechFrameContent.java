@@ -237,10 +237,11 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     @Override public Object beforeRestore(ForgeBlockContent.RestoreContext context) throws IOException {
         if (!context.target.tileEntity) return null;
         if (context.targetMetadata != encode(context.target.state)) throw gap("框架完整替换目标metadata不符");
+        GregTechCoverContent.prepareMetricsReplacement(context, covers);
         return GregTechCoverContent.prepareReplacement(this, context, binding(context.target.state).prototype, covers);
     }
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
-        GregTechCoverContent.afterReplacementReload(context, covers);
+        GregTechCoverContent.afterReplacementReload(context, covers, null);
         if (token == null) return;
         Binding expected = binding(context.target.state);
         if (context.targetMetadata != encode(context.target.state) || !expected.machine.equals(machineName(context.replacement)))
@@ -285,7 +286,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         tag.setByte("mStrongRedstone", (byte) GregTechMetaState.bits(SemanticFields.get(state, "strong_redstone")));
         GregTechRedstoneOutputs.merge(state, tag);
         tag.setTag("Inventory", new NBTTagList());
-        NBTTagList restored = GregTechCoverContent.encodeForRestore(state, covers);
+        NBTTagList restored = GregTechCoverContent.encodeForRestore(state, covers, tag);
         if (restored != null) tag.setTag("gt.covers", restored);
     }
     public void configureNative(TileEntity base, SemanticValue state) throws IOException {

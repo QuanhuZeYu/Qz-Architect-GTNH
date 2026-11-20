@@ -49,6 +49,8 @@ public final class GregTechMetaBindings {
         default boolean supportsLocalConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
         /** 仅配置所属profile不隐含共同字段或空载体初始化资格；既有完整配置模块自动具备此资格。 */
         default boolean supportsProfileConfiguration(ForgeGregTechMachines.Definition definition) { return supportsLocalConfiguration(definition); }
+        /** 创造原位仅允许该固定profile使用同一原生MTE的配置写入和回证。 */
+        default boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) { return false; }
         default String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
         /** -1表示未接管；meta为null时只给来源的固定布局，现场只读本地形状。接管失败须交付缺口。 */
         default int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { return -1; }
@@ -108,6 +110,11 @@ public final class GregTechMetaBindings {
         /** 原保存入口可能在首次tick前省略配置；现场读回由同一固定模块提供。 */
         default SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return values; }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
+        default void preflightTarget(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {}
+        default void writeTarget(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {}
+        default Object recipeMapForLock(ForgeGregTechMachines.Definition definition, SemanticValue mode, NBTTagCompound source) throws IOException {
+            throw new ForgeBlockContent.HostEncodingGap("固定模式绑定未提供具体配方锁所需的配方表");
+        }
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         /** 工具配置消费本次施工的真实操作者；旧模块继续沿既有非玩家配置入口。 */
         default void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException { apply(definition, values, meta); }
@@ -202,6 +209,8 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMagnetProfile.ID, new GregTechMagnetBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPollutionDetectorProfile.ID, new GregTechPollutionDetectorBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechElectrodeProfile.ID, new GregTechElectrodeBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaceratorProfile.ID, new GregTechMaceratorBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTargetEndpointProfile.ID, new GregTechTargetEndpointBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBlackHoleUtilityProfile.ID, new GregTechBlackHoleUtilityBinding());
     }
     private GregTechMetaBindings() {}
@@ -348,6 +357,14 @@ public final class GregTechMetaBindings {
         public GregTechConfiguration.Declaration configuration() { return configuration; }
         /** 声明身份独立于字段集合；空profile或仅共同字段的声明也受所属角色约束。 */
         public boolean hasConfigurationDeclaration() { return declaredConfiguration; }
+        public String creativeDirectProfile(ForgeGregTechMachines.Definition definition) {
+            String result = null;
+            for (Entry entry : entries) if (entry.binding.supportsCreativeDirectConfiguration(definition)) {
+                if (result != null) throw new IllegalStateException("GT同一型号声明了多个创造直配profile");
+                result = entry.id;
+            }
+            return result;
+        }
         /** 无显式声明的旧模块沿原重载路径；声明存在时统一遵守固定角色交集。 */
         public boolean permitsReload(GregTechConfiguration.Role role) {
             return !declaredConfiguration || configuration.reloadRoles.contains(role);
@@ -784,6 +801,7 @@ public final class GregTechMetaBindings {
                 if (found == null) throw new ForgeBlockContent.HostEncodingGap("GT原型未声明配置profile：" + id);
                 SemanticValue value = SemanticFields.get(profiles, id);
                 found.preflight(definition, state, value, meta);
+                found.binding.preflightTarget(definition, state);
             }
         }
         void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
@@ -796,7 +814,13 @@ public final class GregTechMetaBindings {
         void apply(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
             state = normalize(state);
             preflightNormalized(definition, state, meta);
+            // 模式切换可清空原生配方检查器，应在所属多方块锁应用前完成。
+            String modeId = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ID;
+            Entry mode = entriesById.get(modeId);
+            SemanticValue targetMode = GregTechMetaProfiles.values(state, modeId);
+            if (mode != null && targetMode != null) mode.binding.apply(definition, targetMode, meta, actor);
             for (Entry entry : entries) {
+                if (entry == mode) continue;
                 SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
                 if (value != null) entry.binding.apply(definition, value, meta, actor);
             }
@@ -805,6 +829,8 @@ public final class GregTechMetaBindings {
             state = normalize(state);
             preflightNormalized(definition, state, null);
             for (Entry entry : entries) entry.write(definition, state, tag, existing);
+            for (Entry entry : entries) if (GregTechMetaProfiles.values(state, entry.id) != null)
+                entry.binding.writeTarget(definition, state, tag);
         }
     }
 }

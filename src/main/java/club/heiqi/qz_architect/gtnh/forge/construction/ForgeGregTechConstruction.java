@@ -5,6 +5,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -122,13 +123,14 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             machine.profiles.preflightLocalInventory(machine, action.state, world, actor);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCraftingInputBinding.preflightPlacement(machine, action.state, world, p[0], p[1], p[2], player);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechAirIntakeBinding.preflightPlacement(machine, action.state, world);
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechTargetEndpointBinding.preflightPlacement(machine, action.state, world, p[0], p[1], p[2]);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.encode(action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightInstallation(machine, action.state, machines.coverTable());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.preflightPlacement(world, p[0], p[1], p[2], action.state, machines.coverTable());
         } catch (ForgeBlockContent.HostEncodingGap gap) { return unchanged(gap.getMessage()); }
         List<Material> required = machines.materials(action.target.interpretation);
         if (!GregTechConstructionSite.sameMaterials(required, action.materials) || !action.returned.isEmpty()) return unchanged("GT新机材料与固定目标需求不符");
-        net.minecraft.item.ItemStack stack = machine.stack();
+        net.minecraft.item.ItemStack stack = machine.stack(action.state);
         Block before = world.getBlock(p[0], p[1], p[2]);
         int metadata = world.getBlockMetadata(p[0], p[1], p[2]);
         TileEntity oldTile = world.getTileEntity(p[0], p[1], p[2]);
@@ -147,13 +149,14 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             return unknown("GT放置未完整受理且现场已变化", null);
         }
         if (!live.getAsBoolean()) return unknown("GT安装后授权已失效", null);
+        List<Material> returned = new ArrayList<>();
         try {
             TileEntity tile = world.getTileEntity(p[0], p[1], p[2]);
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
             if (resources != null) resources.applyInstalledBeforeConfiguration(tile, action.state, machine);
             machines.configureBound(tile, GregTechResourceConstruction.installedConfiguration(tile, action.state, machine), player);
-            GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player);
+            GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player, returned);
             GregTechResourceConstruction.applyInstalled(tile, action.state, machine);
             if (resources != null) resources.applyInstalled(tile,action.state,machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
@@ -165,7 +168,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
         } catch (ReflectiveOperationException | RuntimeException | IOException error) {
             return unknown("GT安装后的配置或读回异常", ForgeGregTechMachines.cause(error));
         }
-        return new Outcome(Disposition.APPLIED, true, action.materials, action.returned, "GT机器安装完成");
+        return new Outcome(Disposition.APPLIED, true, action.materials, returned, "GT机器安装完成");
     }
 
     /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */

@@ -49,6 +49,11 @@ final class GregTechCoverObservation {
         if (delegate == null) return null;
         return new Observed(delegate, new Fixed(facts.nativeType, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids, textLength));
     }
+    static GregTechCoverBindings.Prepared attachBounded(GregTechCoverBindings.Prepared delegate, GregTechCoverBindings.RegistrationFacts facts,
+        String saveOwner, int configurationFields, long extraItemBytes, long nativeBodyBytes) throws IOException {
+        if (delegate == null) return null;
+        return new Observed(delegate, new Fixed(facts.nativeType, saveOwner, 0, 0, configurationFields, 0, null, null, extraItemBytes, nativeBodyBytes));
+    }
     static Fixed require(GregTechCoverBindings.Prepared prepared) throws IOException {
         if (!(prepared instanceof Qualified)) throw gap("替换盖板尚未声明有界保存与解码资格");
         return ((Qualified) prepared).observation();
@@ -59,11 +64,17 @@ final class GregTechCoverObservation {
         private final Method save, fluidId;
         private final GregTechFluidFacts fluids;
         private final SemanticValue configuration;
-        private final long savedBytes;
+        private final long savedBytes, extraItemBytes;
         private final int savedText, configurationText;
         private final TextLength textLength;
         Fixed(Class<?> type, String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText,
             GregTechFluidFacts fluids, TextLength textLength) throws IOException {
+            this(type, saveOwner, savedFields, savedText, configurationFields, configurationText, fluids, textLength, 0, 0);
+        }
+        Fixed(Class<?> type, String saveOwner, int savedFields, int savedText, int configurationFields, int configurationText,
+            GregTechFluidFacts fluids, TextLength textLength, long extraItemBytes, long nativeBodyBytes) throws IOException {
+            if (extraItemBytes < 0 || nativeBodyBytes < 0) throw new IllegalArgumentException("盖板物品与正文报价不能为负");
+            this.extraItemBytes = extraItemBytes;
             nativeType = type; this.fluids = fluids; this.textLength = textLength;
             this.savedText = savedText; this.configurationText = configurationText;
             try {
@@ -89,8 +100,8 @@ final class GregTechCoverObservation {
             // 这里是框架结构预算，不是JVM heap实测。已核save只建一个root与至多六个标量/String节点，
             // 不复制树；INT按语义口径计入，其余平面compound用含键值的properties结构保守报价。
             SemanticValue body = savedFields < 0 ? SemanticValue.intValue(0) : flat(savedFields, savedText);
-            savedBytes = SemanticValue.properties(SemanticValue.property("tra", SemanticValue.intValue(0)),
-                SemanticValue.property("d", body)).memoryBytes();
+            savedBytes = Math.addExact(nativeBodyBytes, SemanticValue.properties(SemanticValue.property("tra", SemanticValue.intValue(0)),
+                SemanticValue.property("d", body)).memoryBytes());
         }
         void preflight(Object cover) throws IOException {
             if (cover == null || cover.getClass() != nativeType) throw gap("有界盖板观察偏离固定确切类型");
@@ -115,7 +126,7 @@ final class GregTechCoverObservation {
         }
         Quote quote(Object cover, SemanticValue item, String profile) throws IOException {
             long configurationExtra = textExtra(cover, configurationText);
-            long maximum = Math.addExact(maximumCover(item, profile).memoryBytes(), configurationExtra);
+            long maximum = Math.addExact(Math.addExact(maximumCover(item, profile).memoryBytes(), configurationExtra), extraItemBytes);
             long workspace = Math.addExact(workspaceBytes(maximum), Math.addExact(
                 Math.multiplyExact(textExtra(cover, savedText), 2L), Math.multiplyExact(configurationExtra, 4L)));
             return new Quote(maximum, workspace);
@@ -161,6 +172,9 @@ final class GregTechCoverObservation {
         }
         @Override public SemanticValue decode(NBTBase data) throws IOException { return delegate.decode(data); }
         @Override public NBTBase encode(SemanticValue value) throws IOException { return delegate.encode(value); }
+        @Override public SemanticValue decodeItem(SemanticValue item, NBTBase body) throws IOException { return delegate.decodeItem(item, body); }
+        @Override public NBTBase encode(SemanticValue item, SemanticValue value) throws IOException { return delegate.encode(item, value); }
+        @Override public ItemStack stack(net.minecraft.item.Item item, SemanticValue value) throws IOException { return delegate.stack(item, value); }
         @Override public Object create(ItemStack item, ForgeDirection side, Object host) throws IOException { return delegate.create(item, side, host); }
         @Override public void preflightPrototype(Object prototype) throws IOException { delegate.preflightPrototype(prototype); }
         @Override public void preflightCarrier(Object host) throws IOException { delegate.preflightCarrier(host); }
@@ -173,6 +187,8 @@ final class GregTechCoverObservation {
         @Override public void afterApplyCover(Object host, Object cover, SemanticValue configuration) throws IOException { delegate.afterApplyCover(host, cover, configuration); }
         @Override public boolean requiresAfterReload() { return delegate.requiresAfterReload(); }
         @Override public boolean retainsBinaryLegacyMarker() { return delegate.retainsBinaryLegacyMarker(); }
+        @Override public boolean defersNativeBodyOnCandidate() { return delegate.defersNativeBodyOnCandidate(); }
+        @Override public void writeDeferredBody(Object cover, SemanticValue values, boolean reconfigure) throws IOException { delegate.writeDeferredBody(cover, values, reconfigure); }
         @Override public boolean hasNativeRemoval() { return delegate.hasNativeRemoval(); }
         @Override public void afterRemoval(Object host, Object cover) throws IOException { delegate.afterRemoval(host, cover); }
     }

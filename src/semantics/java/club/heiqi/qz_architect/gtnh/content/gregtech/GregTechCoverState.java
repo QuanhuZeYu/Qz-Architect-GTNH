@@ -83,6 +83,7 @@ public final class GregTechCoverState {
             || GregTechCoverControlProfiles.ITEM_METER.equals(profile)
             || GregTechCoverControlProfiles.ENERGY_METER.equals(profile)
             || GregTechCoverControlProfiles.MAINTENANCE_DETECTOR.equals(profile)
+            || GregTechLegacyWirelessCoverProfiles.RECEIVER_EXTERNAL.equals(profile)
             || GregTechWirelessCoverProfiles.RECEIVER_EXTERNAL.equals(profile)
             || GregTechWirelessTransmitterCoverProfiles.ACTIVITY.equals(profile)
             || GregTechWirelessTransmitterCoverProfiles.FLUID.equals(profile)
@@ -168,7 +169,7 @@ public final class GregTechCoverState {
             String problem = profile.placementProblem(side.getKey(), configuration);
             if (!problem.isEmpty()) return problem;
         }
-        return "";
+        return GregTechTecTechCoverProfiles.carrierProblem(covers);
     }
     /** 单件身份、配置与周期校验不假造安装侧；所在侧另由完整盖板图校验。 */
     public static String entryProblem(SemanticValue cover, GregTechCoverProfiles.Snapshot profiles) {
@@ -180,8 +181,9 @@ public final class GregTechCoverState {
             return "GT盖板调度需要非负INT间隔，0表示不调度";
         String identity = SemanticFields.text(cover, "profile");
         GregTechCoverProfiles.Profile profile = profiles.find(identity);
-        return profile == null ? "GT盖板配置族当前缺少纯语义能力：" + identity
-            : profile.problem(SemanticFields.get(cover, "configuration"));
+        if (profile == null) return "GT盖板配置族当前缺少纯语义能力：" + identity;
+        String ownedItemProblem = profile.itemProblem(SemanticFields.get(cover, "item"));
+        return ownedItemProblem.isEmpty() ? profile.problem(SemanticFields.get(cover, "configuration")) : ownedItemProblem;
     }
     private static boolean workController(String profile) {
         return GregTechCoverControlProfiles.WORK_CONTROLLER.equals(profile)
