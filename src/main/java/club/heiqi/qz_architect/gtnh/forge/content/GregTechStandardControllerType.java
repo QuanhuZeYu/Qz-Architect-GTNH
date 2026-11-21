@@ -68,6 +68,9 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTEIndustrialCompressor", EXTENDED, EXTENDED, EXTENDED, 3005, "multimachine.basiccompressor", true, ROOT + "compressor.MTEIndustrialCompressor", tier -> 2 * tier),
         INDUSTRIAL_CHISEL = new GregTechStandardControllerType(ROOT + "MTEIndustrialChisel", EXTENDED, EXTENDED, EXTENDED, 15554, "multimachine.adv.chisel", true, ROOT + "MTEIndustrialChisel", tier -> 16 * tier),
         MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier),
+        // width是未持久化的扫描缓存；speedup仅属原生运行历史，同机差量保持、新载体由构造初值开始。
+        FLUID_SHAPER = new GregTechStandardControllerType(ROOT + "MTEFluidShaper", EXTENDED, ROOT + "MTEFluidShaper", ROOT + "MTEFluidShaper", 366,
+            "multimachine.solidifier", false, ROOT + "MTEFluidShaper", null, MachineModes.NONE, GregTechDerivedControllerCapacity.FLUID_SHAPER),
         // 准入匹配 getMetaName；原生注册构造会将 ElectricImplosionCompressor 转为小写。
         ELECTRIC_IMPLOSION = new GregTechStandardControllerType(ROOT + "MTEElectricImplosionCompressor", EXTENDED, EXTENDED, EXTENDED, 15563,
             "electricimplosioncompressor", false, ROOT + "MTEElectricImplosionCompressor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ELECTRIC_IMPLOSION),
@@ -137,7 +140,7 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
-        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE,
+        MASS_SOLIDIFIER, FLUID_SHAPER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE,
         MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
         GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY,
@@ -252,7 +255,7 @@ public final class GregTechStandardControllerType {
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
     /** 这些精确叶getter恒定分离；UI仍继承“不开放切换”，不能把backing字段当有效配置。 */
-    boolean fixedInputSeparation() { return this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY || this == GTPP_PLATE_PRESS_LEGACY; }
+    boolean fixedInputSeparation() { return this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY || this == GTPP_PLATE_PRESS_LEGACY || this == FLUID_SHAPER; }
 
     /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
     String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }

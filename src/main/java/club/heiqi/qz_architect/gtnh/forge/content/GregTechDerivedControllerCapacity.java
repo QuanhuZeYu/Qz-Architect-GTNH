@@ -19,6 +19,7 @@ enum GregTechDerivedControllerCapacity {
     GTPP_ALLOY_SMELTER("mLevel", int.class, Modifier.PRIVATE, true, (level, voltageTier) -> level * voltageTier),
     GTPP_FORGE_HAMMER("mAnvilTier", int.class, Modifier.PRIVATE, true, (anvil, voltageTier) -> 8 * anvil * voltageTier),
     GTPP_COKE_OVEN("tier", Modifier.PRIVATE, true, tier -> 6 + 12 * tier),
+    FLUID_SHAPER("width", int.class, Modifier.PROTECTED, true, (width, voltageTier) -> (2 + 3 * width) * voltageTier),
     FLUID_EXTRACTOR("solenoidLevel", Byte.class, Modifier.PRIVATE, false,
         (solenoid, unused) -> Math.max(1, 8 * solenoid)),
     FORGE_HAMMER((solenoid, voltage) -> 6 * (solenoid == 0 ? 1 : solenoid) * voltage),
@@ -67,7 +68,7 @@ enum GregTechDerivedControllerCapacity {
         Field tier = bindField(type, tierField, tierType, visibility);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
-        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER || this == GTPP_FORGE_HAMMER) {
+        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER || this == GTPP_FORGE_HAMMER || this == FLUID_SHAPER) {
             inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
             Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
             voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
@@ -213,6 +214,9 @@ enum GregTechDerivedControllerCapacity {
                 } else if (descriptor == GTPP_FORGE_HAMMER) {
                     // 原型未扫描为0；可选模组注册铁砧只提供1..4，读取缓存而不调用结构私有setter。
                     if (value < 0 || value > 4) throw gap("旧工业锻锤铁砧等级超出原生范围：" + value);
+                } else if (descriptor == FLUID_SHAPER) {
+                    // 每次扫描从0开始，左右中段均通过才递增，循环严格限制为六对；不从当前世界重算缓存。
+                    if (value < 0 || value > 6) throw gap("流体成型机宽度缓存超出原生范围：" + value);
                 } else if (descriptor == CENTRIFUGE) {
                     if (value < 0 || value > 100) throw gap("离心机动量超出原生范围：" + value);
                 } else if (nativeTier != null && (value < 2 || value > 17)) {

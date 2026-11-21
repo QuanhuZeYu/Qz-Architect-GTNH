@@ -104,7 +104,8 @@ final class GregTechStandardController {
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
-        if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST) {
+        if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
+            || descriptor == GregTechStandardControllerType.FLUID_SHAPER) {
             method(type, "onRemoval", MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
             method(type, "onFirstTick", GregTechMetaFacts.COMMON, void.class, nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));

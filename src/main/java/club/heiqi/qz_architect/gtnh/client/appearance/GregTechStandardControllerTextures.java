@@ -76,6 +76,8 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCDIndustrialPlatePress, () -> TexturesGtBlock.oMCDIndustrialPlatePressGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHEMICAL_BATH, 0, 114,
             () -> TexturesGtBlock.oMCDIndustrialWashPlant, () -> TexturesGtBlock.oMCDIndustrialWashPlantGlow),
+        new Descriptor(GregTechStandardControllerType.FLUID_SHAPER, 16, 61,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER_GLOW),
         new Descriptor(GregTechStandardControllerType.MULTI_CANNER, 0, 16,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_CANNER_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_ROCK_BREAKER, 0, 80,
