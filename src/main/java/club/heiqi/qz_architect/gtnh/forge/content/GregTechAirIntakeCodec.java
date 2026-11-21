@@ -21,14 +21,14 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 /** 本族来源身份独立于正常供给ABI；世界选择只作用于正差新流体，不重判已经合法持有的来源。 */
 final class GregTechAirIntakeCodec {
     static final String PREFIX = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.", AIR = PREFIX + "MTEHatchAirIntake",
-        EXTREME = PREFIX + "MTEHatchAirIntakeExtreme", ATMOSPHERE = PREFIX + "MTEHatchAirIntakeAtmosphere", GENERATOR = PREFIX + "MTEHatchFluidGenerator",
+        EXTREME = PREFIX + "MTEHatchAirIntakeExtreme", ATMOSPHERE = PREFIX + "MTEHatchAirIntakeAtmosphere", RESERVOIR = PREFIX + "MTEHatchReservoir", GENERATOR = PREFIX + "MTEHatchFluidGenerator",
         INPUT = "gregtech.api.metatileentity.implementations.MTEHatchInput",
         TANK = "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED = "gregtech.api.metatileentity.implementations.MTETieredMachineBlock",
         META = "gregtech.api.metatileentity.MetaTileEntity", COMMON = "gregtech.api.metatileentity.CommonMetaTileEntity",
         MTE = "gregtech.api.interfaces.metatileentity.IMetaTileEntity";
 
     private GregTechAirIntakeCodec() {}
-    static String type(int id) { return id == 861 ? AIR : id == 31070 ? EXTREME : id == 32765 ? ATMOSPHERE : null; }
+    static String type(int id) { return id == 861 ? AIR : id == 31070 ? EXTREME : id == 32765 ? ATMOSPHERE : id == 31071 ? RESERVOIR : null; }
     static final class SourceFacts {
         final Object prototype; final Class<?> type; final GregTechMetaFacts.Registry registry; final Field tier, inventory;
         final Method name, size, real, capacity; final int id; final Item display; final String displayName; final int displayId;
@@ -37,8 +37,17 @@ final class GregTechAirIntakeCodec {
             if (!GregTechAirIntakeBinding.supported(prototype)) throw gap("进气仓exact classSpace变化");
             name = method(type, "getMetaName", COMMON, String.class);
             id = GregTechAirIntakeProfile.nativeId((String) call(name, prototype));
-            if (id < 0 || !type.getName().equals(type(id))) throw gap("进气仓原型不属于三个已核注册");
+            if (id < 0 || !type.getName().equals(type(id))) throw gap("自产流体仓原型不属于四个已核注册");
             registry = GregTechMetaFacts.registry(prototype, type.getName(), id, GregTechAirIntakeProfile.machine(id), "进气仓");
+            if (id == 31071) {
+                Class<?> parent = type.getSuperclass();
+                for (String expected : new String[] {GENERATOR, INPUT, "gregtech.api.metatileentity.implementations.MTEHatch", TANK, TIERED, META, COMMON}) {
+                    if (parent != nativeClass(expected, type.getClassLoader())) throw gap("储水仓精确父链或classSpace变化");
+                    parent = parent.getSuperclass();
+                }
+                method(type, "saveNBTData", GENERATOR, void.class, NBTTagCompound.class);
+                method(type, "loadNBTData", GENERATOR, void.class, NBTTagCompound.class);
+            }
             tier = field(type, "mTier", TIERED, byte.class); inventory = field(type, "mInventory", COMMON, ItemStack[].class);
             size = GregTechInventoryAbi.size(type, COMMON); real = method(type, "getRealInventory", COMMON, ItemStack[].class);
             capacity = method(type, "getCapacity", type.getName(), int.class);
@@ -79,10 +88,38 @@ final class GregTechAirIntakeCodec {
             }
         }
     }
+    private interface FluidSelection { Fluid expected(World world) throws IOException; }
+    /** 原生自产规则各自冻结来源；储水仓不借空气材料或维度取得资格。 */
+    private static FluidSelection bindFluidSelection(SourceFacts source) throws ReflectiveOperationException, IOException {
+        if (source.id == 31071) {
+            Field waterField = staticField(FluidRegistry.class, "WATER", FluidRegistry.class.getName(), Fluid.class);
+            Fluid water = (Fluid) read(waterField, null);
+            Method generated = method(source.type, "getFluidToGenerate", RESERVOIR, Fluid.class);
+            if (water == null || call(generated, source.prototype) != water) throw gap("储水仓原生自产水身份不符");
+            return world -> {
+                if (read(waterField, null) != water || FluidRegistry.getFluid(water.getName()) != water || FluidRegistry.getFluid(water.getID()) != water)
+                    throw gap("储水仓固定水注册代际变化");
+                return water;
+            };
+        }
+        Class<?> materials = nativeClass("gregtech.api.enums.Materials"); Field airField = staticField(materials, "Air", materials.getName(), materials); Field netherField = staticField(materials, "NetherAir", materials.getName(), materials); Field toxicField = staticField(materials, "ToxicAir", materials.getName(), materials);
+        Object airMaterial = read(airField, null); Object netherMaterial = read(netherField, null); Object toxicMaterial = read(toxicField, null);
+        Field gasField = field(materials, "mGas", materials.getName(), Fluid.class); Field fluidField = field(materials, "mFluid", materials.getName(), Fluid.class); Method gas = method(materials, "getGas", materials.getName(), FluidStack.class, long.class);
+        FluidStack airStack = (FluidStack) call(gas, airMaterial, 1L); Fluid air = airStack == null ? null : airStack.getFluid(); Fluid nether = (Fluid) read(fluidField, netherMaterial); Fluid toxic = (Fluid) read(gasField, toxicMaterial);
+        Field dimension = staticField(nativeClass("toxiceverglades.dimension.DimensionEverglades"), "DIMID", "toxiceverglades.dimension.DimensionEverglades", int.class);
+        return world -> {
+            if (world == null || world.provider == null || world.isRemote) throw gap("进气仓新供液缺少目标服务端世界");
+            int realm = world.provider.dimensionId; Fluid selected, current;
+            if (realm == ((Integer) read(dimension, null)).intValue()) { if (read(toxicField, null) != toxicMaterial) throw gap("毒性空气Material注册代际变化"); selected = toxic; current = (Fluid) read(gasField, toxicMaterial); }
+            else if (realm == -1) { if (read(netherField, null) != netherMaterial) throw gap("下界空气Material注册代际变化"); selected = nether; current = (Fluid) read(fluidField, netherMaterial); }
+            else { if (read(airField, null) != airMaterial) throw gap("普通空气Material注册代际变化"); selected = air; FluidStack value = (FluidStack) call(gas, airMaterial, 1L); current = value == null ? null : value.getFluid(); }
+            if (selected == null || selected != current || FluidRegistry.getFluid(selected.getName()) != selected || FluidRegistry.getFluid(selected.getID()) != selected) throw gap("进气仓目标世界自产流体不在固定身份内"); return selected;
+        };
+    }
     static final class OperationFacts {
         final SourceFacts source; final GregTechMetaFacts.Carrier carrier; final Method baseType, getter, stackLimit, inputAllowed;
-        final Field fluid, gasField, fluidField, dimension, airField, netherField, toxicField; final Object airMaterial, netherMaterial, toxicMaterial; final Method gas;
-        final Fluid air, nether, toxic; final Item product; final String productName; final int productId, metadata;
+        final Field fluid; final FluidSelection generatedFluid;
+        final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; Class<?> type = source.type;
 
@@ -98,11 +135,7 @@ final class GregTechAirIntakeCodec {
             if (!Boolean.FALSE.equals(call(method(type, "isDrainableStackSeparate", TANK, boolean.class), source.prototype))) throw gap("进气仓不再是同一持液槽");
             carrier = GregTechMetaFacts.carrier(type);
             baseType = method(type, "getTileEntityBaseType", TIERED, byte.class);
-            Class<?> materials = nativeClass("gregtech.api.enums.Materials"); airField = staticField(materials, "Air", materials.getName(), materials); netherField = staticField(materials, "NetherAir", materials.getName(), materials); toxicField = staticField(materials, "ToxicAir", materials.getName(), materials);
-            airMaterial = read(airField, null); netherMaterial = read(netherField, null); toxicMaterial = read(toxicField, null);
-            gasField = field(materials, "mGas", materials.getName(), Fluid.class); fluidField = field(materials, "mFluid", materials.getName(), Fluid.class); gas = method(materials, "getGas", materials.getName(), FluidStack.class, long.class);
-            FluidStack airStack = (FluidStack) call(gas, airMaterial, 1L); air = airStack == null ? null : airStack.getFluid(); nether = (Fluid) read(fluidField, netherMaterial); toxic = (Fluid) read(gasField, toxicMaterial);
-            dimension = staticField(nativeClass("toxiceverglades.dimension.DimensionEverglades"), "DIMID", "toxiceverglades.dimension.DimensionEverglades", int.class);
+            generatedFluid = bindFluidSelection(source);
             ItemStack stack = (ItemStack) call(method(type, "getStackForm", META, ItemStack.class, long.class), source.prototype, 1L);
             if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != source.id || stack.hasTagCompound() || stack.getItem() == null || stack.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines")) throw gap("进气仓空机材料身份变化");
             product = stack.getItem(); productName = (String) Item.itemRegistry.getNameForObject(product); productId = Item.getIdFromItem(product); metadata = ((Byte) call(baseType, source.prototype)).intValue(); shape(source.prototype, true);
@@ -121,14 +154,7 @@ final class GregTechAirIntakeCodec {
             } else carrier.live(meta, source.id, metadata, false, "进气仓");
             return items;
         }
-        Fluid expected(World world) throws IOException {
-            if (world == null || world.provider == null || world.isRemote) throw gap("进气仓新供液缺少目标服务端世界");
-            int realm = world.provider.dimensionId; Fluid selected, current;
-            if (realm == ((Integer) read(dimension, null)).intValue()) { if (read(toxicField, null) != toxicMaterial) throw gap("毒性空气Material注册代际变化"); selected = toxic; current = (Fluid) read(gasField, toxicMaterial); }
-            else if (realm == -1) { if (read(netherField, null) != netherMaterial) throw gap("下界空气Material注册代际变化"); selected = nether; current = (Fluid) read(fluidField, netherMaterial); }
-            else { if (read(airField, null) != airMaterial) throw gap("普通空气Material注册代际变化"); selected = air; FluidStack value = (FluidStack) call(gas, airMaterial, 1L); current = value == null ? null : value.getFluid(); }
-            if (selected == null || selected != current || FluidRegistry.getFluid(selected.getName()) != selected || FluidRegistry.getFluid(selected.getID()) != selected) throw gap("进气仓目标世界自产流体不在固定身份内"); return selected;
-        }
+        Fluid expected(World world) throws IOException { return generatedFluid.expected(world); }
         boolean allows(Object meta, FluidStack target) throws IOException {
             // 规划只有原型角色；无世界时不调用getFluidToGenerate，更不临时替换其base/world。
             shape(meta, meta == source.prototype); if (meta == source.prototype) return true;

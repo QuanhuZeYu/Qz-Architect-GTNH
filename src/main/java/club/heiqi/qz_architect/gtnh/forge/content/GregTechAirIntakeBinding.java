@@ -32,7 +32,7 @@ public final class GregTechAirIntakeBinding implements GregTechMetaBindings.Bind
         if (captured != null) try { normal = new GregTechAirIntakeCodec.OperationFacts(captured); normalProblem = null; } catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { normalProblem = GregTechAbi.expectedGap("进气仓正常操作事实不可用", failure); }
         operations = normal; operationProblem = normalProblem;
     }
-    static boolean supportedType(String name) { return GregTechAirIntakeCodec.AIR.equals(name) || GregTechAirIntakeCodec.EXTREME.equals(name) || GregTechAirIntakeCodec.ATMOSPHERE.equals(name); }
+    static boolean supportedType(String name) { return GregTechAirIntakeCodec.AIR.equals(name) || GregTechAirIntakeCodec.EXTREME.equals(name) || GregTechAirIntakeCodec.ATMOSPHERE.equals(name) || GregTechAirIntakeCodec.RESERVOIR.equals(name); }
     public static boolean supported(Object prototype) { return prototype != null && supportedType(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechAirIntakeBinding(prototype) : null; }

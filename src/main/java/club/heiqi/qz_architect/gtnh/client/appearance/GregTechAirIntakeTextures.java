@@ -10,6 +10,7 @@ import java.util.function.IntFunction;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.enums.Textures;
+import gtPlusPlus.xmod.gregtech.common.blocks.textures.TexturesGtBlock;
 import gregtech.api.interfaces.ITexture;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.render.ISBRWorldContext;
@@ -27,7 +28,7 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechAirIntakeBinding;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechHatchContext;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 三型Generator前口均为原静止OVERLAY_MUFFLER；背景、六面网格与资源代次沿现有自有外观。 */
+/** 自产流体仓沿精确叶声明选择前口图标；背景、六面网格与资源代次沿现有自有外观。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechAirIntakeTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechAirIntakeTextures::gap);
@@ -42,7 +43,8 @@ public final class GregTechAirIntakeTextures {
         try {
             tier = GregTechAirIntakeBinding.requireAppearance(definition); Class<?> type = definition.prototype().getClass();
             ABI.declaration(type.getMethod("getTextureSet", ITexture[].class), HATCH, ITexture[][][].class);
-            ABI.declaration(type.getMethod("getTexturesActive", ITexture.class), GENERATOR, ITexture[].class); ABI.declaration(type.getMethod("getTexturesInactive", ITexture.class), GENERATOR, ITexture[].class);
+            String overlayOwner = definition.id == 31071 ? type.getName() : GENERATOR;
+            ABI.declaration(type.getMethod("getTexturesActive", ITexture.class), overlayOwner, ITexture[].class); ABI.declaration(type.getMethod("getTexturesInactive", ITexture.class), overlayOwner, ITexture[].class);
             ABI.declaration(type.getMethod("getTexture", IGregTechTileEntity.class, ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class), HATCH, ITexture[].class);
             ABI.declaration(type.getMethod("renderInWorld", ISBRWorldContext.class), COMMON, boolean.class); ABI.declaration(type.getMethod("getCollisionBoundingBoxFromPool", World.class, int.class, int.class, int.class), COMMON, AxisAlignedBB.class);
             Field textures = type.getField("mTextures"); Object value = textures.get(definition.prototype()); int flags = textures.getModifiers();
@@ -50,7 +52,7 @@ public final class GregTechAirIntakeTextures {
         } catch (ReflectiveOperationException | IOException | LinkageError unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap("进气仓静态材质事实不可用：" + unavailable.getMessage(), unavailable); }
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext(); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
-        final Object overlay = TextureFactory.of(Textures.BlockIcons.OVERLAY_MUFFLER); final long revision = GregTechMachineResources.revision();
+        final Object overlay = TextureFactory.of(definition.id == 31071 ? TexturesGtBlock.Overlay_Water : Textures.BlockIcons.OVERLAY_MUFFLER); final long revision = GregTechMachineResources.revision();
         return GregTechResourceModels.faces(revision, GregTechAirIntakeTextures::gap, side -> {
 
             Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
