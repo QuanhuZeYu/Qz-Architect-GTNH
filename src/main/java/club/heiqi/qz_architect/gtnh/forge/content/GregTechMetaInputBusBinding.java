@@ -46,6 +46,7 @@ public final class GregTechMetaInputBusBinding implements GregTechMetaBindings.B
     public boolean probe(Object prototype) {
         // 模式供应器只有真实编码模式槽，正常GUI没有输入总线的排序/过滤/限堆开关。
         return prototype != null && !GregTechPatternProviderBinding.supported(prototype)
+            && !GregTechTurbineHousingBinding.supported(prototype)
             && !GregTechCraftingInputBinding.supported(prototype, true) && !GregTechCraftingInputBinding.supported(prototype, false)
             && ForgeGregTechMachines.inherits(prototype.getClass(), TYPE);
     }
