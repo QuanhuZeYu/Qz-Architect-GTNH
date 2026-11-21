@@ -62,8 +62,9 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTEIndustrialCompressor", EXTENDED, EXTENDED, EXTENDED, 3005, "multimachine.basiccompressor", true, ROOT + "compressor.MTEIndustrialCompressor", tier -> 2 * tier),
         INDUSTRIAL_CHISEL = new GregTechStandardControllerType(ROOT + "MTEIndustrialChisel", EXTENDED, EXTENDED, EXTENDED, 15554, "multimachine.adv.chisel", true, ROOT + "MTEIndustrialChisel", tier -> 16 * tier),
         MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier),
+        // 准入匹配 getMetaName；原生注册构造会将 ElectricImplosionCompressor 转为小写。
         ELECTRIC_IMPLOSION = new GregTechStandardControllerType(ROOT + "MTEElectricImplosionCompressor", EXTENDED, EXTENDED, EXTENDED, 15563,
-            "ElectricImplosionCompressor", false, ROOT + "MTEElectricImplosionCompressor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ELECTRIC_IMPLOSION),
+            "electricimplosioncompressor", false, ROOT + "MTEElectricImplosionCompressor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ELECTRIC_IMPLOSION),
         MULTI_FURNACE = new GregTechStandardControllerType(ROOT + "MTEMultiFurnace", ROOT + "MTEAbstractMultiFurnace", EXTENDED, EXTENDED, 1003,
             "multimachine.multifurnace", false, ROOT + "MTEMultiFurnace", null, MachineModes.NONE, GregTechDerivedControllerCapacity.MULTI_FURNACE),
         LATEX = new GregTechStandardControllerType("MTELatex", 15752, "multimachine.latex", GregTechDerivedControllerCapacity.LATEX),
