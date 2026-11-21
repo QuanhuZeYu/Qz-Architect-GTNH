@@ -12,6 +12,9 @@ enum GregTechDerivedControllerCapacity {
     LATHE("pipeTier", Modifier.PROTECTED, false, tier -> 8 * tier),
     AUTOCLAVE("itemPipeTier", Modifier.PROTECTED, true, tier -> 12 * tier),
     EXTRACTOR("itemPipeTier", Modifier.PRIVATE, false, tier -> Math.max(8 * tier, 0)),
+    LATEX("base_parallel", int.class, Modifier.PRIVATE, false, (base, voltageTier) -> base * voltageTier),
+    FLUID_EXTRACTOR("solenoidLevel", Byte.class, Modifier.PRIVATE, false,
+        (solenoid, unused) -> Math.max(1, 8 * solenoid)),
     FORGE_HAMMER((solenoid, voltage) -> 6 * (solenoid == 0 ? 1 : solenoid) * voltage),
     THERMAL_CENTRIFUGE((solenoid, voltage) -> 8 * voltage + 2 * solenoid),
     COKE_OVEN("tier", int.class, Modifier.PRIVATE, false,
@@ -51,7 +54,7 @@ enum GregTechDerivedControllerCapacity {
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
-        if (tierType == Byte.class || this == CENTRIFUGE) {
+        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX) {
             inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
             Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
             voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
@@ -110,14 +113,19 @@ enum GregTechDerivedControllerCapacity {
 
         private int expectedCapacity(Object meta) throws IOException {
             Number nativeTier = (Number) GregTechAbi.read(tierField, meta);
-            if (inputVoltage != null) {
+            if (inputVoltage != null || descriptor.tierType == Byte.class) {
                 int value = nativeTier == null ? 0 : nativeTier.intValue();
-                if (descriptor == CENTRIFUGE) {
+                if (descriptor == LATEX) {
+                    // 原生运行检查维护 8/16 缓存；槽内物品变化不等于该缓存已经刷新。
+                    if (value != 8 && value != 16) throw gap("乳胶机运行并行基数超出原生范围：" + value);
+                } else if (descriptor == CENTRIFUGE) {
                     if (value < 0 || value > 100) throw gap("离心机动量超出原生范围：" + value);
                 } else if (nativeTier != null && (value < 2 || value > 17)) {
                     // 原生扫描以 metadata + 2 取电磁线圈等级，尚未匹配时字段为 null。
                     throw gap("电磁线圈等级超出原生范围：" + value);
                 }
+                // 大型流体提取机只由线圈等级决定并行，未成型时仍返回 1；不引入能源舱依赖。
+                if (inputVoltage == null) return descriptor.parallelByStructure.applyAsInt(value, 0);
                 long voltage = (Long) GregTechAbi.call(inputVoltage, meta);
                 int energyTier = (Byte) GregTechAbi.call(voltageTier, null, voltage);
                 if (energyTier < 0 || energyTier > 15) throw gap("能源舱电压等级超出原生范围：" + energyTier);
