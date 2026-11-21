@@ -24,7 +24,7 @@ final class GregTechWirelessChargerCodec {
     final int tier;
     final long capacity;
     private final Class<?> type;
-    private final Method save, euCapacity, euInput, electric, steam, enetInput, fluidCapacity;
+    private final Method save, euCapacity, euInput, electric, steam, enetInput;
 
     GregTechWirelessChargerCodec(Object prototype) throws ReflectiveOperationException, IOException {
         this.prototype = prototype;
@@ -50,7 +50,6 @@ final class GregTechWirelessChargerCodec {
         enetInput = method(type, "isEnetInput", TYPE, boolean.class);
         electric = method(type, "isElectric", GregTechMetaFacts.META, boolean.class);
         steam = method(type, "isSteampowered", GregTechMetaFacts.META, boolean.class);
-        fluidCapacity = method(type, "getCapacity", TYPE, int.class);
         long[] voltages = (long[]) read(staticField(nativeClass("gregtech.api.enums.GTValues"), "V", "gregtech.api.enums.GTValues", long[].class), null);
         if (tier < 1 || voltages == null || tier >= voltages.length || voltages[tier] <= 0 || voltages[tier] > Long.MAX_VALUE / 128)
             throw gap("原生等级电压不可用");
@@ -74,10 +73,10 @@ final class GregTechWirelessChargerCodec {
             throw gap("精确运行类或注册名变化");
         layout.shape(value, tier, LABEL);
         carrier.present(value, registry.id, layout.metadata, detached, LABEL);
+        // 直接继承 Tiered，无 Tank 层。叶 getCapacity() 返回电压的 32 倍，不能用作流体容量。
         if (!Long.valueOf(capacity).equals(call(euCapacity, value)) || !Boolean.TRUE.equals(call(electric, value))
-            || !Boolean.TRUE.equals(call(enetInput, value)) || !Boolean.FALSE.equals(call(steam, value))
-            || !Integer.valueOf(0).equals(call(fluidCapacity, value)))
-            throw gap("原生储能或无流体介质约定变化");
+            || !Boolean.TRUE.equals(call(enetInput, value)) || !Boolean.FALSE.equals(call(steam, value)))
+            throw gap("原生储能或电力介质约定变化");
     }
 
     SemanticValue configuration(Object value) throws IOException { return configuration(value, value == prototype); }
