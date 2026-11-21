@@ -57,8 +57,8 @@ final class GregTechStandardController {
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
-        // 工业合金炉getter恒true，UI能力仍false；原生save的backing值不代表有效策略。
-        if (descriptor == GregTechStandardControllerType.GTPP_ALLOY_SMELTER) return true;
+        // 固定策略由精确叶声明，UI能力仍false；原生save的backing值不代表有效策略。
+        if (descriptor.fixedInputSeparation()) return true;
         // EBF的旧字段在原生load中后写覆盖inputSeparation；捕获遵循同一优先级，写出只保正式根。
         if (descriptor == GregTechStandardControllerType.BLAST && source.hasKey("isBussesSeparate")) {
             if (!source.hasKey("isBussesSeparate", 1)) throw gap("电力高炉历史输入分离开关不是BYTE");

@@ -129,6 +129,18 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_ALLOY_BLAST, 0, 79,
             () -> TexturesGtBlock.oMCDAlloyBlastSmelter, () -> TexturesGtBlock.oMCDAlloyBlastSmelterGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_ELECTROLYZER_LEGACY, 0, 69,
+            () -> TexturesGtBlock.oMCDIndustrialElectrolyzer, () -> TexturesGtBlock.oMCDIndustrialElectrolyzerGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_SIFTER_LEGACY, 0, 85,
+            () -> TexturesGtBlock.oMCDIndustrialSifter, () -> TexturesGtBlock.oMCDIndustrialSifterGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_EXTRUDER_LEGACY, 0, 97,
+            () -> TexturesGtBlock.oMCDIndustrialExtruder, () -> TexturesGtBlock.oMCDIndustrialExtruderGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_CUTTER_LEGACY, 0, 93,
+            () -> TexturesGtBlock.oMCDIndustrialCuttingMachine, () -> TexturesGtBlock.oMCDIndustrialCuttingMachineGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_THERMAL_CENTRIFUGE_LEGACY, 0, 80,
+            () -> TexturesGtBlock.oMCDIndustrialThermalCentrifuge, () -> TexturesGtBlock.oMCDIndustrialThermalCentrifugeGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_ROCK_BREAKER_LEGACY, 0, 80,
+            () -> TexturesGtBlock.oMCAIndustrialRockBreaker, () -> TexturesGtBlock.oMCAIndustrialRockBreakerGlow),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW)
     };
