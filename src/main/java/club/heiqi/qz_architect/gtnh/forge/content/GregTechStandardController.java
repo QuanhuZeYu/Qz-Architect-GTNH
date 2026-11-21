@@ -37,8 +37,11 @@ final class GregTechStandardController {
     boolean hasMagnetParallelCapacity() { return descriptor.hasMagnetParallelCapacity(); }
     String maxInputVoltageOwner() { return descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
     boolean gtppFamily() { return descriptor.gtppFamily(); }
-    boolean hasLegacyInputSeparation(NBTTagCompound source) {
-        return descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate")
+    boolean hasInputSeparationFallback(NBTTagCompound source) {
+        // 线材机与搅拌机在正式根缺席时有完整原生回退，旧根也缺席仍分别取false/true。
+        return (descriptor == GregTechStandardControllerType.GTPP_WIREMILL_LEGACY
+            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY) && !source.hasKey("inputSeparation")
+            || descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate")
             || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST && !source.hasKey("inputSeparation") && source.hasKey("separateBusses");
     }
     boolean hasLegacyBatch(NBTTagCompound source) { return descriptor.gtppFamily() && source.hasKey("mUseMultiparallelMode"); }
@@ -71,6 +74,11 @@ final class GregTechStandardController {
         }
         if (descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate"))
             return legacyBoolean(source, "isBussesSeparate");
+        if ((descriptor == GregTechStandardControllerType.GTPP_WIREMILL_LEGACY
+            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY) && !source.hasKey("inputSeparation")) {
+            if (source.hasKey("isBussesSeparate")) return legacyBoolean(source, "isBussesSeparate");
+            return descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY;
+        }
         // 巨型合金高炉仅在正式根缺席时读旧键，和旧EBF的后写覆盖有别。
         if (descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST && !source.hasKey("inputSeparation"))
             return source.hasKey("separateBusses") && legacyBoolean(source, "separateBusses");

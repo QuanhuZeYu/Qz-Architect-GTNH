@@ -17,6 +17,8 @@ enum GregTechDerivedControllerCapacity {
     MULTI_FURNACE("mLevel", Modifier.PRIVATE, true, level -> level),
     LATEX("base_parallel", int.class, Modifier.PRIVATE, false, (base, voltageTier) -> base * voltageTier),
     GTPP_ALLOY_SMELTER("mLevel", int.class, Modifier.PRIVATE, true, (level, voltageTier) -> level * voltageTier),
+    GTPP_FORGE_HAMMER("mAnvilTier", int.class, Modifier.PRIVATE, true, (anvil, voltageTier) -> 8 * anvil * voltageTier),
+    GTPP_COKE_OVEN("tier", Modifier.PRIVATE, true, tier -> 6 + 12 * tier),
     FLUID_EXTRACTOR("solenoidLevel", Byte.class, Modifier.PRIVATE, false,
         (solenoid, unused) -> Math.max(1, 8 * solenoid)),
     FORGE_HAMMER((solenoid, voltage) -> 6 * (solenoid == 0 ? 1 : solenoid) * voltage),
@@ -65,7 +67,7 @@ enum GregTechDerivedControllerCapacity {
         Field tier = bindField(type, tierField, tierType, visibility);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
-        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER) {
+        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER || this == GTPP_FORGE_HAMMER) {
             inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
             Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
             voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
@@ -208,6 +210,9 @@ enum GregTechDerivedControllerCapacity {
                 } else if (descriptor == GTPP_ALLOY_SMELTER) {
                     // None/ULV线圈tier为-2/-1；完成扫描后mLevel=tier+1，未扫描缓存0。
                     if (value < -1 || value > 14) throw gap("工业合金炉结构并行基数超出原生范围：" + value);
+                } else if (descriptor == GTPP_FORGE_HAMMER) {
+                    // 原型未扫描为0；可选模组注册铁砧只提供1..4，读取缓存而不调用结构私有setter。
+                    if (value < 0 || value > 4) throw gap("旧工业锻锤铁砧等级超出原生范围：" + value);
                 } else if (descriptor == CENTRIFUGE) {
                     if (value < 0 || value > 100) throw gap("离心机动量超出原生范围：" + value);
                 } else if (nativeTier != null && (value < 2 || value > 17)) {
@@ -234,6 +239,11 @@ enum GregTechDerivedControllerCapacity {
             if (descriptor == LASER_ENGRAVER) {
                 // 原生缓存是激光动力仓电流立方根取整，尚未扫描为0；只读缓存，不重新推算当前仓状态。
                 if (tier < 0) throw gap("激光雕刻机运行电流缓存为负数：" + tier);
+                return descriptor.parallelByStructure.applyAsInt(tier, 0);
+            }
+            if (descriptor == GTPP_COKE_OVEN) {
+                // 两种旧焦炉机壳扫描结果为1/2，原型与失败扫描为0，均保留原生并行公式。
+                if (tier < 0 || tier > 2) throw gap("旧工业焦炉机壳等级超出原生范围：" + tier);
                 return descriptor.parallelByStructure.applyAsInt(tier, 0);
             }
             if (widthField != null) {

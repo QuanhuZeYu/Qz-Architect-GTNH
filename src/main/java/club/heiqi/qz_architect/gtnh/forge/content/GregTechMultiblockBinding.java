@@ -75,7 +75,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
         for (String key : new String[] {"alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);
-        if (!source.hasKey("inputSeparation", 1) && !(abi.controller != null && abi.controller.hasLegacyInputSeparation(source)))
+        if (!source.hasKey("inputSeparation", 1) && !(abi.controller != null && abi.controller.hasInputSeparationFallback(source)))
             throw gap("GT标准来源缺少明确开关：inputSeparation");
         if (!source.hasKey("batchMode", 1) && !(abi.controller != null && abi.controller.hasLegacyBatch(source)))
             throw gap("GT标准来源缺少明确开关：batchMode");

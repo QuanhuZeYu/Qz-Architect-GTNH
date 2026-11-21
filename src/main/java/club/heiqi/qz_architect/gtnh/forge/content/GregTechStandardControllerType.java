@@ -97,6 +97,10 @@ public final class GregTechStandardControllerType {
         GTPP_CUTTER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialCuttingMachineLegacy", 992, "industrialcuttingmachine.controller.tier.01", false, tier -> 4 * tier, null),
         GTPP_THERMAL_CENTRIFUGE_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialThermalCentrifugeLegacy", 849, "industrialthermalcentrifuge.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_ROCK_BREAKER_LEGACY = gtpp(GTPP_PRODUCTION + "MTEIndustrialRockBreakerLegacy", 31065, "industrialrockcrusher.controller.tier.single", false, tier -> 8 * tier, null),
+        GTPP_FORGE_HAMMER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialForgeHammerLegacy", 31075, "industrialhammer.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_FORGE_HAMMER),
+        GTPP_COKE_OVEN_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialCokeOvenLegacy", 791, "industrialcokeoven.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_COKE_OVEN),
+        GTPP_WIREMILL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialWireMillLegacy", 798, "industrialwiremill.controller.tier.single", true, tier -> 4 * tier, null),
+        GTPP_MIXER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialMixerLegacy", 811, "industrialmixer.controller.tier.single", true, tier -> 8 * tier, null),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -119,7 +123,8 @@ public final class GregTechStandardControllerType {
         MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE,
         MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
-        GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY,
+        GTPP_FORGE_HAMMER_LEGACY, GTPP_COKE_OVEN_LEGACY, GTPP_WIREMILL_LEGACY, GTPP_MIXER_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR
     };
@@ -165,7 +170,9 @@ public final class GregTechStandardControllerType {
     /** 只供表内精确 GT++ 叶类复用父合同，不按运行时继承自动扩准入。 */
     private static GregTechStandardControllerType gtpp(String type, int id, String machine, boolean inputSeparation,
         IntUnaryOperator parallel, GregTechDerivedControllerCapacity derived) {
-        String loadOwner = type.equals(GTPP_PRODUCTION + "MTEAlloyBlastSmelter") ? type : GTPP;
+        String loadOwner = type.equals(GTPP_PRODUCTION + "MTEAlloyBlastSmelter")
+            || type.equals(GTPP_PROCESSING + "MTEIndustrialWireMillLegacy")
+            || type.equals(GTPP_PROCESSING + "MTEIndustrialMixerLegacy") ? type : GTPP;
         String capacityOwner = parallel != null || derived != null ? type : MULTI;
         return new GregTechStandardControllerType(type, GTPP, EXTENDED, loadOwner, id, machine, inputSeparation,
             capacityOwner, parallel, MachineModes.NONE, derived);
