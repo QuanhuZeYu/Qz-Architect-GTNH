@@ -39,7 +39,7 @@ final class GregTechWirelessChargerCodec {
         tier = GregTechWirelessChargerProfile.tier(id);
         registry = GregTechMetaFacts.registry(prototype, TYPE, id, machine, LABEL);
         carrier = GregTechMetaFacts.carrier(type);
-        layout = new GregTechMetaFacts.ZeroSlotTiered(prototype);
+        layout = new GregTechMetaFacts.ZeroSlotTiered(prototype, TYPE);
         save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
         method(type, "newMetaEntity", TYPE, nativeClass(GregTechMetaFacts.MTE), nativeClass(GregTechMetaFacts.TILE));
@@ -50,7 +50,7 @@ final class GregTechWirelessChargerCodec {
         enetInput = method(type, "isEnetInput", TYPE, boolean.class);
         electric = method(type, "isElectric", GregTechMetaFacts.META, boolean.class);
         steam = method(type, "isSteampowered", GregTechMetaFacts.META, boolean.class);
-        fluidCapacity = method(type, "getCapacity", GregTechMetaFacts.COMMON, int.class);
+        fluidCapacity = method(type, "getCapacity", TYPE, int.class);
         long[] voltages = (long[]) read(staticField(nativeClass("gregtech.api.enums.GTValues"), "V", "gregtech.api.enums.GTValues", long[].class), null);
         if (tier < 1 || voltages == null || tier >= voltages.length || voltages[tier] <= 0 || voltages[tier] > Long.MAX_VALUE / 128)
             throw gap("原生等级电压不可用");
