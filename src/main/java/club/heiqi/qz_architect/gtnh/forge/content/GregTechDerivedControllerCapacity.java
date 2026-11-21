@@ -16,6 +16,7 @@ enum GregTechDerivedControllerCapacity {
     ELECTRIC_IMPLOSION("pistonTier", Modifier.PRIVATE, true, tier -> 1 << (2 * Math.max(tier - 1, 0))),
     MULTI_FURNACE("mLevel", Modifier.PRIVATE, true, level -> level),
     LATEX("base_parallel", int.class, Modifier.PRIVATE, false, (base, voltageTier) -> base * voltageTier),
+    GTPP_ALLOY_SMELTER("mLevel", int.class, Modifier.PRIVATE, true, (level, voltageTier) -> level * voltageTier),
     FLUID_EXTRACTOR("solenoidLevel", Byte.class, Modifier.PRIVATE, false,
         (solenoid, unused) -> Math.max(1, 8 * solenoid)),
     FORGE_HAMMER((solenoid, voltage) -> 6 * (solenoid == 0 ? 1 : solenoid) * voltage),
@@ -57,7 +58,7 @@ enum GregTechDerivedControllerCapacity {
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
-        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX) {
+        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER) {
             inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
             Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
             voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
@@ -121,6 +122,9 @@ enum GregTechDerivedControllerCapacity {
                 if (descriptor == LATEX) {
                     // 原生运行检查维护 8/16 缓存；槽内物品变化不等于该缓存已经刷新。
                     if (value != 8 && value != 16) throw gap("乳胶机运行并行基数超出原生范围：" + value);
+                } else if (descriptor == GTPP_ALLOY_SMELTER) {
+                    // None/ULV线圈tier为-2/-1；完成扫描后mLevel=tier+1，未扫描缓存0。
+                    if (value < -1 || value > 14) throw gap("工业合金炉结构并行基数超出原生范围：" + value);
                 } else if (descriptor == CENTRIFUGE) {
                     if (value < 0 || value > 100) throw gap("离心机动量超出原生范围：" + value);
                 } else if (nativeTier != null && (value < 2 || value > 17)) {

@@ -117,6 +117,18 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCACokeOven, () -> TexturesGtBlock.oMCACokeOvenGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE, 0, 64,
             () -> Textures.BlockIcons.LARGETURBINE_NEW5, () -> null),
+        new Descriptor(GregTechStandardControllerType.MEGA_ALLOY_BLAST, 0, 79,
+            () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
+            () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_REFINERY, 0, 82,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER_GLOW),
+        new Descriptor(GregTechStandardControllerType.GTPP_ELEMENTAL_DUPLICATOR, 0, 67,
+            () -> TexturesGtBlock.oMCAElementalDuplicator, () -> TexturesGtBlock.oMCAElementalDuplicatorGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_ALLOY_SMELTER, 0, 97,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER_GLOW),
+        new Descriptor(GregTechStandardControllerType.GTPP_ALLOY_BLAST, 0, 79,
+            () -> TexturesGtBlock.oMCDAlloyBlastSmelter, () -> TexturesGtBlock.oMCDAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW)
     };
@@ -164,10 +176,20 @@ final class GregTechStandardControllerTextures {
         void verify(Class<?> nativeType) {
             try {
                 ABI.parents(nativeType, type.parent);
-                ABI.method(nativeType, "getTexture", type.type, ITexture[].class, IGregTechTileEntity.class,
+                ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
-                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.type, ITexture.class);
+                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
+                if (!type.textureOwner().equals(type.type)) {
+                    // GT++公共cube只消费本叶四个图标与机壳ID；不执行其getTexture或原生renderer。
+                    for (String name : new String[] {"getActiveOverlay", "getActiveGlowOverlay", "getInactiveOverlay", "getInactiveGlowOverlay", "getCasingTextureId"}) {
+                        java.lang.reflect.Method method = nativeType.getDeclaredMethod(name);
+                        Class<?> result = name.equals("getCasingTextureId") ? int.class : IIconContainer.class;
+                        int flags = method.getModifiers();
+                        if (method.getReturnType() != result || !java.lang.reflect.Modifier.isProtected(flags)
+                            || java.lang.reflect.Modifier.isStatic(flags)) throw gap("GT++叶纹理声明变化：" + name);
+                    }
+                }
                 ABI.geometry(nativeType, true);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);

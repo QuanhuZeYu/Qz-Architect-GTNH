@@ -35,10 +35,30 @@ final class GregTechStandardController {
         return descriptor.derivedCapacity == null ? null : descriptor.derivedCapacity.bind(type);
     }
     boolean hasMagnetParallelCapacity() { return descriptor.hasMagnetParallelCapacity(); }
-    String maxInputVoltageOwner() { return descriptor.parent; }
+    String maxInputVoltageOwner() { return descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
+    boolean gtppFamily() { return descriptor.gtppFamily(); }
+    boolean hasLegacyInputSeparation(NBTTagCompound source) {
+        return descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate")
+            || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST && !source.hasKey("inputSeparation") && source.hasKey("separateBusses");
+    }
+    boolean hasLegacyBatch(NBTTagCompound source) { return descriptor.gtppFamily() && source.hasKey("mUseMultiparallelMode"); }
+    boolean batch(NBTTagCompound source) throws IOException {
+        return hasLegacyBatch(source) ? legacyBoolean(source, "mUseMultiparallelMode") : source.getBoolean("batchMode");
+    }
+    String voiding(NBTTagCompound source, String current) throws IOException {
+        return descriptor.gtppFamily() && source.hasKey("mVoidExcess")
+            ? legacyBoolean(source, "mVoidExcess") ? "all" : "none" : current;
+    }
+    /** 历史原生布尔按数值窄化BYTE读取，不把非0/1的合法BYTE当成损坏。 */
+    private static boolean legacyBoolean(NBTTagCompound source, String key) throws IOException {
+        if (!source.hasKey(key, 99)) throw gap("历史开关不是原生数值类型：" + key);
+        return source.getBoolean(key);
+    }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
+        // 工业合金炉getter恒true，UI能力仍false；原生save的backing值不代表有效策略。
+        if (descriptor == GregTechStandardControllerType.GTPP_ALLOY_SMELTER) return true;
         // EBF的旧字段在原生load中后写覆盖inputSeparation；捕获遵循同一优先级，写出只保正式根。
         if (descriptor == GregTechStandardControllerType.BLAST && source.hasKey("isBussesSeparate")) {
             if (!source.hasKey("isBussesSeparate", 1)) throw gap("电力高炉历史输入分离开关不是BYTE");
@@ -49,6 +69,11 @@ final class GregTechStandardController {
                 throw gap("纳米锻炉历史输入分离开关不是BOOLEAN BYTE");
             return source.getBoolean("mSeparate");
         }
+        if (descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate"))
+            return legacyBoolean(source, "isBussesSeparate");
+        // 巨型合金高炉仅在正式根缺席时读旧键，和旧EBF的后写覆盖有别。
+        if (descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST && !source.hasKey("inputSeparation"))
+            return source.hasKey("separateBusses") && legacyBoolean(source, "separateBusses");
         return source.getBoolean("inputSeparation");
     }
     GregTechStandardController(Object prototype) throws ReflectiveOperationException, IOException {
@@ -59,6 +84,8 @@ final class GregTechStandardController {
         if ((descriptor == GregTechStandardControllerType.BLAST || descriptor == GregTechStandardControllerType.MULTI_FURNACE)
             && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("控制器公共炉体父链变化");
+        if (descriptor.gtppFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
+            throw gap("GT++公共控制器父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
@@ -69,6 +96,11 @@ final class GregTechStandardController {
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
+        if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST) {
+            method(type, "onRemoval", MULTI, void.class);
+            method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
+            method(type, "onFirstTick", GregTechMetaFacts.COMMON, void.class, nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
+        }
         carrier = GregTechMetaFacts.carrier(type);
         owners = new GregTechControllerOwners(carrier, "标准控制器");
         shape(prototype);

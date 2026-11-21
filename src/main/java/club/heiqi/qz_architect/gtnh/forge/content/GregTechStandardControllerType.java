@@ -11,7 +11,10 @@ public final class GregTechStandardControllerType {
     private static final String ROOT = "gregtech.common.tileentities.machines.multi.";
     static final String MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase",
         ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
-        EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase";
+        EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase",
+        GTPP = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase";
+    private static final String GTPP_PROCESSING = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.processing.",
+        GTPP_PRODUCTION = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.production.";
 
     private static final String WASHER = ROOT + "MTEOreWashingPlant", PACKAGER = ROOT + "MTEIndustrialPackager",
         SEPARATOR = ROOT + "MTEIndustrialElectromagneticSeparator", CENTRIFUGE = ROOT + "MTEIndustrialCentrifuge",
@@ -74,6 +77,14 @@ public final class GregTechStandardControllerType {
             "multimachine.engraver", true, ROOT + "MTEIndustrialLaserEngraver", null, MachineModes.NONE, GregTechDerivedControllerCapacity.LASER_ENGRAVER),
         NANO_FORGE = new GregTechStandardControllerType(ROOT + "MTENanoForge", EXTENDED, ROOT + "MTENanoForge", ROOT + "MTENanoForge", 357,
             "multimachine.nanoforge", true),
+        MEGA_ALLOY_BLAST = new GregTechStandardControllerType(GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter", EXTENDED, EXTENDED,
+            GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter", 31150, "industrialsalloyamelter.controller.tier.mega", true,
+            GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
+        GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
+        GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        GTPP_ELEMENTAL_DUPLICATOR = gtpp(GTPP_PRODUCTION + "MTEElementalDuplicator", 31050, "gtpp.multimachine.replicator", false, tier -> 8 * tier, null),
+        GTPP_ALLOY_SMELTER = gtpp(GTPP_PROCESSING + "MTEIndustrialAlloySmelter", 31023, "industrialalloysmelter.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_ALLOY_SMELTER),
+        GTPP_ALLOY_BLAST = gtpp(GTPP_PRODUCTION + "MTEAlloyBlastSmelter", 810, "industrialsalloyamelter.controller.tier.single", true, null, null),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -93,7 +104,8 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
-        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE,
+        MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER
     };
 
@@ -134,6 +146,19 @@ public final class GregTechStandardControllerType {
         this.parallelCapacityByTier = parallelCapacityByTier;
         this.machineModes = machineModes;
     }
+
+    /** 只供表内精确 GT++ 叶类复用父合同，不按运行时继承自动扩准入。 */
+    private static GregTechStandardControllerType gtpp(String type, int id, String machine, boolean inputSeparation,
+        IntUnaryOperator parallel, GregTechDerivedControllerCapacity derived) {
+        String loadOwner = type.equals(GTPP_PRODUCTION + "MTEAlloyBlastSmelter") ? type : GTPP;
+        String capacityOwner = parallel != null || derived != null ? type : MULTI;
+        return new GregTechStandardControllerType(type, GTPP, EXTENDED, loadOwner, id, machine, inputSeparation,
+            capacityOwner, parallel, MachineModes.NONE, derived);
+    }
+
+    boolean gtppFamily() { return GTPP.equals(parent); }
+    /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
+    public String textureOwner() { return gtppFamily() ? GTPP : type; }
 
     enum LegacyMode {
         INT(3), BOOLEAN(1);
@@ -191,12 +216,13 @@ public final class GregTechStandardControllerType {
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode":
-            case "supportsVoidProtection": return type;
+            case "supportsVoidProtection": return gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == MULTI_FURNACE ? type : MULTI;
             case "supportsPowerPanel": return this == ALGAE_POND || this == MULTI_FURNACE ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
+            case "isInputSeparationEnabled": return this == GTPP_ALLOY_SMELTER ? type : MULTI;
             case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
         }

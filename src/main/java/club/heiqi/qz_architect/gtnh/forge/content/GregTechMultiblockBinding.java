@@ -24,7 +24,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static final GregTechMultiblockProfile PROFILE = new GregTechMultiblockProfile();
     private static final String[] FEATURES = {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel"};
     private static final String[] CONFIGURATION = {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess",
-        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate", "mSeparate"};
+        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate", "mSeparate",
+        "separateBusses", "mVoidExcess", "mUseMultiparallelMode"};
     private volatile Access access;
     private final boolean centre;
     private final Object fixedPrototype;
@@ -61,19 +62,25 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
-        for (String key : new String[] {"inputSeparation", "batchMode", "alwaysMaxParallel", "makePowerfailEvents"})
+        for (String key : new String[] {"alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);
+        if (!source.hasKey("inputSeparation", 1) && !(abi.controller != null && abi.controller.hasLegacyInputSeparation(source)))
+            throw gap("GT标准来源缺少明确开关：inputSeparation");
+        if (!source.hasKey("batchMode", 1) && !(abi.controller != null && abi.controller.hasLegacyBatch(source)))
+            throw gap("GT标准来源缺少明确开关：batchMode");
         // 原生save仅在支持配方锁时写该根；无此能力的型号允许缺席，显式来源仍须是BYTE及默认值。
         if (!centre && (abi.controller == null || abi.features.get("supportsSingleRecipeLocking") || source.hasKey("mLockedToSingleRecipe"))
             && !source.hasKey("mLockedToSingleRecipe", 1)) throw gap("GT标准来源缺少明确开关：mLockedToSingleRecipe");
         if (!source.hasKey("powerPanelMaxParallel", 3)) throw gap("GT标准来源缺少明确并行上限");
         String voiding = source.hasKey("voidingMode", 8) ? source.getString("voidingMode")
             : source.hasKey("voidExcess", 1) ? source.getBoolean("voidExcess") ? "all" : "none" : null;
+        if (abi.controller != null) voiding = abi.controller.voiding(source, voiding);
         if (voiding == null) throw gap("GT来源缺少明确voiding模式");
         boolean separated = abi.controller == null ? source.getBoolean("inputSeparation") : abi.controller.inputSeparation(source);
         boolean locked = source.hasKey("mLockedToSingleRecipe") ? source.getBoolean("mLockedToSingleRecipe")
             : abi.controller != null && "next_recipe".equals(SemanticFields.text(abi.defaults, "recipe_lock"));
-        SemanticValue value = values(separated, source.getBoolean("batchMode"), locked, voiding,
+        boolean batch = abi.controller == null ? source.getBoolean("batchMode") : abi.controller.batch(source);
+        SemanticValue value = values(separated, batch, locked, voiding,
             source.getBoolean("alwaysMaxParallel"), source.getInteger("powerPanelMaxParallel"), source.getBoolean("makePowerfailEvents"));
         if (source.hasKey(GregTechRecipeLockProfile.SOURCE_CHECK)) {
             if (!supportsExact(abi)) throw gap("该控制器的具体锁来源尚未准入");
@@ -88,7 +95,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (!problem.isEmpty()) throw gap(problem);
         Access abi = access(definition.prototype());
         if (abi.controller != null) abi.controller.require(definition, meta);
-        if (SemanticFields.flag(value, "input_separation") && !abi.inputSeparation) throw gap("该控制器未开放输入分离能力");
+        if (!abi.inputSeparation && (abi.controller == null ? SemanticFields.flag(value, "input_separation")
+            : !SemanticFields.get(value, "input_separation").equals(SemanticFields.get(abi.defaults, "input_separation"))))
+            throw gap("该控制器输入分离只接受原生固定默认配置");
         if (centre && (!"disabled".equals(SemanticFields.text(value, "recipe_lock")) || SemanticFields.flag(value, "batch")
             || !abi.defaultVoiding.equals(SemanticFields.text(value, "voiding")))) throw gap("GT中心只接受原公开能力支持的模式及固定默认voiding");
         if (GregTechRecipeLockProfile.isExact(SemanticFields.get(value, "recipe_lock")) && !supportsExact(abi))
@@ -136,6 +145,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         tag.removeTag("isBussesSeparate");
         // 纳米锻炉叶load在父load之后读取旧别名，写出须清除以免覆盖正式输入分离值。
         tag.removeTag("mSeparate");
+        // GT++父load在正式根后应用历史开关；写出必须清理已提升的旧别名。
+        tag.removeTag("mVoidExcess"); tag.removeTag("mUseMultiparallelMode"); tag.removeTag("separateBusses");
         tag.setBoolean("inputSeparation", SemanticFields.flag(value, "input_separation")); tag.setBoolean("batchMode", SemanticFields.flag(value, "batch"));
         tag.setBoolean("mLockedToSingleRecipe", GregTechRecipeLockProfile.isEnabled(SemanticFields.get(value, "recipe_lock")));
         tag.removeTag(GregTechRecipeLockProfile.SOURCE_CHECK);
@@ -285,6 +296,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                     case "supportsSingleRecipeLocking":
                     case "supportsPowerPanel":
                     case "isBatchModeEnabled":
+                    case "isInputSeparationEnabled":
                     case "getAllowedVoidingModes":
                     case "supportsMachineModeSwitch": return controller.configurationOwner(name);
                     default: break;
