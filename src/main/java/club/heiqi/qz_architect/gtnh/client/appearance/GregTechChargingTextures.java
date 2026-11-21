@@ -8,6 +8,9 @@ import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 import gregtech.api.interfaces.ITexture;
+import gtPlusPlus.xmod.gregtech.common.blocks.textures.TexturesGtBlock;
+import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.gtnh.forge.content.ForgeGregTechMachines;
@@ -31,14 +34,30 @@ final class GregTechChargingTextures {
     }
 
     static synchronized IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
-        int color, int facing) {
+        SemanticValue state, int color, int facing, ForgeBlockContent content) {
         if (!matches(definition) || color < -1 || color > 15 || facing < 0 || facing > 5)
             throw gap("缺少精确电池设备身份、正式染色或六侧front");
         final int tier;
         try { tier = GregTechChargingBinding.requireAppearance(definition); }
         catch (IOException unavailable) { club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable); throw gap(unavailable.getMessage(), unavailable); }
+        if (GregTechChargingBinding.batteryHatchType(definition.prototype().getClass().getName())) return prepareHatch(definition, state, tier, color, facing, content);
         Model fixed = MODELS.get(definition, revision -> new Model(definition.prototype(), tier, revision));
         return side -> fixed.layers(side == facing ? 1 : 0, color + 1, side);
+    }
+
+    private static IntFunction<List<GregTechMachineTextures.Layer>> prepareHatch(ForgeGregTechMachines.Definition definition,
+        SemanticValue state, int tier, int color, int facing, ForgeBlockContent content) {
+        try {
+            Class<?> type = definition.prototype().getClass();
+            ABI.parents(type, "gregtech.api.metatileentity.implementations.MTEHatch", "gregtech.api.metatileentity.implementations.MTEBasicTank", TIERED, "gregtech.api.metatileentity.MetaTileEntity", COMMON);
+            GregTechHatchTextures.requirePortAbi(type, type.getName(), false);
+            GregTechHatchTextures.requireEmptyTextures(definition.prototype());
+            return GregTechHatchTextures.preparePort(definition, state, tier, color, facing,
+                GregTechChargingBinding.INPUT_BATTERY.equals(type.getName()) ? TexturesGtBlock.Overlay_Hatch_Charger : TexturesGtBlock.Overlay_Hatch_Discharger,
+                content, GregTechMachineResources.revision(), "充放电舱");
+        } catch (ReflectiveOperationException | LinkageError failure) {
+            throw gap("充放电舱原生纹理声明不可用", club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(failure));
+        }
     }
 
     private static final class Model {

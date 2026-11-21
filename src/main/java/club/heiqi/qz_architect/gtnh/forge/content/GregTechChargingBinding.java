@@ -6,11 +6,13 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChargingProfile;
 
-/** 固定84型电池充放设备；共同work/facing/color归Host，EU归Store，真实槽位归普通IInventory。 */
+/** 固定电池充放设备；共同work/facing/color归Host，EU归Store，真实槽位归普通IInventory。 */
 public final class GregTechChargingBinding implements GregTechMetaBindings.Binding {
     public static final String CHARGER = "gregtech.common.tileentities.machines.basic.MTECharger",
         TURBO = "gregtech.common.tileentities.machines.basic.MTETurboCharger",
-        BUFFER = "gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer";
+        BUFFER = "gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer",
+        INPUT_BATTERY = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchInputBattery",
+        OUTPUT_BATTERY = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchOutputBattery";
     private final Object prototype;
     private final GregTechChargingCodec.SourceFacts source;
     private final GregTechChargingCodec.OperationFacts operations;
@@ -30,8 +32,9 @@ public final class GregTechChargingBinding implements GregTechMetaBindings.Bindi
     public static boolean supported(Object prototype) {
         if (prototype == null) return false;
         String type = prototype.getClass().getName();
-        return CHARGER.equals(type) || TURBO.equals(type) || BUFFER.equals(type);
+        return CHARGER.equals(type) || TURBO.equals(type) || BUFFER.equals(type) || batteryHatchType(type);
     }
+    public static boolean batteryHatchType(String type) { return INPUT_BATTERY.equals(type) || OUTPUT_BATTERY.equals(type); }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechChargingBinding(prototype) : null; }
@@ -63,6 +66,10 @@ public final class GregTechChargingBinding implements GregTechMetaBindings.Bindi
         try {
             GregTechChargingBinding own = bound(definition); own.normal(definition).shape(own.prototype);
             if (definition.energyStore == null) return "电池充放设备缺少固定EU Store";
+            if (GregTechChargingProfile.batteryHatch(definition.id)) {
+                if (!definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHatchProfiles.APPEARANCE_ID)) return "充放电舱缺少Hatch背景观察";
+                String appearance = GregTechHatchBindings.requiredAppearance(definition, state); if (!appearance.isEmpty()) return appearance;
+            }
             return GregTechChargingProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, GregTechChargingProfile.ID), state);
         } catch (IOException unavailable) { return unavailable.getMessage(); }
     }

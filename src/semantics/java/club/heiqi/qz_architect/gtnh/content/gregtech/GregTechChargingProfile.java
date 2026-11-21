@@ -26,7 +26,10 @@ public final class GregTechChargingProfile implements GregTechInvariantProfile {
         return -1;
     }
     public static boolean buffer(int id) { return bufferGroup(id) >= 0; }
+    public static boolean batteryHatch(int id) { return id >= 886 && id <= 889; }
+    public static boolean inputBattery(int id) { return id == 886 || id == 887; }
     public static int tier(int id) {
+        if (batteryHatch(id)) return id == 886 || id == 888 ? 2 : 4;
         if (id >= 690 && id <= 699) return id - 690;
         if (id >= 11280 && id <= 11283) return id - 11270;
         if (id >= 12040 && id <= 12049) return id - 12040;
@@ -37,18 +40,23 @@ public final class GregTechChargingProfile implements GregTechInvariantProfile {
         return offset == 5 ? 14 : 10 + offset;
     }
     public static int slots(int id) {
+        if (batteryHatch(id)) return id == 886 ? 4 : id == 888 ? 9 : 16;
         int group = bufferGroup(id);
         return group >= 0 ? BUFFER_SLOTS[group] : tier(id) >= 0 ? INVENTORY_SLOTS : -1;
     }
+    /** 原型按Hatch.getSlots构造；newMetaEntity的String构造器使用不同的现场布局。 */
+    public static int prototypeSlots(int id) { return batteryHatch(id) ? (tier(id) + 1) * (tier(id) + 1) : slots(id); }
     public static boolean turbo(int id) { return id >= 12040 && id <= 12049; }
     public static String machine(int id) {
         int tier = tier(id);
         if (tier < 0) return null;
+        if (batteryHatch(id)) return "hatch." + (inputBattery(id) ? "input" : "output") + "_battery.tier." + (tier == 2 ? "00" : "01");
         String prefix = buffer(id) ? "batterybuffer." + (slots(id) < 10 ? "0" : "") + slots(id) + ".tier."
             : turbo(id) ? "batteryturbocharger.16.tier." : "batterycharger.16.tier.";
         return prefix + (tier < 10 ? "0" : "") + tier;
     }
     public static int nativeId(String machine) {
+        for (int id = 886; id <= 889; id++) if (machine(id).equals(machine)) return id;
         for (int tier = 0; tier <= 13; tier++) {
             int id = tier < 10 ? 690 + tier : 11270 + tier;
             if (machine(id).equals(machine)) return id;
@@ -71,7 +79,7 @@ public final class GregTechChargingProfile implements GregTechInvariantProfile {
     @Override public String validate(SemanticValue values, SemanticValue state) {
         String invalid = validate(values); if (!invalid.isEmpty()) return invalid;
         int expectedSlots = slots(nativeId(SemanticFields.text(state, "machine")));
-        if (expectedSlots < 0) return "电池充放设备marker只属于固定84个成品";
+        if (expectedSlots < 0) return "电池充放设备marker只属于固定充电器、电池箱及四个充放电舱成品";
         SemanticValue inventory = SemanticFields.get(state, "inventory");
         if (inventory != null) {
             SemanticValue slots = SemanticFields.get(inventory, "slots"), items = SemanticFields.get(inventory, "items");

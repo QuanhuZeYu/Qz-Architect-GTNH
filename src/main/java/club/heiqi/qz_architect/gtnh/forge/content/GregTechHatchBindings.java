@@ -130,7 +130,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     }
     @Override public boolean probe(Object prototype) {
         // 观察只消费固定来源资料；配置ABI、容量与真实库存由所属binding独立准入。
-        if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||accepts(prototype.getClass())
+        if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||GregTechChargingBinding.batteryHatchType(prototype.getClass().getName())||accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
             ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)
