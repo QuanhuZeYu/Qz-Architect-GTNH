@@ -81,6 +81,7 @@ public final class GregTechMetaProfiles {
         builtin(GregTechAutomationFilterProfiles.TYPE_ID, GregTechAutomationFilterProfiles.TYPE);
         builtin(GregTechAutomationFilterProfiles.RECIPE_ID, GregTechAutomationFilterProfiles.RECIPE);
         builtin(GregTechDigitalChestProfile.ID, new GregTechDigitalChestProfile());
+        builtin(GregTechNonConsumableProfile.ID, GregTechNonConsumableProfile.INSTANCE);
         builtin(GregTechDigitalTankProfile.ID, new GregTechDigitalTankProfile());
         builtin(GregTechDroneProfiles.CENTRE_ID, GregTechDroneProfiles.CENTRE);
         builtin(GregTechDroneProfiles.DOWNLINK_ID, GregTechDroneProfiles.DOWNLINK);

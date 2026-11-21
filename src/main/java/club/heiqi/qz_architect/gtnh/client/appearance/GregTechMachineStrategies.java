@@ -48,6 +48,7 @@ final class GregTechMachineStrategies {
         dedicated("TieredTank", Scope.META, false, GregTechTieredTankTextures::matches, i -> GregTechTieredTankTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("DataEndpoint", Scope.META, false, GregTechDataEndpointTextures::matches, i -> GregTechDataEndpointTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("AirIntake", Scope.META, false, GregTechAirIntakeTextures::matches, i -> GregTechAirIntakeTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("NonConsumable", Scope.META, false, GregTechNonConsumableTextures::matches, i -> GregTechNonConsumableTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("Rack", Scope.META, false, GregTechRackTextures::matches, i -> GregTechRackTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("ObjectHolder", Scope.META, false, GregTechObjectHolderTextures::matches, i -> GregTechObjectHolderTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("Uncertainty", Scope.META, false, GregTechUncertaintyTextures::matches, i -> GregTechUncertaintyTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),

@@ -192,6 +192,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.TYPE_ID, new GregTechAutomationFilterBinding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.Kind.TYPE));
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.RECIPE_ID, new GregTechAutomationFilterBinding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAutomationFilterProfiles.Kind.RECIPE));
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile.ID, new GregTechDigitalChestBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNonConsumableProfile.ID, new GregTechNonConsumableBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalTankProfile.ID, new GregTechDigitalTankBinding());
         builtin(GregTechDroneProfiles.CENTRE_ID, new GregTechDroneBinding(true));
         builtin(GregTechDroneProfiles.DOWNLINK_ID, new GregTechDroneBinding(false));
