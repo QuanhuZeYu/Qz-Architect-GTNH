@@ -5,12 +5,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNonConsumableProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
+import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 
 /** 非消耗舱声明所属配置、物理槽与唯一资源owner；不依赖数字箱具体Store。 */
 public final class GregTechNonConsumableBinding implements GregTechMetaBindings.Binding {
@@ -50,6 +52,31 @@ public final class GregTechNonConsumableBinding implements GregTechMetaBindings.
         return new GregTechConfiguration.Declaration(Collections.singleton(GregTechNonConsumableProfile.ID), Arrays.asList("facing", "color", "work_allowed"), true, Collections.emptySet());
     }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { if (meta != null) source(definition).shape(meta); else source(definition); return 3; }
+    @Override public ForgeInventoryConstruction.Access localInventory(final ForgeGregTechMachines.Definition definition, SemanticValue state,
+        final TileEntity tile, final Object meta) throws IOException {
+        requireInventory(definition, tile, meta);
+        return new ForgeInventoryConstruction.Access() {
+            private void current() {
+                try { requireInventory(definition, tile, meta); } catch (IOException unavailable) { throw new IllegalStateException("非消耗舱库存现场资格失效", unavailable); }
+            }
+            private void slot(int slot) {
+                if (slot < 0 || slot >= 3) throw new IndexOutOfBoundsException("非消耗舱槽号越界");
+                current();
+            }
+            // 0/1实物已由所属资源计费，2仅是显示镜像；保留三槽坐标，通用库存不再暴露或写入。
+            public int size() { current(); return 3; }
+            public ItemStack get(int slot) { slot(slot); return null; }
+            public boolean accepts(int slot, ItemStack item) { slot(slot); return false; }
+            public int limit(int slot, ItemStack item) { slot(slot); return 0; }
+            public void set(int slot, ItemStack item) { slot(slot); throw new IllegalStateException("非消耗舱物品仅由所属资源INSTALL写入"); }
+        };
+    }
+    private void requireInventory(ForgeGregTechMachines.Definition definition, TileEntity tile, Object meta) throws IOException {
+        GregTechNonConsumableCodec fixed = source(definition);
+        if (GregTechNonConsumableResources.meta(fixed, tile) != meta
+            || fixed.carrier.present(meta, fixed.id, fixed.metadata, false, "非消耗舱库存") != tile)
+            throw GregTechNonConsumableCodec.gap("非消耗舱库存MTE不是目标现场");
+    }
     @Override public Set<Integer> ownedInventorySlots(ForgeGregTechMachines.Definition definition, SemanticValue resources) throws IOException { preflightResources(definition, resources); return OWNED; }
     @Override public Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return Collections.singleton(2); }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
