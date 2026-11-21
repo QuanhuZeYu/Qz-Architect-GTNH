@@ -62,6 +62,10 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTEIndustrialCompressor", EXTENDED, EXTENDED, EXTENDED, 3005, "multimachine.basiccompressor", true, ROOT + "compressor.MTEIndustrialCompressor", tier -> 2 * tier),
         INDUSTRIAL_CHISEL = new GregTechStandardControllerType(ROOT + "MTEIndustrialChisel", EXTENDED, EXTENDED, EXTENDED, 15554, "multimachine.adv.chisel", true, ROOT + "MTEIndustrialChisel", tier -> 16 * tier),
         MASS_SOLIDIFIER = new GregTechStandardControllerType(ROOT + "MTEMassSolidifier", EXTENDED, ROOT + "MTEMassSolidifier", ROOT + "MTEMassSolidifier", 368, "multimachine.mass_solidifier", true, ROOT + "MTEMassSolidifier", tier -> 10 * tier),
+        ELECTRIC_IMPLOSION = new GregTechStandardControllerType(ROOT + "MTEElectricImplosionCompressor", EXTENDED, EXTENDED, EXTENDED, 15563,
+            "ElectricImplosionCompressor", false, ROOT + "MTEElectricImplosionCompressor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ELECTRIC_IMPLOSION),
+        MULTI_FURNACE = new GregTechStandardControllerType(ROOT + "MTEMultiFurnace", ROOT + "MTEAbstractMultiFurnace", EXTENDED, EXTENDED, 1003,
+            "multimachine.multifurnace", false, ROOT + "MTEMultiFurnace", null, MachineModes.NONE, GregTechDerivedControllerCapacity.MULTI_FURNACE),
         LATEX = new GregTechStandardControllerType("MTELatex", 15752, "multimachine.latex", GregTechDerivedControllerCapacity.LATEX),
         LARGE_FLUID_EXTRACTOR = new GregTechStandardControllerType(ROOT + "MTELargeFluidExtractor", EXTENDED, EXTENDED, EXTENDED, 2730,
             "multimachine.fluidextractor", false, ROOT + "MTELargeFluidExtractor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.FLUID_EXTRACTOR),
@@ -84,7 +88,7 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
-        MASS_SOLIDIFIER, LATEX, LARGE_FLUID_EXTRACTOR, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER
     };
 
@@ -184,8 +188,8 @@ public final class GregTechStandardControllerType {
             case "supportsBatchMode":
             case "supportsVoidProtection": return type;
             case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
-                || this == INDUSTRIAL_CHISEL ? type : MULTI;
-            case "supportsPowerPanel": return this == ALGAE_POND ? type : MULTI;
+                || this == INDUSTRIAL_CHISEL || this == MULTI_FURNACE ? type : MULTI;
+            case "supportsPowerPanel": return this == ALGAE_POND || this == MULTI_FURNACE ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";

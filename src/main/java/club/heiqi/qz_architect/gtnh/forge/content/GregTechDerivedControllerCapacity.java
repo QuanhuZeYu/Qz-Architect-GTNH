@@ -12,6 +12,8 @@ enum GregTechDerivedControllerCapacity {
     LATHE("pipeTier", Modifier.PROTECTED, false, tier -> 8 * tier),
     AUTOCLAVE("itemPipeTier", Modifier.PROTECTED, true, tier -> 12 * tier),
     EXTRACTOR("itemPipeTier", Modifier.PRIVATE, false, tier -> Math.max(8 * tier, 0)),
+    ELECTRIC_IMPLOSION("pistonTier", Modifier.PRIVATE, true, tier -> 1 << (2 * Math.max(tier - 1, 0))),
+    MULTI_FURNACE("mLevel", Modifier.PRIVATE, true, level -> level),
     LATEX("base_parallel", int.class, Modifier.PRIVATE, false, (base, voltageTier) -> base * voltageTier),
     FLUID_EXTRACTOR("solenoidLevel", Byte.class, Modifier.PRIVATE, false,
         (solenoid, unused) -> Math.max(1, 8 * solenoid)),
@@ -149,6 +151,17 @@ enum GregTechDerivedControllerCapacity {
                     throw gap("焦炉扩展段数超出原生范围：" + width);
                 }
                 return descriptor.parallelByStructure.applyAsInt(tier, width);
+            }
+            if (descriptor == ELECTRIC_IMPLOSION) {
+                // 原型为 0，失败扫描为 -1，五种活塞结构分别对应 1..5。
+                if (tier < -1 || tier > 5) throw gap("电力聚爆活塞等级超出原生范围：" + tier);
+                return descriptor.parallelByStructure.applyAsInt(tier, 0);
+            }
+            if (descriptor == MULTI_FURNACE) {
+                // 原生扫描缓存 4 << (coil.ordinal() - 1)，未成型为 0；不按当前线圈重算旧缓存。
+                if (tier != 0 && (tier < 4 || tier > 65536 || (tier & (tier - 1)) != 0))
+                    throw gap("多重熔炉运行并行缓存超出原生范围：" + tier);
+                return descriptor.parallelByStructure.applyAsInt(tier, 0);
             }
             // 物品管壳 metadata 0..7 对应等级 1..8，未匹配为 -1，高压釜首次扫描前为 0。
             if (tier != -1 && !(tier == 0 && descriptor.startsAtZero) && (tier < 1 || tier > 8)) {

@@ -51,8 +51,9 @@ final class GregTechStandardController {
         this.prototype = prototype; type = prototype.getClass();
         descriptor = GregTechStandardControllerType.find(prototype);
         if (!descriptor.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
-        if (descriptor == GregTechStandardControllerType.BLAST && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
-            throw gap("电力高炉公共炉体父链变化");
+        if ((descriptor == GregTechStandardControllerType.BLAST || descriptor == GregTechStandardControllerType.MULTI_FURNACE)
+            && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
+            throw gap("控制器公共炉体父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
