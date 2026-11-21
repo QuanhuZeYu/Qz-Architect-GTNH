@@ -138,7 +138,8 @@ public final class GregTechEnergyContent {
     private static NativeKind kind(String name) {
         if(GregTechEnergyContentBasicEnergyBinding.capacityOwner(name)!=null)
             return GregTechEnergyContentBasicEnergyBinding.steam(name)?NativeKind.BASIC_STEAM:NativeKind.BASIC_EU;
-        if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name)||GregTechMagLevPylonBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
+        if(GregTechWorldAcceleratorBinding.TYPE.equals(name)||GregTechMonsterRepellentBinding.TYPE.equals(name)||GregTechMagLevPylonBinding.TYPE.equals(name)
+            ||GregTechWirelessChargerBinding.TYPE.equals(name))return NativeKind.ZERO_SLOT_EU;
         if(GregTechChargingBinding.CHARGER.equals(name)||GregTechChargingBinding.TURBO.equals(name)||GregTechChargingBinding.BUFFER.equals(name)||GregTechChargingBinding.batteryHatchType(name))return NativeKind.CHARGING_EU;
         if(GregTechDiodeBinding.TYPE.equals(name))return NativeKind.DIODE_EU;
         if(GregTechBuckBinding.TYPE.equals(name))return NativeKind.BUCK_EU;

@@ -172,8 +172,13 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     }
 
     /** 仅各自固定资源binding可消费已预扣目标；流体和EU按自身资格独立判定。 */
-    private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) {
-        if (installing) return GregTechResourceConstruction.newMachineProblem(target, observed, machine);
+    private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) throws IOException {
+        if (installing) {
+            try {
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechWirelessChargerBinding.preflightSurvivalInstallation(machine, target);
+            } catch (ForgeBlockContent.HostEncodingGap gap) { return gap.getMessage(); }
+            return GregTechResourceConstruction.newMachineProblem(target, observed, machine);
+        }
         String mismatch = GregTechMetaResources.mismatch(target, observed);
         return mismatch.isEmpty() ? "" : "GT生存资源与目标不符，尚无供给或迁移能力：" + mismatch;
     }

@@ -32,6 +32,7 @@ final class GregTechMachineStrategies {
         dedicated("ModificationTable", Scope.META, true, GregTechModificationTableTextures::matches, i -> GregTechModificationTableTextures.prepare(i.definition, i.color)),
         dedicated("Charging", Scope.META, true, GregTechChargingTextures::matches, i -> GregTechChargingTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("ZeroSlotMachine", Scope.META, true, GregTechZeroSlotMachineTextures::matches, i -> GregTechZeroSlotMachineTextures.prepare(i.definition, i.state, i.color)),
+        dedicated("WirelessCharger", Scope.META, true, GregTechWirelessChargerTextures::matches, i -> GregTechWirelessChargerTextures.prepare(i.definition, i.state, i.color, i.direction("facing"))),
         dedicated("Jukebox", Scope.BOTH, true, GregTechJukeboxTextures::matches, i -> GregTechJukeboxTextures.prepare(i.definition, i.color, i.direction("facing"))),
         dedicated("LongDistance", Scope.META, true, GregTechLongDistanceAppearance::matches, i -> GregTechLongDistanceAppearance.prepare(i.definition, i.color, i.direction("facing"))),
         dedicated("EnergyMode", Scope.META, true, GregTechEnergyModeTextures::matches, i -> GregTechEnergyModeTextures.prepare(i.definition, i.state, i.color, i.direction("facing"))),
