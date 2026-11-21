@@ -55,7 +55,7 @@ final class GregTechTurbineHousingCodec {
         isTurbine = method(type, "isItemStackTurbine", TYPE, boolean.class, ItemStack.class);
         isItemValid = mapped(type, "isItemValidForSlot", "func_94041_b", TYPE, boolean.class, int.class, ItemStack.class);
         limit = mapped(type, "getInventoryStackLimit", "func_70297_j_", COMMON, int.class);
-        setter = GregTechInventoryAbi.set(type, COMMON);
+        setter = GregTechInventoryAbi.set(type, GregTechMetaFacts.META);
         save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
         method(type, "initDefaultModes", BUS, void.class, NBTTagCompound.class);
