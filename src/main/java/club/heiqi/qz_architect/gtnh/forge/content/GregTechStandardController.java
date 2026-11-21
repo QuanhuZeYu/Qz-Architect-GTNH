@@ -38,9 +38,10 @@ final class GregTechStandardController {
     String maxInputVoltageOwner() { return descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
     boolean gtppFamily() { return descriptor.gtppFamily(); }
     boolean hasInputSeparationFallback(NBTTagCompound source) {
-        // 线材机与搅拌机在正式根缺席时有完整原生回退，旧根也缺席仍分别取false/true。
+        // 这些精确叶类在正式根缺席时有完整原生回退；仅搅拌机的双根缺席默认true。
         return (descriptor == GregTechStandardControllerType.GTPP_WIREMILL_LEGACY
-            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY) && !source.hasKey("inputSeparation")
+            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY
+            || descriptor == GregTechStandardControllerType.GTPP_ADVANCED_EBF) && !source.hasKey("inputSeparation")
             || descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate")
             || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST && !source.hasKey("inputSeparation") && source.hasKey("separateBusses");
     }
@@ -75,7 +76,8 @@ final class GregTechStandardController {
         if (descriptor == GregTechStandardControllerType.GTPP_ALLOY_BLAST && source.hasKey("isBussesSeparate"))
             return legacyBoolean(source, "isBussesSeparate");
         if ((descriptor == GregTechStandardControllerType.GTPP_WIREMILL_LEGACY
-            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY) && !source.hasKey("inputSeparation")) {
+            || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY
+            || descriptor == GregTechStandardControllerType.GTPP_ADVANCED_EBF) && !source.hasKey("inputSeparation")) {
             if (source.hasKey("isBussesSeparate")) return legacyBoolean(source, "isBussesSeparate");
             return descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY;
         }

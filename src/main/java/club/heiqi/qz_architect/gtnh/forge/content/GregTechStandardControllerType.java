@@ -21,7 +21,9 @@ public final class GregTechStandardControllerType {
         MEGA_DISTILLATION = ROOT + "MTEMegaDistillationTower",
         LEGACY_PLATE_CLASS = GTPP_PROCESSING + "MTEIndustrialPlatePressLegacy",
         LEGACY_PACKAGER_CLASS = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.misc.MTEAmazonPackagerLegacy",
-        LEGACY_FREEZER_CLASS = GTPP_PROCESSING + "MTEIndustrialVacuumFreezerLegacy";
+        LEGACY_FREEZER_CLASS = GTPP_PROCESSING + "MTEIndustrialVacuumFreezerLegacy",
+        GTPP_ADV_EBF_CLASS = GTPP_PROCESSING + "advanced.MTEAdvEBF",
+        GTPP_DEHYDRATOR_CLASS = GTPP_PROCESSING + "MTEIndustrialDehydrator";
 
     public static final GregTechStandardControllerType
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
@@ -109,6 +111,15 @@ public final class GregTechStandardControllerType {
         GTPP_COKE_OVEN_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialCokeOvenLegacy", 791, "industrialcokeoven.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_COKE_OVEN),
         GTPP_WIREMILL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialWireMillLegacy", 798, "industrialwiremill.controller.tier.single", true, tier -> 4 * tier, null),
         GTPP_MIXER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialMixerLegacy", 811, "industrialmixer.controller.tier.single", true, tier -> 8 * tier, null),
+        GTPP_AUTO_CRAFTER = gtpp(GTPP_PRODUCTION + "MTEAutoCrafter", 876, "gtplusplus.autocrafter.multi", true, tier -> 2 * Math.max(1, tier), null),
+        GTPP_NUCLEAR_SALT = gtpp(GTPP_PROCESSING + "MTENuclearSaltProcessingPlant", 749, "nuclearsaltprocessingplant.controller.tier.single", true, tier -> 2 * Math.max(1, tier), null),
+        GTPP_ADVANCED_EBF = new GregTechStandardControllerType(GTPP_ADV_EBF_CLASS, GTPP, EXTENDED, GTPP_ADV_EBF_CLASS, 963,
+            "multimachine.adv.blastfurnace", true, GTPP_ADV_EBF_CLASS),
+        GTPP_DEHYDRATOR = new GregTechStandardControllerType(GTPP_DEHYDRATOR_CLASS, GTPP, EXTENDED, GTPP_DEHYDRATOR_CLASS, 995,
+            "multimachine.adv.vacuumfurnace", false, GTPP_DEHYDRATOR_CLASS, null,
+            new MachineModes("mDehydratorMode", LegacyMode.NUMERIC_BOOLEAN, MULTI,
+                new Mode(1, GregTechMachineModeProfile.CHEMICAL_DEHYDRATOR, "chemicalDehydratorNonCellRecipes"),
+                new Mode(0, GregTechMachineModeProfile.VACUUM_FURNACE, "vacuumFurnaceRecipes")), null),
         GTPP_PLATE_PRESS_LEGACY = new GregTechStandardControllerType(LEGACY_PLATE_CLASS, GTPP, EXTENDED, LEGACY_PLATE_CLASS, 792,
             "industrialplatepress.controller.tier.single", false, LEGACY_PLATE_CLASS, tier -> 4 * tier,
             new MachineModes("mFormingMode", LegacyMode.NUMERIC_BOOLEAN, MULTI,
@@ -147,6 +158,7 @@ public final class GregTechStandardControllerType {
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
         GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY,
         GTPP_FORGE_HAMMER_LEGACY, GTPP_COKE_OVEN_LEGACY, GTPP_WIREMILL_LEGACY, GTPP_MIXER_LEGACY,
+        GTPP_AUTO_CRAFTER, GTPP_NUCLEAR_SALT, GTPP_ADVANCED_EBF, GTPP_DEHYDRATOR,
         GTPP_PLATE_PRESS_LEGACY, GTPP_PACKAGER_LEGACY, GTPP_FREEZER_LEGACY, GTPP_ADVANCED_IMPLOSION_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR
