@@ -26,7 +26,7 @@ final class GregTechStandardController {
 
     static boolean supported(Object prototype) { return GregTechStandardControllerType.find(prototype) != null; }
     boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
-    String initialAlignmentOwner() { return horizontalAlignment() ? descriptor.type : ENHANCED; }
+    String initialAlignmentOwner() { return GregTechControllerAlignmentDomain.initialOwner(descriptor); }
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
     String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }

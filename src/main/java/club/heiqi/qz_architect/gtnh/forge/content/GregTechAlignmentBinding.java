@@ -40,9 +40,11 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         Access abi = access(definition.prototype());
         if (abi.controller != null) abi.controller.require(definition, null);
         if (!source.hasKey("mFacing", 2) || !source.hasKey("eRotation", 1) || !source.hasKey("eFlip", 1)) throw gap("GT控制器来源缺少完整姿态编码");
-        for (Native value : abi.poses.values()) if (value.forward.ordinal() == source.getShort("mFacing")
-            && value.rotation == source.getByte("eRotation") && value.flip == source.getByte("eFlip")) return value.pose;
-        throw gap("GT控制器来源姿态不在固定默认limits内");
+        int forward = source.getShort("mFacing"), rotation = source.getByte("eRotation"), flip = source.getByte("eFlip");
+        if (forward < 0 || forward >= 6 || rotation < 0 || rotation > 3 || flip < 0 || flip > 3) throw gap("GT控制器来源姿态编码越界");
+        Native value = abi.sources.get(GregTechControllerAlignmentDomain.key(forward, rotation, flip));
+        if (value == null) throw gap("GT控制器来源姿态不在固定默认limits内");
+        return value.pose;
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException {
         String problem = PROFILE.validate(values);
@@ -113,6 +115,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         final Method getAlignment, getExtended, allowed, checkedSet, getBase, getFront, setFront;
         final Method relativeForward, relativeUp, relativeRight;
         final Map<SemanticValue, Native> poses;
+        final Map<Integer, Native> sources;
         Access(Object prototype) throws ReflectiveOperationException, IOException {
             type = prototype.getClass();
             controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
@@ -167,23 +170,28 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             Method rotation = extended.getMethod("getRotation"), flip = extended.getMethod("getFlip");
             Method rotationIndex = rotation.getReturnType().getMethod("getIndex"), flipIndex = flip.getReturnType().getMethod("getIndex");
             boolean horizontalOnly = GregTechDroneBinding.isCentre(prototype) || controller != null && controller.horizontalAlignment();
+            GregTechControllerAlignmentDomain domain = GregTechControllerAlignmentDomain.of(prototype, horizontalOnly);
             Map<SemanticValue, Native> entries = new HashMap<>();
+            Map<Integer, Native> aliases = new HashMap<>();
             Object[] enums = extended.getEnumConstants();
             if (enums == null || enums.length != 96) throw gap("StructureLib原生姿态枚举数量变化");
             for (Object value : enums) {
                 int ri = ((Number) call(rotationIndex, call(rotation, value))).intValue(), fi = ((Number) call(flipIndex, call(flip, value))).intValue();
                 boolean supported = Boolean.TRUE.equals(call(allowed, prototype, value));
                 ForgeDirection forward = (ForgeDirection) call(relativeForward, value);
-                boolean expected = (fi == 0 || fi == 1) && (!horizontalOnly || forward.ordinal() >= 2 && ri == 0);
+                boolean expected = domain.accepts(forward, ri, fi);
                 if (supported != expected) throw gap("GT控制器默认limits已变化");
                 if (!supported) continue;
-                if (ri < 0 || ri > 3) throw gap("StructureLib旋转编码超出四向范围");
+                if (ri < 0 || ri > 3 || fi < 0 || fi > 3) throw gap("StructureLib旋转或翻转编码超出四向范围");
                 SemanticValue pose = pose(value);
-                Native previous = entries.put(pose, new Native(value, pose, (ForgeDirection) call(relativeForward, value), ri, fi));
-                if (previous != null) throw gap("GT默认limits中出现重复物理姿态");
+                Native candidate = new Native(value, pose, forward, ri, fi);
+                if (aliases.put(GregTechControllerAlignmentDomain.key(forward.ordinal(), ri, fi), candidate) != null) throw gap("StructureLib出现重复原生姿态编码");
+                if (domain.canonicalWriter(fi) && entries.put(pose, candidate) != null) throw gap("GT规范写域中出现重复物理姿态");
             }
-            if (entries.size() != (horizontalOnly ? 8 : 48)) throw gap("GT固定姿态域未完整覆盖物理基底");
+            if (aliases.size() != domain.nativeCount() || entries.size() != domain.physicalCount()) throw gap("GT固定姿态域未完整覆盖原生编码或物理基底");
+            for (Native alias : aliases.values()) if (!entries.containsKey(alias.pose)) throw gap("GT合法来源姿态缺少唯一规范writer");
             poses = Collections.unmodifiableMap(entries);
+            sources = Collections.unmodifiableMap(aliases);
         }
         SemanticValue pose(Object value) throws IOException {
             ForgeDirection forward = (ForgeDirection) call(relativeForward, value), up = (ForgeDirection) call(relativeUp, value), right = (ForgeDirection) call(relativeRight, value);

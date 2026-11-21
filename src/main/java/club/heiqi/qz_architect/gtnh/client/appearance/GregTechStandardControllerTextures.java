@@ -39,6 +39,8 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_CHEMICAL_REACTOR_GLOW),
         new Descriptor(GregTechStandardControllerType.MOLECULAR, 0, 113,
             () -> TexturesGtBlock.oMCAIndustrialMolecularTransformer, () -> TexturesGtBlock.oMCAIndustrialMolecularTransformerGlow),
+        new Descriptor(GregTechStandardControllerType.MOLECULAR_LEGACY, 0, 113,
+            () -> TexturesGtBlock.oMCAIndustrialMolecularTransformer, () -> TexturesGtBlock.oMCAIndustrialMolecularTransformerGlow),
         new Descriptor(GregTechStandardControllerType.THERMAL, 0, 65,
             () -> TexturesGtBlock.oMCAThermalBoiler, () -> TexturesGtBlock.oMCAThermalBoilerGlow),
         new Descriptor(GregTechStandardControllerType.PYROLYSE_LEGACY, 8, 66,
