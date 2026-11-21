@@ -67,11 +67,12 @@ final class GregTechNonConsumableCodec {
         if (!(array instanceof ItemStack[]) || ((ItemStack[]) array).length != 3 || call(real, meta) != array) throw gap("非消耗舱真实backing发生变化");
         return (ItemStack[]) array;
     }
-    SemanticValue configuration(Object meta) throws IOException { shape(meta); return configuration((Boolean) read(outputLocked, meta)); }
-    static SemanticValue configuration(boolean locked) { return SemanticValue.properties(SemanticValue.property("output_locked", SemanticValue.bool(locked))); }
+    SemanticValue configuration(Object meta) throws IOException { shape(meta); return configurationValue(((Boolean) read(outputLocked, meta)).booleanValue()); }
+    // 纯值编码与现场读取分名；Boolean向Object宽化优先于拆箱，不能使用同名重载。
+    private static SemanticValue configurationValue(boolean locked) { return SemanticValue.properties(SemanticValue.property("output_locked", SemanticValue.bool(locked))); }
     SemanticValue readConfiguration(NBTTagCompound raw) throws IOException {
         if (raw.hasKey("outputLocked") && !raw.hasKey("outputLocked", 1)) throw gap("非消耗舱输出锁不是原生BYTE");
-        return configuration(!raw.hasKey("outputLocked") || raw.getBoolean("outputLocked"));
+        return configurationValue(!raw.hasKey("outputLocked") || raw.getBoolean("outputLocked"));
     }
     void configure(Object meta, SemanticValue values) throws IOException {
         String invalid = GregTechNonConsumableProfile.INSTANCE.validate(values); if (!invalid.isEmpty()) throw gap(invalid);
