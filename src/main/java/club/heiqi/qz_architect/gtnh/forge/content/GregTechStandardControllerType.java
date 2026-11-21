@@ -18,7 +18,10 @@ public final class GregTechStandardControllerType {
 
     private static final String WASHER = ROOT + "MTEOreWashingPlant", PACKAGER = ROOT + "MTEIndustrialPackager",
         SEPARATOR = ROOT + "MTEIndustrialElectromagneticSeparator", CENTRIFUGE = ROOT + "MTEIndustrialCentrifuge",
-        MEGA_DISTILLATION = ROOT + "MTEMegaDistillationTower";
+        MEGA_DISTILLATION = ROOT + "MTEMegaDistillationTower",
+        LEGACY_PLATE_CLASS = GTPP_PROCESSING + "MTEIndustrialPlatePressLegacy",
+        LEGACY_PACKAGER_CLASS = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.misc.MTEAmazonPackagerLegacy",
+        LEGACY_FREEZER_CLASS = GTPP_PROCESSING + "MTEIndustrialVacuumFreezerLegacy";
 
     public static final GregTechStandardControllerType
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
@@ -101,6 +104,20 @@ public final class GregTechStandardControllerType {
         GTPP_COKE_OVEN_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialCokeOvenLegacy", 791, "industrialcokeoven.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_COKE_OVEN),
         GTPP_WIREMILL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialWireMillLegacy", 798, "industrialwiremill.controller.tier.single", true, tier -> 4 * tier, null),
         GTPP_MIXER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialMixerLegacy", 811, "industrialmixer.controller.tier.single", true, tier -> 8 * tier, null),
+        GTPP_PLATE_PRESS_LEGACY = new GregTechStandardControllerType(LEGACY_PLATE_CLASS, GTPP, EXTENDED, LEGACY_PLATE_CLASS, 792,
+            "industrialplatepress.controller.tier.single", false, LEGACY_PLATE_CLASS, tier -> 4 * tier,
+            new MachineModes("mFormingMode", LegacyMode.NUMERIC_BOOLEAN, MULTI,
+                new Mode(1, GregTechMachineModeProfile.FORMING_PRESS, "formingPressRecipes"),
+                new Mode(0, GregTechMachineModeProfile.BENDER, "benderRecipes")), null),
+        GTPP_PACKAGER_LEGACY = new GregTechStandardControllerType(LEGACY_PACKAGER_CLASS, GTPP, EXTENDED, LEGACY_PACKAGER_CLASS, 942,
+            "amazonprime.controller.tier.single", true, LEGACY_PACKAGER_CLASS, tier -> 16 * tier,
+            new MachineModes("mPackageMode", LegacyMode.NUMERIC_INT, MULTI,
+                new Mode(0, GregTechMachineModeProfile.PACKAGER, "packagerRecipes"),
+                new Mode(1, GregTechMachineModeProfile.UNPACKAGER, "unpackagerRecipes")), null),
+        GTPP_FREEZER_LEGACY = new GregTechStandardControllerType(LEGACY_FREEZER_CLASS, GTPP, EXTENDED, GTPP, 910,
+            "multimachine.adv.industrialfreezer", false, LEGACY_FREEZER_CLASS),
+        GTPP_ADVANCED_IMPLOSION_LEGACY = gtpp(GTPP_PROCESSING + "advanced.MTEAdvImplosionCompressorLegacy", 964,
+            "multimachine.adv.implosioncompressor", false, tier -> tier / 2 + 1, null),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -124,7 +141,8 @@ public final class GregTechStandardControllerType {
         MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
         GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY,
-        GTPP_FORGE_HAMMER_LEGACY, GTPP_COKE_OVEN_LEGACY, GTPP_WIREMILL_LEGACY, GTPP_MIXER_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        GTPP_FORGE_HAMMER_LEGACY, GTPP_COKE_OVEN_LEGACY, GTPP_WIREMILL_LEGACY, GTPP_MIXER_LEGACY,
+        GTPP_PLATE_PRESS_LEGACY, GTPP_PACKAGER_LEGACY, GTPP_FREEZER_LEGACY, GTPP_ADVANCED_IMPLOSION_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR
     };
@@ -183,9 +201,11 @@ public final class GregTechStandardControllerType {
     public String textureOwner() { return gtppFamily() ? GTPP : type; }
 
     enum LegacyMode {
-        INT(3), BOOLEAN(1);
+        // 新增GT++旧键经原生数值窄化读取；保持既有型号自己的精确历史类型不变。
+        INT(3, false), BOOLEAN(1, true), NUMERIC_INT(99, false), NUMERIC_BOOLEAN(99, true);
         final int nbtType;
-        LegacyMode(int nbtType) { this.nbtType = nbtType; }
+        final boolean booleanValue;
+        LegacyMode(int nbtType, boolean booleanValue) { this.nbtType = nbtType; this.booleanValue = booleanValue; }
     }
 
     /** 按原生公布顺序声明配方表，模式编号独立固定。 */
@@ -232,7 +252,7 @@ public final class GregTechStandardControllerType {
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
     /** 这些精确叶getter恒定分离；UI仍继承“不开放切换”，不能把backing字段当有效配置。 */
-    boolean fixedInputSeparation() { return this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY; }
+    boolean fixedInputSeparation() { return this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY || this == GTPP_PLATE_PRESS_LEGACY; }
 
     /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
     String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }

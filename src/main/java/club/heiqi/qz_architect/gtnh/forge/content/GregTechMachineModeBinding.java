@@ -99,7 +99,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         if (!source.hasKey(legacy)) return abi.value(DEFAULT_MODE);
         GregTechStandardControllerType.LegacyMode legacyMode = abi.modes.legacyMode;
         if (!source.hasKey(legacy, legacyMode.nbtType)) throw gap("来源旧工作模式NBT类型不符：" + legacy);
-        int code = legacyMode == GregTechStandardControllerType.LegacyMode.BOOLEAN
+        int code = legacyMode.booleanValue
             ? (source.getBoolean(legacy) ? 1 : 0) : source.getInteger(legacy);
         return abi.value(code);
     }

@@ -14,10 +14,11 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
     public static final String PACKAGER = "packager", UNPACKAGER = "unpackager";
     public static final String ELECTROMAGNETIC_SEPARATOR = "electromagnetic_separator", POLARIZER = "polarizer";
     public static final String DISTILLATION = "distillation", DISTILLERY = "distillery";
+    public static final String BENDER = "bender", FORMING_PRESS = "forming_press";
     public static final GregTechMachineModeProfile INSTANCE = new GregTechMachineModeProfile();
     private static final Set<String> FIELDS = Collections.singleton("mode");
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(
-        Arrays.asList("machineMode", "mMode", "packageMode", "polarizerMode")));
+        Arrays.asList("machineMode", "mMode", "packageMode", "polarizerMode", "mFormingMode", "mPackageMode")));
     private GregTechMachineModeProfile() {}
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
@@ -27,6 +28,7 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
         String mode = SemanticFields.text(value, "mode");
         return ORE_WASHING.equals(mode) || SIMPLE_WASHING.equals(mode) || PACKAGER.equals(mode) || UNPACKAGER.equals(mode)
             || ELECTROMAGNETIC_SEPARATOR.equals(mode) || POLARIZER.equals(mode) || DISTILLATION.equals(mode) || DISTILLERY.equals(mode)
+            || BENDER.equals(mode) || FORMING_PRESS.equals(mode)
             ? "" : "GT工作模式须使用已声明的模式名";
     }
     public static SemanticValue value(String mode) {
