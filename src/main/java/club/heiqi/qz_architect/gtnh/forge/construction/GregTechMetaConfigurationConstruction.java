@@ -67,13 +67,18 @@ public final class GregTechMetaConfigurationConstruction implements Construction
         try {
             ForgeGregTechMachines.Definition definition = ForgeGregTechMachines.from(content, intent.identity).definition(intent.state);
             String direct = mode == Mode.CREATIVE ? definition.profiles.creativeDirectProfile(definition) : null;
+            boolean controllerDirect = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID.equals(direct);
+            // 空位与异型不属于同实例配置，由下层完整恢复保留原有创建/替换边界。
+            if (controllerDirect && (actual.state == null || !actual.tileEntity || !actual.identity.equals(intent.identity)
+                || !Objects.equals(SemanticFields.text(intent.state, "machine"), SemanticFields.text(actual.state, "machine")))) return null;
             if (direct != null) {
                 if (!intent.semanticComplete || !intent.problem.isEmpty()) return unsupported(intent.problem.isEmpty() ? "GT目标正式配置不完整" : intent.problem);
                 if (!actual.problem.isEmpty()) return unsupported(actual.problem);
                 if (!actual.members.isEmpty() || !actual.target.members.isEmpty()) return unsupported("GT配置仅受理完整单体控制器");
                 if (actual.state == null || !actual.tileEntity || !actual.identity.equals(intent.identity))
                     return unsupported("GT创造直配需要同型现场载体；新建或替换请使用完整恢复");
-                if (!ForgeGregTechMachines.sameCreativeDirectRemainder(intent.comparisonState(), actual.state, direct))
+                if (!ForgeGregTechMachines.sameCreativeDirectRemainder(directComparison(intent.comparisonState(), definition, controllerDirect),
+                    directComparison(actual.state, definition, controllerDirect), direct))
                     return unsupported("GT创造直配只允许改变所属配置，现场其它正式状态须一致");
                 if (intent.comparisonState().equals(actual.state)) return new Plan(Result.of(Status.SATISFIED, ""), null);
             } else if (actual.state == null || !actual.tileEntity || !actual.identity.equals(intent.identity)) return null;
@@ -213,6 +218,14 @@ public final class GregTechMetaConfigurationConstruction implements Construction
     }
     private static boolean mufflerConfiguration(ForgeGregTechMachines.Definition definition){
         return GregTechHatchBindings.mufflerConfigurationAvailable(definition);
+    }
+    private static SemanticValue directComparison(SemanticValue state, ForgeGregTechMachines.Definition definition, boolean controller) {
+        if (!controller) return state;
+        SemanticValue profiles = SemanticFields.get(state, "profiles");
+        if (profiles != null) state = SemanticFields.with(state, "profiles", SemanticFields.without(profiles, definition.profiles.configuration().profileIds.toArray(new String[0])));
+        for (String key : definition.profiles.configuration().commonFields) state = SemanticFields.without(state, key);
+        for (String key : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.keySet()) state = SemanticFields.without(state, key);
+        return state;
     }
     private static SemanticValue remainder(SemanticValue state, ForgeGregTechMachines.Definition definition) {
         // 固定本地配置模块复用共同玩家设置，缓存与背景归原运行生命周期。

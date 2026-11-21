@@ -37,6 +37,17 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             ? GregTechCoverContent.standardControllerSidePolicy(prototype) : null;
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() {
+        if (fixedPrototype == null) return null;
+        // 原位配置只走同MTE setter；新载体仍由原生两阶段恢复。动画族保持既有空载体许可。
+        return new GregTechConfiguration.Declaration(java.util.Arrays.asList(GregTechMultiblockProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID),
+            java.util.Arrays.asList("facing", "color", "work_allowed"), GregTechControllerAnimationCodec.descriptor(fixedPrototype) != null,
+            java.util.EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
+    }
+    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {
+        return fixedPrototype != null && definition != null && definition.prototype() == fixedPrototype
+            && definition.profiles.binding(GregTechMultiblockProfile.ID) == this;
+    }
     @Override public boolean requiredFor(Object prototype) {
         return GregTechStandardController.supported(prototype) || GregTechCokeConfigurationBinding.supported(prototype) || (centre ? GregTechDroneBinding.isCentre(prototype) : GregTechAlignmentBinding.isVacuum(prototype));
     }
@@ -125,16 +136,22 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         preflight(definition, value, meta);
         Access abi = access(definition.prototype());
         // 所属能力决定输入分离是否开放；公开setter只请求本机配方检查，不立即构造结构。
-        if (abi.inputSeparation) call(abi.methods.get("setInputSeparation"), meta, SemanticFields.flag(value, "input_separation"));
-        call(abi.methods.get("setBatchMode"), meta, SemanticFields.flag(value, "batch"));
-        if (supportsExact(abi)) GregTechRecipeLockBinding.apply(meta, SemanticFields.get(value, "recipe_lock"));
-        else call(abi.methods.get("setRecipeLocking"), meta, "next_recipe".equals(SemanticFields.text(value, "recipe_lock")));
-        call(abi.methods.get("setVoidingMode"), meta, abi.voiding.get(SemanticFields.text(value, "voiding")));
-        SemanticValue parallel = SemanticFields.get(value, "parallel");
-        call(abi.methods.get("setPowerPanelMaxParallel"), meta, SemanticFields.integer(parallel, "limit", -1));
-        call(abi.methods.get("setAlwaysMaxParallel"), meta, SemanticFields.flag(parallel, "use_maximum"));
-        call(abi.methods.get("setPowerfailEventCreationStatus"), meta, SemanticFields.flag(value, "powerfail_events"));
+        SemanticValue current = observeConfiguration(definition, meta, value);
+        if (abi.inputSeparation && different(value, current, "input_separation")) call(abi.methods.get("setInputSeparation"), meta, SemanticFields.flag(value, "input_separation"));
+        if (different(value, current, "batch")) call(abi.methods.get("setBatchMode"), meta, SemanticFields.flag(value, "batch"));
+        if (different(value, current, "recipe_lock")) {
+            if (supportsExact(abi)) GregTechRecipeLockBinding.apply(meta, SemanticFields.get(value, "recipe_lock"));
+            else call(abi.methods.get("setRecipeLocking"), meta, "next_recipe".equals(SemanticFields.text(value, "recipe_lock")));
+        }
+        if (different(value, current, "voiding")) call(abi.methods.get("setVoidingMode"), meta, abi.voiding.get(SemanticFields.text(value, "voiding")));
+        SemanticValue parallel = SemanticFields.get(value, "parallel"), oldParallel = SemanticFields.get(current, "parallel");
+        if (different(parallel, oldParallel, "limit")) call(abi.methods.get("setPowerPanelMaxParallel"), meta, SemanticFields.integer(parallel, "limit", -1));
+        if (different(parallel, oldParallel, "use_maximum")) call(abi.methods.get("setAlwaysMaxParallel"), meta, SemanticFields.flag(parallel, "use_maximum"));
+        if (different(value, current, "powerfail_events")) call(abi.methods.get("setPowerfailEventCreationStatus"), meta, SemanticFields.flag(value, "powerfail_events"));
         if (!value.equals(observeConfiguration(definition, meta, value))) throw gap("GT标准多方块模式公开getter读回不符");
+    }
+    private static boolean different(SemanticValue wanted, SemanticValue current, String key) {
+        return !java.util.Objects.equals(SemanticFields.get(wanted, key), SemanticFields.get(current, key));
     }
     /** 只清本profile配置及旧别名；同TE的周期/历史/维修/诊断保持原现场。 */
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {

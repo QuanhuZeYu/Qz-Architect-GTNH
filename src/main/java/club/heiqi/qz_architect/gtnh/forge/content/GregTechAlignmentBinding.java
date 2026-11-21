@@ -64,8 +64,10 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         Native desired = abi.poses.get(values);
         Object base = call(abi.getBase, meta);
         // onFacingChange可能先选择同front的默认姿态，因此最终完整姿态必须在其后应用。
-        call(abi.setFront, base, desired.forward);
-        if (!Boolean.TRUE.equals(call(abi.checkedSet, meta, desired.value))) throw gap("GT公开checked姿态setter未受理");
+        // 同front也会触发原生onFacingChange；未变化的姿态不能使运行中的结构重新失效。
+        if (call(abi.getFront, base) != desired.forward) call(abi.setFront, base, desired.forward);
+        if (!values.equals(abi.pose(call(abi.getExtended, meta)))
+            && !Boolean.TRUE.equals(call(abi.checkedSet, meta, desired.value))) throw gap("GT公开checked姿态setter未受理");
         Object current = call(abi.getExtended, meta);
         if (call(abi.getFront, base) != desired.forward || !values.equals(abi.pose(current))) throw gap("GT控制器正面或完整姿态读回不符");
     }

@@ -605,7 +605,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         String main = SemanticFields.text(state, "main_facing");
         if (main != null && !Boolean.TRUE.equals(meta.getClass().getMethod("setMainFacing", ForgeDirection.class).invoke(meta, direction(main))))
             throw new IllegalStateException("GT原生主朝向配置未受理");
-        if (SemanticFields.text(state, "facing") != null) tile.getClass().getMethod("setFrontFacing", ForgeDirection.class).invoke(tile, direction(SemanticFields.text(state, "facing")));
+        String facing = SemanticFields.text(state, "facing");
+        if (facing != null && (!club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID.equals(definition.profiles.creativeDirectProfile(definition))
+            || tile.getClass().getMethod("getFrontFacing").invoke(tile) != direction(facing)))
+            tile.getClass().getMethod("setFrontFacing", ForgeDirection.class).invoke(tile, direction(facing));
         if (work == null && SemanticFields.get(state, "work_allowed") != null)
             tile.getClass().getMethod(SemanticFields.flag(state, "work_allowed") ? "enableWorking" : "disableWorking").invoke(tile);
         for (String[] field : new String[][] { { "auto_output_items", "mItemTransfer" }, { "auto_output_fluids", "mFluidTransfer" },
@@ -713,22 +716,43 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 throw new ForgeBlockContent.HostEncodingGap("GT创造直配需要同址同型的现场载体及创造模式操作者");
             java.lang.reflect.Method owner = tile.getClass().getMethod("getOwnerUuid"), getMeta = tile.getClass().getMethod("getMetaTileEntity");
             Object priorOwner = owner.invoke(tile), meta = getMeta.invoke(tile);
+            boolean controller = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID.equals(profile);
+            Object inventory = controller ? meta.getClass().getMethod("getRealInventory").invoke(meta) : null;
+            ItemStack[] contents = controller ? copyInventory((ItemStack[]) inventory) : null;
+            SemanticValue resources = controller ? GregTechMetaContent.readResources(tile, machines, names) : null;
             if (Boolean.TRUE.equals(tile.getClass().getMethod("privateAccess").invoke(tile)) && !operator.getUniqueID().equals(priorOwner))
                 throw new ForgeBlockContent.HostEncodingGap("GT创造直配的私有载体归属不符");
             SemanticValue observed = observeBound(tile);
             if (target == null || observed == null || !SemanticFields.flag(observed, "semantic_complete"))
                 throw new ForgeBlockContent.HostEncodingGap("GT创造直配缺少完整现场或目标配置");
             SemanticValue projected = GregTechMetaContent.observation(observed, state, machine.profiles);
-            if (!sameCreativeDirectRemainder(directComparison(state), directComparison(projected), profile))
+            if (!sameCreativeDirectRemainder(creativeDirectComparison(directComparison(state), machine, controller),
+                creativeDirectComparison(directComparison(projected), machine, controller), profile))
                 throw new ForgeBlockContent.HostEncodingGap("GT创造直配只允许改变所属配置，现场其它正式状态须一致");
             GregTechMetaBindings.Binding binding = machine.profiles.binding(profile);
-            binding.preflight(machine, target, meta);
-            binding.preflightActor(machine, target, meta, operator);
-            if (!target.equals(GregTechMetaProfiles.values(observed, profile))) binding.apply(machine, target, meta, operator);
+            if (controller) {
+                machine.profiles.preflight(machine, state, meta);
+                machine.profiles.preflightActor(machine, state, meta, operator);
+                machine.profiles.machineConfiguration().preflight(state, meta);
+                String retainedFront = GregTechCoverContent.retainedFrontProblem(machine, observed, state);
+                if (!retainedFront.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(retainedFront);
+                GregTechMetaContent.configureControllerDirect(tile, state, machine, meta, observed, operator);
+            } else {
+                binding.preflight(machine, target, meta);
+                binding.preflightActor(machine, target, meta, operator);
+                if (!target.equals(GregTechMetaProfiles.values(observed, profile))) binding.apply(machine, target, meta, operator);
+            }
             SemanticValue after = observeBound(tile);
-            if (after == null || !SemanticFields.flag(after, "semantic_complete") || !target.equals(GregTechMetaProfiles.values(after, profile))
-                || !sameCreativeDirectRemainder(observed, after, profile) || getMeta.invoke(tile) != meta
-                || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || !java.util.Objects.equals(priorOwner, owner.invoke(tile)))
+            boolean matches = after != null && (controller
+                ? directComparison(state).equals(directComparison(GregTechMetaContent.observation(after, state, machine.profiles)))
+                : target.equals(GregTechMetaProfiles.values(after, profile)));
+            if (!matches || !SemanticFields.flag(after, "semantic_complete")
+                || !sameCreativeDirectRemainder(creativeDirectComparison(observed, machine, controller), creativeDirectComparison(after, machine, controller), profile)
+                || getMeta.invoke(tile) != meta || controller && (meta.getClass().getMethod("getRealInventory").invoke(meta) != inventory
+                    || !sameInventory((ItemStack[]) inventory, contents)
+                    || !java.util.Objects.equals(resources, GregTechMetaContent.readResources(tile, machines, names)))
+                || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || !machine.matches(tile)
+                || !java.util.Objects.equals(priorOwner, owner.invoke(tile)))
                 throw new IOException("GT创造直配未完整读回同一载体和所属配置");
             tile.markDirty();
             world.markBlockForUpdate(tile.xCoord, tile.yCoord, tile.zCoord);
@@ -739,6 +763,24 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private SemanticValue directComparison(SemanticValue state) {
         return new Interpretation(contractBound(SemanticFields.text(state, "machine")), state, true,
             java.util.Collections.emptyList(), java.util.Collections.emptyList(), "", null, false, "").comparisonState();
+    }
+    private static ItemStack[] copyInventory(ItemStack[] inventory) {
+        ItemStack[] result = new ItemStack[inventory.length];
+        for (int i = 0; i < result.length; i++) result[i] = inventory[i] == null ? null : inventory[i].copy();
+        return result;
+    }
+    private static boolean sameInventory(ItemStack[] inventory, ItemStack[] before) {
+        if (inventory.length != before.length) return false;
+        for (int i = 0; i < before.length; i++) if (!ItemStack.areItemStacksEqual(inventory[i], before[i])) return false;
+        return true;
+    }
+    private static SemanticValue creativeDirectComparison(SemanticValue state, Definition machine, boolean controller) {
+        if (!controller) return state;
+        SemanticValue profiles = SemanticFields.get(state, "profiles");
+        if (profiles != null) state = SemanticFields.with(state, "profiles", SemanticFields.without(profiles, machine.profiles.configuration().profileIds.toArray(new String[0])));
+        for (String key : machine.profiles.configuration().commonFields) state = SemanticFields.without(state, key);
+        for (String key : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.MACHINE_FLAGS.keySet()) state = SemanticFields.without(state, key);
+        return state;
     }
     public static boolean sameCreativeDirectRemainder(SemanticValue left, SemanticValue right, String profile) {
         SemanticValue leftProfiles = SemanticFields.get(left, "profiles"), rightProfiles = SemanticFields.get(right, "profiles");

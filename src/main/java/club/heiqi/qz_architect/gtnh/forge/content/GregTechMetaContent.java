@@ -20,6 +20,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachines;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryCodec;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
@@ -369,6 +370,32 @@ public final class GregTechMetaContent {
         return observed;
     }
 
+    /** 标准控制器原位配置：只执行实际改变的所属setter，不重载MTE或回放运行资料。 */
+    static void configureControllerDirect(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition,
+        Object meta, SemanticValue observed, net.minecraft.entity.player.EntityPlayer actor) throws ReflectiveOperationException, IOException {
+        GregTechMetaCommonConfiguration.WorkPermission work = GregTechMetaCommonConfiguration.prepareWorkPermission(tile, state, definition);
+        String mode = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ID;
+        if (definition.profiles.configuration().profileIds.contains(mode)) applyControllerProfile(definition, state, observed, meta, actor, mode);
+        for (String id : definition.profiles.configuration().profileIds)
+            if (!mode.equals(id)) applyControllerProfile(definition, state, observed, meta, actor, id);
+        if (SemanticFields.get(state, "color") != null && !java.util.Objects.equals(SemanticFields.get(state, "color"), SemanticFields.get(observed, "color")))
+            tile.getClass().getMethod("setColorization", byte.class).invoke(tile, (byte) SemanticFields.integer(state, "color", -1));
+        definition.profiles.machineConfiguration().apply(state, tile);
+        if (work != null) work.apply();
+        else if (SemanticFields.get(state, "work_allowed") != null) {
+            boolean wanted = SemanticFields.flag(state, "work_allowed");
+            if (wanted != (Boolean) tile.getClass().getMethod("isAllowedToWork").invoke(tile))
+                tile.getClass().getMethod(wanted ? "enableWorking" : "disableWorking").invoke(tile);
+        }
+    }
+    private static void applyControllerProfile(ForgeGregTechMachines.Definition definition, SemanticValue state, SemanticValue observed,
+        Object meta, net.minecraft.entity.player.EntityPlayer actor, String id) throws IOException {
+        GregTechMetaBindings.Binding binding = definition.profiles.binding(id);
+        SemanticValue wanted = GregTechMetaProfiles.values(state, id);
+        // 模式setter可能清理配方锁，后续profile必须重读，不能只比较写前快照。
+        SemanticValue current = binding.observeConfiguration(definition, meta, GregTechMetaProfiles.values(observed, id));
+        if (!java.util.Objects.equals(wanted, current)) binding.apply(definition, wanted, meta, actor);
+    }
     public static void configure(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { ForgeGregTechMachines.configure(tile, state); }
 
     static void configure(TileEntity tile, SemanticValue state, ForgeGregTechMachines.Definition definition) throws ReflectiveOperationException, IOException { configure(tile, state, definition, null); }
