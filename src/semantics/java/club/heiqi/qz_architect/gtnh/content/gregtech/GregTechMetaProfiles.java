@@ -51,6 +51,7 @@ public final class GregTechMetaProfiles {
         builtin(GregTechMultiblockProfile.ID, new GregTechMultiblockProfile());
         builtin(GregTechMachineModeProfile.ID, GregTechMachineModeProfile.INSTANCE);
         builtin(GregTechControllerAnimationProfile.ID, GregTechControllerAnimationProfile.INSTANCE);
+        builtin(GregTechControllerBoostProfile.ID, GregTechControllerBoostProfile.INSTANCE);
         builtin(GregTechLongDistanceProfile.ID, GregTechLongDistanceProfile.INSTANCE);
         builtin(GregTechHeatSensorProfile.ID, GregTechHeatSensorProfile.INSTANCE);
         builtin(GregTechPHSensorProfile.ID, GregTechPHSensorProfile.INSTANCE);

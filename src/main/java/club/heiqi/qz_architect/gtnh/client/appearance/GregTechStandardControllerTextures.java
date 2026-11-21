@@ -142,7 +142,14 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.GTPP_ROCK_BREAKER_LEGACY, 0, 80,
             () -> TexturesGtBlock.oMCAIndustrialRockBreaker, () -> TexturesGtBlock.oMCAIndustrialRockBreakerGlow),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
-            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW)
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW),
+        new Descriptor(GregTechStandardControllerType.ENDOTHERMIC_FRIDGE, 16, 116,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_FRIDGE, () -> Textures.BlockIcons.OVERLAY_FRONT_FRIDGE_GLOW),
+        new Descriptor(GregTechStandardControllerType.EXOTHERMIC_HEARTH, 16, 115,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_HEARTH, () -> Textures.BlockIcons.OVERLAY_FRONT_HEARTH_GLOW),
+        // 熵处理器新装为Thaumium背景；来源casingTier仍是结构/外观缓存，不提升为玩家配置。
+        new Descriptor(GregTechStandardControllerType.ENTROPIC_PROCESSOR, 16, 90,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null)
     };
     private GregTechStandardControllerTextures() {}
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }

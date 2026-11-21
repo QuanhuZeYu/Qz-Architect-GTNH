@@ -160,6 +160,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID, new GregTechMultiblockBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ID, new GregTechMachineModeBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerAnimationProfile.ID, new GregTechControllerAnimationBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerBoostProfile.ID, new GregTechControllerBoostBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechVoidProfile.ID, new GregTechVoidBinding());
         builtin(GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchBindings.appearance());
         builtin(GregTechHatchProfiles.FLUID_OUTPUT_ID, GregTechHatchBindings.fluidOutput());

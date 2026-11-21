@@ -26,7 +26,8 @@ enum GregTechDerivedControllerCapacity {
     CENTRIFUGE("momentum", int.class, Modifier.PRIVATE, true,
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
-        (height, configuredMax) -> configuredMax * (1 + height / 2));
+        (height, configuredMax) -> configuredMax * (1 + height / 2)),
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -35,6 +36,10 @@ enum GregTechDerivedControllerCapacity {
     private final int visibility;
     private final boolean startsAtZero;
     private final IntBinaryOperator parallelByStructure;
+
+    GregTechDerivedControllerCapacity() {
+        this(null, null, 0, false, null);
+    }
 
     GregTechDerivedControllerCapacity(String tierField, int visibility, boolean startsAtZero, IntUnaryOperator parallelByTier) {
         this(tierField, int.class, visibility, startsAtZero, (tier, unused) -> parallelByTier.applyAsInt(tier));
@@ -54,8 +59,10 @@ enum GregTechDerivedControllerCapacity {
     }
 
     Bound bind(Class<?> type) throws ReflectiveOperationException, IOException {
-        Field tier = bindField(type, tierField, tierType, visibility);
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
+        if (this == ENDOTHERMIC || this == EXOTHERMIC) return new Bound(this, capacity, new MegaCapacityFacts(type, this == EXOTHERMIC));
+        if (this == ENTROPIC) return new Bound(this, capacity, new EntropicCapacityFacts(type));
+        Field tier = bindField(type, tierField, tierType, visibility);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
         if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER) {
@@ -66,9 +73,7 @@ enum GregTechDerivedControllerCapacity {
             width = bindField(type, "width", int.class, Modifier.PRIVATE);
             coilTier = GregTechAbi.method(type, "getCoilTier", type.getName(), int.class);
         } else if (this == MEGA_DISTILLATION) {
-            Class<?> config = GregTechAbi.nativeClass(BARTWORKS_MULTIBLOCKS, type.getClassLoader());
-            configuredMax = GregTechAbi.staticField(config, "megaMachinesMax", BARTWORKS_MULTIBLOCKS, int.class);
-            if (Modifier.isFinal(configuredMax.getModifiers())) throw gap("巨型机器并行配置必须可变");
+            configuredMax = configuredMegaMax(type);
             machineMode = GregTechAbi.method(type, "getMachineMode", GregTechStandardControllerType.MULTI, int.class);
         }
         return new Bound(this, tier, capacity, inputVoltage, voltageTier, width, coilTier, configuredMax, machineMode);
@@ -86,14 +91,85 @@ enum GregTechDerivedControllerCapacity {
         return field;
     }
 
+    private static Field configuredMegaMax(Class<?> type) throws ReflectiveOperationException, IOException {
+        Class<?> config = GregTechAbi.nativeClass(BARTWORKS_MULTIBLOCKS, type.getClassLoader());
+        Field field = GregTechAbi.staticField(config, "megaMachinesMax", BARTWORKS_MULTIBLOCKS, int.class);
+        if (Modifier.isFinal(field.getModifiers())) throw gap("巨型机器并行配置必须可变");
+        return field;
+    }
+
+    /** 配置和wrapper没有共同的数值tier字段，独立只读事实仍沿同一容量核验。 */
+    private interface CapacityFacts { int expected(Object meta) throws IOException; }
+
+    private static final class MegaCapacityFacts implements CapacityFacts {
+        private final Field configuredMax, modifier;
+        MegaCapacityFacts(Class<?> type, boolean hearth) throws ReflectiveOperationException, IOException {
+            configuredMax = configuredMegaMax(type);
+            modifier = hearth ? bindField(type, "parallelModifier", float.class, Modifier.PRIVATE) : null;
+        }
+        @Override public int expected(Object meta) throws IOException {
+            int max = (Integer) GregTechAbi.read(configuredMax, null);
+            // 保留原生float乘法和Java窄化语义；只读预热，不改写运行字段。
+            return modifier == null ? max : (int) Math.floor((Float) GregTechAbi.read(modifier, meta) * max);
+        }
+    }
+
+    private static final class EntropicCapacityFacts implements CapacityFacts {
+        private static final String STRUCTURES = "gregtech.api.structure.", CASINGS = "gregtech.api.casing.";
+        private final Class<?> wrapper;
+        private final Field instanceInfo, leafStructure, wrapperStructure;
+        private final Method instance, casingTier;
+        private final Object constructGroup;
+        EntropicCapacityFacts(Class<?> type) throws ReflectiveOperationException, IOException {
+            ClassLoader loader = type.getClassLoader();
+            wrapper = GregTechAbi.nativeClass(STRUCTURES + "StructureWrapperInstanceInfo", loader);
+            Class<?> structure = GregTechAbi.nativeClass(STRUCTURES + "StructureWrapper", loader);
+            Class<?> structureInstance = GregTechAbi.nativeClass(STRUCTURES + "IStructureInstance", loader);
+            Class<?> group = GregTechAbi.nativeClass(CASINGS + "ICasingGroup", loader);
+            Class<?> casing = GregTechAbi.nativeClass(CASINGS + "ICasing", loader);
+            Class<?> casings = GregTechAbi.nativeClass(CASINGS + "Casings", loader);
+            instanceInfo = finalField(type, "structureInstanceInfo", wrapper, Modifier.PROTECTED);
+            leafStructure = finalField(type, "structure", structure, Modifier.PROTECTED);
+            wrapperStructure = finalField(wrapper, "structure", structure, Modifier.PUBLIC);
+            instance = GregTechAbi.method(type, "getStructureInstance", type.getName(), structureInstance);
+            casingTier = GregTechAbi.method(wrapper, "getCasingTier", wrapper.getName(), int.class, group, int.class);
+            Method ofCasing = GregTechAbi.staticMethod(group, "ofCasing", group.getName(), group, casing);
+            Field construct = GregTechAbi.staticField(casings, "AlchemicalConstructTiered", casings.getName(), casings);
+            if (!Modifier.isFinal(construct.getModifiers())) throw gap("熵处理器构造组枚举变化");
+            constructGroup = GregTechAbi.call(ofCasing, null, GregTechAbi.read(construct, null));
+            if (constructGroup == null) throw gap("熵处理器构造组为空");
+        }
+        @Override public int expected(Object meta) throws IOException {
+            Object info = GregTechAbi.call(instance, meta);
+            if (info != GregTechAbi.read(instanceInfo, meta)) throw gap("熵处理器结构查询与所属字段不符");
+            Object structure = GregTechAbi.read(leafStructure, meta);
+            if (structure == null) throw gap("熵处理器结构声明为空");
+            // 注册原型没有实例信息；clone新建空表同样返回缺省tier0，不调用结构扫描或setter。
+            if (info == null) return 8;
+            if (info.getClass() != wrapper || GregTechAbi.read(wrapperStructure, info) != structure) throw gap("熵处理器wrapper归属变化");
+            int tier = (Integer) GregTechAbi.call(casingTier, info, constructGroup, 0);
+            tier = Math.max(0, Math.min(tier, 1));
+            return tier == 1 ? 32 : 8;
+        }
+        private static Field finalField(Class<?> type, String name, Class<?> valueType, int visibility)
+            throws ReflectiveOperationException, IOException {
+            Field field = type.getDeclaredField(name); int flags = field.getModifiers();
+            if (field.getType() != valueType || (flags & (Modifier.PUBLIC | Modifier.PROTECTED | Modifier.PRIVATE)) != visibility
+                || Modifier.isStatic(flags) || !Modifier.isFinal(flags)) throw gap("熵处理器只读结构字段变化：" + name);
+            field.setAccessible(true); return field;
+        }
+    }
+
     static final class Bound {
         private final GregTechDerivedControllerCapacity descriptor;
         private final Field tierField, widthField, configuredMax;
         private final Method capacity, inputVoltage, voltageTier, coilTier, machineMode;
+        private final CapacityFacts special;
 
         private Bound(GregTechDerivedControllerCapacity descriptor, Field tierField, Method capacity,
             Method inputVoltage, Method voltageTier, Field widthField, Method coilTier, Field configuredMax, Method machineMode) {
             this.descriptor = descriptor;
+            this.special = null;
             this.tierField = tierField;
             this.capacity = capacity;
             this.inputVoltage = inputVoltage;
@@ -104,8 +180,14 @@ enum GregTechDerivedControllerCapacity {
             this.machineMode = machineMode;
         }
 
+        private Bound(GregTechDerivedControllerCapacity descriptor, Method capacity, CapacityFacts special) {
+            this.descriptor = descriptor; this.capacity = capacity; this.special = special;
+            tierField = widthField = configuredMax = null;
+            inputVoltage = voltageTier = coilTier = machineMode = null;
+        }
+
         void require(Object meta) throws IOException {
-            if (meta == null || meta.getClass() != tierField.getDeclaringClass()) {
+            if (meta == null || meta.getClass() != capacity.getDeclaringClass()) {
                 throw gap("现场精确类变化");
             }
             int expected = expectedCapacity(meta);
@@ -116,6 +198,7 @@ enum GregTechDerivedControllerCapacity {
         }
 
         private int expectedCapacity(Object meta) throws IOException {
+            if (special != null) return special.expected(meta);
             Number nativeTier = (Number) GregTechAbi.read(tierField, meta);
             if (inputVoltage != null || descriptor.tierType == Byte.class) {
                 int value = nativeTier == null ? 0 : nativeTier.intValue();

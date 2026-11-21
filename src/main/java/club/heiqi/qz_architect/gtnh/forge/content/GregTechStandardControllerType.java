@@ -71,6 +71,12 @@ public final class GregTechStandardControllerType {
         MULTI_FURNACE = new GregTechStandardControllerType(ROOT + "MTEMultiFurnace", ROOT + "MTEAbstractMultiFurnace", EXTENDED, EXTENDED, 1003,
             "multimachine.multifurnace", false, ROOT + "MTEMultiFurnace", null, MachineModes.NONE, GregTechDerivedControllerCapacity.MULTI_FURNACE),
         LATEX = new GregTechStandardControllerType("MTELatex", 15752, "multimachine.latex", GregTechDerivedControllerCapacity.LATEX),
+        ENDOTHERMIC_FRIDGE = new GregTechStandardControllerType(ROOT + "MTEEndothermicFridge", EXTENDED, ROOT + "MTEEndothermicFridge", ROOT + "MTEEndothermicFridge", 15518,
+            "multimachine.endothermichfridge", true, ROOT + "MTEEndothermicFridge", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ENDOTHERMIC),
+        EXOTHERMIC_HEARTH = new GregTechStandardControllerType(ROOT + "MTEExothermicHearth", EXTENDED, ROOT + "MTEExothermicHearth", ROOT + "MTEExothermicHearth", 15517,
+            "multimachine.exothermichearth", true, ROOT + "MTEExothermicHearth", null, MachineModes.NONE, GregTechDerivedControllerCapacity.EXOTHERMIC),
+        ENTROPIC_PROCESSOR = new GregTechStandardControllerType(ROOT + "MTEEntropicProcessor", EXTENDED, ROOT + "MTEEntropicProcessor", ROOT + "MTEEntropicProcessor", 15750,
+            "multimachine.entropic-processor", true, ROOT + "MTEEntropicProcessor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.ENTROPIC),
         LARGE_FLUID_EXTRACTOR = new GregTechStandardControllerType(ROOT + "MTELargeFluidExtractor", EXTENDED, EXTENDED, EXTENDED, 2730,
             "multimachine.fluidextractor", false, ROOT + "MTELargeFluidExtractor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.FLUID_EXTRACTOR),
         LASER_ENGRAVER = new GregTechStandardControllerType(ROOT + "MTEIndustrialLaserEngraver", EXTENDED, ROOT + "MTEIndustrialLaserEngraver", ROOT + "MTEIndustrialLaserEngraver", 3004,
@@ -114,7 +120,8 @@ public final class GregTechStandardControllerType {
         MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
         GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
-        INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER
+        INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
+        ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR
     };
 
     public final String type, parent;
