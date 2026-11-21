@@ -14,7 +14,7 @@ public final class GregTechMultiblockProfile implements GregTechInvariantProfile
     /** 只声明玩家可配置项；进度、配额、记忆与维修资料交原生命周期。 */
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
         "inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess",
-        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate", GregTechRecipeLockProfile.SOURCE_CHECK)));
+        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate", "mSeparate", GregTechRecipeLockProfile.SOURCE_CHECK)));
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 6) return "GT标准多方块配置需要完整六项";
         for (String key : Arrays.asList("input_separation", "batch", "powerfail_events")) {

@@ -9,6 +9,7 @@ import java.util.function.IntUnaryOperator;
 
 /** 原生控制器的派生并行容量。固定型号声明公式，现场只读结构、运行和配置结果。 */
 enum GregTechDerivedControllerCapacity {
+    LASER_ENGRAVER("laserAmps", Modifier.PRIVATE, true, amps -> amps),
     LATHE("pipeTier", Modifier.PROTECTED, false, tier -> 8 * tier),
     AUTOCLAVE("itemPipeTier", Modifier.PROTECTED, true, tier -> 12 * tier),
     EXTRACTOR("itemPipeTier", Modifier.PRIVATE, false, tier -> Math.max(8 * tier, 0)),
@@ -143,6 +144,11 @@ enum GregTechDerivedControllerCapacity {
                 return mode == 1 ? descriptor.parallelByStructure.applyAsInt(height, max) : max;
             }
             int tier = nativeTier.intValue();
+            if (descriptor == LASER_ENGRAVER) {
+                // 原生缓存是激光动力仓电流立方根取整，尚未扫描为0；只读缓存，不重新推算当前仓状态。
+                if (tier < 0) throw gap("激光雕刻机运行电流缓存为负数：" + tier);
+                return descriptor.parallelByStructure.applyAsInt(tier, 0);
+            }
             if (widthField != null) {
                 if (tier < -1 || tier > 1) throw gap("焦炉机壳等级超出原生范围：" + tier);
                 int width = (Integer) GregTechAbi.read(widthField, meta);

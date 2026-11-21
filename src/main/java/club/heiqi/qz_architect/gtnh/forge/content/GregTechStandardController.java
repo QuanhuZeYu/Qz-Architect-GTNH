@@ -44,6 +44,11 @@ final class GregTechStandardController {
             if (!source.hasKey("isBussesSeparate", 1)) throw gap("电力高炉历史输入分离开关不是BYTE");
             return source.getBoolean("isBussesSeparate");
         }
+        if (descriptor == GregTechStandardControllerType.NANO_FORGE && source.hasKey("mSeparate")) {
+            if (!source.hasKey("mSeparate", 1) || source.getByte("mSeparate") < 0 || source.getByte("mSeparate") > 1)
+                throw gap("纳米锻炉历史输入分离开关不是BOOLEAN BYTE");
+            return source.getBoolean("mSeparate");
+        }
         return source.getBoolean("inputSeparation");
     }
     GregTechStandardController(Object prototype) throws ReflectiveOperationException, IOException {

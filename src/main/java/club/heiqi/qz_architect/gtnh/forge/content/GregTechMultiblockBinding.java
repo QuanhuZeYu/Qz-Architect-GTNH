@@ -24,7 +24,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static final GregTechMultiblockProfile PROFILE = new GregTechMultiblockProfile();
     private static final String[] FEATURES = {"supportsBatchMode", "supportsVoidProtection", "supportsSingleRecipeLocking", "supportsPowerPanel"};
     private static final String[] CONFIGURATION = {"inputSeparation", "batchMode", "mLockedToSingleRecipe", "voidingMode", "voidExcess",
-        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate"};
+        "alwaysMaxParallel", "powerPanelMaxParallel", "makePowerfailEvents", "isBussesSeparate", "mSeparate"};
     private volatile Access access;
     private final boolean centre;
     private final Object fixedPrototype;
@@ -134,6 +134,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         tag.removeTag("isBussesSeparate");
+        // 纳米锻炉叶load在父load之后读取旧别名，写出须清除以免覆盖正式输入分离值。
+        tag.removeTag("mSeparate");
         tag.setBoolean("inputSeparation", SemanticFields.flag(value, "input_separation")); tag.setBoolean("batchMode", SemanticFields.flag(value, "batch"));
         tag.setBoolean("mLockedToSingleRecipe", GregTechRecipeLockProfile.isEnabled(SemanticFields.get(value, "recipe_lock")));
         tag.removeTag(GregTechRecipeLockProfile.SOURCE_CHECK);

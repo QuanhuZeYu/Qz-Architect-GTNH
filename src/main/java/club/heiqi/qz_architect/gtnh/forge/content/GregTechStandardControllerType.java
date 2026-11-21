@@ -70,6 +70,10 @@ public final class GregTechStandardControllerType {
         LATEX = new GregTechStandardControllerType("MTELatex", 15752, "multimachine.latex", GregTechDerivedControllerCapacity.LATEX),
         LARGE_FLUID_EXTRACTOR = new GregTechStandardControllerType(ROOT + "MTELargeFluidExtractor", EXTENDED, EXTENDED, EXTENDED, 2730,
             "multimachine.fluidextractor", false, ROOT + "MTELargeFluidExtractor", null, MachineModes.NONE, GregTechDerivedControllerCapacity.FLUID_EXTRACTOR),
+        LASER_ENGRAVER = new GregTechStandardControllerType(ROOT + "MTEIndustrialLaserEngraver", EXTENDED, ROOT + "MTEIndustrialLaserEngraver", ROOT + "MTEIndustrialLaserEngraver", 3004,
+            "multimachine.engraver", true, ROOT + "MTEIndustrialLaserEngraver", null, MachineModes.NONE, GregTechDerivedControllerCapacity.LASER_ENGRAVER),
+        NANO_FORGE = new GregTechStandardControllerType(ROOT + "MTENanoForge", EXTENDED, ROOT + "MTENanoForge", ROOT + "MTENanoForge", 357,
+            "multimachine.nanoforge", true),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -89,7 +93,7 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
-        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
+        MASS_SOLIDIFIER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, NANO_FORGE, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER
     };
 

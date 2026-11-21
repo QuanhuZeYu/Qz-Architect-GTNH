@@ -96,6 +96,11 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER_GLOW),
         new Descriptor(GregTechStandardControllerType.LATEX, 1, 48,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_LATEX, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_LATEX_GLOW),
+        // 目标为正常新装控制器；纳米锻炉结构等级由原生扫描重建，不恢复运行中的高阶动画结构。
+        new Descriptor(GregTechStandardControllerType.NANO_FORGE, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.LASER_ENGRAVER, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ENGRAVER, () -> Textures.BlockIcons.OVERLAY_FRONT_ENGRAVER_GLOW),
         new Descriptor(GregTechStandardControllerType.LARGE_FLUID_EXTRACTOR, 0, 48,
             () -> TexturesGtBlock.oMCALargeFluidExtractor, () -> TexturesGtBlock.oMCALargeFluidExtractorGlow),
         new Descriptor(GregTechStandardControllerType.MULTI_LATHE, 0, 16,
