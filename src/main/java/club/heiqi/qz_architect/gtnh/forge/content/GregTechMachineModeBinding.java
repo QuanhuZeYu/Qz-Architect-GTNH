@@ -5,7 +5,9 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
@@ -87,7 +89,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     @Override public Object recipeMapForLock(ForgeGregTechMachines.Definition definition, SemanticValue mode, NBTTagCompound source) throws IOException {
         Access abi = access(definition, null);
         SemanticValue target = source == null ? mode : capture(definition, source, null, 2);
-        return abi.recipes[abi.code(target)];
+        return abi.recipes[abi.mapping.byCode[abi.code(target)]];
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
@@ -111,6 +113,11 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         if (abi.steamWasher) {
             if (source.hasKey("mMode") && !source.hasKey("mMode", 99)) throw gap("来源蒸汽洗矿mMode须为原生数值类型");
             return abi.value(source.getInteger("mMode"));
+        }
+        // 862的leaf load在super之后，仅旧布尔根存在时覆盖现代模式。
+        if (abi.industrialArc && source.hasKey("mPlasmaMode")) {
+            if (!source.hasKey("mPlasmaMode", 99)) throw gap("来源电弧炉mPlasmaMode须为原生数值类型");
+            return abi.value(source.getBoolean("mPlasmaMode") ? 1 : 0);
         }
         // 其余已准入型号先读取旧键，父load再用存在的正式键覆盖。
         if (source.hasKey(MODE_KEY)) {
@@ -154,6 +161,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         clearLegacy(access.modes, tag);
+        if (access.industrialArc) tag.removeTag("mPlasmaMode");
         int code = access.code(value);
         tag.setInteger(MODE_KEY, code);
         if (access.steamWasher) tag.setInteger("mMode", code);
@@ -174,10 +182,38 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         abi.verify(meta, abi.code(value));
     }
 
+    /** 模式和配方表分别固定；一张表可以服务多个稳定模式，原生available另有精确公布顺序。 */
+    private static final class RecipeMapping {
+        final List<String> fields;
+        final int[] byCode, available;
+        RecipeMapping(GregTechStandardControllerType.MachineModes modes, boolean sharedArc) throws IOException {
+            List<String> unique = new ArrayList<>();
+            byCode = new int[modes.byCode.size()];
+            for (int code = 0; code < byCode.length; code++) {
+                String field = modes.byCode.get(code).recipeField;
+                int index = unique.indexOf(field);
+                if (index >= 0 && !sharedArc) throw gap("固定工作模式配方表声明须各自独立");
+                if (index < 0) { index = unique.size(); unique.add(field); }
+                byCode[code] = index;
+            }
+            if (sharedArc) {
+                // 862明确声明两个模式共享同一张arc表；不能把任意重复表当作已核能力。
+                if (byCode.length != 2 || unique.size() != 1 || !"arcFurnaceRecipes".equals(unique.get(0)))
+                    throw gap("电弧炉两个模式须映射同一arcFurnaceRecipes");
+                available = new int[] {0};
+            } else {
+                available = new int[modes.availableOrder.size()];
+                for (int i = 0; i < available.length; i++) available[i] = byCode[modes.availableOrder.get(i).code];
+            }
+            fields = Collections.unmodifiableList(unique);
+        }
+    }
+
     private static final class Access {
         final GregTechStandardController controller;
         final GregTechStandardControllerType.MachineModes modes;
-        final boolean steamWasher;
+        final boolean steamWasher, industrialArc;
+        final RecipeMapping mapping;
         final Method get, set, save, recipe, available, supports;
         final Field[] recipeFields;
         final Object[] recipes;
@@ -187,6 +223,10 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             steamWasher = descriptor.id == 31082
                 && "gregtech.common.tileentities.machines.multi.steam.MTESteamWasher".equals(descriptor.type)
                 && "gtpp.multimachine.steam.washer".equals(descriptor.machine);
+            industrialArc = descriptor.id == 862
+                && "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.processing.MTEIndustrialArcFurnaceLegacy".equals(descriptor.type)
+                && "industrialarcfurnace.controller.tier.single".equals(descriptor.machine);
+            mapping = new RecipeMapping(modes, industrialArc);
             Class<?> type = prototype.getClass(), map = nativeClass("gregtech.api.recipe.RecipeMap");
             String multi = GregTechStandardControllerType.MULTI, maps = "gregtech.api.recipe.RecipeMaps";
             get = method(type, "getMachineMode", multi, int.class);
@@ -196,14 +236,15 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             method(type, "nextMachineMode", modes.nextOwner, int.class);
             method(type, "getMachineModeKey", descriptor.type, String.class);
             recipe = method(type, "getRecipeMap", descriptor.type, map);
-            available = method(type, "getAvailableRecipeMaps", descriptor.type, Collection.class);
+            available = method(type, "getAvailableRecipeMaps", industrialArc
+                ? "gregtech.api.interfaces.tileentity.RecipeMapWorkable" : descriptor.type, Collection.class);
             supports = method(type, "supportsMachineModeSwitch", descriptor.type, boolean.class);
             Class<?> recipeMaps = nativeClass(maps);
-            recipeFields = new Field[modes.byCode.size()];
+            recipeFields = new Field[mapping.fields.size()];
             recipes = new Object[recipeFields.length];
             Set<Object> identities = Collections.newSetFromMap(new IdentityHashMap<>());
             for (int i = 0; i < recipeFields.length; i++) {
-                recipeFields[i] = staticField(recipeMaps, modes.byCode.get(i).recipeField, maps, map);
+                recipeFields[i] = staticField(recipeMaps, mapping.fields.get(i), maps, map);
                 recipes[i] = read(recipeFields[i], null);
                 if (recipes[i] == null || !identities.add(recipes[i])) throw gap("固定工作模式配方表身份不完整");
             }
@@ -221,9 +262,9 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             Object value = call(available, meta);
             if (!(value instanceof Collection)) throw gap("工作模式配方表集合缺失");
             Object[] current = ((Collection<?>) value).toArray();
-            if (current.length != recipes.length) throw gap("工作模式配方表数量变化");
+            if (current.length != mapping.available.length) throw gap("工作模式配方表数量变化");
             for (int i = 0; i < current.length; i++)
-                if (current[i] != recipes[modes.availableOrder.get(i).code]) throw gap("工作模式配方表身份或顺序变化");
+                if (current[i] != recipes[mapping.available[i]]) throw gap("工作模式配方表身份或顺序变化");
         }
         SemanticValue value(int code) throws IOException {
             if (code < 0 || code >= modes.byCode.size()) throw gap("原生工作模式不在固定命名域");
@@ -237,7 +278,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         int current(Object meta) throws IOException {
             int code = ((Integer) call(get, meta)).intValue();
             value(code);
-            if (call(recipe, meta) != recipes[code]) throw gap("原生工作模式与当前配方表身份不符");
+            if (call(recipe, meta) != recipes[mapping.byCode[code]]) throw gap("原生工作模式与当前配方表身份不符");
             return code;
         }
         void verify(Object meta, int desired) throws IOException {
