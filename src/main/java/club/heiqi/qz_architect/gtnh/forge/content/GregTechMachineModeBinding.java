@@ -90,7 +90,12 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition, null);
         if (slots != 2) throw gap("工作模式控制器须保留两槽布局");
-        // 型号先读取自己的旧键，父load再用存在的正式键覆盖。只校验生效的键。
+        // 31082的leaf load在super之后无条件getInteger(mMode)，缺根也覆盖成0。
+        if (abi.steamWasher) {
+            if (source.hasKey("mMode") && !source.hasKey("mMode", 99)) throw gap("来源蒸汽洗矿mMode须为原生数值类型");
+            return abi.value(source.getInteger("mMode"));
+        }
+        // 其余已准入型号先读取旧键，父load再用存在的正式键覆盖。
         if (source.hasKey(MODE_KEY)) {
             if (!source.hasKey(MODE_KEY, 3)) throw gap("来源工作模式须为INT：" + MODE_KEY);
             return abi.value(source.getInteger(MODE_KEY));
@@ -132,7 +137,9 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         clearLegacy(access.modes, tag);
-        tag.setInteger(MODE_KEY, access.code(value));
+        int code = access.code(value);
+        tag.setInteger(MODE_KEY, code);
+        if (access.steamWasher) tag.setInteger("mMode", code);
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
@@ -153,12 +160,16 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     private static final class Access {
         final GregTechStandardController controller;
         final GregTechStandardControllerType.MachineModes modes;
+        final boolean steamWasher;
         final Method get, set, save, recipe, available, supports;
         final Field[] recipeFields;
         final Object[] recipes;
         Access(Object prototype, GregTechStandardControllerType descriptor) throws ReflectiveOperationException, IOException {
             controller = new GregTechStandardController(prototype);
             modes = descriptor.machineModes;
+            steamWasher = descriptor.id == 31082
+                && "gregtech.common.tileentities.machines.multi.steam.MTESteamWasher".equals(descriptor.type)
+                && "gtpp.multimachine.steam.washer".equals(descriptor.machine);
             Class<?> type = prototype.getClass(), map = nativeClass("gregtech.api.recipe.RecipeMap");
             String multi = GregTechStandardControllerType.MULTI, maps = "gregtech.api.recipe.RecipeMaps";
             get = method(type, "getMachineMode", multi, int.class);
@@ -217,6 +228,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             NBTTagCompound saved = new NBTTagCompound();
             call(save, meta, saved);
             if (!saved.hasKey(MODE_KEY, 3) || saved.getInteger(MODE_KEY) != desired) throw gap("工作模式原生保存读回不符");
+            if (steamWasher && (!saved.hasKey("mMode", 3) || saved.getInteger("mMode") != desired)) throw gap("蒸汽洗矿mMode原生保存读回不符");
         }
     }
     private static ForgeBlockContent.HostEncodingGap gap(String detail) { return new ForgeBlockContent.HostEncodingGap("GT工作模式：" + detail); }
