@@ -53,6 +53,11 @@ final class GregTechCubeAbi {
         if (hasType(type, "gregtech.common.render.IMTERenderer")
             || !aligned && hasType(type, "com.gtnewhorizon.structurelib.alignment.IAlignmentProvider"))
             throw gap.apply("原型声明额外几何或未表达的对齐能力：" + type.getName());
+        cubeBody(type);
+    }
+
+    /** 控制器本体的标准绘制与碰撞证明；额外运行部件的准入由所属几何范围单独负责。 */
+    void cubeBody(Class<?> type) throws ReflectiveOperationException {
         method(type, "renderInWorld", COMMON, boolean.class, ISBRWorldContext.class);
         method(type, "getCollisionBoundingBoxFromPool", COMMON, AxisAlignedBB.class, World.class, int.class, int.class, int.class);
     }

@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 import java.util.List;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import net.minecraft.util.AxisAlignedBB;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -91,7 +92,8 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_COMPRESSOR, 16, 52,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CUTTING, 0, 93,
-            () -> TexturesGtBlock.oMCDIndustrialCuttingMachine, () -> TexturesGtBlock.oMCDIndustrialCuttingMachineGlow),
+            () -> TexturesGtBlock.oMCDIndustrialCuttingMachine, () -> TexturesGtBlock.oMCDIndustrialCuttingMachineGlow,
+            true, GeometryScope.CONTROLLER_BODY_WITH_RUNTIME_PARTS),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHISEL, 0, 90,
             () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
         new Descriptor(GregTechStandardControllerType.MASS_SOLIDIFIER, 16, 61,
@@ -248,24 +250,43 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
+    private enum GeometryScope { STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS }
+
     private static final class Descriptor {
         final GregTechStandardControllerType type;
         final int page, index;
         final Supplier<IIconContainer> front, glow;
         final boolean casingTextureMethod;
+        final GeometryScope geometryScope;
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
             this(type, page, index, front, glow, true);
         }
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow,
             boolean casingTextureMethod) {
+            this(type, page, index, front, glow, casingTextureMethod, GeometryScope.STANDARD_CUBE);
+        }
+        Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow,
+            boolean casingTextureMethod, GeometryScope geometryScope) {
             this.type = type;
             this.page = page; this.index = index; this.front = front; this.glow = glow; this.casingTextureMethod = casingTextureMethod;
+            this.geometryScope = geometryScope;
         }
         private static void requireProtected(Class<?> owner, String name, Class<?> result) throws ReflectiveOperationException {
             java.lang.reflect.Method method = owner.getDeclaredMethod(name);
             int flags = method.getModifiers();
             if (method.getReturnType() != result || !java.lang.reflect.Modifier.isProtected(flags)
                 || java.lang.reflect.Modifier.isStatic(flags)) throw gap("所属控制器纹理声明变化：" + name);
+        }
+        private void verifyGeometry(Class<?> nativeType) throws ReflectiveOperationException {
+            if (geometryScope == GeometryScope.CONTROLLER_BODY_WITH_RUNTIME_PARTS) {
+                if (!GregTechCubeAbi.hasType(nativeType, "gregtech.common.render.IMTERenderer")) throw gap("所属运行部件渲染接口缺席");
+                ABI.method(nativeType, "renderTESR", type.type, void.class, double.class, double.class, double.class, float.class);
+                ABI.method(nativeType, "getRenderBoundingBox", type.type, AxisAlignedBB.class, int.class, int.class, int.class);
+                // 自有预览只表达新装控制器本体；形成态mMachine和锯片renderSawbladeTier未捕获，不绘制额外运行几何。
+                ABI.cubeBody(nativeType);
+            } else {
+                ABI.geometry(nativeType, true);
+            }
         }
         void verify(Class<?> nativeType) {
             try {
@@ -286,7 +307,7 @@ final class GregTechStandardControllerTextures {
                     if (type == GregTechStandardControllerType.STEAM_WATER_PUMP)
                         requireProtected(nativeType, "getCurrentCasing", gregtech.api.casing.Casings.class);
                 }
-                ABI.geometry(nativeType, true);
+                verifyGeometry(nativeType);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);
                 throw new VanillaBlockAppearance.Unavailable("精确265控制器cube ABI不可用：" + unavailable.getMessage(), unavailable);
