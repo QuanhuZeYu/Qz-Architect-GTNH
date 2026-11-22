@@ -16,6 +16,7 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
     public static final String DISTILLATION = "distillation", DISTILLERY = "distillery";
     public static final String BENDER = "bender", FORMING_PRESS = "forming_press";
     public static final String VACUUM_FURNACE = "vacuum_furnace", CHEMICAL_DEHYDRATOR = "chemical_dehydrator";
+    public static final String MASS_FABRICATING = "mass_fabricating", RECYCLING = "recycling";
     public static final GregTechMachineModeProfile INSTANCE = new GregTechMachineModeProfile();
     private static final Set<String> FIELDS = Collections.singleton("mode");
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(
@@ -30,6 +31,7 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
         return ORE_WASHING.equals(mode) || SIMPLE_WASHING.equals(mode) || CHEMICAL_BATH.equals(mode) || PACKAGER.equals(mode) || UNPACKAGER.equals(mode)
             || ELECTROMAGNETIC_SEPARATOR.equals(mode) || POLARIZER.equals(mode) || DISTILLATION.equals(mode) || DISTILLERY.equals(mode)
             || BENDER.equals(mode) || FORMING_PRESS.equals(mode) || VACUUM_FURNACE.equals(mode) || CHEMICAL_DEHYDRATOR.equals(mode)
+            || MASS_FABRICATING.equals(mode) || RECYCLING.equals(mode)
             ? "" : "GT工作模式须使用已声明的模式名";
     }
     public static SemanticValue value(String mode) {

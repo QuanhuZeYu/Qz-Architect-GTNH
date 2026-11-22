@@ -188,6 +188,8 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_ALGAE_POND_LEGACY, 0, 95,
             () -> TexturesGtBlock.oMCDAlgaePondBase, () -> TexturesGtBlock.oMCDAlgaePondBaseGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_MASS_FABRICATOR, 0, 73,
+            () -> TexturesGtBlock.Overlay_MatterFab_Animated, () -> TexturesGtBlock.Overlay_MatterFab_Animated_Glow),
         new Descriptor(GregTechStandardControllerType.GTPP_SPARGE_TOWER, 0, 68,
             () -> TexturesGtBlock.oMCASpargeTower, () -> TexturesGtBlock.oMCASpargeTowerGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_WASH_PLANT_LEGACY, 0, 114,

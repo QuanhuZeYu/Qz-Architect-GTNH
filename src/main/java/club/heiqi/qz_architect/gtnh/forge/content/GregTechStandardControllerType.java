@@ -143,6 +143,14 @@ public final class GregTechStandardControllerType {
         GTPP_SEMIFLUID_GENERATOR = new GregTechStandardControllerType(GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP,
             GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP_PRODUCTION + "MTELargeSemifluidGenerator", 31026,
             "gtpp.multimachine.semifluidgenerator", false, GTPP_PRODUCTION + "MTELargeSemifluidGenerator"),
+        // 回收模式的瞬时配方不注册到map；具体锁若无法被现有唯一配方识别器验证，保持该单项缺口。
+        GTPP_MASS_FABRICATOR = new GregTechStandardControllerType(GTPP_PRODUCTION + "MTEMassFabricator", GTPP, EXTENDED,
+            GTPP_PRODUCTION + "MTEMassFabricator", 799, "industrialmassfab.controller.tier.single", false,
+            GTPP_PRODUCTION + "MTEMassFabricator", null,
+            new MachineModes("mMode", LegacyMode.NUMERIC_INT, MULTI,
+                new Mode(1, GregTechMachineModeProfile.RECYCLING, "recyclerRecipes"),
+                new Mode(0, GregTechMachineModeProfile.MASS_FABRICATING, "multiblockMassFabricatorRecipes")),
+            GregTechDerivedControllerCapacity.MASS_FABRICATOR),
         GTPP_AUTO_CRAFTER = gtpp(GTPP_PRODUCTION + "MTEAutoCrafter", 876, "gtplusplus.autocrafter.multi", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_NUCLEAR_SALT = gtpp(GTPP_PROCESSING + "MTENuclearSaltProcessingPlant", 749, "nuclearsaltprocessingplant.controller.tier.single", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_ADVANCED_EBF = new GregTechStandardControllerType(GTPP_ADV_EBF_CLASS, GTPP, EXTENDED, GTPP_ADV_EBF_CLASS, 963,
@@ -213,7 +221,7 @@ public final class GregTechStandardControllerType {
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
         STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
-        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY
+        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR
     };
 
     public final String type, parent;
