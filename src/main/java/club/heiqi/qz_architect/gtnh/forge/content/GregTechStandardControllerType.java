@@ -23,7 +23,8 @@ public final class GregTechStandardControllerType {
         LEGACY_PACKAGER_CLASS = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.misc.MTEAmazonPackagerLegacy",
         LEGACY_FREEZER_CLASS = GTPP_PROCESSING + "MTEIndustrialVacuumFreezerLegacy",
         GTPP_ADV_EBF_CLASS = GTPP_PROCESSING + "advanced.MTEAdvEBF",
-        GTPP_DEHYDRATOR_CLASS = GTPP_PROCESSING + "MTEIndustrialDehydrator";
+        GTPP_DEHYDRATOR_CLASS = GTPP_PROCESSING + "MTEIndustrialDehydrator",
+        LEGACY_DIESEL_CLASS = ROOT + "MTEDieselEngineLegacy";
 
     public static final GregTechStandardControllerType
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
@@ -134,6 +135,15 @@ public final class GregTechStandardControllerType {
             "multimachine.adv.industrialfreezer", false, LEGACY_FREEZER_CLASS),
         GTPP_ADVANCED_IMPLOSION_LEGACY = gtpp(GTPP_PROCESSING + "advanced.MTEAdvImplosionCompressorLegacy", 964,
             "multimachine.adv.implosioncompressor", false, tier -> tier / 2 + 1, null),
+        // 燃料数值、剩余量和增压标志是原生运行诊断，不是控制器本地流体或玩家配置。
+        DIESEL_ENGINE_LEGACY = new GregTechStandardControllerType(LEGACY_DIESEL_CLASS, ENHANCED, LEGACY_DIESEL_CLASS, LEGACY_DIESEL_CLASS,
+            1171, "multimachine.dieselengine", false),
+        EXTREME_DIESEL_ENGINE_LEGACY = new GregTechStandardControllerType(ROOT + "MTEExtremeDieselEngineLegacy", LEGACY_DIESEL_CLASS,
+            LEGACY_DIESEL_CLASS, LEGACY_DIESEL_CLASS, 2105, "multimachine.extremedieselengine", false),
+        LARGE_COMBUSTION_ENGINE = new GregTechStandardControllerType(ROOT + "MTELargeCombustionEngine", EXTENDED,
+            ROOT + "MTELargeCombustionEngine", ROOT + "MTELargeCombustionEngine", 15533, "multimachine.dieselengine", false),
+        EXTREME_COMBUSTION_ENGINE = new GregTechStandardControllerType(ROOT + "MTEExtremeCombustionEngine", EXTENDED,
+            ROOT + "MTEExtremeCombustionEngine", ROOT + "MTEExtremeCombustionEngine", 15534, "multimachine.extremedieselengine", false),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -161,7 +171,8 @@ public final class GregTechStandardControllerType {
         GTPP_AUTO_CRAFTER, GTPP_NUCLEAR_SALT, GTPP_ADVANCED_EBF, GTPP_DEHYDRATOR,
         GTPP_PLATE_PRESS_LEGACY, GTPP_PACKAGER_LEGACY, GTPP_FREEZER_LEGACY, GTPP_ADVANCED_IMPLOSION_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
-        ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR
+        ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
+        DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE
     };
 
     public final String type, parent;
@@ -214,6 +225,8 @@ public final class GregTechStandardControllerType {
     }
 
     boolean gtppFamily() { return GTPP.equals(parent); }
+    boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
+    boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
     public String textureOwner() { return gtppFamily() ? GTPP : type; }
 
@@ -278,10 +291,14 @@ public final class GregTechStandardControllerType {
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode":
-            case "supportsVoidProtection": return gtppFamily() ? GTPP : type;
-            case "supportsSingleRecipeLocking": return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
+            case "supportsVoidProtection": return combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
+            case "supportsSingleRecipeLocking":
+                if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
+                return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == MULTI_FURNACE ? type : MULTI;
-            case "supportsPowerPanel": return this == ALGAE_POND || this == MULTI_FURNACE ? type : MULTI;
+            case "supportsPowerPanel":
+                if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
+                return this == ALGAE_POND || this == MULTI_FURNACE ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "isInputSeparationEnabled": return fixedInputSeparation() ? type : MULTI;

@@ -94,6 +94,8 @@ final class GregTechStandardController {
         if ((descriptor == GregTechStandardControllerType.BLAST || descriptor == GregTechStandardControllerType.MULTI_FURNACE)
             && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("控制器公共炉体父链变化");
+        if (descriptor == GregTechStandardControllerType.EXTREME_DIESEL_ENGINE_LEGACY
+            && !ENHANCED.equals(type.getSuperclass().getSuperclass().getName())) throw gap("极限旧燃机公共父链变化");
         if (descriptor.gtppFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("GT++公共控制器父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
@@ -107,7 +109,7 @@ final class GregTechStandardController {
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
-            || descriptor == GregTechStandardControllerType.FLUID_SHAPER) {
+            || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine()) {
             method(type, "onRemoval", MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
             method(type, "onFirstTick", GregTechMetaFacts.COMMON, void.class, nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));

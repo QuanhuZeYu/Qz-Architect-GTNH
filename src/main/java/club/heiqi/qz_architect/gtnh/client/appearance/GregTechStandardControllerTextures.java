@@ -169,6 +169,14 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAAdvancedEBF, () -> TexturesGtBlock.oMCAAdvancedEBFGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_DEHYDRATOR, 0, 122,
             () -> TexturesGtBlock.oMCAIndustrialDehydrator, () -> TexturesGtBlock.oMCAIndustrialDehydratorGlow),
+        new Descriptor(GregTechStandardControllerType.DIESEL_ENGINE_LEGACY, 0, 50,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW, false),
+        new Descriptor(GregTechStandardControllerType.EXTREME_DIESEL_ENGINE_LEGACY, 0, 60,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE_GLOW, false),
+        new Descriptor(GregTechStandardControllerType.LARGE_COMBUSTION_ENGINE, 0, 50,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.EXTREME_COMBUSTION_ENGINE, 0, 48,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW),
         new Descriptor(GregTechStandardControllerType.ENDOTHERMIC_FRIDGE, 16, 116,
@@ -225,7 +233,7 @@ final class GregTechStandardControllerTextures {
                 ABI.parents(nativeType, type.parent);
                 ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
-                // 旧热解炉直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
+                // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
                 if (!type.textureOwner().equals(type.type)) {
                     // GT++公共cube只消费本叶四个图标与机壳ID；不执行其getTexture或原生renderer。
