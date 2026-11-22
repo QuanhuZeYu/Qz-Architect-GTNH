@@ -161,8 +161,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 method(type, "getBaseMetaTileEntity", GregTechMetaFacts.META, tile);
                 method(type, "setExtendedFacing", facingWriter, void.class, extended);
                 method(type, "onFacingChange", ENHANCED, void.class);
-                method(type, "isFacingValid", descriptor != null && descriptor.modernXLTurbineFamily()
-                    ? GregTechStandardControllerType.MULTI : ENHANCED, boolean.class, ForgeDirection.class);
+                method(type, "isFacingValid", ENHANCED, boolean.class, ForgeDirection.class);
                 method(type, "onMachineBlockUpdate", GregTechStandardController.MULTI, void.class);
                 method(type, "shouldTriggerBlockUpdate", GregTechMetaFacts.META, boolean.class);
                 method(baseType, "getFrontFacing", GregTechMetaFacts.BASE, ForgeDirection.class);
