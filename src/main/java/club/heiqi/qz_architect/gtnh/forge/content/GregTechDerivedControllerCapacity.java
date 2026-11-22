@@ -30,7 +30,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -65,6 +65,7 @@ enum GregTechDerivedControllerCapacity {
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
         if (this == ENDOTHERMIC || this == EXOTHERMIC) return new Bound(this, capacity, new MegaCapacityFacts(type, this == EXOTHERMIC));
         if (this == ENTROPIC) return new Bound(this, capacity, new EntropicCapacityFacts(type));
+        if (this == CUTTING) return new Bound(this, capacity, new GregTechCuttingCapacityFacts(type)::expected);
         Field tier = bindField(type, tierField, tierType, visibility);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;

@@ -20,6 +20,7 @@ final class GregTechControllerAnimationCodec {
     static GregTechStandardControllerType descriptor(Object prototype) {
         GregTechStandardControllerType type = GregTechStandardControllerType.find(prototype);
         return type == GregTechStandardControllerType.LASER_ENGRAVER || type == GregTechStandardControllerType.NANO_FORGE
+            || type == GregTechStandardControllerType.INDUSTRIAL_CUTTING
             || type == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY ? type : null;
     }
     static final class SourceFacts {

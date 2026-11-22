@@ -90,6 +90,8 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER, () -> Textures.BlockIcons.OVERLAY_FRONT_VACUUM_FREEZER_GLOW),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_COMPRESSOR, 16, 52,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CUTTING, 0, 93,
+            () -> TexturesGtBlock.oMCDIndustrialCuttingMachine, () -> TexturesGtBlock.oMCDIndustrialCuttingMachineGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CHISEL, 0, 90,
             () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
         new Descriptor(GregTechStandardControllerType.MASS_SOLIDIFIER, 16, 61,
