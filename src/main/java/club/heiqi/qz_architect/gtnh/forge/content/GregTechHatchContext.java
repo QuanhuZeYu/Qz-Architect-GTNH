@@ -48,7 +48,12 @@ public final class GregTechHatchContext {
         for (String field : GregTechHatchAppearance.SOURCE_FIELDS)
             if (!source.hasKey(field, 3) || !GregTechHatchAppearance.sourceIndex(source.getInteger(field)))
                 throw gap("GT仓机壳缺少合法INT来源：" + field);
-        int id = source.getInteger("texturePage") << 7 | source.getInteger("textureIndex");
+        return capture(source.getInteger("texturePage"), source.getInteger("textureIndex"));
+    }
+    SemanticValue capture(int page, int index) throws IOException {
+        if (!GregTechHatchAppearance.sourceIndex(page) || !GregTechHatchAppearance.sourceIndex(index))
+            throw gap("GT仓机壳的现场整数索引越界");
+        int id = page << 7 | index;
         if (id == 0) return GregTechHatchAppearance.tierDefault();
         Entry entry = indices.get(id);
         if (ambiguous.contains(id)) throw gap("GT仓机壳纹理编号存在多个命名目标：" + id);

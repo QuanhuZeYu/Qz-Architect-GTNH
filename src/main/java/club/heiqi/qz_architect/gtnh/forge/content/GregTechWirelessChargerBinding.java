@@ -46,6 +46,9 @@ public final class GregTechWirelessChargerBinding implements GregTechMetaBinding
         return supported(prototype) ? new GregTechWirelessChargerBinding(prototype) : null;
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        return operation instanceof GregTechWirelessChargerBinding ? operation : bindEntry(prototype);
+    }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
 
     private static GregTechWirelessChargerBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -54,15 +57,29 @@ public final class GregTechWirelessChargerBinding implements GregTechMetaBinding
         return (GregTechWirelessChargerBinding) binding;
     }
 
+    private static GregTechWirelessChargerBinding required(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding declaration = definition == null ? null : definition.profiles.requiredBinding(ID);
+        if (!(declaration instanceof GregTechWirelessChargerBinding)) throw gap("缺少冻结原声明无线充电器事实");
+        return (GregTechWirelessChargerBinding) declaration;
+    }
+    private GregTechWirelessChargerCodec requiredSource(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (required(definition) != this) throw gap("原声明事实不属于当前固定用途");
+        return fixedSource(definition);
+    }
     private GregTechWirelessChargerCodec requireSource(ForgeGregTechMachines.Definition definition) throws IOException {
         if (bound(definition) != this) throw gap("固定用途变化");
+        return fixedSource(definition);
+    }
+    private GregTechWirelessChargerCodec fixedSource(ForgeGregTechMachines.Definition definition) throws IOException {
         if (facts == null) throw gap(unavailable);
         facts.definition(definition);
         return facts;
     }
 
     private GregTechWirelessChargerCodec requireEnergy(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechWirelessChargerCodec source = requireSource(definition);
+        return energyFacts(definition, requireSource(definition));
+    }
+    private GregTechWirelessChargerCodec energyFacts(ForgeGregTechMachines.Definition definition, GregTechWirelessChargerCodec source) throws IOException {
         if (!definition.profiles.machineConfiguration().available() || definition.energyStore == null
             || !definition.energyStore.preservesRawEnergy() || definition.energyStore.nominalCapacity() != source.capacity)
             throw gap("缺少额定容量一致的共同配置和 EU Store");
@@ -70,22 +87,23 @@ public final class GregTechWirelessChargerBinding implements GregTechMetaBinding
     }
 
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechWirelessChargerCodec source = bound(definition).requireSource(definition);
+        GregTechWirelessChargerCodec source = required(definition).requiredSource(definition);
         source.shape(source.prototype);
         return source.tier;
     }
 
     /** 在真实物品放置前作裁决，避免安装后才发现构造配置与请求不同。 */
-    public static void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
-        if (!supported(definition.prototype())) return;
-        GregTechWirelessChargerBinding binding = bound(definition);
-        binding.preflight(definition, GregTechMetaProfiles.values(state, ID), null);
+    @Override public void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
+        preflight(definition, GregTechMetaProfiles.values(state, ID), null);
         if (!GregTechWirelessChargerProfile.defaults().equals(GregTechMetaProfiles.values(state, ID)))
             throw gap("生存新装只支持原生远程锁定默认配置，可在现场用螺丝刀修改");
     }
 
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        try { bound(definition).requireEnergy(definition); }
+        try {
+            GregTechWirelessChargerBinding declaration = required(definition);
+            declaration.energyFacts(definition, declaration.requiredSource(definition));
+        }
         catch (IOException failure) { return failure.getMessage(); }
         return GregTechWirelessChargerProfile.INSTANCE.validate(GregTechMetaProfiles.values(state, ID), state);
     }

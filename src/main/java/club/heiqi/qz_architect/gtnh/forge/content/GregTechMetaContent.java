@@ -183,7 +183,8 @@ public final class GregTechMetaContent {
         "mWorks", "mItemTransfer", "mFluidTransfer", "mAllowInputFromOutputSide", "mDisableFilter", "mDisableMultiStack",
         "mInputDisabled", "mOutputDisabled", "mMuffler", "mColor", "mRedstoneSided", "mStrongRedstone", "mConnections",
         "mDisableInput", "mFluid", "mFluidOut", "mStoredEnergy", "mStoredSteam", "Inventory", "gt.covers")));
-    static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
+    static SemanticValue capture(ForgeGregTechMachines.Definition definition, String name, NBTTagCompound data, int slots, boolean fresh,
+        SemanticValue observations) throws IOException {
         if (definition == null) return null;
         // 固定模块决定来源的物理布局，虚拟或远端代理不进入普通库存。
         String layoutProblem = "";
@@ -210,7 +211,7 @@ public final class GregTechMetaContent {
             state = SemanticFields.with(state, "connection_flags", SemanticValue.intValue(data.getByte("mConnections") & 192));
         // mLastReceivedFrom是收货/本tick接收历史，仅保同份properties，不提升为目标配置。
         NBTTagCompound inventoryData = (NBTTagCompound) data.copy();
-        GregTechMetaBindings.Captured captured = definition.profiles.capture(definition, data, inventoryData, slots);
+        GregTechMetaBindings.Captured captured = definition.profiles.capture(definition, data, inventoryData, slots, observations);
         if (!captured.profiles.propertyValues().isEmpty()) state = SemanticFields.with(state, "profiles", captured.profiles);
         state = withCapturedResources(state, captured.resources, data);
         if (!captured.problem.isEmpty()) state = gap(state, captured.problem);
@@ -300,17 +301,18 @@ public final class GregTechMetaContent {
         ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
         if (definition == null) return null;
         int slots;
+        Object meta;
         try {
-            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             slots = definition.profiles.captureInventorySlots(definition, meta);
             if (slots < 0) slots = ((IInventory) tile).getSizeInventory();
         } catch (ReflectiveOperationException failure) {
             throw new IOException("GT所属本地库存观察失败", ForgeGregTechMachines.cause(failure));
         }
-        SemanticValue state = capture(definition, name, data, slots, true);
+        SemanticValue observations = GregTechHatchBindings.captureAppearanceObservation(definition, tile, meta);
+        SemanticValue state = capture(definition, name, data, slots, true, observations);
         if (state == null) return null;
-        try { state = definition.profiles.observeConfiguration(definition, tile.getClass().getMethod("getMetaTileEntity").invoke(tile), state); }
-        catch (ReflectiveOperationException failure) { throw new IOException("GT配置现场读回失败", ForgeGregTechMachines.cause(failure)); }
+        try { state = definition.profiles.observeConfiguration(definition, meta, state); }
         catch (ForgeBlockContent.HostEncodingGap unavailable) { state = gap(state, unavailable.getMessage()); }
         if (!definition.pipe) try { state = definition.profiles.machineConfiguration().observe(state, tile); }
         catch (IOException unavailable) { state = gap(state, unavailable.getMessage()); }

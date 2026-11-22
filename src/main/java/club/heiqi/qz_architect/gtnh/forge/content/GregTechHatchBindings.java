@@ -9,6 +9,8 @@ import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -92,17 +94,23 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (prototype == null) return null;
         if (kind == Kind.APPEARANCE) {
             if (!probe(prototype)) return null;
-            if (!mufflerPrototype(prototype)) return this;
+            if (!mufflerPrototype(prototype) && !GregTechNonConsumableBinding.supported(prototype)) return this;
         } else if (!accepts(prototype.getClass())) return null;
         if ((kind == Kind.FLUID || kind == Kind.INPUT) && GregTechBwFluidHatchBinding.supported(prototype)) {
             probe(prototype); return new GregTechBwFluidHatchBinding(prototype, this);
         }
-        boolean fixed = kind == Kind.APPEARANCE ? mufflerPrototype(prototype) : kind == Kind.INPUT ? standardFluidInput(prototype)
+        boolean fixed = kind == Kind.APPEARANCE ? mufflerPrototype(prototype) || GregTechNonConsumableBinding.supported(prototype)
+            : kind == Kind.INPUT ? standardFluidInput(prototype)
             : kind == Kind.FLUID ? standardFluidOutput(prototype) : standardItemOutput(prototype);
         if (!fixed) return probe(prototype) ? this : null;
         // 最小来源先固定；配置 Access 的失败保留为所属操作能力缺口。
         AppearanceFacts source = null; Throwable sourceFailure = null;
-        try { source = mufflerPrototype(prototype) ? new MufflerAppearance(prototype) : humongous(prototype) ? new HumongousAppearance(prototype) : new AppearanceFacts(prototype); }
+        try {
+            if (GregTechNonConsumableBinding.supported(prototype)) source = new NonConsumableAppearance(prototype);
+            else if (mufflerPrototype(prototype)) source = new MufflerAppearance(prototype);
+            else if (humongous(prototype)) source = new HumongousAppearance(prototype);
+            else source = new AppearanceFacts(prototype);
+        }
         catch (ReflectiveOperationException | IOException | LinkageError failure) { sourceFailure = GregTechAbi.expectedFailure(failure); }
         if (kind != Kind.APPEARANCE) probe(prototype);
         return new GregTechHatchBindings(this, source, sourceFailure);
@@ -133,7 +141,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||GregTechChargingBinding.batteryHatchType(prototype.getClass().getName())||accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
-            ||GregTechRotorAssemblyBinding.supported(prototype)
+            ||GregTechRotorAssemblyBinding.supported(prototype)||GregTechNonConsumableBinding.supported(prototype)
             ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)
             ||GregTechElectrodeDetectorBinding.supported(prototype)||GregTechBlackHoleUtilityBinding.supported(prototype)||GregTechMagnetBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechRackBinding.supported(prototype)||GregTechObjectHolderBinding.supported(prototype)||GregTechUncertaintyBinding.supported(prototype)||GregTechCokeBinding.hatch(prototype)||GregTechAdvancedMufflerBinding.supported(prototype)||GregTechLensBinding.supported(prototype)||GregTechLockedFluidHatchBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
@@ -158,6 +166,38 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if (access == null) throw gap("GT仓原型不在已发布的精确binding快照内");
         return access;
     }
+    /** 非消耗舱原生存档跳过 MTEHatch，背景只取同一次现场快照。 */
+    @Override public Optional<SemanticValue> captureObserved(ForgeGregTechMachines.Definition definition, SemanticValue observations) throws IOException {
+        if (kind != Kind.APPEARANCE || !GregTechNonConsumableBinding.supported(definition.prototype())) return null;
+        SemanticValue fact = SemanticFields.get(observations, GregTechHatchProfiles.APPEARANCE_ID);
+        SemanticValue page = SemanticFields.get(fact, "page"), index = SemanticFields.get(fact, "index");
+        if (page == null || page.type != SemanticValue.Type.INT || index == null || index.type != SemanticValue.Type.INT)
+            return Optional.empty();
+        try {
+            return Optional.of(definition.profiles.hatchContext().capture((int) page.bits(), (int) index.bits()));
+        } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+            return Optional.empty();
+        }
+    }
+
+    static SemanticValue captureAppearanceObservation(ForgeGregTechMachines.Definition definition, TileEntity tile, Object meta) throws IOException {
+        if (!GregTechNonConsumableBinding.supported(definition.prototype())) return null;
+        GregTechMetaBindings.Binding entry = definition.profiles.binding(GregTechHatchProfiles.APPEARANCE_ID);
+        if (!(entry instanceof GregTechHatchBindings)) return null;
+        AppearanceFacts facts = ((GregTechHatchBindings) entry).appearance;
+        if (!(facts instanceof NonConsumableAppearance)) return null;
+        try {
+            return SemanticValue.properties(SemanticValue.property(GregTechHatchProfiles.APPEARANCE_ID,
+                ((NonConsumableAppearance) facts).observe(definition, tile, meta)));
+        } catch (IOException unavailable) {
+            // 这里只降级明确的观察缺口和 GregTechAbi 包装的反射访问失败。
+            if (!(unavailable instanceof ForgeBlockContent.HostEncodingGap)
+                && !(unavailable.getCause() instanceof IllegalAccessException)) throw unavailable;
+            expectedFailure(unavailable);
+            return null;
+        }
+    }
+
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source,
         NBTTagCompound physical, int slots) throws IOException {
         Access access = kind==Kind.APPEARANCE?null:access(definition);
@@ -399,6 +439,38 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         final void publication(Object[] registry, int id, Object prototype, String canonical) throws IOException {
             if (this.registry != registry || this.id != id || this.prototype != prototype || !this.canonical.equals(canonical)) throw gap("标准仓操作事实未消费同用途来源");
             identity();
+        }
+    }
+    private static final class NonConsumableAppearance extends AppearanceFacts {
+        private final Field page, index;
+        private final GregTechMetaFacts.Carrier carrier;
+
+        NonConsumableAppearance(Object prototype) throws ReflectiveOperationException, IOException {
+            super(prototype);
+            Class<?> hatch = nativeClass(HATCH, type.getClassLoader());
+            if (id != 9415 && id != 9416 || type.getSuperclass().getSuperclass() != hatch)
+                throw gap("非消耗舱固定背景身份变化");
+            carrier = GregTechMetaFacts.carrier(type);
+            page = textureField(hatch, "texturePage");
+            index = textureField(hatch, "textureIndex");
+        }
+
+        private static Field textureField(Class<?> hatch, String name) throws NoSuchFieldException, IOException {
+            Field field = hatch.getDeclaredField(name);
+            int flags = field.getModifiers();
+            if (field.getType() != int.class || !Modifier.isPrivate(flags) || Modifier.isStatic(flags))
+                throw gap("非消耗舱原生背景字段声明变化：" + name);
+            field.setAccessible(true);
+            return field;
+        }
+
+        SemanticValue observe(ForgeGregTechMachines.Definition definition, TileEntity tile, Object meta) throws IOException {
+            definition(definition);
+            if (meta == null || meta.getClass() != type || !canonical.equals(call(name, meta))
+                || carrier.live(meta, id, metadata, false, "非消耗舱背景") != tile)
+                throw gap("非消耗舱背景现场身份变化");
+            return SemanticValue.properties(SemanticValue.property("page", SemanticValue.intValue((Integer) read(page, meta))),
+                SemanticValue.property("index", SemanticValue.intValue((Integer) read(index, meta))));
         }
     }
     private static final class MufflerAppearance extends AppearanceFacts {

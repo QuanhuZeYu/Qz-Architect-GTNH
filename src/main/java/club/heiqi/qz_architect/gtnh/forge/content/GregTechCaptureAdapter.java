@@ -26,7 +26,7 @@ public final class GregTechCaptureAdapter {
             if (!(selected instanceof ForgeGregTechMachines)) return null;
             // 沿所属MTE语义交付单项拒绝，完整来源仍经下方remaining保存。
             SemanticValue state = name == null ? ((ForgeGregTechMachines) selected).sourceGapBound(cell.machineName, data)
-                : ((ForgeGregTechMachines) selected).captureBound(name, data, cell.inventorySlots, true);
+                : ((ForgeGregTechMachines) selected).captureBound(name, data, cell.inventorySlots, true, cell.observations);
             if (state == null) return null;
             state = GregTechCoverContent.validateCaptureInstanceFacts(state, cell.observations, ((ForgeGregTechMachines) selected).coverTable());
             state = GregTechTargetEndpointBinding.captureState(state, data, cell.observations);

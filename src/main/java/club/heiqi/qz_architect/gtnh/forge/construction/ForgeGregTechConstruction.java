@@ -175,9 +175,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
     private static String survivalResources(SemanticValue target, SemanticValue observed, boolean installing, ForgeGregTechMachines.Definition machine) throws IOException {
         if (installing) {
             try {
-                club.heiqi.qz_architect.gtnh.forge.content.GregTechWirelessChargerBinding.preflightSurvivalInstallation(machine, target);
-                club.heiqi.qz_architect.gtnh.forge.content.GregTechTurbineHousingBinding.preflightSurvivalInstallation(machine, target);
-                club.heiqi.qz_architect.gtnh.forge.content.GregTechRotorAssemblyBinding.preflightSurvivalInstallation(machine, target);
+                machine.profiles.preflightSurvivalInstallation(machine, target);
             } catch (ForgeBlockContent.HostEncodingGap gap) { return gap.getMessage(); }
             return GregTechResourceConstruction.newMachineProblem(target, observed, machine);
         }

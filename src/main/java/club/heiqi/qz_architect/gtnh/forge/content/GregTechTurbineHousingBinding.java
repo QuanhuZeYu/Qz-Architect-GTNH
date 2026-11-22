@@ -43,6 +43,9 @@ public final class GregTechTurbineHousingBinding implements GregTechMetaBindings
         return supported(prototype) ? new GregTechTurbineHousingBinding(prototype) : null;
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        return operation instanceof GregTechTurbineHousingBinding ? operation : bindEntry(prototype);
+    }
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
         // 原生物品放置回调只按真实所有者偏好更新本机继承的过滤位；补给逻辑不读取该位。
         return facts != null && definition.prototype() == facts.prototype && GregTechTurbineHousingCodec.BUS.equals(owner);
@@ -54,27 +57,37 @@ public final class GregTechTurbineHousingBinding implements GregTechMetaBindings
         if (!(binding instanceof GregTechTurbineHousingBinding)) throw gap("缺少所属固定补给仓能力");
         return (GregTechTurbineHousingBinding) binding;
     }
+    private static GregTechTurbineHousingBinding required(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding declaration = definition == null ? null : definition.profiles.requiredBinding(ID);
+        if (!(declaration instanceof GregTechTurbineHousingBinding)) throw gap("缺少冻结原声明所属补给仓事实");
+        return (GregTechTurbineHousingBinding) declaration;
+    }
+    private GregTechTurbineHousingCodec requiredSource(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (required(definition) != this) throw gap("原声明事实不属于当前固定用途");
+        return fixedSource(definition);
+    }
     private GregTechTurbineHousingCodec source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (bound(definition) != this) throw gap("用途绑定变化");
+        return fixedSource(definition);
+    }
+    private GregTechTurbineHousingCodec fixedSource(ForgeGregTechMachines.Definition definition) throws IOException {
         if (facts == null) throw GregTechAbi.expectedGap("涡轮补给仓固定原生事实不可用", failure);
         facts.definition(definition);
         return facts;
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechTurbineHousingCodec source = bound(definition).source(definition);
+        GregTechTurbineHousingCodec source = required(definition).requiredSource(definition);
         source.shape(source.prototype, true);
         return TIER;
     }
-    public static void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
-        if (!supported(definition.prototype())) return;
-        GregTechTurbineHousingBinding binding = bound(definition);
+    @Override public void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
         SemanticValue values = GregTechMetaProfiles.values(state, ID);
-        binding.preflight(definition, values, null);
+        preflight(definition, values, null);
         if (!defaults().equals(values)) throw gap("生存新装只匹配正常 GT 物品的 1200 tick/递减构造缺省");
     }
 
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        try { bound(definition).source(definition); }
+        try { required(definition).requiredSource(definition); }
         catch (IOException unavailable) { return unavailable.getMessage(); }
         String invalid = INSTANCE.validate(GregTechMetaProfiles.values(state, ID), state);
         return invalid.isEmpty() ? GregTechHatchBindings.requiredAppearance(definition, state) : invalid;

@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -83,6 +84,8 @@ public final class GregTechMetaBindings {
         default String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) { return ""; }
         /** 所属模块在固定原型上冻结事实；旧实现沿用既有probe，新模块无需向Definition追加型号字段。 */
         default Binding bindEntry(Object prototype) { return probe(prototype) ? this : null; }
+        /** 原声明的必需事实独立于替换操作固定；默认保留既有根声明，所属模块可复用已绑定事实。 */
+        default Binding bindRequiredEntry(Object prototype, Binding operation) { return this; }
         /** 需要世界资料的真实物品准入，在主体写入之前由所属模块核对。 */
         default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {}
         default void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world, java.util.UUID actor) throws IOException { preflightLocalInventory(definition, state, world); }
@@ -107,10 +110,14 @@ public final class GregTechMetaBindings {
         /** 现有profile默认完整重编码；拥有派生运行态的配置可保留未改变的现场字段。 */
         default void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { for (String key : profile.sourceFields()) tag.removeTag(key); }
         SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException;
+        /** null 走持久来源；空 Optional 表示该项只接受现场观察，且本次没有可用证据。 */
+        default Optional<SemanticValue> captureObserved(ForgeGregTechMachines.Definition definition, SemanticValue observations) throws IOException { return null; }
         /** 原保存入口可能在首次tick前省略配置；现场读回由同一固定模块提供。 */
         default SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue values) throws IOException { return values; }
         void preflight(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException;
         default void preflightTarget(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {}
+        /** 生存新机的正常物品放置前检查；所属固定操作裁决构造缺省，不授权资源写入。 */
+        default void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {}
         default void writeTarget(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag) throws IOException {}
         default Object recipeMapForLock(ForgeGregTechMachines.Definition definition, SemanticValue mode, NBTTagCompound source) throws IOException {
             throw new ForgeBlockContent.HostEncodingGap("固定模式绑定未提供具体配方锁所需的配方表");
@@ -279,7 +286,8 @@ public final class GregTechMetaBindings {
                 if (profile == null) throw new IllegalStateException("GT宿主profile缺少纯语义：" + id);
                 for (String field : profile.sourceFields()) if (!fields.add(field)) throw new IllegalStateException("GT配置来源字段重复认领：" + field);
                 for (String key : profile.resourceKeys()) if (!resources.add(key)) throw new IllegalStateException("GT配置资源重复认领：" + key);
-                values.add(new Entry(id, binding, profile, declaration,
+                Binding fixedDeclaration = required ? java.util.Objects.requireNonNull(declaration.bindRequiredEntry(prototype, binding)) : declaration;
+                values.add(new Entry(id, binding, profile, fixedDeclaration,
                     declaration == null ? binding.singleTank() : declaration.singleTankDeclaration(prototype),
                     declaration == null ? binding.generatorEnergyDeclaration(prototype) : declaration.generatorEnergyDeclaration(prototype),
                     declaration != null && declaration.requiresConfiguration() || binding.requiresConfiguration(), configuration));
@@ -583,6 +591,10 @@ public final class GregTechMetaBindings {
             if (definition.energyStore != null) actions.add(club.heiqi.qz_architect.gtnh.forge.construction.GregTechEnergyConstruction.action());
             return java.util.Collections.unmodifiableList(actions);
         }
+        public void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
+            if (definition == null || definition.profiles != this) throw new ForgeBlockContent.HostEncodingGap("GT新机预检不属于当前固定用途");
+            for (Entry entry : entries) entry.binding.preflightSurvivalInstallation(definition, state);
+        }
         public void preflightLocalInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, net.minecraft.world.World world) throws IOException {
             preflightLocalInventory(definition, state, world, null);
         }
@@ -683,11 +695,14 @@ public final class GregTechMetaBindings {
             }
         }
         Binding binding(String id) { Entry entry = entriesById.get(id); return entry == null ? null : entry.binding; }
+        /** 只读资格使用原声明事实；正常配置、库存与安装执行仍由binding分派。 */
+        Binding requiredBinding(String id) { Entry entry = entriesById.get(id); return entry == null ? null : entry.declaration; }
         boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String declaringOwner) {
             for (Entry entry : entries) if (entry.binding.permitsLocalDefaultModes(definition, declaringOwner)) return true;
             return false;
         }
-        Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
+        Captured capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots,
+            SemanticValue observations) throws IOException {
             SemanticValue profiles = SemanticValue.properties(), resources = SemanticValue.properties();
             String gap = "";
             for (Entry entry : entries) {
@@ -700,7 +715,9 @@ public final class GregTechMetaBindings {
                     gap += captured.problem;
                 }
                 try {
-                    SemanticValue value = entry.binding.capture(definition, source, physical, slots);
+                    Optional<SemanticValue> observed = entry.binding.captureObserved(definition, observations);
+                    if (observed != null && !observed.isPresent() && !entry.requiresConfiguration) continue;
+                    SemanticValue value = observed == null ? entry.binding.capture(definition, source, physical, slots) : observed.orElse(null);
                     String problem = entry.profile.validate(value);
                     if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
                     profiles = SemanticFields.with(profiles, entry.id, value);

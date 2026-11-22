@@ -19,6 +19,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -194,8 +195,15 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                         SemanticValue covers = GregTechCoverContent.captureInstanceFacts(chunk, x, y, z, value.covers, maximumBytes);
                         long remaining = covers == null ? maximumBytes : Math.max(0, maximumBytes - covers.memoryBytes());
                         SemanticValue endpoint = GregTechTargetEndpointBinding.captureObservation(chunk, x, y, z, request, remaining);
-                        if (endpoint == null) return covers;
-                        return SemanticFields.with(covers == null ? SemanticValue.properties() : covers, GregTechTargetEndpointBinding.OBSERVATION, endpoint);
+                        SemanticValue observations = endpoint == null ? covers : SemanticFields.with(covers, GregTechTargetEndpointBinding.OBSERVATION, endpoint);
+                        SemanticValue appearance = value.captureHatchAppearance(chunk, x, y, z);
+                        if (appearance == null) return observations;
+                        SemanticValue combined = observations;
+                        for (Map.Entry<String, SemanticValue> fact : appearance.propertyValues().entrySet())
+                            combined = SemanticFields.with(combined, fact.getKey(), fact.getValue());
+                        if (combined.memoryBytes() > maximumBytes)
+                            throw new club.heiqi.qz_architect.core.capture.CaptureJob.SnapshotSpaceException("GT仓机壳观察超过本格字节预算");
+                        return combined;
                     }
                 });
             for (String contract : new String[] {club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_TILE, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts.META_PIPE})
@@ -577,9 +585,32 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots) throws IOException { return captureBound(name, data, slots, true); }
     public SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh) throws IOException {
+        return captureBound(name, data, slots, fresh, null);
+    }
+    SemanticValue captureBound(String name, NBTTagCompound data, int slots, boolean fresh, SemanticValue observations) throws IOException {
         Definition definition = machines.get(name);
         if (definition == null || !name.equals(names.resolve(definition.nativeCanonical, data))) return null;
-        return GregTechMetaContent.capture(definition, name, data, slots, fresh);
+        return GregTechMetaContent.capture(definition, name, data, slots, fresh, observations);
+    }
+
+    private SemanticValue captureHatchAppearance(net.minecraft.world.chunk.Chunk chunk, int x, int y, int z) throws IOException {
+        // 已持有区块上的同格查询不会触发外部加载或新建方块实体。
+        TileEntity tile = chunk.chunkTileEntityMap.get(new ChunkPosition(x & 15, y, z & 15));
+        if (tile == null || tile.getWorldObj() != chunk.worldObj || tile.xCoord != x || tile.yCoord != y || tile.zCoord != z
+            || !inherits(tile.getClass(), "gregtech.api.metatileentity.BaseMetaTileEntity")) return null;
+        try {
+            int id = ((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
+            if (id != 9415 && id != 9416) return null;
+            Definition definition = machines.get(names.semantic(id));
+            if (definition == null || !definition.matches(tile)) return null;
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            return GregTechHatchBindings.captureAppearanceObservation(definition, tile, meta);
+        } catch (NoSuchMethodException | IllegalAccessException unavailable) {
+            expectedFailure(unavailable);
+            return null;
+        } catch (ReflectiveOperationException failure) {
+            throw new IOException("GT仓机壳现场身份读取失败", failure);
+        }
     }
     public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configureBound(tile, state, null); }
     public void configureBound(TileEntity tile, SemanticValue state, EntityPlayer actor) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state), actor); }

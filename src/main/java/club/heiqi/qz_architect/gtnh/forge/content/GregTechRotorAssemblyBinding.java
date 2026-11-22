@@ -43,6 +43,9 @@ public final class GregTechRotorAssemblyBinding implements GregTechMetaBindings.
         return supported(prototype) ? new GregTechRotorAssemblyBinding(prototype) : null;
     }
     @Override public boolean requiresConfiguration() { return true; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        return operation instanceof GregTechRotorAssemblyBinding ? operation : bindEntry(prototype);
+    }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
 
     private static GregTechRotorAssemblyBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -50,30 +53,41 @@ public final class GregTechRotorAssemblyBinding implements GregTechMetaBindings.
         if (!(entry instanceof GregTechRotorAssemblyBinding)) throw gap("缺少所属空载能力");
         return (GregTechRotorAssemblyBinding) entry;
     }
+    private static GregTechRotorAssemblyBinding required(ForgeGregTechMachines.Definition definition) throws IOException {
+        GregTechMetaBindings.Binding declaration = definition == null ? null : definition.profiles.requiredBinding(ID);
+        if (!(declaration instanceof GregTechRotorAssemblyBinding)) throw gap("缺少冻结原声明所属空载事实");
+        return (GregTechRotorAssemblyBinding) declaration;
+    }
+    private GregTechRotorAssemblyCodec requiredSource(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (required(definition) != this) throw gap("原声明事实不属于当前固定用途");
+        return fixedSource(definition);
+    }
     private GregTechRotorAssemblyCodec source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (bound(definition) != this) throw gap("固定能力用途变化");
+        return fixedSource(definition);
+    }
+    private GregTechRotorAssemblyCodec fixedSource(ForgeGregTechMachines.Definition definition) throws IOException {
         if (facts == null) throw GregTechAbi.expectedGap("转子组件固定原生事实不可用", failure);
         facts.definition(definition);
         return facts;
     }
     public static void requireHatchShape(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-        GregTechRotorAssemblyCodec fixed = bound(definition).source(definition);
+        GregTechRotorAssemblyCodec fixed = required(definition).requiredSource(definition);
         fixed.layout(meta == null ? fixed.prototype : meta, meta == null);
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
-        GregTechRotorAssemblyCodec fixed = bound(definition).source(definition);
+        GregTechRotorAssemblyCodec fixed = required(definition).requiredSource(definition);
         fixed.empty(fixed.prototype, true);
         return TIER;
     }
-    public static void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
-        if (!supported(definition.prototype())) return;
+    @Override public void preflightSurvivalInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state) throws IOException {
         SemanticValue wanted = GregTechMetaProfiles.values(state, ID);
-        bound(definition).preflight(definition, wanted, null);
+        preflight(definition, wanted, null);
         if (!defaults().equals(wanted)) throw gap("原生物品新装为动画开启；安装后才可用原生螺丝刀切换");
     }
 
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
-        try { bound(definition).source(definition); }
+        try { required(definition).requiredSource(definition); }
         catch (IOException unavailable) { return unavailable.getMessage(); }
         String invalid = INSTANCE.validate(GregTechMetaProfiles.values(state, ID), state);
         return invalid.isEmpty() ? GregTechHatchBindings.requiredAppearance(definition, state) : invalid;
