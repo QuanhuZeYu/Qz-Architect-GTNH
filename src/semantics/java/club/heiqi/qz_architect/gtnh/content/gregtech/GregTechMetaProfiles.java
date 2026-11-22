@@ -53,6 +53,7 @@ public final class GregTechMetaProfiles {
         builtin(GregTechControllerAnimationProfile.ID, GregTechControllerAnimationProfile.INSTANCE);
         builtin(GregTechTurbineFittingProfile.ID, GregTechTurbineFittingProfile.INSTANCE);
         builtin(GregTechNanoModuleProfile.ID, GregTechNanoModuleProfile.INSTANCE);
+        builtin(GregTechModernTurbineResourceProfile.ID, GregTechModernTurbineResourceProfile.INSTANCE);
         builtin(GregTechDrillerProfile.ID, GregTechDrillerProfile.INSTANCE);
         builtin(GregTechSteamStructureProfile.ID, GregTechSteamStructureProfile.INSTANCE);
         builtin(GregTechControllerBoostProfile.ID, GregTechControllerBoostProfile.INSTANCE);
