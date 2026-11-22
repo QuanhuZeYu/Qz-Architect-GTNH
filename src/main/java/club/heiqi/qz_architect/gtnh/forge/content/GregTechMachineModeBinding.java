@@ -95,13 +95,19 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             if (!source.hasKey(MODE_KEY, 3)) throw gap("来源工作模式须为INT：" + MODE_KEY);
             return abi.value(source.getInteger(MODE_KEY));
         }
-        String legacy = abi.modes.legacyKey;
-        if (!source.hasKey(legacy)) return abi.value(DEFAULT_MODE);
-        GregTechStandardControllerType.LegacyMode legacyMode = abi.modes.legacyMode;
-        if (!source.hasKey(legacy, legacyMode.nbtType)) throw gap("来源旧工作模式NBT类型不符：" + legacy);
-        int code = legacyMode.booleanValue
-            ? (source.getBoolean(legacy) ? 1 : 0) : source.getInteger(legacy);
-        return abi.value(code);
+        return abi.value(decodeLegacy(abi.modes, source));
+    }
+    private static int decodeLegacy(GregTechStandardControllerType.MachineModes modes, NBTTagCompound source) throws IOException {
+        for (GregTechStandardControllerType.LegacySource legacy : modes.legacySources) {
+            if (!source.hasKey(legacy.key)) continue;
+            if (!source.hasKey(legacy.key, legacy.mode.nbtType)) throw gap("来源旧工作模式NBT类型不符：" + legacy.key);
+            return legacy.mode.booleanValue
+                ? (source.getBoolean(legacy.key) ? legacy.trueCode : legacy.falseCode) : source.getInteger(legacy.key);
+        }
+        return DEFAULT_MODE;
+    }
+    private static void clearLegacy(GregTechStandardControllerType.MachineModes modes, NBTTagCompound tag) {
+        for (GregTechStandardControllerType.LegacySource legacy : modes.legacySources) tag.removeTag(legacy.key);
     }
     @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException {
         Access abi = access(definition, meta);
@@ -125,7 +131,7 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
-        tag.removeTag(access.modes.legacyKey);
+        clearLegacy(access.modes, tag);
         tag.setInteger(MODE_KEY, access.code(value));
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {

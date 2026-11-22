@@ -126,6 +126,19 @@ public final class GregTechStandardControllerType {
         GTPP_FISHING_POND_LEGACY = gtpp(GTPP_PRODUCTION + "MTEIndustrialFishingPondLegacy", 829, "industrial.fishpond.controller.tier.single", false, tier -> 2 * (tier + 1), null),
         // 滤芯是controller槽1真实库存，耐久随物品NBT保存；捕获/安装不调用跨仓取料与磨损。
         GTPP_THERMAL_BOILER_LEGACY = gtpp(GTPP_PRODUCTION + "MTEThermalBoilerLegacy", 875, "gtplusplus.thermal.boiler", false, null, null),
+        GTPP_SPARGE_TOWER = new GregTechStandardControllerType(GTPP_PROCESSING + "MTESpargeTower", GTPP, EXTENDED,
+            GTPP_PROCESSING + "MTESpargeTower", 31035, "sparge.controller.single", false),
+        // 旧load先读chemical，再读mMode，最后由父正式machineMode覆盖；声明按有效优先级排列。
+        GTPP_WASH_PLANT_LEGACY = new GregTechStandardControllerType(GTPP_PROCESSING + "MTEIndustrialWashPlantLegacy", GTPP, EXTENDED,
+            GTPP_PROCESSING + "MTEIndustrialWashPlantLegacy", 850, "industrialwashplant.controller.tier.single", false,
+            GTPP_PROCESSING + "MTEIndustrialWashPlantLegacy", tier -> 4 * tier,
+            new MachineModes(new LegacySource[] {
+                new LegacySource("mMode", LegacyMode.NUMERIC_INT),
+                new LegacySource("mChemicalMode", LegacyMode.NUMERIC_BOOLEAN, 2, 0)
+            }, GTPP_PROCESSING + "MTEIndustrialWashPlantLegacy",
+                new Mode(0, GregTechMachineModeProfile.ORE_WASHING, "oreWasherRecipes"),
+                new Mode(1, GregTechMachineModeProfile.SIMPLE_WASHING, "simpleWasherRecipes"),
+                new Mode(2, GregTechMachineModeProfile.CHEMICAL_BATH, "chemicalBathRecipes"))),
         // boost及三项fuel数值为外仓燃料运行诊断；原生处理容量0与默认面板配置1分属不同职责。
         GTPP_SEMIFLUID_GENERATOR = new GregTechStandardControllerType(GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP,
             GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP_PRODUCTION + "MTELargeSemifluidGenerator", 31026,
@@ -200,7 +213,7 @@ public final class GregTechStandardControllerType {
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
         STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
-        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY
+        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY
     };
 
     public final String type, parent;
@@ -273,18 +286,31 @@ public final class GregTechStandardControllerType {
         LegacyMode(int nbtType, boolean booleanValue) { this.nbtType = nbtType; this.booleanValue = booleanValue; }
     }
 
+    /** 有序旧来源只校验首个存在者；布尔真值按所属原生旧版编号映射，不改变其他机型的true=1。 */
+    static final class LegacySource {
+        final String key;
+        final LegacyMode mode;
+        final int trueCode, falseCode;
+        private LegacySource(String key, LegacyMode mode) { this(key, mode, 1, 0); }
+        private LegacySource(String key, LegacyMode mode, int trueCode, int falseCode) {
+            this.key = key; this.mode = mode; this.trueCode = trueCode; this.falseCode = falseCode;
+        }
+    }
+
     /** 按原生公布顺序声明配方表，模式编号独立固定。 */
     static final class MachineModes {
-        private static final MachineModes NONE = new MachineModes(null, null);
-        final String legacyKey, nextOwner;
-        final LegacyMode legacyMode;
+        private static final MachineModes NONE = new MachineModes(new LegacySource[0], null);
+        final String nextOwner;
+        final List<LegacySource> legacySources;
         final List<Mode> availableOrder, byCode;
         private MachineModes(String legacyKey, String nextOwner, Mode... available) {
             this(legacyKey, LegacyMode.INT, nextOwner, available);
         }
         private MachineModes(String legacyKey, LegacyMode legacyMode, String nextOwner, Mode... available) {
-            this.legacyKey = legacyKey;
-            this.legacyMode = legacyMode;
+            this(new LegacySource[] {new LegacySource(legacyKey, legacyMode)}, nextOwner, available);
+        }
+        private MachineModes(LegacySource[] legacySources, String nextOwner, Mode... available) {
+            this.legacySources = Collections.unmodifiableList(Arrays.asList(legacySources.clone()));
             this.nextOwner = nextOwner;
             availableOrder = Collections.unmodifiableList(Arrays.asList(available.clone()));
             Mode[] indexed = new Mode[available.length];
@@ -312,7 +338,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -333,7 +359,8 @@ public final class GregTechStandardControllerType {
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
-                || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
+                || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY
+                || this == GTPP_SPARGE_TOWER ? type : MULTI;
             case "supportsPowerPanel":
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
                 return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
