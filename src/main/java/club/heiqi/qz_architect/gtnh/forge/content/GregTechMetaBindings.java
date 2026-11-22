@@ -184,6 +184,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModernTurbineResourceProfile.ID, new GregTechModernTurbineResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechRocketFuelProfile.ID, new GregTechRocketFuelBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDrillerProfile.ID, new GregTechDrillerBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSteamStructureProfile.ID, new GregTechSteamStructureBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerBoostProfile.ID, new GregTechControllerBoostBinding());
