@@ -177,6 +177,10 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.EXTREME_COMBUSTION_ENGINE, 0, 48,
             () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.GTPP_SEMIFLUID_GENERATOR, 0, 50,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.GTPP_ALGAE_POND_LEGACY, 0, 95,
+            () -> TexturesGtBlock.oMCDAlgaePondBase, () -> TexturesGtBlock.oMCDAlgaePondBaseGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_CHISEL_LEGACY, 0, 90,
             () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
         // 水泵覆盖Steam父的getCurrentCasing，真实原型返回木壳；钢框架不改变控制器底纹。

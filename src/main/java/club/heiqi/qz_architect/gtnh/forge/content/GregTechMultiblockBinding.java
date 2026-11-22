@@ -125,7 +125,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 throw gap("该控制器电力面板只接受原生默认配置");
         }
         int limit = SemanticFields.integer(SemanticFields.get(value, "parallel"), "limit", -1);
-        if (abi.fixedParallelCapacity != null && limit > abi.fixedParallelCapacity) throw gap("目标并行上限超过首控制器固定能力");
+        // 无面板且处理容量固定0时，上方仍严格要求默认parallel/powerfail；不能拿运行0压低配置下限1。
+        if (abi.fixedParallelCapacity != null && !abi.fixedZeroWithoutPanel() && limit > abi.fixedParallelCapacity)
+            throw gap("目标并行上限超过首控制器固定能力");
         if (!abi.allowedVoiding.contains(abi.voiding.get(SemanticFields.text(value, "voiding")))) throw gap("目标voiding模式未准入该控制器");
         if (meta != null) {
             if (meta.getClass() != abi.type) throw gap("GT现场不是已核控制器类");
@@ -275,15 +277,16 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
             // 265 IVoidable：不支持void protection时默认VOID_ALL；allowed仍可含四种值，本首链仅开放原型默认。
             // 固定原型默认事实，避免把“无保护”误判为VOID_NONE；正式none/all始终保持区别。
             defaultVoiding = readDefaultVoiding(prototype, mode, modes);
-            // 磁体舱容量随真实库存变化，且原生getter刷新磁体缓存。蓝图只读写独立的面板配置。
-            boolean magnetParallel = controller != null && controller.hasMagnetParallelCapacity();
-            fixedParallelCapacity = parallelCapacityByTier == null && derivedCapacity == null && !magnetParallel ? parallelCapacity(prototype) : null;
-            if (fixedParallelCapacity != null && (controller == null ? fixedParallelCapacity != 1 : fixedParallelCapacity < 1))
-                throw gap("GT控制器并行能力变化");
-            // 型号资格与用途共同固定；原生缺少某开关时保留其默认值，不扩大该机型的可配置域。
+            // 型号资格与用途共同固定；先固定面板能力，再区分实际处理容量与独立配置上限。
             Map<String, Boolean> supported = new HashMap<>();
             if (controller != null) for (String name : FEATURES) supported.put(name, (Boolean) call(methods.get(name), prototype));
             features = Collections.unmodifiableMap(supported);
+            // 磁体舱容量随真实库存变化，且原生getter刷新磁体缓存。蓝图只读写独立的面板配置。
+            boolean magnetParallel = controller != null && controller.hasMagnetParallelCapacity();
+            fixedParallelCapacity = parallelCapacityByTier == null && derivedCapacity == null && !magnetParallel ? parallelCapacity(prototype) : null;
+            // 固定负容量始终拒绝；只有精确声明的无面板控制器可返回0，真实getter不伪装成1。
+            if (fixedParallelCapacity != null && (controller == null ? fixedParallelCapacity != 1
+                : fixedParallelCapacity < 1 && !fixedZeroWithoutPanel())) throw gap("GT控制器并行能力变化");
             defaults = controller == null ? null : read(this, prototype);
             requireFeatures(this, prototype);
         }
@@ -334,6 +337,11 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 case "getMaxParallelRecipes": return int.class;
                 default: return boolean.class;
             }
+        }
+
+        boolean fixedZeroWithoutPanel() {
+            return controller != null && fixedParallelCapacity != null && fixedParallelCapacity == 0
+                && !features.get("supportsPowerPanel");
         }
 
         int parallelCapacity(Object meta) throws IOException {
