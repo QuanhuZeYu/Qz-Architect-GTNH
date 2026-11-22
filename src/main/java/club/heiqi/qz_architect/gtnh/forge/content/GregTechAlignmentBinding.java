@@ -135,6 +135,23 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             String facingWriter = descriptor == GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE
                 || descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL ? type.getName() : ENHANCED;
+            if (descriptor != null && descriptor.turbineFamily()) {
+                String correctionOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE ? ENHANCED : descriptor.parent;
+                Class<?> correction = type;
+                while (correction != null) {
+                    try {
+                        Method method = correction.getDeclaredMethod("getCorrectedAlignment", extended);
+                        requireOwner(method, correctionOwner);
+                        if (method.getReturnType() != extended || java.lang.reflect.Modifier.isStatic(method.getModifiers()))
+                            throw gap("涡轮姿态校正入口形态变化");
+                        break;
+                    } catch (NoSuchMethodException absent) { correction = correction.getSuperclass(); }
+                }
+                if (correction == null) throw gap("涡轮姿态校正入口缺失");
+                String changeOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE ? alignment.getName() : descriptor.parent;
+                method(type, "isFlipChangeAllowed", changeOwner, boolean.class);
+                method(type, "isRotationChangeAllowed", changeOwner, boolean.class);
+            }
             if (controller != null) {
                 Class<?> tile = Class.forName(GregTechMetaFacts.TILE, false, loader);
                 method(type, "getAlignment", alignment.getName(), alignment);

@@ -30,7 +30,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -62,7 +62,9 @@ enum GregTechDerivedControllerCapacity {
     }
 
     Bound bind(Class<?> type) throws ReflectiveOperationException, IOException {
-        Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes", type.getName(), int.class);
+        Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes",
+            this == XL_TURBINE ? GregTechControllerFamily.XL_TURBINE.parent : type.getName(), int.class);
+        if (this == XL_TURBINE) return new Bound(this, capacity, new GregTechTurbineCapacityFacts(type)::expected, type);
         if (this == ENDOTHERMIC || this == EXOTHERMIC) return new Bound(this, capacity, new MegaCapacityFacts(type, this == EXOTHERMIC));
         if (this == ENTROPIC) return new Bound(this, capacity, new EntropicCapacityFacts(type));
         if (this == CUTTING) return new Bound(this, capacity, new GregTechCuttingCapacityFacts(type)::expected);
@@ -171,11 +173,12 @@ enum GregTechDerivedControllerCapacity {
         private final Field tierField, widthField, configuredMax;
         private final Method capacity, inputVoltage, voltageTier, coilTier, machineMode;
         private final CapacityFacts special;
+        private final Class<?> exactType;
 
         private Bound(GregTechDerivedControllerCapacity descriptor, Field tierField, Method capacity,
             Method inputVoltage, Method voltageTier, Field widthField, Method coilTier, Field configuredMax, Method machineMode) {
             this.descriptor = descriptor;
-            this.special = null;
+            this.special = null; this.exactType = capacity.getDeclaringClass();
             this.tierField = tierField;
             this.capacity = capacity;
             this.inputVoltage = inputVoltage;
@@ -187,13 +190,17 @@ enum GregTechDerivedControllerCapacity {
         }
 
         private Bound(GregTechDerivedControllerCapacity descriptor, Method capacity, CapacityFacts special) {
+            this(descriptor, capacity, special, capacity.getDeclaringClass());
+        }
+        private Bound(GregTechDerivedControllerCapacity descriptor, Method capacity, CapacityFacts special, Class<?> exactType) {
+            this.exactType = exactType;
             this.descriptor = descriptor; this.capacity = capacity; this.special = special;
             tierField = widthField = configuredMax = null;
             inputVoltage = voltageTier = coilTier = machineMode = null;
         }
 
         void require(Object meta) throws IOException {
-            if (meta == null || meta.getClass() != capacity.getDeclaringClass()) {
+            if (meta == null || meta.getClass() != exactType) {
                 throw gap("现场精确类变化");
             }
             int expected = expectedCapacity(meta);

@@ -102,13 +102,30 @@ final class GregTechStandardController {
             && !ENHANCED.equals(type.getSuperclass().getSuperclass().getName())) throw gap("极限旧燃机公共父链变化");
         if (descriptor.steamFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("蒸汽控制器公共父链变化");
-        if (descriptor.gtppFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
+        if (descriptor.gtppFamily() && !EXTENDED.equals((descriptor.family == GregTechControllerFamily.XL_TURBINE
+            ? type.getSuperclass().getSuperclass().getSuperclass() : type.getSuperclass().getSuperclass()).getName()))
             throw gap("GT++公共控制器父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
+        if (descriptor.turbineFamily()) {
+            method(type, "getControllerSlot", MULTI, ItemStack.class);
+            Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
+            Class<?> recipeOwner = type;
+            Method recipeSlot = null;
+            while (recipeOwner != null) {
+                try { recipeSlot = recipeOwner.getDeclaredMethod("canUseControllerSlotForRecipe"); break; }
+                catch (NoSuchMethodException absent) { recipeOwner = recipeOwner.getSuperclass(); }
+            }
+            if (recipeSlot == null || !MULTI.equals(recipeOwner.getName()) || recipeSlot.getReturnType() != boolean.class
+                || !java.lang.reflect.Modifier.isProtected(recipeSlot.getModifiers()) || java.lang.reflect.Modifier.isStatic(recipeSlot.getModifiers()))
+                throw gap("涡轮控制器真实配方槽声明变化");
+            recipeSlot.setAccessible(true);
+            if (!Integer.valueOf(1).equals(call(slotIndex, prototype)) || !Boolean.TRUE.equals(call(recipeSlot, prototype)))
+                throw gap("涡轮槽1须保持原生可用配方槽；转子沿完整库存资源迁移");
+        }
         method(type, "initDefaultModes", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "setItemNBT", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
@@ -120,9 +137,11 @@ final class GregTechStandardController {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
-            method(type, "onRemoval", clientOverlay ? descriptor.type : MULTI, void.class);
+            String turbineOverlay = descriptor.turbineFamily() && descriptor.family != GregTechControllerFamily.XL_TURBINE
+                ? descriptor.parent : null;
+            method(type, "onRemoval", clientOverlay ? descriptor.type : descriptor.turbineFamily() ? descriptor.parent : MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
-            method(type, "onFirstTick", clientOverlay ? descriptor.type : GregTechMetaFacts.COMMON, void.class,
+            method(type, "onFirstTick", clientOverlay ? descriptor.type : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
         }
         if (descriptor.steamFamily()) {

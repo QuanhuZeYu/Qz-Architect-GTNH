@@ -29,6 +29,20 @@ public final class GregTechStandardControllerType {
         LEGACY_DIESEL_CLASS = ROOT + "MTEDieselEngineLegacy";
 
     public static final GregTechStandardControllerType
+        TURBINE_STEAM_LEGACY = turbine(ROOT + "MTELargeTurbineSteamLegacy", 1131, "multimachine.largeturbine", GregTechControllerFamily.LEGACY_TURBINE),
+        TURBINE_GAS_LEGACY = turbine(ROOT + "MTELargeTurbineGasLegacy", 1151, "multimachine.largegasturbine", GregTechControllerFamily.LEGACY_TURBINE),
+        TURBINE_HP_STEAM_LEGACY = turbine(ROOT + "MTELargeTurbineHPSteamLegacy", 1152, "multimachine.largehpturbine", GregTechControllerFamily.LEGACY_TURBINE),
+        TURBINE_PLASMA_LEGACY = turbine(ROOT + "MTELargeTurbinePlasmaLegacy", 1153, "multimachine.largeplasmaturbine", GregTechControllerFamily.LEGACY_TURBINE),
+        TURBINE_STEAM = turbine(ROOT + "turbines.MTELargeTurbineSteam", 15524, "multimachine.largeturbine", GregTechControllerFamily.MODERN_TURBINE),
+        TURBINE_HP_STEAM = turbine(ROOT + "turbines.MTELargeTurbineHPSteam", 15525, "multimachine.largehpturbine", GregTechControllerFamily.MODERN_TURBINE),
+        TURBINE_SC_STEAM = turbine(ROOT + "turbines.MTELargeTurbineSCSteam", 15526, "supercriticalsteamturbine", GregTechControllerFamily.MODERN_TURBINE),
+        TURBINE_GAS = turbine(ROOT + "turbines.MTELargeTurbineGas", 15527, "multimachine.largegasturbine", GregTechControllerFamily.MODERN_TURBINE),
+        TURBINE_PLASMA = turbine(ROOT + "turbines.MTELargeTurbinePlasma", 15528, "multimachine.largeplasmaturbine", GregTechControllerFamily.MODERN_TURBINE),
+        XL_TURBINE_STEAM = turbine(GTPP_PRODUCTION + "turbines." + "MTELargerTurbineSteamLegacy", 865, "multimachine.largerturbine", GregTechControllerFamily.XL_TURBINE),
+        XL_TURBINE_HP_STEAM = turbine(GTPP_PRODUCTION + "turbines." + "MTELargerTurbineHPSteamLegacy", 866, "multimachine.largerhpturbine", GregTechControllerFamily.XL_TURBINE),
+        XL_TURBINE_GAS = turbine(GTPP_PRODUCTION + "turbines." + "MTELargerTurbineGasLegacy", 31073, "multimachine.largergasturbine", GregTechControllerFamily.XL_TURBINE),
+        XL_TURBINE_PLASMA = turbine(GTPP_PRODUCTION + "turbines." + "MTELargerTurbinePlasmaLegacy", 31074, "multimachine.largerplasmaturbine", GregTechControllerFamily.XL_TURBINE),
+        XL_TURBINE_SC_STEAM = turbine(GTPP_PRODUCTION + "turbines." + "MTELargerTurbineSCSteamLegacy", 31076, "multimachine.largerscturbine", GregTechControllerFamily.XL_TURBINE),
         CHEMICAL = new GregTechStandardControllerType(ROOT + "MTELargeChemicalReactor", ENHANCED, ENHANCED, ENHANCED, 1169, "multimachine.chemicalreactor", false),
         IMPLOSION = new GregTechStandardControllerType(ROOT + "MTEImplosionCompressor", EXTENDED, EXTENDED, EXTENDED, 1001, "multimachine.implosioncompressor", false),
         CRACKER = new GregTechStandardControllerType(ROOT + "MTEOilCracker", ENHANCED, ENHANCED, ENHANCED, 1160, "multimachine.cracker", false),
@@ -234,6 +248,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
         BOILER_BRONZE_LEGACY, BOILER_STEEL_LEGACY, BOILER_TITANIUM_LEGACY, BOILER_TUNGSTEN_STEEL_LEGACY,
         BOILER_BRONZE, BOILER_STEEL, BOILER_TITANIUM, BOILER_TUNGSTEN_STEEL,
@@ -324,12 +339,20 @@ public final class GregTechStandardControllerType {
             capacityOwner, parallel, MachineModes.NONE, derived);
     }
 
-    boolean gtppFamily() { return GTPP.equals(parent); }
+    /** 普通槽1转子仍由完整库存资源表达；XL转子属于独立外仓，派生计数只作现场核验。 */
+    private static GregTechStandardControllerType turbine(String type, int id, String machine, GregTechControllerFamily family) {
+        return new GregTechStandardControllerType(type, family.parent, family.parent, family.parent, id, machine, false,
+            family == GregTechControllerFamily.XL_TURBINE ? family.parent : MULTI, null, MachineModes.NONE,
+            family == GregTechControllerFamily.XL_TURBINE ? GregTechDerivedControllerCapacity.XL_TURBINE : null, family);
+    }
+    boolean turbineFamily() { return family == GregTechControllerFamily.LEGACY_TURBINE
+        || family == GregTechControllerFamily.MODERN_TURBINE || family == GregTechControllerFamily.XL_TURBINE; }
+    boolean gtppFamily() { return GTPP.equals(parent) || family == GregTechControllerFamily.XL_TURBINE; }
     public boolean steamFamily() { return STEAM.equals(parent); }
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
-    public String textureOwner() { return family != null ? family.parent : steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
+    public String textureOwner() { return turbineFamily() && family != GregTechControllerFamily.XL_TURBINE ? type : family != null ? family.parent : steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
 
     enum LegacyMode {
         // 新增GT++旧键经原生数值窄化读取；保持既有型号自己的精确历史类型不变。
