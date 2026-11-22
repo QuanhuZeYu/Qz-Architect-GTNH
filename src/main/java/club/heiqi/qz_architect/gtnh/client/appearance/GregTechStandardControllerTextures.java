@@ -31,6 +31,16 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_STEAM, 0, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
+        new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_HP_STEAM, 0, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
+        new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_SC_STEAM, 0, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
+        new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_GAS, 0, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
+        new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_PLASMA, 0, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
         new Descriptor(GregTechStandardControllerType.TURBINE_STEAM_LEGACY, 0, 57,
             () -> Textures.BlockIcons.LARGETURBINE_NEW_EMPTY5,
             () -> null, false, GeometryScope.TURBINE_BODY),
@@ -513,7 +523,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
@@ -571,6 +581,10 @@ final class GregTechStandardControllerTextures {
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", geometryScope == GeometryScope.DRILLER_BODY
                     ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase" : body != null ? type.parent : type.textureOwner(), ITexture.class);
+                if (geometryScope == GeometryScope.MODERN_XL_BODY) {
+                    Class<?> casingOwner = type == GregTechStandardControllerType.MODERN_XL_TURBINE_STEAM ? nativeType.getSuperclass() : nativeType;
+                    requireProtected(casingOwner, "getCasing", Class.forName("gregtech.api.casing.Casings", false, nativeType.getClassLoader()));
+                }
                 if (geometryScope == GeometryScope.DRILLER_BODY) requireProtected(nativeType, "getCasingTextureIndex", int.class);
                 if (geometryScope == GeometryScope.TURBINE_BODY) {
                     ABI.method(nativeType, "getMaxEfficiency", type.parent, int.class, ItemStack.class);

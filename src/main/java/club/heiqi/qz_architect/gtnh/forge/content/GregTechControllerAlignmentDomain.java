@@ -18,6 +18,7 @@ final class GregTechControllerAlignmentDomain {
             switch (descriptor.family) {
                 case LEGACY_TURBINE: kind = Kind.TURBINE_LEGACY; break;
                 case MODERN_TURBINE: kind = Kind.TURBINE_MODERN; break;
+                case MODERN_XL_TURBINE: kind = Kind.DEFAULT; break;
                 case XL_TURBINE: kind = Kind.TURBINE_XL_UP; break;
                 default: throw new IllegalStateException("涡轮族姿态声明缺失");
             }
@@ -27,6 +28,7 @@ final class GregTechControllerAlignmentDomain {
     static String initialOwner(GregTechStandardControllerType descriptor) {
         if (descriptor.heatExchangerAlignment() || descriptor == GregTechStandardControllerType.STEAM_WASHER) return descriptor.type;
         if (descriptor.drillerFamily()) return GregTechDrillerFacts.BASE;
+        if (descriptor.modernXLTurbineFamily()) return GregTechStandardControllerType.ENHANCED;
         if (descriptor.turbineFamily()) return descriptor.parent;
         return descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER
             || descriptor.horizontalAlignment()

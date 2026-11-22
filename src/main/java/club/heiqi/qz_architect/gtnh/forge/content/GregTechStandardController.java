@@ -153,11 +153,11 @@ final class GregTechStandardController {
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
             String turbineOverlay = descriptor.turbineFamily() && descriptor.family != GregTechControllerFamily.XL_TURBINE
-                ? descriptor.parent : null;
+                && !descriptor.modernXLTurbineFamily() ? descriptor.parent : null;
             // 太阳塔叶移除正常解绑扫描到的反射镜；首次tick仍沿Common，不视作客户端覆盖票。
             method(type, "onRemoval", clientOverlay || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER ? descriptor.type : descriptor.drillerFamily() ? GregTechDrillerFacts.BASE
-                : descriptor.turbineFamily() ? descriptor.parent : MULTI, void.class);
-            method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
+                : descriptor.turbineFamily() && !descriptor.modernXLTurbineFamily() ? descriptor.parent : MULTI, void.class);
+            method(type, "onBlockDestroyed", descriptor.modernXLTurbineFamily() ? descriptor.parent : GregTechMetaFacts.META, void.class);
             method(type, "onFirstTick", clientOverlay ? descriptor.type : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
         }

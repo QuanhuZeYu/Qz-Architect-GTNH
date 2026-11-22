@@ -15,6 +15,7 @@ enum GregTechControllerFamily {
     FUSION("gregtech.common.tileentities.machines.multi.MTEFusionComputer", ENHANCED, false),
     MODERN_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoilerBase", EXTENDED, false),
     LEGACY_TURBINE("gregtech.common.tileentities.machines.multi.MTELargeTurbineLegacy", ENHANCED, true),
+    MODERN_XL_TURBINE(GregTechModernTurbineResourceFacts.BASE, EXTENDED, true),
     MODERN_TURBINE("gregtech.common.tileentities.machines.multi.turbines.MTELargeTurbineBase", EXTENDED, true),
     XL_TURBINE("gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.production.turbines.MTELargerTurbineBaseLegacy", GTPP, false);
 

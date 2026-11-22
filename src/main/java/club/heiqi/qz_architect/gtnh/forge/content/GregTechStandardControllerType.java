@@ -29,6 +29,11 @@ public final class GregTechStandardControllerType {
         LEGACY_DIESEL_CLASS = ROOT + "MTEDieselEngineLegacy";
 
     public static final GregTechStandardControllerType
+        MODERN_XL_TURBINE_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineSteam", 15519, "multimachine.largerturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
+        MODERN_XL_TURBINE_HP_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineHPSteam", 15520, "multimachine.largerhpturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
+        MODERN_XL_TURBINE_SC_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineSCSteam", 15521, "multimachine.largerscturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
+        MODERN_XL_TURBINE_GAS = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineGas", 15522, "multimachine.largergasturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
+        MODERN_XL_TURBINE_PLASMA = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbinePlasma", 15523, "multimachine.largerplasmaturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
         TURBINE_STEAM_LEGACY = turbine(ROOT + "MTELargeTurbineSteamLegacy", 1131, "multimachine.largeturbine", GregTechControllerFamily.LEGACY_TURBINE),
         TURBINE_GAS_LEGACY = turbine(ROOT + "MTELargeTurbineGasLegacy", 1151, "multimachine.largegasturbine", GregTechControllerFamily.LEGACY_TURBINE),
         TURBINE_HP_STEAM_LEGACY = turbine(ROOT + "MTELargeTurbineHPSteamLegacy", 1152, "multimachine.largehpturbine", GregTechControllerFamily.LEGACY_TURBINE),
@@ -289,6 +294,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        MODERN_XL_TURBINE_STEAM, MODERN_XL_TURBINE_HP_STEAM, MODERN_XL_TURBINE_SC_STEAM, MODERN_XL_TURBINE_GAS, MODERN_XL_TURBINE_PLASMA,
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
         GTPP_SOLAR_TOWER, HEAT_EXCHANGER, GTPP_NUCLEAR_REACTOR, GTPP_CHEMICAL_PLANT, GTPP_ADVANCED_HEAT_EXCHANGER,
@@ -393,8 +399,9 @@ public final class GregTechStandardControllerType {
     /** 普通槽1转子仍由完整库存资源表达；XL转子属于独立外仓，派生计数只作现场核验。 */
     private static GregTechStandardControllerType turbine(String type, int id, String machine, GregTechControllerFamily family) {
         return new GregTechStandardControllerType(type, family.parent, family.parent, family.parent, id, machine, false,
-            family == GregTechControllerFamily.XL_TURBINE ? family.parent : MULTI, null, MachineModes.NONE,
-            family == GregTechControllerFamily.XL_TURBINE ? GregTechDerivedControllerCapacity.XL_TURBINE : null, family);
+            family == GregTechControllerFamily.XL_TURBINE || family == GregTechControllerFamily.MODERN_XL_TURBINE ? family.parent : MULTI, null, MachineModes.NONE,
+            family == GregTechControllerFamily.XL_TURBINE ? GregTechDerivedControllerCapacity.XL_TURBINE
+                : family == GregTechControllerFamily.MODERN_XL_TURBINE ? GregTechDerivedControllerCapacity.MODERN_XL_TURBINE : null, family);
     }
     /** Fusion无独立固定容量Store；能源迁移继续由公共资源及原始载体门禁裁决。 */
     private static GregTechStandardControllerType fusion(String type, int id, String machine) {
@@ -424,8 +431,9 @@ public final class GregTechStandardControllerType {
     boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
     String itemCallbacksOwner() { return this == GTPP_MACERATOR_LEGACY ? type : GregTechMetaFacts.COMMON; }
 
+    boolean modernXLTurbineFamily() { return family == GregTechControllerFamily.MODERN_XL_TURBINE; }
     boolean turbineFamily() { return family == GregTechControllerFamily.LEGACY_TURBINE
-        || family == GregTechControllerFamily.MODERN_TURBINE || family == GregTechControllerFamily.XL_TURBINE; }
+        || family == GregTechControllerFamily.MODERN_TURBINE || family == GregTechControllerFamily.XL_TURBINE || modernXLTurbineFamily(); }
     boolean gtppFamily() { return GTPP.equals(parent) || family == GregTechControllerFamily.XL_TURBINE; }
     public boolean steamFamily() { return STEAM.equals(parent); }
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
@@ -434,6 +442,7 @@ public final class GregTechStandardControllerType {
     public String textureOwner() {
         if (this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
+        if (modernXLTurbineFamily()) return parent;
         if (nanoModuleFamily()) return type;
         if (fusionFamily()) return this == FUSION_MK4 || this == FUSION_MK5 ? type : parent;
         return turbineFamily() && family != GregTechControllerFamily.XL_TURBINE ? type

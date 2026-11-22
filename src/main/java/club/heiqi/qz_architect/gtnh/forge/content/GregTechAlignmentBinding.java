@@ -136,7 +136,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 || descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL ? type.getName() : ENHANCED;
             if (descriptor != null && descriptor.turbineFamily()) {
-                String correctionOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE ? ENHANCED : descriptor.parent;
+                String correctionOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE || descriptor.modernXLTurbineFamily() ? ENHANCED : descriptor.parent;
                 Class<?> correction = type;
                 while (correction != null) {
                     try {
@@ -148,7 +148,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                     } catch (NoSuchMethodException absent) { correction = correction.getSuperclass(); }
                 }
                 if (correction == null) throw gap("涡轮姿态校正入口缺失");
-                String changeOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE ? alignment.getName() : descriptor.parent;
+                String changeOwner = descriptor.family == GregTechControllerFamily.XL_TURBINE || descriptor.modernXLTurbineFamily() ? alignment.getName() : descriptor.parent;
                 method(type, "isFlipChangeAllowed", changeOwner, boolean.class);
                 method(type, "isRotationChangeAllowed", changeOwner, boolean.class);
             }
@@ -161,7 +161,8 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                 method(type, "getBaseMetaTileEntity", GregTechMetaFacts.META, tile);
                 method(type, "setExtendedFacing", facingWriter, void.class, extended);
                 method(type, "onFacingChange", ENHANCED, void.class);
-                method(type, "isFacingValid", ENHANCED, boolean.class, ForgeDirection.class);
+                method(type, "isFacingValid", descriptor != null && descriptor.modernXLTurbineFamily()
+                    ? GregTechStandardControllerType.MULTI : ENHANCED, boolean.class, ForgeDirection.class);
                 method(type, "onMachineBlockUpdate", GregTechStandardController.MULTI, void.class);
                 method(type, "shouldTriggerBlockUpdate", GregTechMetaFacts.META, boolean.class);
                 method(baseType, "getFrontFacing", GregTechMetaFacts.BASE, ForgeDirection.class);

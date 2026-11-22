@@ -32,7 +32,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, CHEMICAL_PLANT;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -65,10 +65,29 @@ enum GregTechDerivedControllerCapacity {
 
     Bound bind(Class<?> type) throws ReflectiveOperationException, IOException {
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes",
-            this == XL_TURBINE ? GregTechControllerFamily.XL_TURBINE.parent : type.getName(), int.class);
+            this == XL_TURBINE ? GregTechControllerFamily.XL_TURBINE.parent
+                : this == MODERN_XL_TURBINE ? GregTechControllerFamily.MODERN_XL_TURBINE.parent : type.getName(), int.class);
         if (this == XL_TURBINE) return new Bound(this, capacity, new GregTechTurbineCapacityFacts(type)::expected, type);
         if (this == ENDOTHERMIC || this == EXOTHERMIC) return new Bound(this, capacity, new MegaCapacityFacts(type, this == EXOTHERMIC));
         if (this == ENTROPIC) return new Bound(this, capacity, new EntropicCapacityFacts(type));
+        if (this == MODERN_XL_TURBINE) {
+            // 已准入资源域仅十二空holder；独立读实际槽，不把槽数当容量或调用旧XL扫描清理。
+            String handler = "com.cleanroommc.modularui.utils.item.ItemStackHandler";
+            Class<?> holderType = GregTechAbi.nativeClass("com.cleanroommc.modularui.utils.item.LimitingItemStackHandler", type.getClassLoader());
+            Field holder = GregTechAbi.field(type, "turbineHolder", GregTechModernTurbineResourceFacts.BASE, holderType);
+            if (!Modifier.isFinal(holder.getModifiers())) throw gap("现代XL holder不再final");
+            Method slots = GregTechAbi.method(holderType, "getSlots", handler, int.class);
+            Method stack = GregTechAbi.method(holderType, "getStackInSlot", handler, net.minecraft.item.ItemStack.class, int.class);
+            return new Bound(this, capacity, meta -> {
+                if (meta == null || meta.getClass() != type) throw gap("现代XL现场精确类型变化");
+                Object actual = GregTechAbi.read(holder, meta);
+                if (actual == null || actual.getClass() != holderType || !Integer.valueOf(12).equals(GregTechAbi.call(slots, actual)))
+                    throw gap("现代XL真实holder布局变化");
+                for (int slot = 0; slot < 12; slot++) if (GregTechAbi.call(stack, actual, slot) != null)
+                    throw gap("现代XL非空holder保留资源，尚无转子供取能力");
+                return 0;
+            }, type);
+        }
         if (this == CHEMICAL_PLANT) return new Bound(this, capacity, new GregTechChemicalPlantCapacityFacts(type)::expected);
         if (this == CUTTING) return new Bound(this, capacity, new GregTechCuttingCapacityFacts(type)::expected);
         if (this == MASS_FABRICATOR) return new Bound(this, capacity, new GregTechMassFabricatorCapacityFacts(type)::expected);

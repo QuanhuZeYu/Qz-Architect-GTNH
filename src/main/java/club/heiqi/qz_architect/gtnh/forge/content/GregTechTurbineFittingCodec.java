@@ -15,7 +15,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile;
 
-/** 仅固定十四个精确叶；来源只读与正常工具分别冻结，不扩大继承树准入。 */
+/** 仅固定表内精确叶；来源只读与正常工具分别冻结，不扩大继承树准入。 */
 final class GregTechTurbineFittingCodec {
     static final String KEY = "turbineFitting";
     private static final String G = "gregtech.common.tileentities.machines.multi.", M = G + "turbines.",
@@ -23,12 +23,18 @@ final class GregTechTurbineFittingCodec {
         MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase";
     private GregTechTurbineFittingCodec() {}
     private static final class Descriptor {
-        final String type, owner, canonical; final int id; final boolean xl;
+        final String type, owner, canonical; final int id; final boolean xl, modernXL;
         Descriptor(String prefix, String leaf, String parent, int id, String canonical, boolean xl) {
             type = prefix + leaf; owner = prefix + parent; this.id = id; this.canonical = canonical; this.xl = xl;
+            this.modernXL = GregTechModernTurbineResourceFacts.BASE.equals(owner);
         }
     }
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechModernTurbineResourceFacts.PREFIX, "MTEXLTurbineSteam", "MTEXLTurbineBase", 15519, "multimachine.largerturbine", false),
+        new Descriptor(GregTechModernTurbineResourceFacts.PREFIX, "MTEXLTurbineHPSteam", "MTEXLTurbineBase", 15520, "multimachine.largerhpturbine", false),
+        new Descriptor(GregTechModernTurbineResourceFacts.PREFIX, "MTEXLTurbineSCSteam", "MTEXLTurbineBase", 15521, "multimachine.largerscturbine", false),
+        new Descriptor(GregTechModernTurbineResourceFacts.PREFIX, "MTEXLTurbineGas", "MTEXLTurbineBase", 15522, "multimachine.largergasturbine", false),
+        new Descriptor(GregTechModernTurbineResourceFacts.PREFIX, "MTEXLTurbinePlasma", "MTEXLTurbineBase", 15523, "multimachine.largerplasmaturbine", false),
         new Descriptor(G, "MTELargeTurbineSteamLegacy", "MTELargeTurbineLegacy", 1131, "multimachine.largeturbine", false),
         new Descriptor(G, "MTELargeTurbineGasLegacy", "MTELargeTurbineLegacy", 1151, "multimachine.largegasturbine", false),
         new Descriptor(G, "MTELargeTurbineHPSteamLegacy", "MTELargeTurbineLegacy", 1152, "multimachine.largehpturbine", false),
@@ -66,7 +72,7 @@ final class GregTechTurbineFittingCodec {
             slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
             save = method(type, "saveNBTData", descriptor.owner, void.class, NBTTagCompound.class);
             method(type, "loadNBTData", descriptor.owner, void.class, NBTTagCompound.class);
-            looseMode = descriptor.xl ? method(type, "isLooseMode", descriptor.owner, boolean.class) : null;
+            looseMode = descriptor.xl || descriptor.modernXL ? method(type, "isLooseMode", descriptor.owner, boolean.class) : null;
             shape(prototype);
             if (!GregTechTurbineFittingProfile.values(false).equals(configuration(prototype))) throw gap("原型松紧缺省变化");
         }
