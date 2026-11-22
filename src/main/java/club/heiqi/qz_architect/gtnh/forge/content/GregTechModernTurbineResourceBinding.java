@@ -55,7 +55,8 @@ public final class GregTechModernTurbineResourceBinding implements GregTechMetaB
     @Override public boolean retainsSourceEvidence(String root) { return GregTechModernTurbineResourceFacts.ROOT.equals(root); }
     @Override public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         GregTechModernTurbineResourceFacts.SourceFacts fixed = source(definition, meta);
-        if (meta != null) fixed.requireEmptyLive(meta);
+        if (meta != null) fixed.observeLive(meta);
+        // 捕获观察保留合法非空资源；核空仅属于恢复与移除门禁，不能连带丢掉普通两槽布局。
         return -1; // 仅利用既有现场观察时机，普通两槽布局仍由原库存 owner 决定。
     }
     @Override public Optional<SemanticValue> captureObserved(ForgeGregTechMachines.Definition definition, SemanticValue observations) { return Optional.empty(); }

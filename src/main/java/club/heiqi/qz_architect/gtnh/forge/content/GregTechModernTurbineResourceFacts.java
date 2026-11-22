@@ -119,11 +119,15 @@ final class GregTechModernTurbineResourceFacts {
             if (serialized == null || !ForgeSemanticNbt.project(expected).equals(ForgeSemanticNbt.project(serialized))) throw gap("公开槽内容与 serializeNBT 不一致");
             return (NBTTagCompound) serialized.copy();
         }
-        void requireEmptyLive(Object meta) throws IOException {
+        /** 来源观察仅核公开 holder 与真实保存原根一致，非空资源由所属捕获单独保留并报告 gap。 */
+        NBTTagCompound observeLive(Object meta) throws IOException {
             NBTTagCompound observed = snapshot(meta), raw = new NBTTagCompound();
             call(save, meta, raw);
             if (!raw.hasKey(ROOT, 10) || !ForgeSemanticNbt.project(observed).equals(ForgeSemanticNbt.project(raw.getTag(ROOT)))) throw gap("真实 save 原根与现场 holder 不一致");
-            requireEmptySource(raw);
+            return raw;
+        }
+        void requireEmptyLive(Object meta) throws IOException {
+            requireEmptySource(observeLive(meta));
         }
         void requireTarget(SemanticValue state) throws IOException {
             SemanticValue value = SemanticFields.get(SemanticFields.get(state, "resources"), ROOT);
