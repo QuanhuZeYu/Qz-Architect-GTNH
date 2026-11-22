@@ -17,11 +17,12 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
     public static final String BENDER = "bender", FORMING_PRESS = "forming_press";
     public static final String VACUUM_FURNACE = "vacuum_furnace", CHEMICAL_DEHYDRATOR = "chemical_dehydrator";
     public static final String MASS_FABRICATING = "mass_fabricating", RECYCLING = "recycling";
+    public static final String ARC = "arc", PLASMA = "plasma";
     public static final String FURNACE = "furnace", BLASTING = "blasting", SMOKING = "smoking";
     public static final GregTechMachineModeProfile INSTANCE = new GregTechMachineModeProfile();
     private static final Set<String> FIELDS = Collections.singleton("mode");
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(
-        Arrays.asList("machineMode", "mMode", "packageMode", "polarizerMode", "mFormingMode", "mPackageMode", "mDehydratorMode", "mChemicalMode")));
+        Arrays.asList("machineMode", "mMode", "packageMode", "polarizerMode", "mFormingMode", "mPackageMode", "mDehydratorMode", "mChemicalMode", "mPlasmaMode")));
     private GregTechMachineModeProfile() {}
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
@@ -34,6 +35,7 @@ public final class GregTechMachineModeProfile implements GregTechInvariantProfil
             || BENDER.equals(mode) || FORMING_PRESS.equals(mode) || VACUUM_FURNACE.equals(mode) || CHEMICAL_DEHYDRATOR.equals(mode)
             || MASS_FABRICATING.equals(mode) || RECYCLING.equals(mode)
             || FURNACE.equals(mode) || BLASTING.equals(mode) || SMOKING.equals(mode)
+            || ARC.equals(mode) || PLASMA.equals(mode)
             ? "" : "GT工作模式须使用已声明的模式名";
     }
     public static SemanticValue value(String mode) {

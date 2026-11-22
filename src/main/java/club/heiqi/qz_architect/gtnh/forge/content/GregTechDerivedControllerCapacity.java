@@ -32,7 +32,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT, ARC_FURNACE;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -88,6 +88,7 @@ enum GregTechDerivedControllerCapacity {
                 return 0;
             }, type);
         }
+        if (this == ARC_FURNACE) return new Bound(this, capacity, new GregTechArcFurnaceCapacityFacts(type)::expected, type);
         if (this == CHEMICAL_PLANT) return new Bound(this, capacity, new GregTechChemicalPlantCapacityFacts(type)::expected);
         if (this == CUTTING) return new Bound(this, capacity, new GregTechCuttingCapacityFacts(type)::expected);
         if (this == MASS_FABRICATOR) return new Bound(this, capacity, new GregTechMassFabricatorCapacityFacts(type)::expected);
