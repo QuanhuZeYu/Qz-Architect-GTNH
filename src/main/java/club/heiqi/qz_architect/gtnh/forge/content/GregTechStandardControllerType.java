@@ -120,6 +120,10 @@ public final class GregTechStandardControllerType {
         GTPP_CHISEL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialChiselLegacy", 31069, "multimachine.adv.chisel", false, tier -> 16 * tier, null),
         // 堆肥及水属于外仓；tier只缓存结构，铺水由原生加工触发，不属于配置安装。
         GTPP_ALGAE_POND_LEGACY = gtpp(GTPP_PRODUCTION + "algae.MTEAlgaePondBaseLegacy", 997, "algaefarm.controller.tier.single", false, null, null),
+        // 鱼种由外部输入总线电路选配方；水归外舱，铺水只沿原生加工，不增控制器模式。
+        GTPP_FISHING_POND_LEGACY = gtpp(GTPP_PRODUCTION + "MTEIndustrialFishingPondLegacy", 829, "industrial.fishpond.controller.tier.single", false, tier -> 2 * (tier + 1), null),
+        // 滤芯是controller槽1真实库存，耐久随物品NBT保存；捕获/安装不调用跨仓取料与磨损。
+        GTPP_THERMAL_BOILER_LEGACY = gtpp(GTPP_PRODUCTION + "MTEThermalBoilerLegacy", 875, "gtplusplus.thermal.boiler", false, null, null),
         // boost及三项fuel数值为外仓燃料运行诊断；原生处理容量0与默认面板配置1分属不同职责。
         GTPP_SEMIFLUID_GENERATOR = new GregTechStandardControllerType(GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP,
             GTPP_PRODUCTION + "MTELargeSemifluidGenerator", GTPP_PRODUCTION + "MTELargeSemifluidGenerator", 31026,
@@ -193,7 +197,8 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
-        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR
+        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
+        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY
     };
 
     public final String type, parent;
@@ -305,7 +310,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -318,17 +323,19 @@ public final class GregTechStandardControllerType {
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
         switch (name) {
-            case "supportsBatchMode": return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
+            case "supportsBatchMode":
+                if (this == GTPP_THERMAL_BOILER_LEGACY) return type;
+                return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking":
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
-                || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR ? type : MULTI;
+                || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
             case "supportsPowerPanel":
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
                 return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
-                    || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR ? type : MULTI;
+                    || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "isInputSeparationEnabled": return fixedInputSeparation() ? type : MULTI;
