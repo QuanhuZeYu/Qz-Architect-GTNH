@@ -132,6 +132,16 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
             () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        // Cyclotron的inactive getter依赖carrier.isActive；直接消费已核图标，避免调用裸原型。
+        new Descriptor(GregTechStandardControllerType.GTPP_CYCLOTRON, 0, 44,
+            () -> TexturesGtBlock.Overlay_MatterFab_Animated, () -> TexturesGtBlock.Overlay_MatterFab_Animated_Glow),
+        new Descriptor(GregTechStandardControllerType.GTPP_TREE_FARM_LEGACY, 0, 95,
+            () -> TexturesGtBlock.oMCATreeFarm, () -> null),
+        // IsaMill的九格覆盖票由客户端生命周期维护，蓝图自有网格只表达控制器本体。
+        new Descriptor(GregTechStandardControllerType.GTPP_ISA_MILL, 0, 66,
+            GregTechStandardControllerTextures::isaMillFront, () -> null),
+        new Descriptor(GregTechStandardControllerType.NEUTRONIUM_COMPRESSOR, 16, 54,
+            () -> Textures.BlockIcons.OVERLAY_MULTI_NEUTRONIUM, () -> Textures.BlockIcons.OVERLAY_MULTI_NEUTRONIUM_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_REFINERY, 0, 82,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_SMELTER_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_ELEMENTAL_DUPLICATOR, 0, 67,
@@ -230,6 +240,23 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null)
     };
     private GregTechStandardControllerTextures() {}
+    /** 复用叶类已注册的静态图标；不另建CustomIcon或调用覆盖层/renderer。 */
+    private static IIconContainer isaMillFront() {
+        try {
+            Class<?> owner = Class.forName(GregTechStandardControllerType.GTPP_ISA_MILL.type, false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getDeclaredField("frontFace");
+            int flags = field.getModifiers();
+            if (field.getType() != IIconContainer.class || !java.lang.reflect.Modifier.isPrivate(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags))
+                throw gap("IsaMill所属静态图标声明变化");
+            field.setAccessible(true);
+            Object icon = field.get(null);
+            if (!(icon instanceof IIconContainer)) throw gap("IsaMill所属静态图标缺席");
+            return (IIconContainer) icon;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("IsaMill所属静态图标不可用", unavailable);
+        }
+    }
     static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         Descriptor descriptor = find(definition);
@@ -306,7 +333,9 @@ final class GregTechStandardControllerTextures {
                     // 共同cube只消费叶图标与所属机壳getter；蒸汽机壳ID留在Steam父，压力判定留在叶。
                     for (String name : new String[] {"getActiveOverlay", "getInactiveOverlay"})
                         requireProtected(nativeType, name, IIconContainer.class);
-                    Class<?> glowOwner = type == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY ? nativeType.getSuperclass() : nativeType;
+                    Class<?> glowOwner = type == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
+                        || type == GregTechStandardControllerType.GTPP_TREE_FARM_LEGACY || type == GregTechStandardControllerType.GTPP_ISA_MILL
+                        ? nativeType.getSuperclass() : nativeType;
                     for (String name : new String[] {"getActiveGlowOverlay", "getInactiveGlowOverlay"})
                         requireProtected(glowOwner, name, IIconContainer.class);
                     requireProtected(type.steamFamily() ? nativeType.getSuperclass() : nativeType, "getCasingTextureId", int.class);

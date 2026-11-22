@@ -47,6 +47,8 @@ final class GregTechStandardController {
     }
     boolean hasLegacyBatch(NBTTagCompound source) { return descriptor.gtppFamily() && source.hasKey("mUseMultiparallelMode"); }
     boolean batch(NBTTagCompound source) throws IOException {
+        // 旧树场getter恒false，历史backing根也不能开启有效批处理。
+        if (descriptor == GregTechStandardControllerType.GTPP_TREE_FARM_LEGACY) return false;
         return hasLegacyBatch(source) ? legacyBoolean(source, "mUseMultiparallelMode") : source.getBoolean("batchMode");
     }
     String voiding(NBTTagCompound source, String current) throws IOException {
@@ -112,11 +114,12 @@ final class GregTechStandardController {
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()) {
-            // 旧离心机在这两个入口只追加客户端覆盖票的生成和清理。
-            boolean legacyCentrifuge = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY;
-            method(type, "onRemoval", legacyCentrifuge ? descriptor.type : MULTI, void.class);
+            // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
+            boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
+                || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
+            method(type, "onRemoval", clientOverlay ? descriptor.type : MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
-            method(type, "onFirstTick", legacyCentrifuge ? descriptor.type : GregTechMetaFacts.COMMON, void.class,
+            method(type, "onFirstTick", clientOverlay ? descriptor.type : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
         }
         if (descriptor.steamFamily()) {

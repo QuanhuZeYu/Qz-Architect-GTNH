@@ -103,6 +103,13 @@ public final class GregTechStandardControllerType {
             GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
         GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        GTPP_CYCLOTRON = gtpp(GTPP_PRODUCTION + "MTECyclotron", 828, "cyclotron.tier.single", false, null, null),
+        // 树苗属于控制器真实槽1，工具归外部输入总线；库存继续按普通两槽完整NBT处理。
+        GTPP_TREE_FARM_LEGACY = gtpp(GTPP_PRODUCTION + "MTETreeFarmLegacy", 836, "treefarm.controller.tier.single", false, null, null),
+        // 磨球及其耐久归外部MillingBalls hatch，控制器只持重扫引用和客户端覆盖票。
+        GTPP_ISA_MILL = gtpp(GTPP_PROCESSING + "MTEIsaMill", 31027, "gtpp.multimachine.isamill", false, null, null),
+        NEUTRONIUM_COMPRESSOR = new GregTechStandardControllerType(ROOT + "compressor.MTENeutroniumCompressor", EXTENDED, EXTENDED, EXTENDED,
+            3007, "multimachine.neutroniumcompressor", true, ROOT + "compressor.MTENeutroniumCompressor"),
         GTPP_ELEMENTAL_DUPLICATOR = gtpp(GTPP_PRODUCTION + "MTEElementalDuplicator", 31050, "gtpp.multimachine.replicator", false, tier -> 8 * tier, null),
         GTPP_ALLOY_SMELTER = gtpp(GTPP_PROCESSING + "MTEIndustrialAlloySmelter", 31023, "industrialalloysmelter.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_ALLOY_SMELTER),
         GTPP_ALLOY_BLAST = gtpp(GTPP_PRODUCTION + "MTEAlloyBlastSmelter", 810, "industrialsalloyamelter.controller.tier.single", true, null, null),
@@ -225,7 +232,8 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
         INDUSTRIAL_ROCK_BREAKER, ADVANCED_IMPLOSION, INDUSTRIAL_FISHING_POND, INDUSTRIAL_COMPRESSOR, INDUSTRIAL_CHISEL,
         MASS_SOLIDIFIER, FLUID_SHAPER, ELECTRIC_IMPLOSION, MULTI_FURNACE, LATEX, LARGE_FLUID_EXTRACTOR, LASER_ENGRAVER, INDUSTRIAL_CUTTING, NANO_FORGE,
-        MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
+        MEGA_ALLOY_BLAST, GTPP_FLUID_HEATER, GTPP_REFINERY, GTPP_CYCLOTRON, GTPP_TREE_FARM_LEGACY, GTPP_ISA_MILL, NEUTRONIUM_COMPRESSOR,
+        GTPP_ELEMENTAL_DUPLICATOR, GTPP_ALLOY_SMELTER, GTPP_ALLOY_BLAST,
         GTPP_ELECTROLYZER_LEGACY, GTPP_SIFTER_LEGACY, GTPP_EXTRUDER_LEGACY, GTPP_CUTTER_LEGACY,
         GTPP_THERMAL_CENTRIFUGE_LEGACY, GTPP_CENTRIFUGE_LEGACY, GTPP_ROCK_BREAKER_LEGACY,
         GTPP_FORGE_HAMMER_LEGACY, GTPP_COKE_OVEN_LEGACY, GTPP_WIREMILL_LEGACY, GTPP_MIXER_LEGACY,
@@ -374,7 +382,7 @@ public final class GregTechStandardControllerType {
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode":
-                if (this == GTPP_THERMAL_BOILER_LEGACY) return type;
+                if (this == GTPP_THERMAL_BOILER_LEGACY || this == GTPP_TREE_FARM_LEGACY) return type;
                 return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking":
@@ -382,13 +390,13 @@ public final class GregTechStandardControllerType {
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
                 || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY
-                || this == GTPP_SPARGE_TOWER ? type : MULTI;
+                || this == GTPP_SPARGE_TOWER || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
             case "supportsPowerPanel":
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
                 return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
                     || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
-            case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
+            case "isBatchModeEnabled": return this == TREE_FARM || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
             case "isInputSeparationEnabled": return fixedInputSeparation() ? type : MULTI;
             case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
