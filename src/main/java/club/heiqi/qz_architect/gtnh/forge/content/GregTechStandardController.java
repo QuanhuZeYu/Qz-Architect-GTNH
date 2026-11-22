@@ -28,7 +28,7 @@ final class GregTechStandardController {
     boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
     String initialAlignmentOwner() { return GregTechControllerAlignmentDomain.initialOwner(descriptor); }
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
-    String inputSeparationOwner() { return descriptor.inputSeparation ? descriptor.type : MULTI; }
+    String inputSeparationOwner() { return descriptor.nanoModuleFamily() ? descriptor.parent : descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
     IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
     GregTechDerivedControllerCapacity.Bound bindDerivedCapacity() throws ReflectiveOperationException, IOException {
@@ -38,6 +38,8 @@ final class GregTechStandardController {
     String maxInputVoltageOwner() { return descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
     boolean gtppFamily() { return descriptor.gtppFamily(); }
     boolean hasInputSeparationFallback(NBTTagCompound source) {
+        // Nano的Multi.load缺根直接读false；这里只允许缺席，不接纳显式坏根或构造默认true。
+        if (descriptor.nanoModuleFamily() && !source.hasKey("inputSeparation")) return true;
         // 这些精确叶类在正式根缺席时有完整原生回退；仅搅拌机的双根缺席默认true。
         return (descriptor == GregTechStandardControllerType.GTPP_WIREMILL_LEGACY
             || descriptor == GregTechStandardControllerType.GTPP_MIXER_LEGACY
@@ -110,7 +112,7 @@ final class GregTechStandardController {
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
-        if (descriptor.turbineFamily()) {
+        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily()) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
             Class<?> recipeOwner = type;
@@ -121,10 +123,16 @@ final class GregTechStandardController {
             }
             if (recipeSlot == null || !MULTI.equals(recipeOwner.getName()) || recipeSlot.getReturnType() != boolean.class
                 || !java.lang.reflect.Modifier.isProtected(recipeSlot.getModifiers()) || java.lang.reflect.Modifier.isStatic(recipeSlot.getModifiers()))
-                throw gap("涡轮控制器真实配方槽声明变化");
+                throw gap("所属控制器真实配方槽声明变化");
             recipeSlot.setAccessible(true);
             if (!Integer.valueOf(1).equals(call(slotIndex, prototype)) || !Boolean.TRUE.equals(call(recipeSlot, prototype)))
-                throw gap("涡轮槽1须保持原生可用配方槽；转子沿完整库存资源迁移");
+                throw gap("所属槽1须保持原生可用配方槽；物品沿完整库存资源迁移");
+        }
+        if (descriptor.nanoModuleFamily()) {
+            // 这里只核构造默认hook，Multi.load缺根inputSeparation仍为false，不改来源解析策略。
+            Method defaults = method(type, "getDefaultInputSeparationMode", descriptor.defaultNanoInputSeparationOwner(), boolean.class);
+            if (!Boolean.valueOf(descriptor.defaultNanoInputSeparation()).equals(call(defaults, prototype)))
+                throw gap("Nano模块构造默认输入分离变化");
         }
         method(type, "initDefaultModes", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         method(type, "setItemNBT", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);

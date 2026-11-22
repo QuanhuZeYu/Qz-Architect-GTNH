@@ -199,6 +199,25 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
             () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        // Nano九叶共用动态白色本体，idle正面只叠所属基础图标与glow。
+        new Descriptor(GregTechStandardControllerType.NANO_ASSEMBLY_MATRIX, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_MATRIX, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_MATRIX_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_PART_PROCESSOR, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_PART_PROCESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_PART_PROCESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_ETCHING_ARRAY, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ETCHING_ARRAY, () -> Textures.BlockIcons.OVERLAY_FRONT_ETCHING_ARRAY_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_CUTTING_CHAMBER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_CUTTING_CHAMBER, () -> Textures.BlockIcons.OVERLAY_FRONT_CUTTING_CHAMBER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_WIRE_TRACER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_WIRE_TRACER, () -> Textures.BlockIcons.OVERLAY_FRONT_WIRE_TRACER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_SUPERCONDUCTOR_SPLITTER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_SUPERCONDUCTOR_SPLITTER, () -> Textures.BlockIcons.OVERLAY_FRONT_SUPERCONDUCTOR_SPLITTER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_OPTICAL_ORGANIZER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_OPTICAL_ORGANIZER, () -> Textures.BlockIcons.OVERLAY_FRONT_OPTICAL_ORGANIZER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_ENCASEMENT_WRAPPER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ENCASEMENT_WRAPPER, () -> Textures.BlockIcons.OVERLAY_FRONT_ENCASEMENT_WRAPPER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_BIOLOGICAL_COORDINATION, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BIOLOGICAL_COORDINATION, () -> Textures.BlockIcons.OVERLAY_FRONT_BIOLOGICAL_COORDINATION_GLOW),
         // 粉碎机新装structureTier=0取钛壳，二级结构外观由现场扫描决定。
         new Descriptor(GregTechStandardControllerType.GTPP_MACERATOR_LEGACY, 0, 50,
             () -> TexturesGtBlock.Overlay_MatterFab, () -> TexturesGtBlock.Overlay_MatterFab_Glow),
@@ -325,6 +344,25 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null)
     };
     private GregTechStandardControllerTextures() {}
+    /** Complex运行时注册的本体纹理号；避免把开发闭包之外的Casings父接口带入静态链接。 */
+    private static Object nanoBody() {
+        try {
+            Class<?> owner = Class.forName("gregtech.common.tileentities.machines.multi.nanochip.MTENanochipAssemblyComplex", false,
+                GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getField("CASING_INDEX_WHITE");
+            int flags = field.getModifiers();
+            if (field.getDeclaringClass() != owner || field.getType() != int.class
+                || !java.lang.reflect.Modifier.isPublic(flags) || !java.lang.reflect.Modifier.isStatic(flags)
+                || !java.lang.reflect.Modifier.isFinal(flags)) throw gap("Nano本体纹理号声明变化");
+            int index = field.getInt(null);
+            if (index < 0) throw gap("Nano本体纹理号未注册");
+            Object body = Textures.BlockIcons.getCasingTextureForId(index);
+            if (body == null) throw gap("Nano本体纹理缺席");
+            return body;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("Nano所属本体纹理不可用", unavailable);
+        }
+    }
     /** 复用叶类已注册的静态图标；不另建CustomIcon或调用覆盖层/renderer。 */
     private static IIconContainer isaMillFront() {
         try {
@@ -457,7 +495,7 @@ final class GregTechStandardControllerTextures {
             boolean casingTextureMethod, GeometryScope geometryScope) {
             this(type, page, index, front, glow, casingTextureMethod, geometryScope, null);
         }
-        /** FusionGlass是控制器本体，结构机壳及形成态运行覆盖层不进入新装预览。 */
+        /** 所属动态本体纹理；结构机壳及形成态运行覆盖层不进入新装预览。 */
         Descriptor(GregTechStandardControllerType type, Supplier<Object> body, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
             this(type, 0, 0, front, glow, true, GeometryScope.STANDARD_CUBE, body);
         }

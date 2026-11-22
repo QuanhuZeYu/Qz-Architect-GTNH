@@ -8,6 +8,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControl
 /** 表内精确控制器族的不可变owner事实；不据运行时继承扩大型号准入。 */
 enum GregTechControllerFamily {
     LEGACY_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoiler", ENHANCED, true),
+    NANO_MODULE("gregtech.common.tileentities.machines.multi.nanochip.MTENanochipAssemblyModuleBase", EXTENDED, false),
     FUSION("gregtech.common.tileentities.machines.multi.MTEFusionComputer", ENHANCED, false),
     MODERN_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoilerBase", EXTENDED, false),
     LEGACY_TURBINE("gregtech.common.tileentities.machines.multi.MTELargeTurbineLegacy", ENHANCED, true),
@@ -29,7 +30,7 @@ enum GregTechControllerFamily {
             case "isBatchModeEnabled":
             case "isInputSeparationEnabled": return MULTI;
             case "supportsSingleRecipeLocking": return recipeLockAtParent || this == XL_TURBINE ? parent : MULTI;
-            case "supportsPowerPanel": return this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION ? MULTI : parent;
+            case "supportsPowerPanel": return this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION || this == NANO_MODULE ? MULTI : parent;
             case "getAllowedVoidingModes": return this == FUSION ? parent : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的控制器族配置方法：" + name);
         }
