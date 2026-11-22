@@ -37,9 +37,14 @@ public final class GregTechDrillerBinding implements GregTechMetaBindings.Bindin
     @Override public boolean requiredFor(Object prototype) { return probe(prototype); }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechDrillerBinding(prototype) : null; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        // 内建操作复用同一固定事实；替换操作仍保留按本原型绑定的独立必需声明。
+        return operation instanceof GregTechDrillerBinding ? operation : bindEntry(prototype);
+    }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
     private GregTechDrillerFacts.SourceFacts source(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
-        if (definition == null || definition.prototype() != prototype || definition.profiles.binding(ID) != this) throw GregTechDrillerFacts.gap("固定用途变化");
+        if (definition == null || definition.prototype() != prototype
+            || definition.profiles.binding(ID) != this && definition.profiles.requiredBinding(ID) != this) throw GregTechDrillerFacts.gap("固定用途变化");
         if (source == null) throw GregTechAbi.expectedGap("GT钻井来源不可用", sourceFailure);
         source.require(definition, meta); return source;
     }
