@@ -614,6 +614,25 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
     public void configureBound(TileEntity tile, SemanticValue state) throws ReflectiveOperationException, IOException { configureBound(tile, state, null); }
     public void configureBound(TileEntity tile, SemanticValue state, EntityPlayer actor) throws ReflectiveOperationException, IOException { configure(tile, state, definition(state), actor); }
+    /** 本仓施工内部入口：只在已预扣且正常成品放置成功后调用，原位配置继续使用configureBound。 */
+    public void configureInstalledBound(TileEntity tile, SemanticValue state, EntityPlayer actor, java.util.function.BooleanSupplier live)
+        throws ReflectiveOperationException, IOException {
+        Definition machine = definition(state);
+        if (tile == null || live == null || !live.getAsBoolean()) throw new ForgeBlockContent.HostEncodingGap("GT新装配置授权已失效");
+        World world = tile.getWorldObj();
+        GregTechActors.require(world, actor);
+        if (tile.isInvalid() || world.getTileEntity(tile.xCoord, tile.yCoord, tile.zCoord) != tile || !machine.matches(tile)
+            || !machine.pipe && !actor.getUniqueID().equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)))
+            throw new ForgeBlockContent.HostEncodingGap("GT新装配置的现场或玩家归属变化");
+        state = machine.profiles.normalize(state);
+        String problem = problemState(state);
+        if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
+        Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+        if (!live.getAsBoolean()) throw new ForgeBlockContent.HostEncodingGap("GT新装初值写入前授权已失效");
+        machine.profiles.initializeInstalledConfiguration(machine, state, meta);
+        if (!live.getAsBoolean()) throw new ForgeBlockContent.HostEncodingGap("GT新装正常配置前授权已失效");
+        configureBound(tile, state, actor);
+    }
     public SemanticValue observeBound(TileEntity tile) throws IOException { return GregTechMetaContent.observe(tile, machines, names); }
     SemanticValue observeBound(TileEntity tile, String canonical, NBTTagCompound data) throws IOException { return GregTechMetaContent.observe(tile, machines, names, canonical, data); }
 

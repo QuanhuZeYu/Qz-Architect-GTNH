@@ -12,7 +12,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDrillerProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 
 /** 局部配置沿固定ProfileBinding组合；原位只正常apply，新载体只初始化配置与构造运行默认。 */
-public final class GregTechDrillerBinding implements GregTechMetaBindings.Binding {
+public final class GregTechDrillerBinding implements GregTechMetaBindings.Binding, GregTechMetaBindings.InstalledConfigurationInitializer {
     private static final String ID = GregTechDrillerProfile.ID;
     private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
         Collections.singleton(ID), Collections.emptySet(), true,
@@ -74,6 +74,11 @@ public final class GregTechDrillerBinding implements GregTechMetaBindings.Bindin
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, value, meta); normal(definition).preflight(definition, meta, value);
+    }
+    @Override public void initializeInstalledConfiguration(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
+        // 此职责只由已核成品放置成功的INSTALL入口分派；不调用一般来源观察，也不冒充原位调整。
+        source(definition, meta).checked(value);
+        normal(definition).initializeInstalled(definition, meta, value);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         preflight(definition, value, meta); normal(definition).apply(definition, meta, value);

@@ -128,6 +128,17 @@ final class GregTechDrillerFacts {
             x = "ore".equals(d.family) ? protectedRead(type, "getXDrill", BASE) : null;
             z = x == null ? null : protectedRead(type, "getZDrill", BASE);
         }
+        void initializeInstalled(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted) throws IOException {
+            source.checked(wanted); source.require(definition, meta);
+            TileEntity tile = source.carrier.live(meta, source.registry.id, definition.baseType, false, "钻井新装初值");
+            // 这里只验证安装候选没有活动工作区；新装角色由上层持有，不以这些值推断新旧。
+            if ((Boolean) call(active, tile) || call(activeChunk, meta) != null) throw gap("新装候选已有活动工作区");
+            if (range != null) {
+                int target = source.range(wanted);
+                if (!Integer.valueOf(target).equals(call(source.range, meta))) call(range, meta, target);
+                if (!Integer.valueOf(target).equals(call(source.range, meta))) throw gap("新装范围初值回证不符");
+            }
+        }
         void preflight(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted) throws IOException {
             source.checked(wanted);
             if (meta == null) return;

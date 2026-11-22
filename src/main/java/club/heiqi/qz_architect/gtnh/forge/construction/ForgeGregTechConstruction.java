@@ -155,7 +155,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!machine.matches(tile)) return unknown("GT受理后机器构造不符", null);
             GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
             if (resources != null) resources.applyInstalledBeforeConfiguration(tile, action.state, machine);
-            machines.configureBound(tile, GregTechResourceConstruction.installedConfiguration(tile, action.state, machine), player);
+            machines.configureInstalledBound(tile, GregTechResourceConstruction.installedConfiguration(tile, action.state, machine), player, live);
             GregTechCoverConstruction.applyInstalled(tile, action.state, machines.coverTable(), player, returned);
             GregTechResourceConstruction.applyInstalled(tile, action.state, machine);
             if (resources != null) resources.applyInstalled(tile,action.state,machine);

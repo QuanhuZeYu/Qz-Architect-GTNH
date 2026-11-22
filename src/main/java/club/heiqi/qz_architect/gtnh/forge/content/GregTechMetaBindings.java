@@ -36,6 +36,10 @@ public final class GregTechMetaBindings {
         void preflightResourceReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException;
         void verifyResourceReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException;
     }
+    /** 仅正常成品放置成功后的配置初值；安装角色由施工入口持有，不从现场状态猜测。 */
+    interface InstalledConfigurationInitializer {
+        void initializeInstalledConfiguration(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException;
+    }
     public interface Binding {
         /** 所属绑定声明已核的目标侧许可；null表示沿共同基类事实。 */
         default GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) { return null; }
@@ -179,6 +183,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerAnimationProfile.ID, new GregTechControllerAnimationBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModernTurbineResourceProfile.ID, new GregTechModernTurbineResourceBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDrillerProfile.ID, new GregTechDrillerBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSteamStructureProfile.ID, new GregTechSteamStructureBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerBoostProfile.ID, new GregTechControllerBoostBinding());
@@ -862,6 +867,15 @@ public final class GregTechMetaBindings {
                 SemanticValue value = SemanticFields.get(profiles, id);
                 found.preflight(definition, state, value, meta);
                 found.binding.preflightTarget(definition, state);
+            }
+        }
+        void initializeInstalledConfiguration(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
+            for (Entry entry : entries) {
+                SemanticValue value = GregTechMetaProfiles.values(state, entry.id);
+                if (entry.binding instanceof InstalledConfigurationInitializer)
+                    ((InstalledConfigurationInitializer) entry.binding).initializeInstalledConfiguration(definition, value, meta);
+                if (entry.declaration != entry.binding && entry.declaration instanceof InstalledConfigurationInitializer)
+                    ((InstalledConfigurationInitializer) entry.declaration).initializeInstalledConfiguration(definition, value, meta);
             }
         }
         void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
