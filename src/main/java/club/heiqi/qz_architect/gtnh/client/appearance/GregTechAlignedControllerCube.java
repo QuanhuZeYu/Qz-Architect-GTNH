@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.util.IIcon;
 import cpw.mods.fml.relauncher.Side;
@@ -32,6 +33,17 @@ final class GregTechAlignedControllerCube {
     }
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, Object background, IIconContainer front, IIconContainer light) {
+        return prepare(definition, state, background, front, light, null, true);
+    }
+    /** 调用方只选择叠加图标的世界面；普通图标的UV保持世界稳定，不随控制器姿态旋转或镜像。 */
+    static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
+        SemanticValue state, Object background, IIconContainer front, IIconContainer light, IntPredicate overlayFaces) {
+        if (overlayFaces == null) throw gap("固定世界面图层选择缺失");
+        return prepare(definition, state, background, front, light, overlayFaces, false);
+    }
+    private static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
+        SemanticValue state, Object background, IIconContainer front, IIconContainer light, IntPredicate overlayFaces,
+        boolean alignedOverlayUv) {
         if (!definition.profiles.has(GregTechAlignmentProfile.ID) || !definition.profiles.has(GregTechMultiblockProfile.ID))
             throw gap("固定Definition缺少姿态或标准配置绑定");
         SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID),
@@ -49,13 +61,21 @@ final class GregTechAlignedControllerCube {
         if (background == null) throw gap("原生机壳底纹缺失");
         @SuppressWarnings("unchecked")
         List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
+        // 面选择仅决定图层是否存在；UV策略独立决定图标如何取样。既有入口仍只选择正式forward。
+        IntPredicate selectedFaces = overlayFaces == null ? side -> side == forward : overlayFaces;
         for (int side = 0; side < faces.length; side++) {
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳底纹不可见");
-            if (side == forward) {
-                GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, mirrored, fixedBottom);
-                add(layers, front, uv, false);
-                if (glow && light != null) add(layers, light, uv, true);
+            if (selectedFaces.test(side)) {
+                if (alignedOverlayUv) {
+                    GregTechMachineTextures.Uv uv = GregTechMachineTextures.Uv.extended(side, rotation, mirrored, fixedBottom);
+                    add(layers, front, uv, false);
+                    if (glow && light != null) add(layers, light, uv, true);
+                } else {
+                    // 普通静态图标沿既有解释器处理底面U、overlay、图集和pass检查。
+                    layers.addAll(GregTechMachineTextures.iconLayers(front, side, 0xFFFFFF, false));
+                    if (glow && light != null) layers.addAll(GregTechMachineTextures.iconLayers(light, side, 0xFFFFFF, true));
+                }
             }
             faces[side] = Collections.unmodifiableList(layers);
         }
