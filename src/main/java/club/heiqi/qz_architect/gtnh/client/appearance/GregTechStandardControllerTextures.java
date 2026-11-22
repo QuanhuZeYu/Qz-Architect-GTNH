@@ -216,6 +216,8 @@ final class GregTechStandardControllerTextures {
         // 硫化床叶getTexture会访问carrier；新装直接表达已核静态底材与前脸。
         new Descriptor(GregTechStandardControllerType.GTPP_NUCLEAR_REACTOR, 0, 76,
             () -> Textures.BlockIcons.OVERLAY_FRONT_NUCLEAR_REACTOR, () -> null, false),
+        new Descriptor(GregTechStandardControllerType.GTPP_ROCKET_ENGINE, 0, 123,
+            () -> TexturesGtBlock.oMCALargeRocketEngine, () -> TexturesGtBlock.oMCALargeRocketEngineGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_CHEMICAL_PLANT, 0, 10,
             () -> TexturesGtBlock.oMCAChemicalPlant, () -> TexturesGtBlock.oMCAChemicalPlantGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_ADVANCED_HEAT_EXCHANGER, 0, 92,

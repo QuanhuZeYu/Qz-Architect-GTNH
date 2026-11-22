@@ -130,6 +130,7 @@ public final class GregTechStandardControllerType {
             GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
         GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        GTPP_ROCKET_ENGINE = gtppLeaf(GTPP_PRODUCTION + "MTELargeRocketEngine", 996, "gtpp.multimachine.rocketengine", false, null),
         GTPP_SOLAR_TOWER = gtppLeaf(GTPP_PRODUCTION + "MTESolarTower", 863, "solartower.controller.tier.single", false, null),
         HEAT_EXCHANGER = new GregTechStandardControllerType(ROOT + "MTEHeatExchanger", ENHANCED, ROOT + "MTEHeatExchanger",
             ROOT + "MTEHeatExchanger", 1154, "multimachine.heatexchanger", false, MULTI, null, MachineModes.NONE),
@@ -297,7 +298,7 @@ public final class GregTechStandardControllerType {
         MODERN_XL_TURBINE_STEAM, MODERN_XL_TURBINE_HP_STEAM, MODERN_XL_TURBINE_SC_STEAM, MODERN_XL_TURBINE_GAS, MODERN_XL_TURBINE_PLASMA,
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
-        GTPP_SOLAR_TOWER, HEAT_EXCHANGER, GTPP_NUCLEAR_REACTOR, GTPP_CHEMICAL_PLANT, GTPP_ADVANCED_HEAT_EXCHANGER,
+        GTPP_ROCKET_ENGINE, GTPP_SOLAR_TOWER, HEAT_EXCHANGER, GTPP_NUCLEAR_REACTOR, GTPP_CHEMICAL_PLANT, GTPP_ADVANCED_HEAT_EXCHANGER,
         OIL_DRILL1, OIL_DRILL2, OIL_DRILL3, OIL_DRILL4, OIL_DRILL_INFINITE_LEGACY, ORE_DRILL1, ORE_DRILL2, ORE_DRILL3, ORE_DRILL4, BACKFILLER1, BACKFILLER2,
         NANO_ASSEMBLY_MATRIX, NANO_PART_PROCESSOR, NANO_ETCHING_ARRAY, NANO_CUTTING_CHAMBER, NANO_WIRE_TRACER, NANO_SUPERCONDUCTOR_SPLITTER, NANO_OPTICAL_ORGANIZER, NANO_ENCASEMENT_WRAPPER, NANO_BIOLOGICAL_COORDINATION,
         GTPP_MACERATOR_LEGACY, FUSION_MK1, FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5,
@@ -531,14 +532,14 @@ public final class GregTechStandardControllerType {
                 return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking":
-                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_SOLAR_TOWER) return type;
+                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_SOLAR_TOWER || this == GTPP_ROCKET_ENGINE) return type;
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
                 || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY
                 || this == GTPP_SPARGE_TOWER || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
             case "supportsPowerPanel":
-                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
+                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER || this == GTPP_ROCKET_ENGINE) return type;
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
                 return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
                     || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
