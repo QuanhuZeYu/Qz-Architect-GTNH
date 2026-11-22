@@ -41,6 +41,14 @@ public final class GregTechStandardControllerType {
         MOLECULAR_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialMolecularTransformerLegacy", 31072,
             "moleculartransformer.controller.tier.single", false, null, null),
         THERMAL = new GregTechStandardControllerType(ROOT + "MTEThermalBoiler", EXTENDED, EXTENDED, EXTENDED, 15557, "gtplusplus.thermal.boiler", true),
+        BOILER_BRONZE_LEGACY = new GregTechStandardControllerType("MTELargeBoilerBronzeLegacy", 1020, "multimachine.boiler.bronze", GregTechControllerFamily.LEGACY_BOILER),
+        BOILER_STEEL_LEGACY = new GregTechStandardControllerType("MTELargeBoilerSteelLegacy", 1021, "multimachine.boiler.steel", GregTechControllerFamily.LEGACY_BOILER),
+        BOILER_TITANIUM_LEGACY = new GregTechStandardControllerType("MTELargeBoilerTitaniumLegacy", 1022, "multimachine.boiler.titanium", GregTechControllerFamily.LEGACY_BOILER),
+        BOILER_TUNGSTEN_STEEL_LEGACY = new GregTechStandardControllerType("MTELargeBoilerTungstenSteelLegacy", 1023, "multimachine.boiler.tungstensteel", GregTechControllerFamily.LEGACY_BOILER),
+        BOILER_BRONZE = new GregTechStandardControllerType("MTELargeBoilerBronze", 15529, "multimachine.boiler.bronze", GregTechControllerFamily.MODERN_BOILER),
+        BOILER_STEEL = new GregTechStandardControllerType("MTELargeBoilerSteel", 15530, "multimachine.boiler.steel", GregTechControllerFamily.MODERN_BOILER),
+        BOILER_TITANIUM = new GregTechStandardControllerType("MTELargeBoilerTitanium", 15531, "multimachine.boiler.titanium", GregTechControllerFamily.MODERN_BOILER),
+        BOILER_TUNGSTEN_STEEL = new GregTechStandardControllerType("MTELargeBoilerTungstenSteel", 15532, "multimachine.boiler.tungstensteel", GregTechControllerFamily.MODERN_BOILER),
         PYROLYSE_LEGACY = new GregTechStandardControllerType(ROOT + "MTEPyrolyseOvenLegacy", ENHANCED, ENHANCED, ENHANCED, 1159, "multimachine.pyro", true),
         ASSEMBLY_LINE = new GregTechStandardControllerType(ROOT + "MTEAssemblyLine", EXTENDED, EXTENDED, EXTENDED, 1170, "multimachine.assemblyline", false),
         TREE_FARM = new GregTechStandardControllerType(ROOT + "MTETreeFarm", EXTENDED, EXTENDED, EXTENDED, 15541, "treefarm.controller.tier.single", false),
@@ -227,6 +235,8 @@ public final class GregTechStandardControllerType {
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
+        BOILER_BRONZE_LEGACY, BOILER_STEEL_LEGACY, BOILER_TITANIUM_LEGACY, BOILER_TUNGSTEN_STEEL_LEGACY,
+        BOILER_BRONZE, BOILER_STEEL, BOILER_TITANIUM, BOILER_TUNGSTEN_STEEL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
         INDUSTRIAL_SIFTER, INDUSTRIAL_MIXER, INDUSTRIAL_WIREMILL, INDUSTRIAL_BENDER, ORE_WASHING, AMAZON_DEPOT, ELECTROMAGNETIC_SEPARATOR,
         INDUSTRIAL_EXTRUDER, INDUSTRIAL_BREWERY, INDUSTRIAL_FORMING_PRESS, INDUSTRIAL_CHEMICAL_BATH, MULTI_CANNER,
@@ -254,6 +264,7 @@ public final class GregTechStandardControllerType {
     final MachineModes machineModes;
     final GregTechDerivedControllerCapacity derivedCapacity;
     final boolean inputSeparation;
+    final GregTechControllerFamily family;
 
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
         String machine, boolean inputSeparation) {
@@ -277,6 +288,18 @@ public final class GregTechStandardControllerType {
     private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
         String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier,
         MachineModes machineModes, GregTechDerivedControllerCapacity derivedCapacity) {
+        this(type, parent, saveOwner, loadOwner, id, machine, inputSeparation, maxParallelOwner, parallelCapacityByTier, machineModes, derivedCapacity, null);
+    }
+
+    /** 锅炉燃烧余热、换算余数与派生电路归原生运行态；slot1电路仍由真实库存表达。 */
+    private GregTechStandardControllerType(String leaf, int id, String machine, GregTechControllerFamily family) {
+        this(ROOT + leaf, family.parent, family.parent, family.parent, id, machine, false, MULTI, null, MachineModes.NONE, null, family);
+    }
+
+    private GregTechStandardControllerType(String type, String parent, String saveOwner, String loadOwner, int id,
+        String machine, boolean inputSeparation, String maxParallelOwner, IntUnaryOperator parallelCapacityByTier,
+        MachineModes machineModes, GregTechDerivedControllerCapacity derivedCapacity, GregTechControllerFamily family) {
+        this.family = family;
         this.type = type; this.parent = parent; this.saveOwner = saveOwner; this.loadOwner = loadOwner;
         this.derivedCapacity = derivedCapacity;
         this.id = id; this.machine = machine; this.inputSeparation = inputSeparation; this.maxParallelOwner = maxParallelOwner;
@@ -306,7 +329,7 @@ public final class GregTechStandardControllerType {
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
-    public String textureOwner() { return steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
+    public String textureOwner() { return family != null ? family.parent : steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
 
     enum LegacyMode {
         // 新增GT++旧键经原生数值窄化读取；保持既有型号自己的精确历史类型不变。
@@ -380,6 +403,7 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (family != null) return family.configurationOwner(name);
         switch (name) {
             case "supportsBatchMode":
                 if (this == GTPP_THERMAL_BOILER_LEGACY || this == GTPP_TREE_FARM_LEGACY) return type;

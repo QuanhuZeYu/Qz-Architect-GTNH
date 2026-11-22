@@ -93,6 +93,8 @@ final class GregTechStandardController {
         this.prototype = prototype; type = prototype.getClass();
         descriptor = GregTechStandardControllerType.find(prototype);
         if (!descriptor.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
+        if (descriptor.family != null && !descriptor.family.nextParent.equals(type.getSuperclass().getSuperclass().getName()))
+            throw gap("所属控制器族公共父链变化");
         if ((descriptor == GregTechStandardControllerType.BLAST || descriptor == GregTechStandardControllerType.MULTI_FURNACE)
             && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("控制器公共炉体父链变化");
@@ -113,7 +115,8 @@ final class GregTechStandardController {
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
-            || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()) {
+            || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()
+            || descriptor.family != null) {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;

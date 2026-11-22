@@ -42,6 +42,22 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAIndustrialMolecularTransformer, () -> TexturesGtBlock.oMCAIndustrialMolecularTransformerGlow),
         new Descriptor(GregTechStandardControllerType.MOLECULAR_LEGACY, 0, 113,
             () -> TexturesGtBlock.oMCAIndustrialMolecularTransformer, () -> TexturesGtBlock.oMCAIndustrialMolecularTransformerGlow),
+        new Descriptor(GregTechStandardControllerType.BOILER_BRONZE_LEGACY, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_STEEL_LEGACY, 0, 16,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_TITANIUM_LEGACY, 0, 50,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_TUNGSTEN_STEEL_LEGACY, 0, 48,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_BRONZE, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_STEEL, 0, 16,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_TITANIUM, 0, 50,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
+        new Descriptor(GregTechStandardControllerType.BOILER_TUNGSTEN_STEEL, 0, 48,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_BOILER_GLOW),
         new Descriptor(GregTechStandardControllerType.THERMAL, 0, 65,
             () -> TexturesGtBlock.oMCAThermalBoiler, () -> TexturesGtBlock.oMCAThermalBoilerGlow),
         new Descriptor(GregTechStandardControllerType.PYROLYSE_LEGACY, 8, 66,
@@ -329,7 +345,8 @@ final class GregTechStandardControllerTextures {
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
-                if (!type.textureOwner().equals(type.type)) {
+                if (type.steamFamily() || type.textureOwner().equals(
+                    "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase")) {
                     // 共同cube只消费叶图标与所属机壳getter；蒸汽机壳ID留在Steam父，压力判定留在叶。
                     for (String name : new String[] {"getActiveOverlay", "getInactiveOverlay"})
                         requireProtected(nativeType, name, IIconContainer.class);
