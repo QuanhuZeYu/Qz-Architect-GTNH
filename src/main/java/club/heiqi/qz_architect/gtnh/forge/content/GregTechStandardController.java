@@ -112,9 +112,12 @@ final class GregTechStandardController {
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()) {
-            method(type, "onRemoval", MULTI, void.class);
+            // 旧离心机在这两个入口只追加客户端覆盖票的生成和清理。
+            boolean legacyCentrifuge = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY;
+            method(type, "onRemoval", legacyCentrifuge ? descriptor.type : MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
-            method(type, "onFirstTick", GregTechMetaFacts.COMMON, void.class, nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
+            method(type, "onFirstTick", legacyCentrifuge ? descriptor.type : GregTechMetaFacts.COMMON, void.class,
+                nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
         }
         if (descriptor.steamFamily()) {
             // Multi构造会虚调Steam默认批量策略；实际getter仍属Multi，不能套用GT++历史覆盖。

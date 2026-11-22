@@ -121,6 +121,9 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCACokeOven, () -> TexturesGtBlock.oMCACokeOvenGlow),
         new Descriptor(GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE, 0, 64,
             () -> Textures.BlockIcons.LARGETURBINE_NEW5, () -> null),
+        // 旧离心机观察停机时的中心，原生3×3票据归实际机器生命周期。
+        new Descriptor(GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY, 0, 64,
+            () -> Textures.BlockIcons.LARGETURBINE_NEW5, () -> null),
         new Descriptor(GregTechStandardControllerType.MEGA_ALLOY_BLAST, 0, 79,
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
@@ -263,8 +266,11 @@ final class GregTechStandardControllerTextures {
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
                 if (!type.textureOwner().equals(type.type)) {
                     // 共同cube只消费叶图标与所属机壳getter；蒸汽机壳ID留在Steam父，压力判定留在叶。
-                    for (String name : new String[] {"getActiveOverlay", "getActiveGlowOverlay", "getInactiveOverlay", "getInactiveGlowOverlay"})
+                    for (String name : new String[] {"getActiveOverlay", "getInactiveOverlay"})
                         requireProtected(nativeType, name, IIconContainer.class);
+                    Class<?> glowOwner = type == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY ? nativeType.getSuperclass() : nativeType;
+                    for (String name : new String[] {"getActiveGlowOverlay", "getInactiveGlowOverlay"})
+                        requireProtected(glowOwner, name, IIconContainer.class);
                     requireProtected(type.steamFamily() ? nativeType.getSuperclass() : nativeType, "getCasingTextureId", int.class);
                     if (type.steamFamily()) requireProtected(nativeType, "isHighPressure", boolean.class);
                     if (type == GregTechStandardControllerType.STEAM_WATER_PUMP)

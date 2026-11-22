@@ -10,10 +10,10 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerAnimationProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 
-/** 两机动画配置接入既有注册快照；来源资格与工具资格分别交付。 */
+/** 控制器动画配置接入既有注册快照；来源资格与工具资格分别交付。 */
 public final class GregTechControllerAnimationBinding implements GregTechMetaBindings.Binding {
     private static final String ID = GregTechControllerAnimationProfile.ID;
-    // 两机已核构造默认动画开关为false；INSTALL先创建空载体，读入型号后再以正常工具应用目标。
+    // 这些控制器的构造缺省均为动画开启；INSTALL先创建空载体，再以正常回调应用目标。
     private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
         Collections.singleton(ID), Collections.emptySet(), true, EnumSet.allOf(GregTechConfiguration.Role.class));
     private final Object prototype;
@@ -68,7 +68,7 @@ public final class GregTechControllerAnimationBinding implements GregTechMetaBin
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         // 新载体仅补原生构造默认；目标开关由live真人工具完成，原位保持原根。
-        if (!tag.hasKey(source.key)) tag.setBoolean(source.key, false);
+        if (!tag.hasKey(source.key)) tag.setBoolean(source.key, source.enabledPolarity);
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException { preflight(definition, value, null); }
     @Override public void preflightReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException { preflight(definition, GregTechMetaProfiles.values(state, ID), meta); normal(definition); }

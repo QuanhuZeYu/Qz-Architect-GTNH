@@ -12,7 +12,7 @@ public final class GregTechControllerAnimationProfile implements GregTechInvaria
     public static final String ID = "gregtech:controller_animation";
     public static final GregTechControllerAnimationProfile INSTANCE = new GregTechControllerAnimationProfile();
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(
-        Arrays.asList("stopAllRendering", "renderDisabled")));
+        Arrays.asList("stopAllRendering", "renderDisabled", "mIsAnimated")));
     @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return SOURCE; }
     @Override public String validate(SemanticValue value) {

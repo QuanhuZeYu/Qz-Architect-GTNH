@@ -131,8 +131,9 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             getBase = type.getMethod("getBaseMetaTileEntity");
             getFront = baseType.getMethod("getFrontFacing"); setFront = baseType.getMethod("setFrontFacing", ForgeDirection.class);
             // 工业离心机的叶setter仍调用父实现，只额外维护客户端渲染覆盖层。
-            String facingWriter = GregTechStandardControllerType.find(prototype) == GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE
-                ? type.getName() : ENHANCED;
+            GregTechStandardControllerType descriptor = GregTechStandardControllerType.find(prototype);
+            String facingWriter = descriptor == GregTechStandardControllerType.INDUSTRIAL_CENTRIFUGE
+                || descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY ? type.getName() : ENHANCED;
             if (controller != null) {
                 Class<?> tile = Class.forName(GregTechMetaFacts.TILE, false, loader);
                 method(type, "getAlignment", alignment.getName(), alignment);
