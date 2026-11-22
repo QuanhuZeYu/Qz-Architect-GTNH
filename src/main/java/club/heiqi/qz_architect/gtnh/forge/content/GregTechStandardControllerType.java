@@ -125,6 +125,17 @@ public final class GregTechStandardControllerType {
             GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
         GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        OIL_DRILL1 = driller("MTEOilDrill1", 1157, "oildrill1", GregTechControllerFamily.OIL_DRILL),
+        OIL_DRILL2 = driller("MTEOilDrill2", 141, "oildrill2", GregTechControllerFamily.OIL_DRILL),
+        OIL_DRILL3 = driller("MTEOilDrill3", 142, "oildrill3", GregTechControllerFamily.OIL_DRILL),
+        OIL_DRILL4 = driller("MTEOilDrill4", 149, "oildrill4", GregTechControllerFamily.OIL_DRILL),
+        OIL_DRILL_INFINITE_LEGACY = driller("MTEOilDrillInfiniteLegacy", 148, "oildrillinfinite", GregTechControllerFamily.OIL_DRILL),
+        ORE_DRILL1 = driller("MTEOreDrillingPlant1", 1158, "oredrill1", GregTechControllerFamily.ORE_DRILL),
+        ORE_DRILL2 = driller("MTEOreDrillingPlant2", 1177, "oredrill2", GregTechControllerFamily.ORE_DRILL),
+        ORE_DRILL3 = driller("MTEOreDrillingPlant3", 1178, "oredrill3", GregTechControllerFamily.ORE_DRILL),
+        ORE_DRILL4 = driller("MTEOreDrillingPlant4", 1179, "oredrill4", GregTechControllerFamily.ORE_DRILL),
+        BACKFILLER1 = driller("MTEConcreteBackfiller1", 143, "concretebackfiller1", GregTechControllerFamily.BACKFILLER),
+        BACKFILLER2 = driller("MTEConcreteBackfiller2", 144, "concretebackfiller3", GregTechControllerFamily.BACKFILLER),
         NANO_ASSEMBLY_MATRIX = nano("MTEAssemblyMatrixModule", 9504, "assemblymatrix"),
         NANO_PART_PROCESSOR = nano("MTEPartProcessorModule", 9505, "smdprocessor"),
         NANO_ETCHING_ARRAY = nano("MTEEtchingArrayModule", 9507, "etchingarray"),
@@ -267,6 +278,7 @@ public final class GregTechStandardControllerType {
     private static final GregTechStandardControllerType[] TYPES = {
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
+        OIL_DRILL1, OIL_DRILL2, OIL_DRILL3, OIL_DRILL4, OIL_DRILL_INFINITE_LEGACY, ORE_DRILL1, ORE_DRILL2, ORE_DRILL3, ORE_DRILL4, BACKFILLER1, BACKFILLER2,
         NANO_ASSEMBLY_MATRIX, NANO_PART_PROCESSOR, NANO_ETCHING_ARRAY, NANO_CUTTING_CHAMBER, NANO_WIRE_TRACER, NANO_SUPERCONDUCTOR_SPLITTER, NANO_OPTICAL_ORGANIZER, NANO_ENCASEMENT_WRAPPER, NANO_BIOLOGICAL_COORDINATION,
         GTPP_MACERATOR_LEGACY, FUSION_MK1, FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5,
         BOILER_BRONZE_LEGACY, BOILER_STEEL_LEGACY, BOILER_TITANIUM_LEGACY, BOILER_TUNGSTEN_STEEL_LEGACY,
@@ -370,6 +382,13 @@ public final class GregTechStandardControllerType {
         return new GregTechStandardControllerType(type, family.parent, ENHANCED, family.parent, id, machine, false,
             MULTI, null, MachineModes.NONE, null, family);
     }
+    private static GregTechStandardControllerType driller(String leaf, int id, String name, GregTechControllerFamily family) {
+        return new GregTechStandardControllerType(ROOT + leaf, family.parent, family.parent, family.parent, id, "multimachine." + name,
+            false, MULTI, null, MachineModes.NONE, null, family);
+    }
+    boolean drillerFamily() { return family == GregTechControllerFamily.OIL_DRILL || family == GregTechControllerFamily.ORE_DRILL
+        || family == GregTechControllerFamily.BACKFILLER; }
+
     private static GregTechStandardControllerType nano(String leaf, int id, String name) {
         GregTechControllerFamily family = GregTechControllerFamily.NANO_MODULE;
         String type = ROOT + "nanochip.modules." + leaf;
@@ -392,6 +411,7 @@ public final class GregTechStandardControllerType {
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
     public String textureOwner() {
+        if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (nanoModuleFamily()) return type;
         if (fusionFamily()) return this == FUSION_MK4 || this == FUSION_MK5 ? type : parent;
         return turbineFamily() && family != GregTechControllerFamily.XL_TURBINE ? type
@@ -458,7 +478,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
+    boolean horizontalAlignment() { return drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -470,6 +490,7 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (this == OIL_DRILL_INFINITE_LEGACY && "supportsBatchMode".equals(name)) return type;
         if (family != null) return family.configurationOwner(name);
         switch (name) {
             case "supportsBatchMode":

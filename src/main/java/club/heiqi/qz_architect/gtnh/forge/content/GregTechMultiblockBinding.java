@@ -39,10 +39,10 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() {
         if (fixedPrototype == null) return null;
-        // 原位配置只走同MTE setter；新载体仍由原生两阶段恢复。动画族保持既有空载体许可。
+        // 原位配置只走同MTE setter；新载体仍由原生两阶段恢复。钻井局部配置与公共配置共同许可所属空载体。
         return new GregTechConfiguration.Declaration(java.util.Arrays.asList(GregTechMultiblockProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID),
             java.util.Arrays.asList("facing", "color", "work_allowed"), GregTechControllerAnimationCodec.descriptor(fixedPrototype) != null
-                || GregTechTurbineFittingCodec.descriptor(fixedPrototype) != null,
+                || GregTechTurbineFittingCodec.descriptor(fixedPrototype) != null || GregTechDrillerFacts.descriptor(fixedPrototype) != null,
             java.util.EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     }
     @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {

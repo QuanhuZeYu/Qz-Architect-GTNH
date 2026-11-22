@@ -97,6 +97,12 @@ final class GregTechStandardController {
         if (!descriptor.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
         if (descriptor.family != null && !descriptor.family.nextParent.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("所属控制器族公共父链变化");
+        if (descriptor.drillerFamily()) {
+            Class<?> base = type.getSuperclass().getSuperclass();
+            if (!ENHANCED.equals(base.getSuperclass().getName())
+                || !"gregtech.api.metatileentity.implementations.MTETooltipMultiBlockBase".equals(base.getSuperclass().getSuperclass().getName())
+                || !MULTI.equals(base.getSuperclass().getSuperclass().getSuperclass().getName())) throw gap("钻井公共父链变化");
+        }
         if ((descriptor == GregTechStandardControllerType.BLAST || descriptor == GregTechStandardControllerType.MULTI_FURNACE)
             && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("控制器公共炉体父链变化");
@@ -112,7 +118,7 @@ final class GregTechStandardController {
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
-        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily()) {
+        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily()) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
             Class<?> recipeOwner = type;
@@ -147,7 +153,8 @@ final class GregTechStandardController {
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
             String turbineOverlay = descriptor.turbineFamily() && descriptor.family != GregTechControllerFamily.XL_TURBINE
                 ? descriptor.parent : null;
-            method(type, "onRemoval", clientOverlay ? descriptor.type : descriptor.turbineFamily() ? descriptor.parent : MULTI, void.class);
+            method(type, "onRemoval", clientOverlay ? descriptor.type : descriptor.drillerFamily() ? GregTechDrillerFacts.BASE
+                : descriptor.turbineFamily() ? descriptor.parent : MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
             method(type, "onFirstTick", clientOverlay ? descriptor.type : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));

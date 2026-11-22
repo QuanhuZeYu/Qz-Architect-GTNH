@@ -22,6 +22,7 @@ final class GregTechControllerAlignmentDomain {
         return new GregTechControllerAlignmentDomain(kind);
     }
     static String initialOwner(GregTechStandardControllerType descriptor) {
+        if (descriptor.drillerFamily()) return GregTechDrillerFacts.BASE;
         if (descriptor.turbineFamily()) return descriptor.parent;
         return descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY || descriptor.horizontalAlignment()
             ? descriptor.type : GregTechStandardControllerType.ENHANCED;

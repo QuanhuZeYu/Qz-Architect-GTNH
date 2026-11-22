@@ -199,6 +199,17 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
             () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        driller(GregTechStandardControllerType.OIL_DRILL1, true),
+        driller(GregTechStandardControllerType.OIL_DRILL2, true),
+        driller(GregTechStandardControllerType.OIL_DRILL3, true),
+        driller(GregTechStandardControllerType.OIL_DRILL4, true),
+        driller(GregTechStandardControllerType.OIL_DRILL_INFINITE_LEGACY, true),
+        driller(GregTechStandardControllerType.ORE_DRILL1, false),
+        driller(GregTechStandardControllerType.ORE_DRILL2, false),
+        driller(GregTechStandardControllerType.ORE_DRILL3, false),
+        driller(GregTechStandardControllerType.ORE_DRILL4, false),
+        driller(GregTechStandardControllerType.BACKFILLER1, false),
+        driller(GregTechStandardControllerType.BACKFILLER2, false),
         // Nano九叶共用动态白色本体，idle正面只叠所属基础图标与glow。
         new Descriptor(GregTechStandardControllerType.NANO_ASSEMBLY_MATRIX, GregTechStandardControllerTextures::nanoBody,
             () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_MATRIX, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_MATRIX_GLOW),
@@ -344,6 +355,12 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null)
     };
     private GregTechStandardControllerTextures() {}
+    private static Descriptor driller(GregTechStandardControllerType type, boolean oil) {
+        // 底材沿已构造原型的Driller只读getter；油钻三型保留原生动态机壳注册号。
+        return new Descriptor(type, 0, 0, oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL,
+            oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL_GLOW : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLOW,
+            true, GeometryScope.DRILLER_BODY);
+    }
     /** Complex运行时注册的本体纹理号；避免把开发闭包之外的Casings父接口带入静态链接。 */
     private static Object nanoBody() {
         try {
@@ -475,7 +492,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
@@ -531,7 +548,9 @@ final class GregTechStandardControllerTextures {
                 ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
-                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", body != null ? type.parent : type.textureOwner(), ITexture.class);
+                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", geometryScope == GeometryScope.DRILLER_BODY
+                    ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase" : body != null ? type.parent : type.textureOwner(), ITexture.class);
+                if (geometryScope == GeometryScope.DRILLER_BODY) requireProtected(nativeType, "getCasingTextureIndex", int.class);
                 if (geometryScope == GeometryScope.TURBINE_BODY) {
                     ABI.method(nativeType, "getMaxEfficiency", type.parent, int.class, ItemStack.class);
                     if (type.id >= 15524 && type.id <= 15528)
