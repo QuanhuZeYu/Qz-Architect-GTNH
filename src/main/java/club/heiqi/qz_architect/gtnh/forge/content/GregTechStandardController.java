@@ -96,6 +96,8 @@ final class GregTechStandardController {
             throw gap("控制器公共炉体父链变化");
         if (descriptor == GregTechStandardControllerType.EXTREME_DIESEL_ENGINE_LEGACY
             && !ENHANCED.equals(type.getSuperclass().getSuperclass().getName())) throw gap("极限旧燃机公共父链变化");
+        if (descriptor.steamFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
+            throw gap("蒸汽控制器公共父链变化");
         if (descriptor.gtppFamily() && !EXTENDED.equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("GT++公共控制器父链变化");
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
@@ -109,10 +111,15 @@ final class GregTechStandardController {
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
-            || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine()) {
+            || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()) {
             method(type, "onRemoval", MULTI, void.class);
             method(type, "onBlockDestroyed", GregTechMetaFacts.META, void.class);
             method(type, "onFirstTick", GregTechMetaFacts.COMMON, void.class, nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
+        }
+        if (descriptor.steamFamily()) {
+            // Multi构造会虚调Steam默认批量策略；实际getter仍属Multi，不能套用GT++历史覆盖。
+            Method defaultBatch = method(type, "getDefaultBatchMode", GregTechStandardControllerType.STEAM, boolean.class);
+            if (!Boolean.FALSE.equals(call(defaultBatch, prototype))) throw gap("蒸汽默认批量策略变化");
         }
         carrier = GregTechMetaFacts.carrier(type);
         owners = new GregTechControllerOwners(carrier, "标准控制器");

@@ -177,6 +177,22 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.EXTREME_COMBUSTION_ENGINE, 0, 48,
             () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_EXTREME_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.GTPP_CHISEL_LEGACY, 0, 90,
+            () -> TexturesGtBlock.oMCAIndustrialChisel, () -> TexturesGtBlock.oMCAIndustrialChiselGlow),
+        // 水泵覆盖Steam父的getCurrentCasing，真实原型返回木壳；钢框架不改变控制器底纹。
+        new Descriptor(GregTechStandardControllerType.STEAM_WATER_PUMP, 16, 18,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_PUMP, () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_PUMP_GLOW),
+        // 新建蒸汽加工机按原型显示铜壳；源tier结构缓存不参与正式蓝图配置或新装外观。
+        new Descriptor(GregTechStandardControllerType.STEAM_MACERATOR, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_TOP_STEAM_MACERATOR, () -> Textures.BlockIcons.OVERLAY_TOP_STEAM_MACERATOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.STEAM_COMPRESSOR, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_COMPRESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_COMPRESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.STEAM_CENTRIFUGE, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE_GLOW),
+        new Descriptor(GregTechStandardControllerType.STEAM_FORGE_HAMMER, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FORGE_HAMMER, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FORGE_HAMMER_GLOW),
+        new Descriptor(GregTechStandardControllerType.STEAM_ALLOY_SMELTER, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_ALLOY_SMELTER_MULTI, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_ALLOY_SMELTER_MULTI_GLOW),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,
             () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_MEGA_DISTILLATION_TOWER_GLOW),
         new Descriptor(GregTechStandardControllerType.ENDOTHERMIC_FRIDGE, 16, 116,
@@ -228,6 +244,12 @@ final class GregTechStandardControllerTextures {
             this.type = type;
             this.page = page; this.index = index; this.front = front; this.glow = glow; this.casingTextureMethod = casingTextureMethod;
         }
+        private static void requireProtected(Class<?> owner, String name, Class<?> result) throws ReflectiveOperationException {
+            java.lang.reflect.Method method = owner.getDeclaredMethod(name);
+            int flags = method.getModifiers();
+            if (method.getReturnType() != result || !java.lang.reflect.Modifier.isProtected(flags)
+                || java.lang.reflect.Modifier.isStatic(flags)) throw gap("所属控制器纹理声明变化：" + name);
+        }
         void verify(Class<?> nativeType) {
             try {
                 ABI.parents(nativeType, type.parent);
@@ -236,14 +258,13 @@ final class GregTechStandardControllerTextures {
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
                 if (!type.textureOwner().equals(type.type)) {
-                    // GT++公共cube只消费本叶四个图标与机壳ID；不执行其getTexture或原生renderer。
-                    for (String name : new String[] {"getActiveOverlay", "getActiveGlowOverlay", "getInactiveOverlay", "getInactiveGlowOverlay", "getCasingTextureId"}) {
-                        java.lang.reflect.Method method = nativeType.getDeclaredMethod(name);
-                        Class<?> result = name.equals("getCasingTextureId") ? int.class : IIconContainer.class;
-                        int flags = method.getModifiers();
-                        if (method.getReturnType() != result || !java.lang.reflect.Modifier.isProtected(flags)
-                            || java.lang.reflect.Modifier.isStatic(flags)) throw gap("GT++叶纹理声明变化：" + name);
-                    }
+                    // 共同cube只消费叶图标与所属机壳getter；蒸汽机壳ID留在Steam父，压力判定留在叶。
+                    for (String name : new String[] {"getActiveOverlay", "getActiveGlowOverlay", "getInactiveOverlay", "getInactiveGlowOverlay"})
+                        requireProtected(nativeType, name, IIconContainer.class);
+                    requireProtected(type.steamFamily() ? nativeType.getSuperclass() : nativeType, "getCasingTextureId", int.class);
+                    if (type.steamFamily()) requireProtected(nativeType, "isHighPressure", boolean.class);
+                    if (type == GregTechStandardControllerType.STEAM_WATER_PUMP)
+                        requireProtected(nativeType, "getCurrentCasing", gregtech.api.casing.Casings.class);
                 }
                 ABI.geometry(nativeType, true);
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {

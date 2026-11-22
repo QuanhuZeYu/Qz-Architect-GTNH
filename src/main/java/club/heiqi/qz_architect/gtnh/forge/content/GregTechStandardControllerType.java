@@ -12,7 +12,8 @@ public final class GregTechStandardControllerType {
     static final String MULTI = "gregtech.api.metatileentity.implementations.MTEMultiBlockBase",
         ENHANCED = "gregtech.api.metatileentity.implementations.MTEEnhancedMultiBlockBase",
         EXTENDED = "gregtech.api.metatileentity.implementations.MTEExtendedPowerMultiBlockBase",
-        GTPP = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase";
+        GTPP = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase",
+        STEAM = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.MTESteamMultiBlockBase";
     private static final String GTPP_PROCESSING = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.processing.",
         GTPP_PRODUCTION = "gtPlusPlus.xmod.gregtech.common.tileentities.machines.multi.production.";
 
@@ -112,6 +113,8 @@ public final class GregTechStandardControllerType {
         GTPP_COKE_OVEN_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialCokeOvenLegacy", 791, "industrialcokeoven.controller.tier.single", false, null, GregTechDerivedControllerCapacity.GTPP_COKE_OVEN),
         GTPP_WIREMILL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialWireMillLegacy", 798, "industrialwiremill.controller.tier.single", true, tier -> 4 * tier, null),
         GTPP_MIXER_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialMixerLegacy", 811, "industrialmixer.controller.tier.single", true, tier -> 8 * tier, null),
+        // 样品属于真实控制器槽或外部ChiselBus库存；target只是引用缓存，不重复计材料。
+        GTPP_CHISEL_LEGACY = gtpp(GTPP_PROCESSING + "MTEIndustrialChiselLegacy", 31069, "multimachine.adv.chisel", false, tier -> 16 * tier, null),
         GTPP_AUTO_CRAFTER = gtpp(GTPP_PRODUCTION + "MTEAutoCrafter", 876, "gtplusplus.autocrafter.multi", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_NUCLEAR_SALT = gtpp(GTPP_PROCESSING + "MTENuclearSaltProcessingPlant", 749, "nuclearsaltprocessingplant.controller.tier.single", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_ADVANCED_EBF = new GregTechStandardControllerType(GTPP_ADV_EBF_CLASS, GTPP, EXTENDED, GTPP_ADV_EBF_CLASS, 963,
@@ -144,6 +147,14 @@ public final class GregTechStandardControllerType {
             ROOT + "MTELargeCombustionEngine", ROOT + "MTELargeCombustionEngine", 15533, "multimachine.dieselengine", false),
         EXTREME_COMBUSTION_ENGINE = new GregTechStandardControllerType(ROOT + "MTEExtremeCombustionEngine", EXTENDED,
             ROOT + "MTEExtremeCombustionEngine", ROOT + "MTEExtremeCombustionEngine", 15534, "multimachine.extremedieselengine", false),
+        STEAM_MACERATOR = steam("Macerator", 31041, "gtpp.multimachine.steam.macerator"),
+        STEAM_COMPRESSOR = steam("Compressor", 31078, "gtpp.multimachine.steam.compressor"),
+        STEAM_CENTRIFUGE = steam("Centrifuge", 31080, "gtpp.multimachine.steam.centrifuge"),
+        STEAM_FORGE_HAMMER = steam("ForgeHammer", 31083, "gtpp.multimachine.steam.forge.hammer"),
+        STEAM_ALLOY_SMELTER = steam("AlloySmelter", 31086, "gtpp.multimachine.steam.alloysmelter"),
+        // mSetTier是结构扫描缓存、currentHumidity是现场运行数据；固定并行1不派生玩家配置。
+        STEAM_WATER_PUMP = new GregTechStandardControllerType(ROOT + "steam.MTESteamWaterPump", STEAM,
+            ROOT + "steam.MTESteamWaterPump", ROOT + "steam.MTESteamWaterPump", 31085, "waterpump.controller.tier.single", false),
         MULTI_LATHE = new GregTechStandardControllerType("MTEMultiLathe", 686, "multimachine.lathe", GregTechDerivedControllerCapacity.LATHE),
         MULTI_AUTOCLAVE = new GregTechStandardControllerType("MTEMultiAutoclave", 687, "multimachine.autoclave", GregTechDerivedControllerCapacity.AUTOCLAVE),
         INDUSTRIAL_EXTRACTOR = new GregTechStandardControllerType("MTEIndustrialExtractor", 3010, "multimachine.extractor", GregTechDerivedControllerCapacity.EXTRACTOR),
@@ -172,7 +183,8 @@ public final class GregTechStandardControllerType {
         GTPP_PLATE_PRESS_LEGACY, GTPP_PACKAGER_LEGACY, GTPP_FREEZER_LEGACY, GTPP_ADVANCED_IMPLOSION_LEGACY, MULTI_LATHE, MULTI_AUTOCLAVE, INDUSTRIAL_EXTRACTOR, INDUSTRIAL_FORGE_HAMMER,
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
-        DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE
+        DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
+        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY
     };
 
     public final String type, parent;
@@ -213,6 +225,12 @@ public final class GregTechStandardControllerType {
         this.machineModes = machineModes;
     }
 
+    /** 仅供五个精确蒸汽叶；两根持久压力级是结构缓存，同机保持、新机重新扫描，不作玩家配置。 */
+    private static GregTechStandardControllerType steam(String leaf, int id, String machine) {
+        String type = ROOT + "steam.MTESteam" + leaf;
+        return new GregTechStandardControllerType(type, STEAM, type, type, id, machine, false, type);
+    }
+
     /** 只供表内精确 GT++ 叶类复用父合同，不按运行时继承自动扩准入。 */
     private static GregTechStandardControllerType gtpp(String type, int id, String machine, boolean inputSeparation,
         IntUnaryOperator parallel, GregTechDerivedControllerCapacity derived) {
@@ -225,10 +243,11 @@ public final class GregTechStandardControllerType {
     }
 
     boolean gtppFamily() { return GTPP.equals(parent); }
+    public boolean steamFamily() { return STEAM.equals(parent); }
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
-    public String textureOwner() { return gtppFamily() ? GTPP : type; }
+    public String textureOwner() { return steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
 
     enum LegacyMode {
         // 新增GT++旧键经原生数值窄化读取；保持既有型号自己的精确历史类型不变。
@@ -277,7 +296,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -290,15 +309,15 @@ public final class GregTechStandardControllerType {
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
         switch (name) {
-            case "supportsBatchMode":
-            case "supportsVoidProtection": return combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
+            case "supportsBatchMode": return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
+            case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking":
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
-                || this == INDUSTRIAL_CHISEL || this == MULTI_FURNACE ? type : MULTI;
+                || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE ? type : MULTI;
             case "supportsPowerPanel":
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
-                return this == ALGAE_POND || this == MULTI_FURNACE ? type : MULTI;
+                return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP ? type : MULTI;
             case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
             case "isBatchModeEnabled": return this == TREE_FARM ? type : MULTI;
             case "isInputSeparationEnabled": return fixedInputSeparation() ? type : MULTI;
