@@ -125,6 +125,12 @@ public final class GregTechStandardControllerType {
             GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
         GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        HEAT_EXCHANGER = new GregTechStandardControllerType(ROOT + "MTEHeatExchanger", ENHANCED, ROOT + "MTEHeatExchanger",
+            ROOT + "MTEHeatExchanger", 1154, "multimachine.heatexchanger", false, MULTI, null, MachineModes.NONE),
+        GTPP_NUCLEAR_REACTOR = gtppLeaf(GTPP_PRODUCTION + "MTENuclearReactor", 751, "lftr.controller.single", false, null),
+        GTPP_CHEMICAL_PLANT = gtppLeaf(GTPP_PRODUCTION + "chemplant.MTEChemicalPlant", 998, "chemicalplant.controller.tier.single",
+            true, GregTechDerivedControllerCapacity.CHEMICAL_PLANT),
+        GTPP_ADVANCED_HEAT_EXCHANGER = gtppLeaf(GTPP_PROCESSING + "advanced.MTEAdvHeatExchanger", 31079, "multimachine.reallybigheatexchanger", true, null),
         OIL_DRILL1 = driller("MTEOilDrill1", 1157, "oildrill1", GregTechControllerFamily.OIL_DRILL),
         OIL_DRILL2 = driller("MTEOilDrill2", 141, "oildrill2", GregTechControllerFamily.OIL_DRILL),
         OIL_DRILL3 = driller("MTEOilDrill3", 142, "oildrill3", GregTechControllerFamily.OIL_DRILL),
@@ -278,6 +284,7 @@ public final class GregTechStandardControllerType {
     private static final GregTechStandardControllerType[] TYPES = {
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
+        HEAT_EXCHANGER, GTPP_NUCLEAR_REACTOR, GTPP_CHEMICAL_PLANT, GTPP_ADVANCED_HEAT_EXCHANGER,
         OIL_DRILL1, OIL_DRILL2, OIL_DRILL3, OIL_DRILL4, OIL_DRILL_INFINITE_LEGACY, ORE_DRILL1, ORE_DRILL2, ORE_DRILL3, ORE_DRILL4, BACKFILLER1, BACKFILLER2,
         NANO_ASSEMBLY_MATRIX, NANO_PART_PROCESSOR, NANO_ETCHING_ARRAY, NANO_CUTTING_CHAMBER, NANO_WIRE_TRACER, NANO_SUPERCONDUCTOR_SPLITTER, NANO_OPTICAL_ORGANIZER, NANO_ENCASEMENT_WRAPPER, NANO_BIOLOGICAL_COORDINATION,
         GTPP_MACERATOR_LEGACY, FUSION_MK1, FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5,
@@ -370,6 +377,12 @@ public final class GregTechStandardControllerType {
             capacityOwner, parallel, MachineModes.NONE, derived);
     }
 
+    /** 本批三叶均独立保存加载；容量owner与是否派生分别声明，避免混入旧GT++父存档合同。 */
+    private static GregTechStandardControllerType gtppLeaf(String type, int id, String machine, boolean capacityAtLeaf, GregTechDerivedControllerCapacity derived) {
+        return new GregTechStandardControllerType(type, GTPP, type, type, id, machine, false,
+            capacityAtLeaf ? type : MULTI, null, MachineModes.NONE, derived);
+    }
+
     /** 普通槽1转子仍由完整库存资源表达；XL转子属于独立外仓，派生计数只作现场核验。 */
     private static GregTechStandardControllerType turbine(String type, int id, String machine, GregTechControllerFamily family) {
         return new GregTechStandardControllerType(type, family.parent, family.parent, family.parent, id, machine, false,
@@ -386,6 +399,7 @@ public final class GregTechStandardControllerType {
         return new GregTechStandardControllerType(ROOT + leaf, family.parent, family.parent, family.parent, id, "multimachine." + name,
             false, MULTI, null, MachineModes.NONE, null, family);
     }
+    boolean heatExchangerAlignment() { return this == HEAT_EXCHANGER || this == GTPP_ADVANCED_HEAT_EXCHANGER; }
     boolean drillerFamily() { return family == GregTechControllerFamily.OIL_DRILL || family == GregTechControllerFamily.ORE_DRILL
         || family == GregTechControllerFamily.BACKFILLER; }
 
@@ -411,6 +425,7 @@ public final class GregTechStandardControllerType {
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
     public String textureOwner() {
+        if (this == GTPP_NUCLEAR_REACTOR) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (nanoModuleFamily()) return type;
         if (fusionFamily()) return this == FUSION_MK4 || this == FUSION_MK5 ? type : parent;
@@ -490,6 +505,8 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (this == HEAT_EXCHANGER) return "supportsSingleRecipeLocking".equals(name) || "supportsPowerPanel".equals(name) ? type
+            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == OIL_DRILL_INFINITE_LEGACY && "supportsBatchMode".equals(name)) return type;
         if (family != null) return family.configurationOwner(name);
         switch (name) {
@@ -498,12 +515,14 @@ public final class GregTechStandardControllerType {
                 return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
             case "supportsSingleRecipeLocking":
+                if (this == GTPP_ADVANCED_HEAT_EXCHANGER) return type;
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
                 return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
                 || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
                 || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY
                 || this == GTPP_SPARGE_TOWER || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
             case "supportsPowerPanel":
+                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_NUCLEAR_REACTOR) return type;
                 if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
                 return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
                     || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;

@@ -4,13 +4,14 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 /** 固定型号的原生输入域和规范写域；物理姿态语义由AlignmentProfile/StructureLib共同解释。 */
 final class GregTechControllerAlignmentDomain {
-    private enum Kind { DEFAULT, HORIZONTAL, UP, TURBINE_LEGACY, TURBINE_MODERN, TURBINE_XL_UP }
+    private enum Kind { HEAT_EXCHANGER, DEFAULT, HORIZONTAL, UP, TURBINE_LEGACY, TURBINE_MODERN, TURBINE_XL_UP }
     private final Kind kind;
     private GregTechControllerAlignmentDomain(Kind kind) { this.kind = kind; }
     static GregTechControllerAlignmentDomain of(Object prototype, boolean horizontalOnly) {
         GregTechStandardControllerType descriptor = GregTechStandardControllerType.find(prototype);
         Kind kind = descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY ? Kind.UP
             : horizontalOnly ? Kind.HORIZONTAL : Kind.DEFAULT;
+        if (descriptor != null && descriptor.heatExchangerAlignment()) kind = Kind.HEAT_EXCHANGER;
         if (descriptor != null && descriptor.turbineFamily()) {
             switch (descriptor.family) {
                 case LEGACY_TURBINE: kind = Kind.TURBINE_LEGACY; break;
@@ -22,6 +23,7 @@ final class GregTechControllerAlignmentDomain {
         return new GregTechControllerAlignmentDomain(kind);
     }
     static String initialOwner(GregTechStandardControllerType descriptor) {
+        if (descriptor.heatExchangerAlignment()) return descriptor.type;
         if (descriptor.drillerFamily()) return GregTechDrillerFacts.BASE;
         if (descriptor.turbineFamily()) return descriptor.parent;
         return descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY || descriptor.horizontalAlignment()
@@ -34,6 +36,7 @@ final class GregTechControllerAlignmentDomain {
             case TURBINE_XL_UP: return forward == ForgeDirection.UP;
             case TURBINE_LEGACY: return rotation == 0 && flip == 0;
             case TURBINE_MODERN: return flip == 0;
+            case HEAT_EXCHANGER: return rotation != 2 && flip < 2;
             case HORIZONTAL: return flip < 2 && forward.ordinal() >= 2 && rotation == 0;
             default: return flip < 2;
         }
@@ -43,6 +46,7 @@ final class GregTechControllerAlignmentDomain {
     int nativeCount() {
         switch (kind) {
             case UP: case TURBINE_XL_UP: return 16;
+            case HEAT_EXCHANGER: return 36;
             case HORIZONTAL: return 8;
             case TURBINE_LEGACY: return 6;
             case TURBINE_MODERN: return 24;
@@ -51,6 +55,7 @@ final class GregTechControllerAlignmentDomain {
     }
     int physicalCount() {
         switch (kind) {
+            case HEAT_EXCHANGER: return 36;
             case DEFAULT: return 48;
             case TURBINE_LEGACY: return 6;
             case TURBINE_MODERN: return 24;

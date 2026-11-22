@@ -181,6 +181,8 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
                         : controller == null ? ENHANCED : controller.initialAlignmentOwner());
                     if (controller != null && (limits.getReturnType() != Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignmentLimits", false, loader)
                         || java.lang.reflect.Modifier.isStatic(limits.getModifiers()))) throw gap("GT标准控制器默认limits返回值或调用形态变化");
+                    if (descriptor != null && descriptor.heatExchangerAlignment()
+                        && !java.lang.reflect.Modifier.isProtected(limits.getModifiers())) throw gap("热交换器初始limits须为所属protected声明");
                     break;
                 }
                 catch (NoSuchMethodException absent) { initial = initial.getSuperclass(); }
