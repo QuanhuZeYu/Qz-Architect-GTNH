@@ -16,6 +16,8 @@ enum GregTechDerivedControllerCapacity {
     ELECTRIC_IMPLOSION("pistonTier", Modifier.PRIVATE, true, tier -> 1 << (2 * Math.max(tier - 1, 0))),
     MULTI_FURNACE("mLevel", Modifier.PRIVATE, true, level -> level),
     LATEX("base_parallel", int.class, Modifier.PRIVATE, false, (base, voltageTier) -> base * voltageTier),
+    MACERATOR("controllerTier", int.class, Modifier.PRIVATE, false,
+        (tier, voltageTier) -> Math.max(1, (tier == 1 ? 2 : 8) * Math.max(1, voltageTier))),
     GTPP_ALLOY_SMELTER("mLevel", int.class, Modifier.PRIVATE, true, (level, voltageTier) -> level * voltageTier),
     GTPP_FORGE_HAMMER("mAnvilTier", int.class, Modifier.PRIVATE, true, (anvil, voltageTier) -> 8 * anvil * voltageTier),
     GTPP_COKE_OVEN("tier", Modifier.PRIVATE, true, tier -> 6 + 12 * tier),
@@ -73,7 +75,7 @@ enum GregTechDerivedControllerCapacity {
         Field tier = bindField(type, tierField, tierType, visibility);
         Method inputVoltage = null, voltageTier = null, coilTier = null, machineMode = null;
         Field width = null, configuredMax = null;
-        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER || this == GTPP_FORGE_HAMMER || this == FLUID_SHAPER) {
+        if (this == FORGE_HAMMER || this == THERMAL_CENTRIFUGE || this == CENTRIFUGE || this == LATEX || this == GTPP_ALLOY_SMELTER || this == GTPP_FORGE_HAMMER || this == FLUID_SHAPER || this == MACERATOR) {
             inputVoltage = GregTechAbi.method(type, "getMaxInputVoltage", GregTechStandardControllerType.EXTENDED, long.class);
             Class<?> utility = GregTechAbi.nativeClass(GT_UTILITY, type.getClassLoader());
             voltageTier = GregTechAbi.staticMethod(utility, "getTier", GT_UTILITY, byte.class, long.class);
@@ -215,7 +217,9 @@ enum GregTechDerivedControllerCapacity {
             Number nativeTier = (Number) GregTechAbi.read(tierField, meta);
             if (inputVoltage != null || descriptor.tierType == Byte.class) {
                 int value = nativeTier == null ? 0 : nativeTier.intValue();
-                if (descriptor == LATEX) {
+                if (descriptor == MACERATOR) {
+                    if (value != 1 && value != 2) throw gap("粉碎机成品等级须为1或2：" + value);
+                } else if (descriptor == LATEX) {
                     // 原生运行检查维护 8/16 缓存；槽内物品变化不等于该缓存已经刷新。
                     if (value != 8 && value != 16) throw gap("乳胶机运行并行基数超出原生范围：" + value);
                 } else if (descriptor == GTPP_ALLOY_SMELTER) {

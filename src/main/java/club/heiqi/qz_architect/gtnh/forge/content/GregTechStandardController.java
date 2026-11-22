@@ -126,8 +126,8 @@ final class GregTechStandardController {
             if (!Integer.valueOf(1).equals(call(slotIndex, prototype)) || !Boolean.TRUE.equals(call(recipeSlot, prototype)))
                 throw gap("涡轮槽1须保持原生可用配方槽；转子沿完整库存资源迁移");
         }
-        method(type, "initDefaultModes", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
-        method(type, "setItemNBT", GregTechMetaFacts.COMMON, void.class, NBTTagCompound.class);
+        method(type, "initDefaultModes", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
+        method(type, "setItemNBT", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);

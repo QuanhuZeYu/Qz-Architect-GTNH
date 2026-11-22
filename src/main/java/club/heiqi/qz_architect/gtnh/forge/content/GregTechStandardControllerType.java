@@ -125,6 +125,14 @@ public final class GregTechStandardControllerType {
             GTPP_PRODUCTION + "mega.MTEMegaAlloyBlastSmelter"),
         GTPP_FLUID_HEATER = gtpp(GTPP_PROCESSING + "MTEIndustrialFluidHeater", 31077, "industrialfluidheater.controller.tier.single", false, tier -> 8 * tier, null),
         GTPP_REFINERY = gtpp(GTPP_PRODUCTION + "MTERefinery", 835, "industrialrefinery.controller.tier.single", false, null, null),
+        GTPP_MACERATOR_LEGACY = new GregTechStandardControllerType(GregTechMaceratorType.LEGACY.type, GTPP, GregTechMaceratorType.LEGACY.type,
+            GregTechMaceratorType.LEGACY.type, 797, "industrialmacerator.controller.tier.single", false,
+            GregTechMaceratorType.LEGACY.type, null, MachineModes.NONE, GregTechDerivedControllerCapacity.MACERATOR),
+        FUSION_MK1 = fusion(ROOT + "MTEFusionComputer1", 1193, "fusioncomputer.tier.06"),
+        FUSION_MK2 = fusion(ROOT + "MTEFusionComputer2", 1194, "fusioncomputer.tier.07"),
+        FUSION_MK3 = fusion(ROOT + "MTEFusionComputer3", 1195, "fusioncomputer.tier.08"),
+        FUSION_MK4 = fusion(GTPP_PROCESSING + "advanced.MTEAdvFusionMk4", 965, "fusioncomputer.tier.09"),
+        FUSION_MK5 = fusion(GTPP_PROCESSING + "advanced.MTEAdvFusionMk5", 975, "fusioncomputer.tier.10"),
         GTPP_CYCLOTRON = gtpp(GTPP_PRODUCTION + "MTECyclotron", 828, "cyclotron.tier.single", false, null, null),
         // 树苗属于控制器真实槽1，工具归外部输入总线；库存继续按普通两槽完整NBT处理。
         GTPP_TREE_FARM_LEGACY = gtpp(GTPP_PRODUCTION + "MTETreeFarmLegacy", 836, "treefarm.controller.tier.single", false, null, null),
@@ -250,6 +258,7 @@ public final class GregTechStandardControllerType {
     private static final GregTechStandardControllerType[] TYPES = {
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
+        GTPP_MACERATOR_LEGACY, FUSION_MK1, FUSION_MK2, FUSION_MK3, FUSION_MK4, FUSION_MK5,
         BOILER_BRONZE_LEGACY, BOILER_STEEL_LEGACY, BOILER_TITANIUM_LEGACY, BOILER_TUNGSTEN_STEEL_LEGACY,
         BOILER_BRONZE, BOILER_STEEL, BOILER_TITANIUM, BOILER_TUNGSTEN_STEEL,
         PYROLYSE_LEGACY, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND, MEGA_CRACKER, INDUSTRIAL_ELECTROLYZER,
@@ -345,6 +354,15 @@ public final class GregTechStandardControllerType {
             family == GregTechControllerFamily.XL_TURBINE ? family.parent : MULTI, null, MachineModes.NONE,
             family == GregTechControllerFamily.XL_TURBINE ? GregTechDerivedControllerCapacity.XL_TURBINE : null, family);
     }
+    /** Fusion无独立固定容量Store；能源迁移继续由公共资源及原始载体门禁裁决。 */
+    private static GregTechStandardControllerType fusion(String type, int id, String machine) {
+        GregTechControllerFamily family = GregTechControllerFamily.FUSION;
+        return new GregTechStandardControllerType(type, family.parent, ENHANCED, family.parent, id, machine, false,
+            MULTI, null, MachineModes.NONE, null, family);
+    }
+    boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
+    String itemCallbacksOwner() { return this == GTPP_MACERATOR_LEGACY ? type : GregTechMetaFacts.COMMON; }
+
     boolean turbineFamily() { return family == GregTechControllerFamily.LEGACY_TURBINE
         || family == GregTechControllerFamily.MODERN_TURBINE || family == GregTechControllerFamily.XL_TURBINE; }
     boolean gtppFamily() { return GTPP.equals(parent) || family == GregTechControllerFamily.XL_TURBINE; }
@@ -352,7 +370,11 @@ public final class GregTechStandardControllerType {
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
-    public String textureOwner() { return turbineFamily() && family != GregTechControllerFamily.XL_TURBINE ? type : family != null ? family.parent : steamFamily() ? STEAM : gtppFamily() ? GTPP : type; }
+    public String textureOwner() {
+        if (fusionFamily()) return this == FUSION_MK4 || this == FUSION_MK5 ? type : parent;
+        return turbineFamily() && family != GregTechControllerFamily.XL_TURBINE ? type
+            : family != null ? family.parent : steamFamily() ? STEAM : gtppFamily() ? GTPP : type;
+    }
 
     enum LegacyMode {
         // 新增GT++旧键经原生数值窄化读取；保持既有型号自己的精确历史类型不变。

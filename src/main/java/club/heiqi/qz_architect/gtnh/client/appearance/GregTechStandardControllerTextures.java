@@ -199,6 +199,24 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
             () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        // 粉碎机新装structureTier=0取钛壳，二级结构外观由现场扫描决定。
+        new Descriptor(GregTechStandardControllerType.GTPP_MACERATOR_LEGACY, 0, 50,
+            () -> TexturesGtBlock.Overlay_MatterFab, () -> TexturesGtBlock.Overlay_MatterFab_Glow),
+        new Descriptor(GregTechStandardControllerType.FUSION_MK1,
+            () -> gregtech.api.render.TextureFactory.of(Textures.BlockIcons.MACHINE_CASING_FUSION_GLASS),
+            () -> Textures.BlockIcons.OVERLAY_FUSION1, () -> Textures.BlockIcons.OVERLAY_FUSION1_GLOW),
+        new Descriptor(GregTechStandardControllerType.FUSION_MK2,
+            () -> gregtech.api.render.TextureFactory.of(Textures.BlockIcons.MACHINE_CASING_FUSION_GLASS),
+            () -> Textures.BlockIcons.OVERLAY_FUSION2, () -> Textures.BlockIcons.OVERLAY_FUSION2_GLOW),
+        new Descriptor(GregTechStandardControllerType.FUSION_MK3,
+            () -> gregtech.api.render.TextureFactory.of(Textures.BlockIcons.MACHINE_CASING_FUSION_GLASS),
+            () -> Textures.BlockIcons.OVERLAY_FUSION3, () -> Textures.BlockIcons.OVERLAY_FUSION3_GLOW),
+        new Descriptor(GregTechStandardControllerType.FUSION_MK4,
+            () -> gregtech.api.render.TextureFactory.of(Textures.BlockIcons.MACHINE_CASING_FUSION_GLASS),
+            () -> TexturesGtBlock.Casing_Machine_Screen_1, () -> null),
+        new Descriptor(GregTechStandardControllerType.FUSION_MK5,
+            () -> gregtech.api.render.TextureFactory.of(Textures.BlockIcons.MACHINE_CASING_FUSION_GLASS),
+            () -> TexturesGtBlock.Casing_Machine_Screen_1, () -> null),
         // Cyclotron的inactive getter依赖carrier.isActive；直接消费已核图标，避免调用裸原型。
         new Descriptor(GregTechStandardControllerType.GTPP_CYCLOTRON, 0, 44,
             () -> TexturesGtBlock.Overlay_MatterFab_Animated, () -> TexturesGtBlock.Overlay_MatterFab_Animated_Glow),
@@ -332,6 +350,8 @@ final class GregTechStandardControllerTextures {
         descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
+            if (descriptor.body != null) return GregTechAlignedControllerCube.prepare(definition, state, descriptor.body.get(),
+                descriptor.front.get(), descriptor.glow.get());
             if (descriptor.geometryScope == GeometryScope.TURBINE_BODY) return prepareTurbine(definition, state, descriptor);
             if (descriptor.casingTextureMethod) {
                 // 消费已核精确getter的只读结果，避免机壳枚举变更后重复维护页表索引。
@@ -423,6 +443,7 @@ final class GregTechStandardControllerTextures {
         final GregTechStandardControllerType type;
         final int page, index;
         final Supplier<IIconContainer> front, glow;
+        final Supplier<Object> body;
         final boolean casingTextureMethod;
         final GeometryScope geometryScope;
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
@@ -434,7 +455,15 @@ final class GregTechStandardControllerTextures {
         }
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow,
             boolean casingTextureMethod, GeometryScope geometryScope) {
-            this.type = type;
+            this(type, page, index, front, glow, casingTextureMethod, geometryScope, null);
+        }
+        /** FusionGlass是控制器本体，结构机壳及形成态运行覆盖层不进入新装预览。 */
+        Descriptor(GregTechStandardControllerType type, Supplier<Object> body, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
+            this(type, 0, 0, front, glow, true, GeometryScope.STANDARD_CUBE, body);
+        }
+        private Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow,
+            boolean casingTextureMethod, GeometryScope geometryScope, Supplier<Object> body) {
+            this.type = type; this.body = body;
             this.page = page; this.index = index; this.front = front; this.glow = glow; this.casingTextureMethod = casingTextureMethod;
             this.geometryScope = geometryScope;
         }
@@ -464,7 +493,7 @@ final class GregTechStandardControllerTextures {
                 ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
-                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", type.textureOwner(), ITexture.class);
+                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", body != null ? type.parent : type.textureOwner(), ITexture.class);
                 if (geometryScope == GeometryScope.TURBINE_BODY) {
                     ABI.method(nativeType, "getMaxEfficiency", type.parent, int.class, ItemStack.class);
                     if (type.id >= 15524 && type.id <= 15528)

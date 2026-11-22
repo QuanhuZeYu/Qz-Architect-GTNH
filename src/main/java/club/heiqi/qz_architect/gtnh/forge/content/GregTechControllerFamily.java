@@ -8,6 +8,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControl
 /** 表内精确控制器族的不可变owner事实；不据运行时继承扩大型号准入。 */
 enum GregTechControllerFamily {
     LEGACY_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoiler", ENHANCED, true),
+    FUSION("gregtech.common.tileentities.machines.multi.MTEFusionComputer", ENHANCED, false),
     MODERN_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoilerBase", EXTENDED, false),
     LEGACY_TURBINE("gregtech.common.tileentities.machines.multi.MTELargeTurbineLegacy", ENHANCED, true),
     MODERN_TURBINE("gregtech.common.tileentities.machines.multi.turbines.MTELargeTurbineBase", EXTENDED, true),
@@ -23,13 +24,13 @@ enum GregTechControllerFamily {
     String configurationOwner(String name) {
         switch (name) {
             case "supportsBatchMode": return this == XL_TURBINE ? parent : MULTI;
-            case "supportsVoidProtection": return this == XL_TURBINE ? GTPP : MULTI;
+            case "supportsVoidProtection": return this == FUSION ? parent : this == XL_TURBINE ? GTPP : MULTI;
             case "supportsMachineModeSwitch":
             case "isBatchModeEnabled":
             case "isInputSeparationEnabled": return MULTI;
             case "supportsSingleRecipeLocking": return recipeLockAtParent || this == XL_TURBINE ? parent : MULTI;
-            case "supportsPowerPanel": return this == LEGACY_TURBINE || this == MODERN_TURBINE ? MULTI : parent;
-            case "getAllowedVoidingModes": return "gregtech.api.interfaces.tileentity.IVoidable";
+            case "supportsPowerPanel": return this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION ? MULTI : parent;
+            case "getAllowedVoidingModes": return this == FUSION ? parent : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的控制器族配置方法：" + name);
         }
     }
