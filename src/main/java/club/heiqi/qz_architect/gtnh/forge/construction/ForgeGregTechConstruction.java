@@ -177,6 +177,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             try {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechWirelessChargerBinding.preflightSurvivalInstallation(machine, target);
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechTurbineHousingBinding.preflightSurvivalInstallation(machine, target);
+                club.heiqi.qz_architect.gtnh.forge.content.GregTechRotorAssemblyBinding.preflightSurvivalInstallation(machine, target);
             } catch (ForgeBlockContent.HostEncodingGap gap) { return gap.getMessage(); }
             return GregTechResourceConstruction.newMachineProblem(target, observed, machine);
         }

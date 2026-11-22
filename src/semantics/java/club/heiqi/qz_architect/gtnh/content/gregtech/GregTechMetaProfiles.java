@@ -115,6 +115,7 @@ public final class GregTechMetaProfiles {
         builtin(GregTechMagLevPylonProfile.ID, GregTechMagLevPylonProfile.INSTANCE);
         builtin(GregTechWirelessChargerProfile.ID, GregTechWirelessChargerProfile.INSTANCE);
         builtin(GregTechTurbineHousingProfile.ID, GregTechTurbineHousingProfile.INSTANCE);
+        builtin(GregTechRotorAssemblyProfile.ID, GregTechRotorAssemblyProfile.INSTANCE);
         builtin(GregTechMagicalAbsorberProfile.ID, GregTechMagicalAbsorberProfile.INSTANCE);
         builtin(GregTechNaquadahReactorProfile.ID, GregTechNaquadahReactorProfile.INSTANCE);
         builtin(GregTechGasTurbineProfile.ID, GregTechGasTurbineProfile.INSTANCE);

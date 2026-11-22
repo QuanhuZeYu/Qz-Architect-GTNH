@@ -133,6 +133,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
         if(kind==Kind.APPEARANCE)return prototype!=null&&(GregTechVoidBinding.supported(prototype)||GregTechChargingBinding.batteryHatchType(prototype.getClass().getName())||accepts(prototype.getClass())
             ||ForgeGregTechMachines.inherits(prototype.getClass(),"gregtech.api.metatileentity.implementations.MTEHatchInputBus")
             ||GregTechHeatSensorBinding.supported(prototype)||GregTechPHSensorBinding.supported(prototype)
+            ||GregTechRotorAssemblyBinding.supported(prototype)
             ||GregTechToxicSensorBinding.supported(prototype)||GregTechNeutronSensorBinding.supported(prototype)
             ||GregTechElectrodeDetectorBinding.supported(prototype)||GregTechBlackHoleUtilityBinding.supported(prototype)||GregTechMagnetBinding.supported(prototype)||GregTechMEInputBinding.supported(prototype)||GregTechMEOutputBinding.supported(prototype)||GregTechDataAccessBinding.supported(prototype)||GregTechDataEndpointBinding.supported(prototype)||GregTechMaintenanceBinding.supported(prototype)||GregTechRackBinding.supported(prototype)||GregTechObjectHolderBinding.supported(prototype)||GregTechUncertaintyBinding.supported(prototype)||GregTechCokeBinding.hatch(prototype)||GregTechAdvancedMufflerBinding.supported(prototype)||GregTechLensBinding.supported(prototype)||GregTechLockedFluidHatchBinding.supported(prototype));
         if (prototype == null || !accepts(prototype.getClass())) return false;
@@ -232,6 +233,7 @@ public final class GregTechHatchBindings implements GregTechMetaBindings.Binding
     private static void requireAppearanceShape(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         if (GregTechDataEndpointBinding.supported(definition.prototype())) GregTechDataEndpointBinding.requireHatchShape(definition, meta);
         if (GregTechRackBinding.supported(definition.prototype())) GregTechRackBinding.requireHatchShape(definition, meta);
+        if (GregTechRotorAssemblyBinding.supported(definition.prototype())) GregTechRotorAssemblyBinding.requireHatchShape(definition, meta);
         if (GregTechObjectHolderBinding.supported(definition.prototype())) GregTechObjectHolderBinding.requireHatchShape(definition, meta);
         if (GregTechUncertaintyBinding.supported(definition.prototype())) GregTechUncertaintyBinding.requireHatchShape(definition, meta);
         if (GregTechAirIntakeBinding.supported(definition.prototype())) GregTechAirIntakeBinding.requireHatchShape(definition, meta);

@@ -47,6 +47,7 @@ final class GregTechMachineStrategies {
         dedicated("Locker", Scope.META, false, GregTechLockerTextures::matches, i -> GregTechLockerTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("GtppBus", Scope.META, false, GregTechGtppBusTextures::matches, i -> GregTechGtppBusTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("TurbineHousing", Scope.META, false, GregTechTurbineHousingTextures::matches, i -> GregTechTurbineHousingTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
+        dedicated("RotorAssembly", Scope.META, false, GregTechRotorAssemblyTextures::matches, i -> GregTechRotorAssemblyTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("TieredTank", Scope.META, false, GregTechTieredTankTextures::matches, i -> GregTechTieredTankTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("DataEndpoint", Scope.META, false, GregTechDataEndpointTextures::matches, i -> GregTechDataEndpointTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         dedicated("AirIntake", Scope.META, false, GregTechAirIntakeTextures::matches, i -> GregTechAirIntakeTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
