@@ -15,13 +15,14 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     private final club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles;
     private static final GregTechCoverProfiles.Snapshot DEFAULT_COVERS = GregTechCoverProfiles.defaults();
     private final GregTechCoverProfiles.Snapshot covers;
-    private final GregTechProfileBudget profileBudget;
+    private final GregTechProfileBudget profileBudget, unconditionalBudget;
     private final GregTechMetaResources.Owners resourceOwners;
     private static volatile GregTechMetaSemantics published;
     private GregTechMetaSemantics(club.heiqi.qz_architect.core.content.ContentRegistry<GregTechMetaProfiles.Profile> profiles, GregTechCoverProfiles.Snapshot covers) {
         this.profiles = profiles.snapshot();
         this.covers = covers;
         this.profileBudget = GregTechMetaProfiles.budget(this.profiles);
+        this.unconditionalBudget = GregTechMetaProfiles.unconditionalBudget(this.profiles);
         this.resourceOwners = new GregTechMetaResources.Owners(this.profiles);
         maximumInterpretationBytes();
     }
@@ -40,6 +41,9 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     // 报价阶段只读字段与能力声明，不能先调用 normalize/validate/transform 再申请其费用。
     @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
         if (profileBudget.fullyQuoted() && covers.budget().fullyQuoted()) return maximumInterpretationBytes();
+        // 纯资源缺席的记录保持原固定快路；显式资源或错误配置值仍进入完整逐项报价。
+        if (unconditionalBudget.fullyQuoted() && covers.budget().fullyQuoted() && !resourceOnlyReached(record.value))
+            return maximumInterpretationBytes();
         SemanticValue state = record.value;
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
         // 逐项查询可达回调是否已报价；固定快照已经持有数值上界，继续查询以保留全部回调。
@@ -57,7 +61,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (SemanticFields.get(observations, GregTechHatchProfiles.APPEARANCE_ID) != null
             || SemanticFields.get(SemanticFields.get(configured, GregTechMetaProfiles.INPUT_BUS), "hatch_appearance") != null)
             quoted &= profileQuoted(GregTechHatchProfiles.APPEARANCE_ID);
-        for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles) quoted &= owner.maximumInterpretationBytes() >= 0;
+        for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles)
+            if (resourceOwners.reachable(owner, state)) quoted &= owner.maximumInterpretationBytes() >= 0;
         SemanticValue attachments = SemanticFields.get(state, "covers");
         if (attachments != null && attachments.type == SemanticValue.Type.PROPERTIES) {
             for (SemanticValue cover : attachments.propertyValues().values()) {
@@ -68,6 +73,14 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         return quoted ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
     }
 
+    private boolean resourceOnlyReached(SemanticValue state) {
+        for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles)
+            if (owner instanceof ResourceOnlyProfile && resourceOwners.reachable(owner, state)) return true;
+        SemanticValue configured = SemanticFields.get(state, "profiles");
+        if (configured != null && configured.type == SemanticValue.Type.PROPERTIES)
+            for (String id : configured.propertyValues().keySet()) if (profiles.find(id) instanceof ResourceOnlyProfile) return true;
+        return false;
+    }
     private boolean profileQuoted(String identity) {
         GregTechMetaProfiles.Profile profile = profiles.find(identity);
         return profile == null || profile.maximumInterpretationBytes() >= 0;

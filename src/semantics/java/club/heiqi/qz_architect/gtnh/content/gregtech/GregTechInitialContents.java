@@ -27,6 +27,7 @@ final class GregTechInitialContents {
         }
         // 复用本用途已冻结的 owner；逐格重新枚举会回调无关 profile 的 resourceKeys，超出按记录闭包。
         for (java.util.Map.Entry<String, GregTechMetaProfiles.Profile> owner : resourceOwners.byKey.entrySet()) {
+            if (!resourceOwners.reachable(owner.getValue(), state)) continue;
             if (owner.getValue().initialResource(owner.getKey(), contents)) continue;
             removed.add(owner.getKey());
             if (source != null && (SemanticFields.get(resources, owner.getKey()) != null || configuredOwners.contains(owner.getValue())))

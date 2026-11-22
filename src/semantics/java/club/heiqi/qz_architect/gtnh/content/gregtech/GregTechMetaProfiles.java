@@ -52,6 +52,7 @@ public final class GregTechMetaProfiles {
         builtin(GregTechMachineModeProfile.ID, GregTechMachineModeProfile.INSTANCE);
         builtin(GregTechControllerAnimationProfile.ID, GregTechControllerAnimationProfile.INSTANCE);
         builtin(GregTechTurbineFittingProfile.ID, GregTechTurbineFittingProfile.INSTANCE);
+        builtin(GregTechNanoModuleProfile.ID, GregTechNanoModuleProfile.INSTANCE);
         builtin(GregTechControllerBoostProfile.ID, GregTechControllerBoostProfile.INSTANCE);
         builtin(GregTechLongDistanceProfile.ID, GregTechLongDistanceProfile.INSTANCE);
         builtin(GregTechHeatSensorProfile.ID, GregTechHeatSensorProfile.INSTANCE);
@@ -162,12 +163,14 @@ public final class GregTechMetaProfiles {
     public static long revision() { return REGISTRY.revision(); }
 
     static GregTechProfileBudget budget(ContentRegistry<Profile> profiles) { return budget(profiles, PROFILE_NAMES); }
-    private static GregTechProfileBudget budget(ContentRegistry<Profile> profiles, Set<String> names) {
+    static GregTechProfileBudget unconditionalBudget(ContentRegistry<Profile> profiles) { return budget(profiles, PROFILE_NAMES, false); }
+    private static GregTechProfileBudget budget(ContentRegistry<Profile> profiles, Set<String> names) { return budget(profiles, names, true); }
+    private static GregTechProfileBudget budget(ContentRegistry<Profile> profiles, Set<String> names, boolean includeResourceOnly) {
         resourceOwners(profiles, names);
         GregTechProfileBudget budget = new GregTechProfileBudget();
         for (String name : names) {
             Profile profile = profiles.find(name);
-            if (profile != null) budget.include(profile.maximumInterpretationBytes());
+            if (profile != null && (includeResourceOnly || !(profile instanceof ResourceOnlyProfile))) budget.include(profile.maximumInterpretationBytes());
         }
         return budget;
     }

@@ -101,15 +101,38 @@ public final class GregTechMetaResources {
     static final class Owners {
         final Map<String, GregTechMetaProfiles.Profile> byKey;
         final java.util.Set<GregTechMetaProfiles.Profile> profiles;
+        private final Map<GregTechMetaProfiles.Profile, java.util.Set<String>> keysByOwner;
 
         Owners(ContentRegistry<GregTechMetaProfiles.Profile> registry) {
             byKey = GregTechMetaProfiles.resourceOwners(registry);
             profiles = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(byKey.values()));
+            Map<GregTechMetaProfiles.Profile, java.util.Set<String>> keys = new java.util.LinkedHashMap<>();
+            for (Map.Entry<String, GregTechMetaProfiles.Profile> entry : byKey.entrySet()) {
+                java.util.Set<String> owned = keys.get(entry.getValue());
+                if (owned == null) { owned = new java.util.LinkedHashSet<>(); keys.put(entry.getValue(), owned); }
+                owned.add(entry.getKey());
+            }
+            for (Map.Entry<GregTechMetaProfiles.Profile, java.util.Set<String>> entry : keys.entrySet())
+                entry.setValue(java.util.Collections.unmodifiableSet(entry.getValue()));
+            keysByOwner = java.util.Collections.unmodifiableMap(keys);
+        }
+        /** 发布时冻结的键决定完整回调闭包；旧 owner 保持空资源策略的既有调用合同。 */
+        boolean reachable(GregTechMetaProfiles.Profile owner, SemanticValue state) {
+            if (!(owner instanceof ResourceOnlyProfile)) return true;
+            SemanticValue resources = SemanticFields.get(state, "resources");
+            for (String key : keysByOwner.get(owner)) if (SemanticFields.get(resources, key) != null) return true;
+            return false;
+        }
+        SemanticValue owned(SemanticValue resources, GregTechMetaProfiles.Profile owner) {
+            return projectOwned(resources, keysByOwner.get(owner));
         }
     }
     public static SemanticValue owned(SemanticValue resources, GregTechMetaProfiles.Profile profile) {
+        return projectOwned(resources, profile.resourceKeys());
+    }
+    private static SemanticValue projectOwned(SemanticValue resources, Iterable<String> keys) {
         Map<String, SemanticValue> values = new TreeMap<>();
-        for (String key : profile.resourceKeys()) {
+        for (String key : keys) {
             SemanticValue value = SemanticFields.get(resources, key);
             if (value != null) values.put(key, value);
         }
@@ -127,7 +150,8 @@ public final class GregTechMetaResources {
         List<Material> materials = new ArrayList<>();
         SemanticValue resources = SemanticFields.get(state, "resources");
         for (GregTechMetaProfiles.Profile profile : owners.profiles) {
-            SemanticValue values = owned(resources, profile);
+            if (!owners.reachable(profile, state)) continue;
+            SemanticValue values = owners.owned(resources, profile);
             if (!values.propertyValues().isEmpty() && profile.resourceProblem(values).isEmpty()) materials.addAll(profile.resourceMaterials(values));
         }
         return java.util.Collections.unmodifiableList(materials);
@@ -168,7 +192,8 @@ public final class GregTechMetaResources {
         for (String key : resources.propertyValues().keySet())
             if (!KEYS.contains(key) && !owners.byKey.containsKey(key)) return "GT含未声明的正式资源：" + key;
         for (GregTechMetaProfiles.Profile owner : owners.profiles) {
-            SemanticValue values = owned(resources, owner);
+            if (!owners.reachable(owner, state)) continue;
+            SemanticValue values = owners.owned(resources, owner);
             if (values.propertyValues().isEmpty()) continue; // owner配置存在不等于本用途声明资源目标。
             String problem = owner.resourceProblem(values);
             if (!problem.isEmpty()) return problem;
@@ -245,3 +270,6 @@ public final class GregTechMetaResources {
         return "";
     }
 }
+
+/** 包内资源职责：不提供配置值，资源键缺席时没有 owner 策略副作用，也不从 raw 隐式提升资源。 */
+interface ResourceOnlyProfile extends GregTechMetaProfiles.Profile {}

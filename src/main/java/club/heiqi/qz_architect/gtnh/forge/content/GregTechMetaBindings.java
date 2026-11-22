@@ -29,6 +29,13 @@ public final class GregTechMetaBindings {
     interface UseBinding extends Binding {
         Binding bindUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items);
     }
+    /** 本仓资源载体保护独立于配置维度与重载角色授权。 */
+    interface CarrierResourceGuard {
+        void requireResourceTarget(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException;
+        void writeCarrierResources(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag, boolean existing) throws IOException;
+        void preflightResourceReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException;
+        void verifyResourceReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException;
+    }
     public interface Binding {
         /** 所属绑定声明已核的目标侧许可；null表示沿共同基类事实。 */
         default GregTechCoverContent.SidePolicy coverSidePolicy(Object prototype) { return null; }
@@ -171,6 +178,7 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile.ID, new GregTechMachineModeBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerAnimationProfile.ID, new GregTechControllerAnimationBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechControllerBoostProfile.ID, new GregTechControllerBoostBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechVoidProfile.ID, new GregTechVoidBinding());
         builtin(GregTechHatchProfiles.APPEARANCE_ID, GregTechHatchBindings.appearance());
@@ -492,10 +500,18 @@ public final class GregTechMetaBindings {
             return new Snapshot(values, hostRevision, semantics, hatchContext, machineConfiguration, coverSidePolicy);
         }
         void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
-            for (Entry entry : entries) entry.binding.preflightCarrierRemoval(definition, tile);
+            for (Entry entry : entries) {
+                entry.binding.preflightCarrierRemoval(definition, tile);
+                if (entry.declaration instanceof CarrierResourceGuard && entry.declaration != entry.binding)
+                    entry.declaration.preflightCarrierRemoval(definition, tile);
+            }
         }
         void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
-            for (Entry entry : entries) entry.binding.prepareNewCarrier(definition, tile, actor);
+            for (Entry entry : entries) {
+                entry.binding.prepareNewCarrier(definition, tile, actor);
+                if (entry.declaration instanceof CarrierResourceGuard && entry.declaration != entry.binding)
+                    entry.declaration.prepareNewCarrier(definition, tile, actor);
+            }
         }
         public int captureInventorySlots(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             int result = -1;
@@ -682,12 +698,24 @@ public final class GregTechMetaBindings {
                 if (!entry.configuration.reloadRoles.contains(role)) throw new ForgeBlockContent.HostEncodingGap("GT所属配置不支持重载角色：" + entry.id + "/" + role);
                 entry.binding.preflightReload(definition, state, tile, meta, role);
             }
+            for (Entry entry : entries) {
+                if (entry.declaration instanceof CarrierResourceGuard)
+                    ((CarrierResourceGuard) entry.declaration).preflightResourceReload(definition, state, tile, meta, role);
+                if (entry.binding instanceof CarrierResourceGuard && entry.binding != entry.declaration)
+                    ((CarrierResourceGuard) entry.binding).preflightResourceReload(definition, state, tile, meta, role);
+            }
         }
         void verifyReload(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta, GregTechConfiguration.Role role) throws IOException {
             if (definition == null || definition.profiles != this) throw new IOException("GT配置回证与用途Snapshot不一致");
             for (Entry entry : entries) if (entry.configuration != null) {
                 if (!entry.configuration.reloadRoles.contains(role)) throw new IOException("GT所属重载回证角色不符：" + entry.id + "/" + role);
                 entry.binding.verifyReload(definition, state, tile, meta, role);
+            }
+            for (Entry entry : entries) {
+                if (entry.declaration instanceof CarrierResourceGuard)
+                    ((CarrierResourceGuard) entry.declaration).verifyResourceReload(definition, state, tile, meta, role);
+                if (entry.binding instanceof CarrierResourceGuard && entry.binding != entry.declaration)
+                    ((CarrierResourceGuard) entry.binding).verifyResourceReload(definition, state, tile, meta, role);
             }
             // 资源义务不由配置维度或role授权；四族与legacy均沿固定Store完整回证。
             if (definition.energyStore != null) {
@@ -811,6 +839,12 @@ public final class GregTechMetaBindings {
         }
         private void preflightNormalized(ForgeGregTechMachines.Definition definition, SemanticValue state, Object meta) throws IOException {
             machineConfiguration.preflight(state, meta);
+            for (Entry entry : entries) {
+                if (entry.declaration instanceof CarrierResourceGuard)
+                    ((CarrierResourceGuard) entry.declaration).requireResourceTarget(definition, state, meta);
+                if (entry.binding instanceof CarrierResourceGuard && entry.binding != entry.declaration)
+                    ((CarrierResourceGuard) entry.binding).requireResourceTarget(definition, state, meta);
+            }
             Binding appearance=binding(GregTechHatchProfiles.APPEARANCE_ID);
             if(appearance!=null){
                 String problem=GregTechHatchBindings.requiredAppearance(definition,state);if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);
@@ -852,7 +886,13 @@ public final class GregTechMetaBindings {
         void write(ForgeGregTechMachines.Definition definition, SemanticValue state, NBTTagCompound tag, boolean existing) throws IOException {
             state = normalize(state);
             preflightNormalized(definition, state, null);
-            for (Entry entry : entries) entry.write(definition, state, tag, existing);
+            for (Entry entry : entries) {
+                entry.write(definition, state, tag, existing);
+                if (entry.binding instanceof CarrierResourceGuard)
+                    ((CarrierResourceGuard) entry.binding).writeCarrierResources(definition, state, tag, existing);
+                else if (entry.declaration instanceof CarrierResourceGuard)
+                    throw new ForgeBlockContent.HostEncodingGap("GT资源载体缺少固定 writer：" + entry.id);
+            }
             for (Entry entry : entries) if (GregTechMetaProfiles.values(state, entry.id) != null)
                 entry.binding.writeTarget(definition, state, tag);
         }
