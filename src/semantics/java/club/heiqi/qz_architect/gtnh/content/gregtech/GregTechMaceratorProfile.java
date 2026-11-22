@@ -11,6 +11,7 @@ public final class GregTechMaceratorProfile implements GregTechInvariantProfile 
     public static final int NATIVE_ID = 15539;
     public static final String MACHINE = "industrialmacerator.controller.tier.single";
     public static final String BLUEPRINT_MACHINE = MACHINE + "@macerationstack";
+    public static final String LEGACY_BLUEPRINT_MACHINE = MACHINE + "@industrial_macerationstack";
     public static final byte BASE = 1, UPGRADED = 2;
     public static final GregTechMaceratorProfile INSTANCE = new GregTechMaceratorProfile();
     private static final String TIER = "controller_tier";
@@ -36,7 +37,9 @@ public final class GregTechMaceratorProfile implements GregTechInvariantProfile 
         return tier(values) >= 0 ? "" : "工业粉碎机 controller_tier 须为 BYTE 1 或 2";
     }
     @Override public String validate(SemanticValue values, SemanticValue state) {
-        if (!BLUEPRINT_MACHINE.equals(SemanticFields.text(state, "machine"))) return "工业粉碎机等级只属于固定 15539 成品";
+        String machine = SemanticFields.text(state, "machine");
+        if (!BLUEPRINT_MACHINE.equals(machine) && !LEGACY_BLUEPRINT_MACHINE.equals(machine))
+            return "工业粉碎机等级只属于固定 15539 或 797 成品";
         return validate(values);
     }
 }

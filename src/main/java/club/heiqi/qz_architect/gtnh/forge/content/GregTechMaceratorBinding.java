@@ -13,6 +13,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 
+import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaceratorProfile;
@@ -23,7 +24,7 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import static club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMaceratorProfile.*;
 
-/** 15539 的等级由原生放置、掉落与存档回调携带，共用控制器处理姿态、开关和库存。 */
+/** 两代粉碎机等级由各自原生放置、掉落与存档回调携带，共用控制器处理姿态、开关和库存。 */
 public final class GregTechMaceratorBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = "gregtech.common.tileentities.machines.multi.MTEIndustrialMacerator";
     private static final String LABEL = "工业粉碎机", TIER_TAG = "mTier", STRUCTURE_TIER_TAG = "structureTier";
@@ -75,11 +76,12 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
     }
 
     public static boolean supported(Object prototype) {
-        return prototype != null && TYPE.equals(prototype.getClass().getName());
+        return GregTechMaceratorType.find(prototype) != null;
     }
 
     private static boolean owns(ForgeGregTechMachines.Definition definition) {
-        return definition != null && (definition.id == NATIVE_ID || supported(definition.prototype()));
+        return definition != null && (definition.id == GregTechMaceratorType.MODERN.id
+            || definition.id == GregTechMaceratorType.LEGACY.id || supported(definition.prototype()));
     }
 
     @Override public boolean probe(Object prototype) { return supported(prototype); }
@@ -95,8 +97,8 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
     private SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         if (source == null) throw gap(sourceProblem);
         source.registry.published(LABEL);
-        if (definition == null || definition.prototype() != source.registry.prototype || definition.id != NATIVE_ID
-            || definition.pipe || definition.baseType != source.metadata || !MACHINE.equals(definition.nativeCanonical)
+        if (definition == null || definition.prototype() != source.registry.prototype || definition.id != source.model.id
+            || definition.pipe || definition.baseType != source.metadata || !source.model.canonical.equals(definition.nativeCanonical)
             || definition.profiles.binding(ID) != this) throw gap("固定用途或成品身份变化");
         return source;
     }
@@ -110,13 +112,13 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
     @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
         SourceFacts fixed = source(definition);
         if (owners == null) throw gap(ownerProblem);
-        owners.preflightRemoval(tile, fixed.carrierMeta(tile), NATIVE_ID, fixed.metadata);
+        owners.preflightRemoval(tile, fixed.carrierMeta(tile), fixed.model.id, fixed.metadata);
     }
 
     @Override public void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile, EntityPlayer actor) throws IOException {
         SourceFacts fixed = source(definition);
         if (owners == null) throw gap(ownerProblem);
-        owners.prepareNew(tile, fixed.carrierMeta(tile), NATIVE_ID, fixed.metadata, actor);
+        owners.prepareNew(tile, fixed.carrierMeta(tile), fixed.model.id, fixed.metadata, actor);
     }
 
     private static GregTechMaceratorBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -130,14 +132,17 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
         MaterialContainer.Key ordinary) throws IOException {
         if (!owns(definition)) return ordinary;
         ProductFacts fixed = bound(definition).products(definition);
-        byte tier = stateTier(state);
+        byte tier = bound(definition).stateTier(state);
         if (ordinary == null || !fixed.base.key.equals(ordinary.key) || !fixed.base.sameIdentity(ordinary))
             throw gap("注册成品键变化");
         if (Item.itemRegistry.getObject(ordinary.identity) != fixed.item) throw gap("成品物品注册变化");
         return tier == BASE ? fixed.base : fixed.upgraded;
     }
 
-    private static byte stateTier(SemanticValue state) throws IOException {
+    private byte stateTier(SemanticValue state) throws IOException {
+        if (source == null) throw gap(sourceProblem);
+        if (!source.model.blueprintMachine.equals(SemanticFields.text(state, "machine")))
+            throw gap("等级状态与固定型号不符");
         SemanticValue values = GregTechMetaProfiles.values(state, ID);
         String invalid = INSTANCE.validate(values, state);
         if (!invalid.isEmpty()) throw gap(invalid);
@@ -146,8 +151,9 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
 
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
-            bound(definition).products(definition);
-            stateTier(state);
+            GregTechMaceratorBinding fixed = bound(definition);
+            fixed.products(definition);
+            fixed.stateTier(state);
             return "";
         } catch (IOException unavailable) {
             return unavailable.getMessage();
@@ -155,7 +161,7 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
     }
 
     @Override public boolean permitsLocalDefaultModes(ForgeGregTechMachines.Definition definition, String owner) {
-        if (!TYPE.equals(owner)) return false;
+        if (source == null || !source.model.type.equals(owner)) return false;
         try {
             products(definition);
             return true;
@@ -230,12 +236,15 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
         final GregTechMetaFacts.Carrier carrier;
         final Field controllerTier;
         final Class<?> type;
+        final GregTechMaceratorType model;
         final int metadata;
 
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
+            model = GregTechMaceratorType.find(prototype);
+            if (model == null) throw gap("原型精确类不符");
             type = prototype.getClass();
-            if (!GregTechStandardControllerType.EXTENDED.equals(type.getSuperclass().getName())) throw gap("精确父类变化");
-            registry = GregTechMetaFacts.registry(prototype, TYPE, NATIVE_ID, MACHINE, LABEL);
+            if (!model.parent.equals(type.getSuperclass().getName())) throw gap("精确父类变化");
+            registry = GregTechMetaFacts.registry(prototype, model.type, model.id, model.canonical, LABEL);
             carrier = GregTechMetaFacts.carrier(type);
             Method baseType = method(type, "getTileEntityBaseType", GregTechStandardControllerType.MULTI, byte.class);
             metadata = (Byte) call(baseType, prototype);
@@ -244,13 +253,13 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
             if (controllerTier.getType() != int.class || !Modifier.isPrivate(modifiers) || Modifier.isStatic(modifiers)
                 || Modifier.isFinal(modifiers)) throw gap("原生控制器等级字段变化");
             controllerTier.setAccessible(true);
-            method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
+            method(type, "saveNBTData", model.type, void.class, NBTTagCompound.class);
             if (tier(prototype) != BASE) throw gap("原型等级变化");
         }
 
         private void requireMeta(Object meta) throws IOException {
             registry.published(LABEL);
-            if (meta == null || meta.getClass() != type || !MACHINE.equals(call(registry.name, meta))) throw gap("控制器身份变化");
+            if (meta == null || meta.getClass() != type || !model.canonical.equals(call(registry.name, meta))) throw gap("控制器身份变化");
         }
 
         Object carrierMeta(TileEntity tile) throws IOException {
@@ -263,7 +272,7 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
 
         byte tier(Object meta) throws IOException {
             requireMeta(meta);
-            carrier.present(meta, NATIVE_ID, metadata, true, LABEL);
+            carrier.present(meta, model.id, metadata, true, LABEL);
             int value = (Integer) read(controllerTier, meta);
             if (!legalTier(value)) throw gap("现场控制器等级越界");
             return (byte) value;
@@ -280,12 +289,12 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
             Class<?> type = source.type;
             Object prototype = source.registry.prototype;
             Method stack = method(type, "getStackForm", GregTechMetaFacts.META, ItemStack.class, long.class);
-            Method construct = method(type, "newMetaEntity", TYPE, nativeClass(GregTechMetaFacts.MTE), nativeClass(GregTechMetaFacts.TILE));
-            Method defaults = method(type, "initDefaultModes", TYPE, void.class, NBTTagCompound.class);
-            Method itemNbt = method(type, "setItemNBT", TYPE, void.class, NBTTagCompound.class);
-            method(type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
+            Method construct = method(type, "newMetaEntity", source.model.type, nativeClass(GregTechMetaFacts.MTE), nativeClass(GregTechMetaFacts.TILE));
+            Method defaults = method(type, "initDefaultModes", source.model.type, void.class, NBTTagCompound.class);
+            Method itemNbt = method(type, "setItemNBT", source.model.type, void.class, NBTTagCompound.class);
+            method(type, "loadNBTData", source.model.type, void.class, NBTTagCompound.class);
             ItemStack plain = (ItemStack) call(stack, prototype, 1L);
-            if (plain == null || plain.stackSize != 1 || plain.getItemDamage() != NATIVE_ID || plain.hasTagCompound()
+            if (plain == null || plain.stackSize != 1 || plain.getItemDamage() != source.model.id || plain.hasTagCompound()
                 || plain.getItem() == null || plain.getItem().getClass() != nativeClass("gregtech.common.blocks.ItemMachines"))
                 throw gap("缺少原注册成品");
             item = plain.getItem();
@@ -294,7 +303,7 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
             // 在独立的未挂载实例上核对原生 ItemMachines 所用的默认回调及原生掉落标签。
             Object detached = call(construct, prototype, (Object) null);
             if (detached == null || detached == prototype || detached.getClass() != type || source.carrier.tile(detached) != null
-                || !MACHINE.equals(call(source.registry.name, detached))) throw gap("独立控制器构造身份变化");
+                || !source.model.canonical.equals(call(source.registry.name, detached))) throw gap("独立控制器构造身份变化");
             NBTTagCompound baseTag = new NBTTagCompound();
             call(defaults, detached, (Object) null);
             call(itemNbt, detached, baseTag);
@@ -315,7 +324,7 @@ public final class GregTechMaceratorBinding implements GregTechMetaBindings.Bind
             MaterialContainer.Key key = ForgeStoredItems.key(stack);
             if (key == null || key.hasData() != stack.hasTagCompound()) throw gap("成品缺少完整材料键");
             ItemStack restored = ForgeStoredItems.restore(key, 1);
-            if (restored == null || restored.getItem() != item || restored.getItemDamage() != NATIVE_ID
+            if (restored == null || restored.getItem() != item || restored.getItemDamage() != source.model.id
                 || restored.stackSize != 1 || !ItemStack.areItemStackTagsEqual(stack, restored)) throw gap("完整成品键重建不符");
             return key;
         }

@@ -161,6 +161,7 @@ final class GregTechMaceratorUpgrade implements LocalAction {
 
     private static final class Facts {
         final Object prototype, chip;
+        final GregTechMaceratorType model;
         final Method get, isSet, matchesChip, rightClick, front;
         final Field chipEntry, updated;
         final GregTechMetaFacts.Carrier carrier;
@@ -171,10 +172,11 @@ final class GregTechMaceratorUpgrade implements LocalAction {
         Facts(Object prototype) throws ReflectiveOperationException, IOException {
             this.prototype = prototype;
             Class<?> type = prototype.getClass();
-            if (type != nativeClass(GregTechMaceratorBinding.TYPE)) throw gap("原型精确类不符");
+            model = GregTechMaceratorType.find(prototype);
+            if (model == null || type != nativeClass(model.type)) throw gap("原型精确类不符");
             carrier = GregTechMetaFacts.carrier(type);
             front = method(carrier.carrierType, "getFrontFacing", GregTechMetaFacts.BASE, ForgeDirection.class);
-            rightClick = method(type, "onRightclick", GregTechMaceratorBinding.TYPE, boolean.class,
+            rightClick = method(type, "onRightclick", model.type, boolean.class,
                 nativeClass(GregTechMetaFacts.TILE), EntityPlayer.class, ForgeDirection.class, float.class, float.class, float.class);
             updated = field(type, "mUpdated", GregTechStandardControllerType.MULTI, boolean.class);
 
@@ -195,8 +197,8 @@ final class GregTechMaceratorUpgrade implements LocalAction {
         }
 
         GregTechMaceratorBinding binding(ForgeGregTechMachines.Definition definition) throws IOException {
-            if (definition.id != NATIVE_ID || definition.prototype() != prototype || definition.pipe
-                || !MACHINE.equals(definition.nativeCanonical)) throw gap("固定机器身份变化");
+            if (definition.id != model.id || definition.prototype() != prototype || definition.pipe
+                || !model.canonical.equals(definition.nativeCanonical)) throw gap("固定机器身份变化");
             GregTechMetaBindings.Binding bound = definition.profiles.binding(ID);
             if (!(bound instanceof GregTechMaceratorBinding)) throw gap("固定等级能力变化");
             return (GregTechMaceratorBinding) bound;
@@ -205,7 +207,7 @@ final class GregTechMaceratorUpgrade implements LocalAction {
         void requireTier(LocalContext context, byte expected) throws IOException {
             GregTechMaceratorBinding bound = binding(context.definition);
             if (context.meta == null || context.meta == prototype || context.meta.getClass() != prototype.getClass()
-                || carrier.live(context.meta, NATIVE_ID, context.definition.baseType, false, LABEL) != context.tile
+                || carrier.live(context.meta, model.id, context.definition.baseType, false, LABEL) != context.tile
                 || !(context.tile.getWorldObj() instanceof WorldServer)) throw gap("升级只受理存活的服务端控制器");
             bound.observeConfiguration(context.definition, context.meta, values(expected));
         }
