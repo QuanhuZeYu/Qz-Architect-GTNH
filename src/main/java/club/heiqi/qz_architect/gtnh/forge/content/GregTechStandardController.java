@@ -118,7 +118,8 @@ final class GregTechStandardController {
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
-        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily()) {
+        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily()
+            || descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.STEAM_MIXER) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
             Class<?> recipeOwner = type;

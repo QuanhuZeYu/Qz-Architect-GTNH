@@ -26,6 +26,9 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     private static final GregTechConfiguration.Declaration CONFIGURATION = new GregTechConfiguration.Declaration(
         Collections.singleton(GregTechMachineModeProfile.ID), Collections.singleton("work_allowed"), false,
         EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
+    private static final GregTechConfiguration.Declaration STEAM_WASHER_CONFIGURATION = new GregTechConfiguration.Declaration(
+        Collections.singleton(GregTechMachineModeProfile.ID), Collections.singleton("work_allowed"), true,
+        EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     private final Object prototype;
     private final Access access;
     private final IOException unavailable;
@@ -50,7 +53,13 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         GregTechStandardControllerType type = descriptor(prototype);
         return type == null ? null : new GregTechMachineModeBinding(prototype, type);
     }
-    @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        return operation instanceof GregTechMachineModeBinding ? operation : bindEntry(prototype);
+    }
+    @Override public GregTechConfiguration.Declaration configurationDeclaration() {
+        if (prototype == null) return null;
+        return access != null && access.steamWasher ? STEAM_WASHER_CONFIGURATION : CONFIGURATION;
+    }
 
     /** 六配置与姿态在Definition阶段要求同一原型固定的模式模块；不在原型Access构造期循环组装。 */
     static void requireBound(ForgeGregTechMachines.Definition definition) throws IOException {
@@ -60,7 +69,8 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
     }
     private void identity(ForgeGregTechMachines.Definition definition) throws IOException {
         if (definition == null || prototype == null || definition.prototype() != prototype
-            || definition.profiles.binding(GregTechMachineModeProfile.ID) != this) throw gap("工作模式不属于本次固定原型");
+            || definition.profiles.binding(GregTechMachineModeProfile.ID) != this
+                && definition.profiles.requiredBinding(GregTechMachineModeProfile.ID) != this) throw gap("工作模式不属于本次固定原型");
         if (unavailable != null) throw unavailable;
         if (access == null) throw gap("工作模式固定事实缺失");
     }
@@ -80,6 +90,13 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
         return abi.recipes[abi.code(target)];
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        try {
+            identity(definition);
+            GregTechMetaBindings.Binding operation = definition.profiles.binding(GregTechMachineModeProfile.ID);
+            GregTechConfiguration.Declaration actual = operation == null ? null : operation.configurationDeclaration();
+            // 根注册声明不携带型号；原型固定后再核精确空载体许可，替换操作同样遵守。
+            if (actual == null || !actual.satisfies(configurationDeclaration())) return "工作模式固定配置声明不完整";
+        } catch (IOException failure) { return failure.getMessage(); }
         SemanticValue value = GregTechMetaProfiles.values(state, GregTechMachineModeProfile.ID);
         String problem = PROFILE.validate(value);
         if (!problem.isEmpty()) return problem;

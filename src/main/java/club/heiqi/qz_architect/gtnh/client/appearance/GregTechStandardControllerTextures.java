@@ -342,6 +342,11 @@ final class GregTechStandardControllerTextures {
         new Descriptor(GregTechStandardControllerType.STEAM_WATER_PUMP, 16, 18,
             () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_PUMP, () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_PUMP_GLOW),
         // 新建蒸汽加工机按原型显示铜壳；源tier结构缓存不参与正式蓝图配置或新装外观。
+        new Descriptor(GregTechStandardControllerType.STEAM_WASHER, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_WASHER, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_WASHER_GLOW),
+        // Mixer生产inactive图标名为CENTRIFUGE；按实际getInactiveOverlay规格消费。
+        new Descriptor(GregTechStandardControllerType.STEAM_MIXER, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE_GLOW),
         new Descriptor(GregTechStandardControllerType.STEAM_MACERATOR, 0, 10,
             () -> Textures.BlockIcons.OVERLAY_TOP_STEAM_MACERATOR, () -> Textures.BlockIcons.OVERLAY_TOP_STEAM_MACERATOR_GLOW),
         new Descriptor(GregTechStandardControllerType.STEAM_COMPRESSOR, 0, 10,

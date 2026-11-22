@@ -254,6 +254,12 @@ public final class GregTechStandardControllerType {
             ROOT + "MTELargeCombustionEngine", ROOT + "MTELargeCombustionEngine", 15533, "multimachine.dieselengine", false),
         EXTREME_COMBUSTION_ENGINE = new GregTechStandardControllerType(ROOT + "MTEExtremeCombustionEngine", EXTENDED,
             ROOT + "MTEExtremeCombustionEngine", ROOT + "MTEExtremeCombustionEngine", 15534, "multimachine.extremedieselengine", false),
+        STEAM_WASHER = new GregTechStandardControllerType(ROOT + "steam.MTESteamWasher", STEAM,
+            ROOT + "steam.MTESteamWasher", ROOT + "steam.MTESteamWasher", 31082, "gtpp.multimachine.steam.washer", false,
+            ROOT + "steam.MTESteamWasher", null, new MachineModes("mMode", LegacyMode.NUMERIC_INT, ROOT + "steam.MTESteamWasher",
+                new Mode(1, GregTechMachineModeProfile.SIMPLE_WASHING, "simpleWasherRecipes"),
+                new Mode(0, GregTechMachineModeProfile.ORE_WASHING, "oreWasherRecipes"))),
+        STEAM_MIXER = steam("Mixer", 31084, "gtpp.multimachine.steam.mixer"),
         STEAM_MACERATOR = steam("Macerator", 31041, "gtpp.multimachine.steam.macerator"),
         STEAM_COMPRESSOR = steam("Compressor", 31078, "gtpp.multimachine.steam.compressor"),
         STEAM_CENTRIFUGE = steam("Centrifuge", 31080, "gtpp.multimachine.steam.centrifuge"),
@@ -306,7 +312,7 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
-        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_FURNACE, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
+        STEAM_WASHER, STEAM_MIXER, STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_FURNACE, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
         GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR, GTPP_ADVANCED_DISTILLATION
     };
 
