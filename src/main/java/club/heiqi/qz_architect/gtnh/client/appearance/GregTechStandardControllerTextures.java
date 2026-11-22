@@ -188,6 +188,8 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_ALGAE_POND_LEGACY, 0, 95,
             () -> TexturesGtBlock.oMCDAlgaePondBase, () -> TexturesGtBlock.oMCDAlgaePondBaseGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_ADVANCED_DISTILLATION, 0, 49,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER_GLOW),
         new Descriptor(GregTechStandardControllerType.GTPP_MASS_FABRICATOR, 0, 73,
             () -> TexturesGtBlock.Overlay_MatterFab_Animated, () -> TexturesGtBlock.Overlay_MatterFab_Animated_Glow),
         new Descriptor(GregTechStandardControllerType.GTPP_SPARGE_TOWER, 0, 68,
@@ -212,6 +214,9 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_CENTRIFUGE_GLOW),
         new Descriptor(GregTechStandardControllerType.STEAM_FORGE_HAMMER, 0, 10,
             () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FORGE_HAMMER, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FORGE_HAMMER_GLOW),
+        // 本体预览只画新装默认铜壳；形成态高压钢壳由原生结构重扫，tierMachineCasing缓存不迁移。
+        new Descriptor(GregTechStandardControllerType.STEAM_FURNACE, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FURNACE_MULTI, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_FURNACE_MULTI_GLOW),
         new Descriptor(GregTechStandardControllerType.STEAM_ALLOY_SMELTER, 0, 10,
             () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_ALLOY_SMELTER_MULTI, () -> Textures.BlockIcons.OVERLAY_FRONT_STEAM_ALLOY_SMELTER_MULTI_GLOW),
         new Descriptor(GregTechStandardControllerType.MEGA_DISTILLATION_TOWER, 16, 117,

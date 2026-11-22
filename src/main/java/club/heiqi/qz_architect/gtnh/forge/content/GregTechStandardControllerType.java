@@ -151,6 +151,13 @@ public final class GregTechStandardControllerType {
                 new Mode(1, GregTechMachineModeProfile.RECYCLING, "recyclerRecipes"),
                 new Mode(0, GregTechMachineModeProfile.MASS_FABRICATING, "multiblockMassFabricatorRecipes")),
             GregTechDerivedControllerCapacity.MASS_FABRICATOR),
+        GTPP_ADVANCED_DISTILLATION = new GregTechStandardControllerType(GTPP_PROCESSING + "advanced.MTEAdvDistillationTower", GTPP, EXTENDED,
+            GTPP_PROCESSING + "advanced.MTEAdvDistillationTower", 31021, "multimachine.adv.distillationtower", false,
+            GTPP_PROCESSING + "advanced.MTEAdvDistillationTower", null,
+            new MachineModes("mMode", LegacyMode.NUMERIC_INT, MULTI,
+                new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes"),
+                new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes")),
+            GregTechDerivedControllerCapacity.ADVANCED_DISTILLATION),
         GTPP_AUTO_CRAFTER = gtpp(GTPP_PRODUCTION + "MTEAutoCrafter", 876, "gtplusplus.autocrafter.multi", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_NUCLEAR_SALT = gtpp(GTPP_PROCESSING + "MTENuclearSaltProcessingPlant", 749, "nuclearsaltprocessingplant.controller.tier.single", true, tier -> 2 * Math.max(1, tier), null),
         GTPP_ADVANCED_EBF = new GregTechStandardControllerType(GTPP_ADV_EBF_CLASS, GTPP, EXTENDED, GTPP_ADV_EBF_CLASS, 963,
@@ -188,6 +195,13 @@ public final class GregTechStandardControllerType {
         STEAM_CENTRIFUGE = steam("Centrifuge", 31080, "gtpp.multimachine.steam.centrifuge"),
         STEAM_FORGE_HAMMER = steam("ForgeHammer", 31083, "gtpp.multimachine.steam.forge.hammer"),
         STEAM_ALLOY_SMELTER = steam("AlloySmelter", 31086, "gtpp.multimachine.steam.alloysmelter"),
+        STEAM_FURNACE = new GregTechStandardControllerType(ROOT + "steam.MTESteamFurnaceMulti", STEAM,
+            ROOT + "steam.MTESteamFurnaceMulti", ROOT + "steam.MTESteamFurnaceMulti", 31087, "gtpp.multimachine.steam.furnace", false,
+            ROOT + "steam.MTESteamFurnaceMulti", null,
+            new MachineModes(new LegacySource[0], ROOT + "steam.MTESteamFurnaceMulti",
+                new Mode(0, GregTechMachineModeProfile.FURNACE, "furnaceRecipes"),
+                new Mode(1, GregTechMachineModeProfile.BLASTING, "efrBlastingRecipes"),
+                new Mode(2, GregTechMachineModeProfile.SMOKING, "efrSmokingRecipes"))),
         // mSetTier是结构扫描缓存、currentHumidity是现场运行数据；固定并行1不派生玩家配置。
         STEAM_WATER_PUMP = new GregTechStandardControllerType(ROOT + "steam.MTESteamWaterPump", STEAM,
             ROOT + "steam.MTESteamWaterPump", ROOT + "steam.MTESteamWaterPump", 31085, "waterpump.controller.tier.single", false),
@@ -220,8 +234,8 @@ public final class GregTechStandardControllerType {
         INDUSTRIAL_THERMAL_CENTRIFUGE, INDUSTRIAL_COKE_OVEN, INDUSTRIAL_CENTRIFUGE, MEGA_DISTILLATION_TOWER,
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
-        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
-        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR
+        STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_FURNACE, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
+        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR, GTPP_ADVANCED_DISTILLATION
     };
 
     public final String type, parent;
@@ -346,7 +360,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY; }
+    boolean horizontalAlignment() { return this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
