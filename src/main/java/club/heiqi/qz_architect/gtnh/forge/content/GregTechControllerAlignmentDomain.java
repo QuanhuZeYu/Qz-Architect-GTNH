@@ -9,7 +9,8 @@ final class GregTechControllerAlignmentDomain {
     private GregTechControllerAlignmentDomain(Kind kind) { this.kind = kind; }
     static GregTechControllerAlignmentDomain of(Object prototype, boolean horizontalOnly) {
         GregTechStandardControllerType descriptor = GregTechStandardControllerType.find(prototype);
-        Kind kind = descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY ? Kind.UP
+        Kind kind = descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY
+            || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER ? Kind.UP
             : horizontalOnly ? Kind.HORIZONTAL : Kind.DEFAULT;
         if (descriptor != null && descriptor.heatExchangerAlignment()) kind = Kind.HEAT_EXCHANGER;
         if (descriptor != null && descriptor.turbineFamily()) {
@@ -26,7 +27,8 @@ final class GregTechControllerAlignmentDomain {
         if (descriptor.heatExchangerAlignment()) return descriptor.type;
         if (descriptor.drillerFamily()) return GregTechDrillerFacts.BASE;
         if (descriptor.turbineFamily()) return descriptor.parent;
-        return descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY || descriptor.horizontalAlignment()
+        return descriptor == GregTechStandardControllerType.MOLECULAR_LEGACY || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER
+            || descriptor.horizontalAlignment()
             ? descriptor.type : GregTechStandardControllerType.ENHANCED;
     }
     boolean accepts(ForgeDirection forward, int rotation, int flip) {

@@ -199,6 +199,8 @@ final class GregTechStandardControllerTextures {
             () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelter, () -> TexturesGtBlock.oMCAMegaAlloyBlastSmelterGlow),
         new Descriptor(GregTechStandardControllerType.GTPP_FLUID_HEATER, 0, 65,
             () -> TexturesGtBlock.oMCAFluidHeater, () -> TexturesGtBlock.oMCAFluidHeaterGlow),
+        new Descriptor(GregTechStandardControllerType.GTPP_SOLAR_TOWER, 0, 76,
+            () -> TexturesGtBlock.oMCDSolarTower, () -> null, false, GeometryScope.SOLAR_WORLD_ENDS),
         new Descriptor(GregTechStandardControllerType.HEAT_EXCHANGER, 0, 50,
             () -> Textures.BlockIcons.OVERLAY_FRONT_HEAT_EXCHANGER, () -> Textures.BlockIcons.OVERLAY_FRONT_HEAT_EXCHANGER_GLOW),
         // 硫化床叶getTexture会访问carrier；新装直接表达已核静态底材与前脸。
@@ -414,6 +416,11 @@ final class GregTechStandardControllerTextures {
         descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
+            if (descriptor.geometryScope == GeometryScope.SOLAR_WORLD_ENDS) {
+                // 原生按世界UP/DOWN选两端；图标沿固定世界面UV，不读取继承的GTPP默认机壳0或结构壳121。
+                return GregTechAlignedControllerCube.prepare(definition, state, Textures.BlockIcons.getCasingTextureForId(descriptor.index),
+                    descriptor.front.get(), null, side -> side == ForgeDirection.UP.ordinal() || side == ForgeDirection.DOWN.ordinal());
+            }
             if (descriptor.body != null) return GregTechAlignedControllerCube.prepare(definition, state, descriptor.body.get(),
                 descriptor.front.get(), descriptor.glow.get());
             if (descriptor.geometryScope == GeometryScope.TURBINE_BODY) return prepareTurbine(definition, state, descriptor);
@@ -501,7 +508,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
