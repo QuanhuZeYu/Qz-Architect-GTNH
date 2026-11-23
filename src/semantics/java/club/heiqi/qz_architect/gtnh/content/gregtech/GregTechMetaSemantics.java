@@ -29,6 +29,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
 
     @Override public SemanticValue constructionState(ContentSemantics context, String identity, SemanticValue state,
         club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) throws java.io.IOException {
+        // 错型主体保留给正式解释报告单项问题，不能在初装投影中重建成合法容器。
+        if (state.type != SemanticValue.Type.PROPERTIES) return state;
         return GregTechInitialContents.project(state, profiles, resourceOwners, contents);
     }
 
@@ -146,10 +148,16 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
 
     @Override public SemanticValue transform(String identity, SemanticValue state, SpatialTransform transform) {
+        // 不给坏主体添加姿态字段；保留原值及解释阶段的问题。
+        if (state.type != SemanticValue.Type.PROPERTIES) return state;
         return GregTechMetaState.transform(state, transform, profiles, covers);
     }
 
     @Override public Interpretation interpret(ContentRecord record) {
+        if (record.value.type != SemanticValue.Type.PROPERTIES)
+            return new Interpretation(record.contract, record.value, false, Collections.emptyList(),
+                Collections.emptyList(), "", null, false, "GT状态不是属性容器：" + record.value.type,
+                record.value, new int[] {1, 2, 3}, Collections.emptyList(), SemanticValue.properties(), false);
         GregTechMetaState.Checks checks = new GregTechMetaState.Checks(record.value, profiles, covers, resourceOwners);
         SemanticValue state = checks.state;
         String problem = GregTechContracts.BASIC_MACHINE.equals(record.contract) ? GregTechMachines.problem(checks) : problem(checks);
