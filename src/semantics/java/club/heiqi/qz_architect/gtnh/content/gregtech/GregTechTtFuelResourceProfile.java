@@ -13,6 +13,8 @@ public final class GregTechTtFuelResourceProfile implements ResourceOnlyProfile 
     public static final GregTechTtFuelResourceProfile INSTANCE = new GregTechTtFuelResourceProfile();
     public static final Set<String> ROOTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mMaxProgresstime", "mProgresstime", "mActive", "eBoom", "mTimes", "mbasicOutput", "mLockedFluidName", "mLockedFluidAmount", "eParamsIn", "eParamsOut", "eParamsB", "eParamsInD", "eParamsOutD", "eParamsInS", "eParamsOutS", "parameters", "mOutputItemsLength", "mOutputFluidsLength")));
     private GregTechTtFuelResourceProfile() {}
+    // 纯语义保留原资源引用，无负载复制或派生材料；宿主保存与恢复另行计费。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public Set<String> resourceSourceFields() { return ROOTS; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(KEY); }

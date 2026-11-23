@@ -14,6 +14,8 @@ public final class GregTechDecayWarehouseResourceProfile implements ResourceOnly
     private static final Set<String> ROOTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("isotope", "product", "storedIsotope", "storedProduct", "pendingInputs")));
     private static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(BALANCE, FIFO)));
     private GregTechDecayWarehouseResourceProfile() {}
+    // 纯语义保留原资源引用，无负载复制或派生材料；宿主保存与恢复另行计费。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public Set<String> resourceSourceFields() { return ROOTS; }
     @Override public Set<String> resourceKeys() { return KEYS; }

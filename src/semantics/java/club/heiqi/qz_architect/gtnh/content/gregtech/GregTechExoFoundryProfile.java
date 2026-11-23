@@ -55,6 +55,8 @@ public final class GregTechExoFoundryProfile implements GregTechInvariantProfile
             if (suffix == null || suffix.type != SemanticValue.Type.TEXT || !suffix.text().isEmpty()) return "模块配对后缀不属默认冷态";
             return value.propertyValues().keySet().equals(keys) ? "" : "派生统计含未知或缺席字段";
         }
+        // 纯语义保留原资源引用，无负载复制或派生材料；宿主保存与恢复另行计费。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public Set<String> sourceFields() { return Collections.emptySet(); }
         @Override public Set<String> resourceSourceFields() { return ROOTS; }
         @Override public Set<String> resourceKeys() { return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(KEY,LIVE_KEY))); }

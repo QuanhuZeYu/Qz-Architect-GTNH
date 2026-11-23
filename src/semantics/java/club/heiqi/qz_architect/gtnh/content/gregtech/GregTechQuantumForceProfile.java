@@ -14,6 +14,8 @@ public final class GregTechQuantumForceProfile implements GregTechInvariantProfi
     public static final GregTechQuantumForceProfile INSTANCE = new GregTechQuantumForceProfile();
     private static final Set<String> ROOTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mFluidMode", "renderDisabled")));
     private GregTechQuantumForceProfile() {}
+    // 固定字段校验和不变变换复用原值，临时量由父固定工作区覆盖。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return ROOTS; }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(ROOTS)) return "量子转换器需要完整双工具开关";
@@ -29,6 +31,8 @@ public final class GregTechQuantumForceProfile implements GregTechInvariantProfi
         public static final Resources INSTANCE = new Resources();
         private static final Set<String> ROOTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("doFermium", "doNeptunium")));
         private Resources() {}
+        // 纯语义保留原资源引用，无负载复制或派生材料；宿主保存与恢复另行计费。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public Set<String> sourceFields() { return Collections.emptySet(); }
         @Override public Set<String> resourceSourceFields() { return ROOTS; }
         @Override public Set<String> resourceKeys() { return Collections.singleton(KEY); }

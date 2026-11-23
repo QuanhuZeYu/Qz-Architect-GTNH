@@ -14,6 +14,8 @@ public final class GregTechResearchAspectProfile implements ResourceOnlyProfile 
     public static final GregTechResearchAspectProfile INSTANCE = new GregTechResearchAspectProfile();
     private static final Set<String> ROOTS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(COST, ABSORBED)));
     private GregTechResearchAspectProfile() {}
+    // 纯语义保留原资源引用，无负载复制或派生材料；宿主保存与恢复另行计费。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public Set<String> resourceSourceFields() { return ROOTS; }
     @Override public Set<String> resourceKeys() { return Collections.singleton(ASPECTS); }
