@@ -25,7 +25,7 @@ final class GregTechTtFuelLifecycleFacts {
     Object controller(TileEntity tile) throws IOException {
         if(tile==null||tile.getClass()!=source.carrier.carrierType) throw GregTechTtFuelControllerFacts.gap("生命周期载体类型变化");
         Object meta=call(source.carrier.meta,tile);
-        if(meta==null||meta==source.registry.prototype||meta.getClass()!=source.type||!source.kind.machine.equals(call(source.registry.name,meta))) throw GregTechTtFuelControllerFacts.gap("生命周期精确身份变化");
+        if(meta==null||meta==source.registry.prototype||meta.getClass()!=source.type||!GregTechNativeMachineIdentity.matches(source.kind.id, source.registry.prototype, meta, source.kind.machine, (String) call(source.registry.name,meta))) throw GregTechTtFuelControllerFacts.gap("生命周期精确身份变化");
         source.registry.published("TT燃料控制器"); return meta;
     }
     private void safe(Object meta) throws IOException {
