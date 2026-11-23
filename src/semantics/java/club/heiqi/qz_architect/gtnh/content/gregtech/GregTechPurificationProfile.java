@@ -15,7 +15,8 @@ public final class GregTechPurificationProfile implements GregTechMetaProfiles.P
     private static final Set<String> SOURCE = keys("debugMode", "configuredParallel", "controller");
     private GregTechPurificationProfile() {}
     @Override public Set<String> sourceFields() { return SOURCE; }
-    @Override public long maximumInterpretationBytes() { return -1; }
+    // 只读固定字段并复用原值，父固定工作区覆盖临时集合；typed 来源由 Core 线性包络持有。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public String validate(SemanticValue value) {
         String kind = SemanticFields.text(value, "kind");
         if ("plant".equals(kind)) {

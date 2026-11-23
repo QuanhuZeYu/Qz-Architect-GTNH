@@ -17,8 +17,9 @@ public final class GregTechNanoSplitterProfile implements GregTechInvariantProfi
         ITEM = keys("identity", "count", "damage", "has_nbt", "properties");
     private GregTechNanoSplitterProfile() {}
     @Override public Set<String> sourceFields() { return Collections.singleton("rules"); }
-    // 原生规则数没有上限，模板 tag 完整保留；沿固定注册表的共同保守工作区准入。
-    @Override public long maximumInterpretationBytes() { return -1; }
+    // 规则和模板只读且变换复用原值，输入树由 Core 线性包络持有，父固定工作区覆盖临时量。
+    // 扫描时间随规则和身份文本增长；不复制模板负载或累积逐条输出。
+    @Override public long maximumInterpretationBytes() { return 0; }
     public static SemanticValue values(SemanticValue rules) {
         return SemanticValue.properties(SemanticValue.property("rules", rules));
     }

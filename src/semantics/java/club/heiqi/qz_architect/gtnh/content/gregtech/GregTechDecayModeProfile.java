@@ -12,8 +12,8 @@ public final class GregTechDecayModeProfile implements GregTechInvariantProfile 
     public static final GregTechDecayModeProfile INSTANCE = new GregTechDecayModeProfile();
     private GregTechDecayModeProfile() {}
     @Override public Set<String> sourceFields() { return Collections.singleton("machineMode"); }
-    // 配置只有两个名字，但宿主完整保存回证和资源深快照沿共同保守准入。
-    @Override public long maximumInterpretationBytes() { return -1; }
+    // 纯语义只读并复用原值，固定临时由父工作区覆盖；宿主保存费用由恢复工作区另计。
+    @Override public long maximumInterpretationBytes() { return 0; }
     public static SemanticValue values(String mode) { return SemanticValue.properties(SemanticValue.property("mode", SemanticValue.text(mode))); }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(Collections.singleton("mode"))) return "衰变仓模式需要唯一 mode";

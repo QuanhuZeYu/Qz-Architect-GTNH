@@ -14,7 +14,8 @@ public final class GregTechNanoComplexProfile implements GregTechInvariantProfil
     private static final Set<String> FIELDS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("matrixPortion", "allModuleToggle")));
     private GregTechNanoComplexProfile() {}
     @Override public Set<String> sourceFields() { return FIELDS; }
-    @Override public long maximumInterpretationBytes() { return -1; }
+    // 标量校验和变换复用原值，父固定工作区覆盖临时量；宿主保存另行计费。
+    @Override public long maximumInterpretationBytes() { return 0; }
     public static SemanticValue values(int portion, boolean toggle) { return SemanticValue.properties(SemanticValue.property("matrixPortion", SemanticValue.intValue(portion)), SemanticValue.property("allModuleToggle", SemanticValue.bool(toggle))); }
     @Override public String validate(SemanticValue value) {
         if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(FIELDS)) return "Nano 配置字段不完整";
@@ -30,6 +31,8 @@ public final class GregTechNanoComplexProfile implements GregTechInvariantProfil
         @Override public Set<String> sourceFields() { return Collections.emptySet(); }
         @Override public Set<String> resourceSourceFields() { return ROOTS; }
         @Override public Set<String> resourceKeys() { return Collections.singleton(KEY); }
+        // 原始资源树按引用保留且无派生材料；输入持有量由 Core 线性包络计账。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public String validate(SemanticValue value) { return "缓冲资源没有配置 writer"; }
         @Override public SemanticValue transform(SemanticValue value, club.heiqi.qz_architect.core.space.SpatialTransform transform) { return value; }
         @Override public String resourceProblem(SemanticValue resources) { return ""; }

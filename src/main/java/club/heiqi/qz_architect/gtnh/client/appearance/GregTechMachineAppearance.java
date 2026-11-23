@@ -137,6 +137,10 @@ public final class GregTechMachineAppearance {
         if (!basic && !GregTechContracts.META_TILE.equals(value.identity))
             throw gap("当前标准cube材质尚未声明该正式合同：" + value.identity);
         SemanticValue state = value.state;
+        // Core 仅在正式变换无法表达时保留此回退标记；不能把来源朝向当成已变换外观。
+        SemanticValue basis = SemanticFields.get(state, "local_basis");
+        if (basis != null) throw gap("当前姿态无法由该GT机器配置表达，请取消镜像或恢复支持的姿态"
+            + "（identity=" + value.identity + "，local_basis=" + basis + "）");
         int color = SemanticFields.integer(state, "color", -1);
         if (color < -1 || color > 15) throw gap("染色索引超出-1..15");
         ForgeGregTechMachines host = ForgeGregTechMachines.from(part.blockContent, value.identity);
