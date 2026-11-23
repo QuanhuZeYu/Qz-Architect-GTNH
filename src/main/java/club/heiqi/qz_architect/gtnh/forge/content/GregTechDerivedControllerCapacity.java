@@ -32,7 +32,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT, ARC_FURNACE, PLASMA_MIXER;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT, ARC_FURNACE, PLASMA_MIXER, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, TT_FUEL_REFINERY, SPINMATRON;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -63,7 +63,7 @@ enum GregTechDerivedControllerCapacity {
         this.parallelByStructure = parallelByStructure;
     }
 
-    Bound bind(Class<?> type) throws ReflectiveOperationException, IOException {
+    Bound bind(Class<?> type, Object prototype) throws ReflectiveOperationException, IOException {
         Method capacity = GregTechAbi.method(type, "getMaxParallelRecipes",
             this == XL_TURBINE ? GregTechControllerFamily.XL_TURBINE.parent
                 : this == MODERN_XL_TURBINE ? GregTechControllerFamily.MODERN_XL_TURBINE.parent : type.getName(), int.class);
@@ -87,6 +87,22 @@ enum GregTechDerivedControllerCapacity {
                     throw gap("现代XL非空holder保留资源，尚无转子供取能力");
                 return 0;
             }, type);
+        }
+        if (this == HIP_COMPRESSOR) return new Bound(this, capacity, new GregTechHIPCompressorFacts.IndependentParallelFacts(type)::maximum, type);
+        if (this == BLACK_HOLE_COMPRESSOR) return new Bound(this, capacity, new GregTechBlackHoleCompressorFacts.IndependentParallelFacts(type)::maximum, type);
+        if (this == TT_FUEL_REFINERY) {
+            java.lang.reflect.Field tier = GregTechAbi.field(type, "tier", type.getName(), int.class);
+            if (!Modifier.isPrivate(tier.getModifiers())) throw gap("TT精炼tier可见性变化");
+            return new Bound(this, capacity, meta -> {
+                int value = (Integer) GregTechAbi.read(tier, meta);
+                if (value < -1 || value > 4) throw gap("TT精炼结构tier不在-1/0..4");
+                return 4 * Math.max(1, value);
+            }, type);
+        }
+        if (this == SPINMATRON) {
+            // getter会写RP，只核其ABI；容量由已固定的空八槽资源与配置事实独立得出。
+            GregTechSpinmatronFacts.SourceFacts source = new GregTechSpinmatronFacts.SourceFacts(prototype);
+            return new Bound(this, capacity, new GregTechSpinmatronFacts.IndependentParallelFacts(source)::maximum, type);
         }
         if (this == PLASMA_MIXER) return new Bound(this, capacity, new GregTechPlasmaMixerFacts.Capacity(type)::expected, type);
         if (this == ARC_FURNACE) return new Bound(this, capacity, new GregTechArcFurnaceCapacityFacts(type)::expected, type);
@@ -228,6 +244,7 @@ enum GregTechDerivedControllerCapacity {
                 throw gap("现场精确类变化");
             }
             int expected = expectedCapacity(meta);
+            if (descriptor == SPINMATRON) return; // source-only：实际getter含写RP副作用，独立事实已核精确ABI与空八槽。
             int actual = (Integer) GregTechAbi.call(capacity, meta);
             if (actual != expected) {
                 throw gap("原生并行容量偏离固定派生公式");

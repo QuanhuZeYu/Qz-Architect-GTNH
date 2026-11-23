@@ -279,20 +279,31 @@ public final class GregTechMetaContent {
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null || !(tile instanceof IInventory)) return null;
         ForgeBlockContent content = ForgeBlockContent.snapshot();
+        // 身份解析只读真实ID，保存前沿本次固定合同持有完整live资源证据。
+        ForgeGregTechMachines naming = ForgeGregTechMachines.from(content);
+        String name = naming.sourceNameBound(canonical, GregTechLiveResourceObservation.identity(tile));
+        if (name == null) return null;
+        String contract = naming.contractBound(name);
+        if (contract == null) return null;
+        ForgeGregTechMachines bound = ForgeGregTechMachines.from(content, contract);
+        GregTechLiveResourceObservation held = GregTechLiveResourceObservation.capture(tile, bound.observedDefinitionBound(tile));
+        if (held == null) return null;
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
-        // 来源命名表只负责确定合同，正式观察沿本用途对应adapter；同份NBT只读取一次。
-        ForgeGregTechMachines naming = ForgeGregTechMachines.from(content);
-        String contract = naming.contractBound(naming.sourceNameBound(canonical, data));
-        return contract == null ? null : ForgeGregTechMachines.from(content, contract).observeBound(tile, canonical, data);
+        if (!name.equals(naming.sourceNameBound(canonical, data))) throw new ForgeBlockContent.HostEncodingGap("GT保存前后来源命名变化");
+        return observe(tile, held.definition, name, data, held);
     }
 
     static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names) throws IOException {
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null || !(tile instanceof net.minecraft.inventory.IInventory)) return null;
+        GregTechLiveResourceObservation held = GregTechLiveResourceObservation.capture(tile, definitions, names);
+        if (held == null) return null;
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
-        return observe(tile, definitions, names, canonical, data);
+        String name = names.resolve(canonical, data);
+        held.requireCurrent(tile, observedDefinition(tile, definitions, name));
+        return observe(tile, held.definition, name, data, held);
     }
 
     static SemanticValue observe(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names,
@@ -300,6 +311,14 @@ public final class GregTechMetaContent {
         String name = names.resolve(canonical, data);
         ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
         if (definition == null) return null;
+        // 此重载接收调用方已有的NBT；不能把此处补证宣称为保存前观察。
+        return observe(tile, definition, name, data, GregTechLiveResourceObservation.capture(tile, definition));
+    }
+
+    private static SemanticValue observe(TileEntity tile, ForgeGregTechMachines.Definition definition, String name,
+        NBTTagCompound data, GregTechLiveResourceObservation held) throws IOException {
+        if (held == null) return null;
+        held.requireCurrent(tile, definition);
         int slots;
         Object meta;
         try {
@@ -310,7 +329,7 @@ public final class GregTechMetaContent {
             throw new IOException("GT所属本地库存观察失败", ForgeGregTechMachines.cause(failure));
         }
         SemanticValue observations = GregTechHatchBindings.captureAppearanceObservation(definition, tile, meta);
-        SemanticValue liveResources = definition.profiles.captureLiveResourceObservation(definition, meta);
+        SemanticValue liveResources = held.resources;
         if (liveResources != null) for (Map.Entry<String, SemanticValue> fact : liveResources.propertyValues().entrySet())
             observations = SemanticFields.with(observations, fact.getKey(), fact.getValue());
         SemanticValue state = capture(definition, name, data, slots, true, observations);
@@ -325,6 +344,7 @@ public final class GregTechMetaContent {
     }
 
     private static ForgeGregTechMachines.Definition observedDefinition(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, String name) throws IOException {
+        if (name == null) return null;
         ForgeGregTechMachines.Definition definition = definitions.get(name);
         if (definition == null) return null;
         try { return definition.matches(tile) ? definition : null; }
@@ -335,15 +355,14 @@ public final class GregTechMetaContent {
     static SemanticValue readResources(TileEntity tile, Map<String, ForgeGregTechMachines.Definition> definitions, GregTechMachineNames names) throws IOException {
         String canonical = GregTechCapture.basicMachineName(tile);
         if (canonical == null || !(tile instanceof IInventory)) return null;
+        GregTechLiveResourceObservation held = GregTechLiveResourceObservation.capture(tile, definitions, names);
+        if (held == null) return null;
         NBTTagCompound data = new NBTTagCompound();
         tile.writeToNBT(data);
         String name = names.resolve(canonical, data);
         ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
-        if (definition == null) return null;
-        Object meta;
-        try { meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile); }
-        catch (ReflectiveOperationException failure) { throw new IOException("GT现场资源meta读取失败", ForgeGregTechMachines.cause(failure)); }
-        SemanticValue observations = definition.profiles.captureLiveResourceObservation(definition, meta);
+        held.requireCurrent(tile, definition);
+        SemanticValue observations = held.resources;
         GregTechMetaBindings.ResourceCapture captured = definition.profiles.captureResources(definition, data, observations);
         SemanticValue state = SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)));
         if (!definition.family.equals("basic")) state = SemanticFields.with(state, "family", SemanticValue.text(definition.family));

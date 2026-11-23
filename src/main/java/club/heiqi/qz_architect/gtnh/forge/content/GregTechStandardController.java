@@ -30,10 +30,16 @@ final class GregTechStandardController {
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
     String inputSeparationOwner() { return descriptor == GregTechStandardControllerType.NANO_SPLITTER ? descriptor.type
         : descriptor.nanoModuleFamily() ? descriptor.parent : descriptor.inputSeparation ? descriptor.type : MULTI; }
+    String voidingOwner(String name) {
+        return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE ? descriptor.type
+            : "getDefaultVoidingMode".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+    }
+    boolean restrictedVoidingChoice() { return descriptor.family == GregTechControllerFamily.PURIFICATION_UNIT; }
+    String recipeLockOwner() { return descriptor.flotationFamily() ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
     IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
     GregTechDerivedControllerCapacity.Bound bindDerivedCapacity() throws ReflectiveOperationException, IOException {
-        return descriptor.derivedCapacity == null ? null : descriptor.derivedCapacity.bind(type);
+        return descriptor.derivedCapacity == null ? null : descriptor.derivedCapacity.bind(type, prototype);
     }
     boolean hasMagnetParallelCapacity() { return descriptor.hasMagnetParallelCapacity(); }
     String maxInputVoltageOwner() { return descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
@@ -55,6 +61,12 @@ final class GregTechStandardController {
         return hasLegacyBatch(source) ? legacyBoolean(source, "mUseMultiparallelMode") : source.getBoolean("batchMode");
     }
     String voiding(NBTTagCompound source, String current) throws IOException {
+        // Decay公开getter恒NONE、setter空操作；有效配置不等于父save保留的backing值。
+        if (fixedVoidingMode()) {
+            if (source.hasKey("voidingMode") && !source.hasKey("voidingMode", 8)) throw gap("衰变仓voiding来源不是STRING");
+            if (!java.util.Arrays.asList("none", "item", "fluid", "all").contains(current)) throw gap("衰变仓voiding来源缺席或越界");
+            return "none";
+        }
         return descriptor.gtppFamily() && source.hasKey("mVoidExcess")
             ? legacyBoolean(source, "mVoidExcess") ? "all" : "none" : current;
     }
@@ -65,6 +77,8 @@ final class GregTechStandardController {
     }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
+    boolean supportsNativeMachineModeSwitch() { return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE || hasMachineModes(); }
+    boolean fixedVoidingMode() { return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE; }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
         // 固定策略由精确叶声明，UI能力仍false；原生save的backing值不代表有效策略。
         if (descriptor.fixedInputSeparation()) return true;
@@ -120,7 +134,7 @@ final class GregTechStandardController {
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
         if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily() || descriptor.beamFamily() || descriptor.airFilterFamily()
-            || descriptor.purificationFamily() || descriptor == GregTechStandardControllerType.SOLAR_FACTORY || descriptor == GregTechStandardControllerType.PLASMA_MIXER
+            || descriptor.purificationFamily() || descriptor.specializedController() || descriptor == GregTechStandardControllerType.SOLAR_FACTORY || descriptor == GregTechStandardControllerType.PLASMA_MIXER
             || descriptor == GregTechStandardControllerType.RESEARCH_COMPLETER
             || descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.STEAM_MIXER) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
@@ -146,7 +160,7 @@ final class GregTechStandardController {
         }
         method(type, "initDefaultModes", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         // Splitter叶将规则与私有能源写入物品；initDefaultModes仍沿Common，两个回调不能共用叶owner。
-        method(type, "setItemNBT", descriptor == GregTechStandardControllerType.NANO_SPLITTER ? descriptor.type
+        method(type, "setItemNBT", descriptor == GregTechStandardControllerType.NANO_SPLITTER || descriptor.flotationFamily() ? descriptor.type
             : descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
@@ -162,22 +176,28 @@ final class GregTechStandardController {
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()
             || descriptor.family != null || descriptor.beamFamily() || descriptor == GregTechStandardControllerType.SOLAR_FACTORY
             || descriptor == GregTechStandardControllerType.PLASMA_MIXER || descriptor == GregTechStandardControllerType.RESEARCH_COMPLETER
-            || descriptor.purificationFamily() || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
+            || descriptor.purificationFamily() || descriptor.specializedController() || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
             String turbineOverlay = descriptor.turbineFamily() && descriptor.family != GregTechControllerFamily.XL_TURBINE
                 && !descriptor.modernXLTurbineFamily() ? descriptor.parent : null;
             // 太阳塔叶移除正常解绑扫描到的反射镜；首次tick仍沿Common，不视作客户端覆盖票。
-            method(type, "onRemoval", clientOverlay || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER ? descriptor.type : descriptor.drillerFamily() ? GregTechDrillerFacts.BASE
+            method(type, "onRemoval", descriptor.ttFuelFamily() ? descriptor.parent : clientOverlay || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER ? descriptor.type : descriptor.drillerFamily() ? GregTechDrillerFacts.BASE
                 : descriptor.airFilterFamily() || descriptor.turbineFamily() && !descriptor.modernXLTurbineFamily() ? descriptor.parent : MULTI, void.class);
             // 净水正常销毁注销真实主控关系；资格由独立unbound/cold资源保护先裁决。
-            method(type, "onBlockDestroyed", descriptor == GregTechStandardControllerType.PURIFICATION_PLANT ? descriptor.type
-                : descriptor.family == GregTechControllerFamily.PURIFICATION_UNIT || descriptor.modernXLTurbineFamily() ? descriptor.parent
+            method(type, "onBlockDestroyed", descriptor == GregTechStandardControllerType.PURIFICATION_PLANT || descriptor == GregTechStandardControllerType.PCB_FACTORY
+                || descriptor == GregTechStandardControllerType.BLACK_HOLE_COMPRESSOR || descriptor == GregTechStandardControllerType.SPINMATRON ? descriptor.type
+                : descriptor.family == GregTechControllerFamily.PURIFICATION_UNIT || descriptor.family == GregTechControllerFamily.PCB_UPGRADE
+                || descriptor.modernXLTurbineFamily() ? descriptor.parent
                 : GregTechMetaFacts.META, void.class);
-            method(type, "onFirstTick", clientOverlay ? descriptor.type : descriptor.airFilterFamily() ? descriptor.parent
+            method(type, "onFirstTick", descriptor.ttFuelFamily() ? descriptor.parent : clientOverlay ? descriptor.type : descriptor.airFilterFamily() ? descriptor.parent
                 : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
+        }
+        if (descriptor == GregTechStandardControllerType.BLACK_HOLE_COMPRESSOR) {
+            Method rotation = method(type, "isRotationChangeAllowed", descriptor.type, boolean.class);
+            if (!Boolean.FALSE.equals(call(rotation, prototype))) throw gap("黑洞旋转工具权限变化");
         }
         if (descriptor.steamFamily()) {
             // Multi构造会虚调Steam默认批量策略；实际getter仍属Multi，不能套用GT++历史覆盖。

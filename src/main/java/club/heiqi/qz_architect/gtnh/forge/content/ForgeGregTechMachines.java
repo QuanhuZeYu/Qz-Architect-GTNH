@@ -595,14 +595,25 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return GregTechMetaContent.capture(definition, name, data, slots, fresh, observations);
     }
 
+    /** 本次用途固定身份的只读选择；先取现场id再核双向meta，不保存或借用原型。 */
+    Definition observedDefinitionBound(TileEntity tile) throws IOException {
+        if (tile == null) return null;
+        try {
+            int id = ((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
+            Definition definition = machines.get(names.semantic(id));
+            if (definition == null || tile.getClass().getMethod("getMetaTileEntity").invoke(tile) == null) return null;
+            return definition.matches(tile) ? definition : null;
+        } catch (NoSuchMethodException absent) { return null; }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT固定现场身份读取失败", cause(failure)); }
+    }
+
     private SemanticValue captureLiveResourceObservation(net.minecraft.world.chunk.Chunk chunk, int x, int y, int z) throws IOException {
         // 仅消费已持有区块同格实体，不触发加载或借用原型资源。
         TileEntity tile = chunk.chunkTileEntityMap.get(new ChunkPosition(x & 15, y, z & 15));
         if (tile == null || tile.getWorldObj() != chunk.worldObj || tile.xCoord != x || tile.yCoord != y || tile.zCoord != z) return null;
         try {
-            int id = ((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
-            Definition definition = machines.get(names.semantic(id));
-            if (definition == null || !definition.matches(tile)) return null;
+            Definition definition = observedDefinitionBound(tile);
+            if (definition == null) return null;
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             return definition.profiles.captureLiveResourceObservation(definition, meta);
         } catch (NoSuchMethodException absent) { return null; }
@@ -1199,6 +1210,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (eu != 0) return "stored_energy";
             if (steam != 0) return "stored_steam";
         }
+        // 812的实际余额属于唯一stored_energy；源载体固有事实不受二次checkEnergy开关豁免。
+        if (definition.id == 812) GregTechPowerSubstationBinding.requireCarrierBalance(definition, tile);
         GregTechResourceCarrierChecks.require(definition, tile);
         return definition.profiles.nativeResourceContents(definition, source, replacement);
     }

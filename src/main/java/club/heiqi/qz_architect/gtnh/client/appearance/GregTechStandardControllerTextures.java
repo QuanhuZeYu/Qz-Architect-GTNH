@@ -31,6 +31,36 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.PCB_FACTORY, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings8, 11),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.PCB_BIO_CHAMBER, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings4, 1),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT, () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT_GLOW),
+        new Descriptor(GregTechStandardControllerType.PCB_COOLING_TOWER, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings8, 12),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT, () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT_GLOW),
+        new Descriptor(GregTechStandardControllerType.FLOTATION_CELL, () -> casingBody("FlotationCellCasings"),
+            () -> TexturesGtBlock.oMCDFrothFlotationCell, () -> TexturesGtBlock.oMCDFrothFlotationCellGlow),
+        new Descriptor(GregTechStandardControllerType.HIP_COMPRESSOR, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings10, 4),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_MULTI_COMPRESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.BLACK_HOLE_COMPRESSOR, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings10, 11),
+            () -> Textures.BlockIcons.OVERLAY_MULTI_BLACKHOLE, () -> Textures.BlockIcons.OVERLAY_MULTI_BLACKHOLE_GLOW),
+        new Descriptor(GregTechStandardControllerType.PLASMA_FORGE, () -> Textures.BlockIcons.casingTexturePages[0][14],
+            () -> Textures.BlockIcons.OVERLAY_DTPF_OFF, () -> Textures.BlockIcons.OVERLAY_DTPF_OFF_GLOW),
+        new Descriptor(GregTechStandardControllerType.TT_CHEMICAL_ENGINE, () -> casingBody("StableTitaniumMachineCasing"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.TT_FUEL_REFINERY, () -> Textures.BlockIcons.getCasingTextureForId(179),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.TT_NAQUADAH_REACTOR, () -> casingBody("NaquadahReactorCasing"),
+            () -> Textures.BlockIcons.NAQUADAH_REACTOR_SOLID_FRONT, () -> Textures.BlockIcons.NAQUADAH_REACTOR_SOLID_FRONT_GLOW),
+        new Descriptor(GregTechStandardControllerType.SPINMATRON, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings12, 9),
+            () -> spinFront("TEXTURE_CONTROLLER"), () -> spinFront("TEXTURE_CONTROLLER_GLOW")),
+        new Descriptor(GregTechStandardControllerType.DECAY_WAREHOUSE, () -> casingBody("RadiationProofMachineCasing"),
+            () -> Textures.BlockIcons.DECAY_WAREHOUSE_BACKGROUND, () -> Textures.BlockIcons.VOID),
+        new Descriptor(GregTechStandardControllerType.FLOTATION_CELL_LEGACY, 0, 0,
+            () -> TexturesGtBlock.oMCDFrothFlotationCell, () -> TexturesGtBlock.oMCDFrothFlotationCellGlow, false, GeometryScope.STANDARD_CUBE,
+            () -> Textures.BlockIcons.getCasingTextureForId(gregtech.api.enums.TAE.getIndexFromPage(2, 1))),
+        new Descriptor(GregTechStandardControllerType.QUANTUM_FORCE_TRANSFORMER, 0, 0,
+            () -> TexturesGtBlock.oMCAQFT, () -> TexturesGtBlock.oMCAQFTGlow, true, GeometryScope.QUANTUM_FORCE_BODY,
+            () -> Textures.BlockIcons.getCasingTextureForId(gregtech.api.enums.TAE.getIndexFromPage(0, 10))),
         new Descriptor(GregTechStandardControllerType.PURIFICATION_PLANT,
             () -> Textures.BlockIcons.getCasingTextureForId(gregtech.api.util.GTUtility.getCasingTextureIndex(gregtech.api.GregTechAPI.sBlockCasings9, 4)),
             () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT, () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT_GLOW),
@@ -439,6 +469,43 @@ final class GregTechStandardControllerTextures {
             oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL_GLOW : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLOW,
             true, GeometryScope.DRILLER_BODY);
     }
+    private static Object blockBody(net.minecraft.block.Block block, int meta) {
+        return Textures.BlockIcons.getCasingTextureForId(gregtech.api.util.GTUtility.getCasingTextureIndex(block, meta));
+    }
+    /** 精确已注册Casings枚举只读底材，避免lazy getter改写运行缓存。 */
+    private static Object casingBody(String name) {
+        try {
+            Class<?> owner = Class.forName("gregtech.api.casing.Casings", false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getDeclaredField(name);
+            int flags = field.getModifiers();
+            if (field.getType() != owner || !java.lang.reflect.Modifier.isPublic(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags)) throw gap("静态机壳声明变化：" + name);
+            Object casing = field.get(null);
+            int id = ABI.immutableField(owner, "textureId", owner.getName(), int.class).getInt(casing);
+            if (id < 0) throw gap("静态机壳纹理号未注册：" + name);
+            Object body = Textures.BlockIcons.getCasingTextureForId(id);
+            if (body == null) throw gap("静态机壳底纹缺席：" + name);
+            return body;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("所属静态机壳不可用：" + name, unavailable);
+        }
+    }
+    private static IIconContainer spinFront(String name) {
+        try {
+            Class<?> owner = Class.forName(GregTechStandardControllerType.SPINMATRON.type, false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getDeclaredField(name);
+            int flags = field.getModifiers();
+            if (field.getType() != IIconContainer.class || !java.lang.reflect.Modifier.isPrivate(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags)) throw gap("Spin静态图标声明变化");
+            field.setAccessible(true);
+            Object icon = field.get(null);
+            if (!(icon instanceof IIconContainer)) throw gap("Spin静态图标缺席");
+            return (IIconContainer) icon;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("Spin所属静态图标不可用", unavailable);
+        }
+    }
+
     /** 净水每叶机壳getter仅引用该私有静态常量；只读注册号，纹理交自有网格表达。 */
     private static Object purificationBody(GregTechStandardControllerType type, String name) {
         try {
@@ -516,8 +583,12 @@ final class GregTechStandardControllerTextures {
             throw new VanillaBlockAppearance.Unavailable("IsaMill所属静态图标不可用", unavailable);
         }
     }
-    static boolean matches(ForgeGregTechMachines.Definition definition) { return find(definition) != null; }
+    static boolean matches(ForgeGregTechMachines.Definition definition) {
+        return definition != null && definition.id == GregTechStandardControllerType.POWER_SUBSTATION.id || find(definition) != null;
+    }
     static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+        if (definition != null && definition.id == GregTechStandardControllerType.POWER_SUBSTATION.id)
+            return GregTechPowerSubstationTextures.prepare(definition, state);
         Descriptor descriptor = find(definition);
         // Definition已由所属固定命名表按正式身份选出；重名热解炉的语义别名不等于原生构造名。
         if (descriptor == null || definition.pipe || definition.id != descriptor.type.id) throw gap("不是已核命名注册原型");
@@ -616,7 +687,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
@@ -653,7 +724,12 @@ final class GregTechStandardControllerTextures {
                 || java.lang.reflect.Modifier.isStatic(flags)) throw gap("所属控制器纹理声明变化：" + name);
         }
         private void verifyGeometry(Class<?> nativeType) throws ReflectiveOperationException {
-            if (geometryScope == GeometryScope.TURBINE_BODY || geometryScope == GeometryScope.XL_TURBINE_BODY) {
+            if (geometryScope == GeometryScope.QUANTUM_FORCE_BODY) {
+                // QFT运行force-field不属于新装inactive本体；严格核叶renderer声明但不执行它。
+                ABI.method(nativeType, "renderInWorld", type.type, boolean.class, gregtech.api.render.ISBRWorldContext.class);
+                ABI.method(nativeType, "getCollisionBoundingBoxFromPool", "gregtech.api.metatileentity.CommonMetaTileEntity",
+                    AxisAlignedBB.class, net.minecraft.world.World.class, int.class, int.class, int.class);
+            } else if (geometryScope == GeometryScope.TURBINE_BODY || geometryScope == GeometryScope.XL_TURBINE_BODY) {
                 // 只画控制器同格本体。原生overlay票、整面转子与外仓运行动画由原生现场维护，不迁移到蓝图网格。
                 ABI.cubeBody(nativeType);
             } else if (geometryScope == GeometryScope.CONTROLLER_BODY_WITH_RUNTIME_PARTS) {
@@ -673,7 +749,7 @@ final class GregTechStandardControllerTextures {
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", geometryScope == GeometryScope.DRILLER_BODY
-                    ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase" : body != null ? type.parent : type.textureOwner(), ITexture.class);
+                    ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase" : body != null ? type.staticBodyCasingOwner() : type.textureOwner(), ITexture.class);
                 if (geometryScope == GeometryScope.MODERN_XL_BODY) {
                     Class<?> casingOwner = type == GregTechStandardControllerType.MODERN_XL_TURBINE_STEAM ? nativeType.getSuperclass() : nativeType;
                     requireProtected(casingOwner, "getCasing", Class.forName("gregtech.api.casing.Casings", false, nativeType.getClassLoader()));

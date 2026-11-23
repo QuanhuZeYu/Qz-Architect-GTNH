@@ -7,6 +7,8 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControl
 
 /** 表内精确控制器族的不可变owner事实；不据运行时继承扩大型号准入。 */
 enum GregTechControllerFamily {
+    PCB_UPGRADE(GregTechPCBConfigurationFacts.UPGRADE, ENHANCED, false),
+    TT_FUEL(GregTechTtFuelControllerFacts.TT, EXTENDED, false),
     PURIFICATION_UNIT(GregTechPurificationFacts.UNIT, EXTENDED, true),
     AIR_FILTER(GregTechAirFilterFacts.BASE, ENHANCED, true),
     LEGACY_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoiler", ENHANCED, true),

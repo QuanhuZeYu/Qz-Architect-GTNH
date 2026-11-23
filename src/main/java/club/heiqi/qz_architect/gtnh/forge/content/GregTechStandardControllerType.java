@@ -31,6 +31,36 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        PCB_FACTORY = new GregTechStandardControllerType(GregTechPCBConfigurationFacts.FACTORY, EXTENDED, GregTechPCBConfigurationFacts.FACTORY, GregTechPCBConfigurationFacts.FACTORY,
+            356, "multimachine.pcbfactory", true, MULTI, null, MachineModes.NONE, null, null),
+        PCB_BIO_CHAMBER = new GregTechStandardControllerType(GregTechPCBConfigurationFacts.PREFIX + "MTEPCBBioChamber", GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE,
+            730, "multimachine.pcbbiochamber", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.PCB_UPGRADE),
+        PCB_COOLING_TOWER = new GregTechStandardControllerType(GregTechPCBConfigurationFacts.PREFIX + "MTEPCBCoolingTower", GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE,
+            731, "multimachine.pcbcoolingtower", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.PCB_UPGRADE),
+        FLOTATION_CELL = new GregTechStandardControllerType(GregTechFlotationMaterialLockFacts.MODERN, EXTENDED, GregTechFlotationMaterialLockFacts.MODERN, GregTechFlotationMaterialLockFacts.MODERN,
+            15560, "gtpp.multimachine.flotationcell", true, MULTI, null, MachineModes.NONE, null, null),
+        FLOTATION_CELL_LEGACY = new GregTechStandardControllerType(GregTechFlotationMaterialLockFacts.LEGACY, GTPP, GregTechFlotationMaterialLockFacts.LEGACY, GregTechFlotationMaterialLockFacts.LEGACY,
+            31028, "gtpp.multimachine.flotationcell", false, MULTI, null, MachineModes.NONE, null, null),
+        HIP_COMPRESSOR = new GregTechStandardControllerType(GregTechHIPCompressorFacts.TYPE, EXTENDED, GregTechHIPCompressorFacts.TYPE, GregTechHIPCompressorFacts.TYPE,
+            3006, "multimachine.hipcompressor", true, GregTechHIPCompressorFacts.TYPE, null, MachineModes.NONE, GregTechDerivedControllerCapacity.HIP_COMPRESSOR, null),
+        BLACK_HOLE_COMPRESSOR = new GregTechStandardControllerType(GregTechBlackHoleCompressorFacts.TYPE, EXTENDED, GregTechBlackHoleCompressorFacts.TYPE, GregTechBlackHoleCompressorFacts.TYPE,
+            3008, "multimachine.blackholecompressor", false, GregTechBlackHoleCompressorFacts.TYPE, null, MachineModes.NONE, GregTechDerivedControllerCapacity.BLACK_HOLE_COMPRESSOR, null),
+        PLASMA_FORGE = new GregTechStandardControllerType(GregTechPlasmaForgeFacts.TYPE, EXTENDED, GregTechPlasmaForgeFacts.TYPE, GregTechPlasmaForgeFacts.TYPE,
+            1004, "multimachine.plasmaforge", false, MULTI, null, MachineModes.NONE, null, null),
+        TT_CHEMICAL_ENGINE = new GregTechStandardControllerType(GregTechTtFuelControllerFacts.Kind.ENGINE.type, GregTechTtFuelControllerFacts.TT, GregTechTtFuelControllerFacts.TT, GregTechTtFuelControllerFacts.TT,
+            15535, "universalchemicalfuelengine", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.TT_FUEL),
+        TT_FUEL_REFINERY = new GregTechStandardControllerType(GregTechTtFuelControllerFacts.Kind.REFINERY.type, GregTechTtFuelControllerFacts.TT, GregTechTtFuelControllerFacts.Kind.REFINERY.type, GregTechTtFuelControllerFacts.Kind.REFINERY.type,
+            15536, "frf", false, GregTechTtFuelControllerFacts.Kind.REFINERY.type, null, MachineModes.NONE, GregTechDerivedControllerCapacity.TT_FUEL_REFINERY, GregTechControllerFamily.TT_FUEL),
+        TT_NAQUADAH_REACTOR = new GregTechStandardControllerType(GregTechTtFuelControllerFacts.Kind.REACTOR.type, GregTechTtFuelControllerFacts.TT, GregTechTtFuelControllerFacts.Kind.REACTOR.type, GregTechTtFuelControllerFacts.Kind.REACTOR.type,
+            15537, "nag", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.TT_FUEL),
+        POWER_SUBSTATION = new GregTechStandardControllerType(GregTechPowerSubstationFacts.TYPE, GTPP, GregTechPowerSubstationFacts.TYPE, GregTechPowerSubstationFacts.TYPE,
+            812, "substation.01.input.single", false, MULTI, null, MachineModes.NONE, null, null),
+        SPINMATRON = new GregTechStandardControllerType(GregTechSpinmatronFacts.TYPE, EXTENDED, GregTechSpinmatronFacts.TYPE, GregTechSpinmatronFacts.TYPE,
+            1033, "multimachine.spinmatron", true, GregTechSpinmatronFacts.TYPE, null, MachineModes.NONE, GregTechDerivedControllerCapacity.SPINMATRON, null),
+        DECAY_WAREHOUSE = new GregTechStandardControllerType(GregTechDecayWarehouseResourceFacts.TYPE, EXTENDED, GregTechDecayWarehouseResourceFacts.TYPE, GregTechDecayWarehouseResourceFacts.TYPE,
+            15751, "multimachine.decay-warehouse", false, MULTI, null, MachineModes.NONE, null, null),
+        QUANTUM_FORCE_TRANSFORMER = new GregTechStandardControllerType(GregTechQuantumForceFacts.TYPE, EXTENDED, GregTechQuantumForceFacts.TYPE, GregTechQuantumForceFacts.TYPE,
+            31151, "quantumforcetransformer.controller.tier.single", true, MULTI, null, MachineModes.NONE, null, null),
         PURIFICATION_PLANT = new GregTechStandardControllerType(GregTechPurificationFacts.PLANT, EXTENDED, GregTechPurificationFacts.PLANT,
             GregTechPurificationFacts.PLANT, 9402, "multimachine.purificationplant", false, MULTI),
         PURIFICATION_CLARIFIER = purification("MTEPurificationUnitClarifier", 9403, "clarifier", false),
@@ -330,6 +360,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        PCB_FACTORY, PCB_BIO_CHAMBER, PCB_COOLING_TOWER, FLOTATION_CELL, FLOTATION_CELL_LEGACY, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, PLASMA_FORGE, TT_CHEMICAL_ENGINE, TT_FUEL_REFINERY, TT_NAQUADAH_REACTOR, POWER_SUBSTATION, SPINMATRON, DECAY_WAREHOUSE, QUANTUM_FORCE_TRANSFORMER,
         PURIFICATION_PLANT, PURIFICATION_CLARIFIER, PURIFICATION_OZONATION, PURIFICATION_FLOCCULATION, PURIFICATION_PH_ADJUSTMENT,
         PURIFICATION_PLASMA_HEATER, PURIFICATION_UV_TREATMENT, PURIFICATION_DEGASSER, PURIFICATION_BARYONIC,
         PLASMA_MIXER, RESEARCH_COMPLETER, NANO_SPLITTER,
@@ -469,6 +500,15 @@ public final class GregTechStandardControllerType {
         return new GregTechStandardControllerType(ROOT + leaf, family.parent, family.parent, family.parent, id, "multimachine." + name,
             false, MULTI, null, MachineModes.NONE, null, family);
     }
+    /** 独立配置与资源模块覆盖的精确身份，共享普通双槽恢复声明；不按继承扩大许可。 */
+    boolean specializedController() {
+        return this == PCB_FACTORY || this == PCB_BIO_CHAMBER || this == PCB_COOLING_TOWER || flotationFamily()
+            || this == HIP_COMPRESSOR || this == BLACK_HOLE_COMPRESSOR || this == PLASMA_FORGE || ttFuelFamily()
+            || this == POWER_SUBSTATION || this == SPINMATRON || this == DECAY_WAREHOUSE || this == QUANTUM_FORCE_TRANSFORMER;
+    }
+    boolean flotationFamily() { return this == FLOTATION_CELL || this == FLOTATION_CELL_LEGACY; }
+    boolean ttFuelFamily() { return family == GregTechControllerFamily.TT_FUEL; }
+
     boolean heatExchangerAlignment() { return this == HEAT_EXCHANGER || this == GTPP_ADVANCED_HEAT_EXCHANGER; }
     boolean drillerFamily() { return family == GregTechControllerFamily.OIL_DRILL || family == GregTechControllerFamily.ORE_DRILL
         || family == GregTechControllerFamily.BACKFILLER; }
@@ -498,8 +538,10 @@ public final class GregTechStandardControllerType {
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
+    public String staticBodyCasingOwner() { return specializedController() || purificationFamily() ? type : parent; }
     public String textureOwner() {
         if (this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
+        if (specializedController()) return this == FLOTATION_CELL_LEGACY ? GTPP : type;
         if (beamFamily() || purificationFamily()) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (modernXLTurbineFamily()) return parent;
@@ -569,18 +611,32 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return this == PURIFICATION_CLARIFIER || this == PURIFICATION_FLOCCULATION || airFilterFamily() || drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
+    boolean horizontalAlignment() { return this == FLOTATION_CELL || this == PURIFICATION_CLARIFIER || this == PURIFICATION_FLOCCULATION || airFilterFamily() || drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
     /** 这些精确叶getter恒定分离；UI仍继承“不开放切换”，不能把backing字段当有效配置。 */
-    boolean fixedInputSeparation() { return this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY || this == GTPP_PLATE_PRESS_LEGACY || this == FLUID_SHAPER; }
+    boolean fixedInputSeparation() { return this == BLACK_HOLE_COMPRESSOR || this == GTPP_ALLOY_SMELTER || this == GTPP_EXTRUDER_LEGACY || this == GTPP_CUTTER_LEGACY || this == GTPP_PLATE_PRESS_LEGACY || this == FLUID_SHAPER; }
 
     /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
     String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (specializedController()) {
+            if ("isInputSeparationEnabled".equals(name) && fixedInputSeparation()) return type;
+            if ("getAllowedVoidingModes".equals(name)) return "gregtech.api.interfaces.tileentity.IVoidable";
+            if ("supportsPowerPanel".equals(name) && family == GregTechControllerFamily.PCB_UPGRADE) return parent;
+            if ("supportsSingleRecipeLocking".equals(name) && (this == PLASMA_FORGE || this == POWER_SUBSTATION || this == DECAY_WAREHOUSE)) return type;
+            if ("supportsMachineModeSwitch".equals(name) && this == DECAY_WAREHOUSE) return type;
+            if ("supportsBatchMode".equals(name) || "supportsVoidProtection".equals(name)) {
+                if (this == FLOTATION_CELL_LEGACY || this == POWER_SUBSTATION) return GTPP;
+                if (this == PCB_FACTORY || this == FLOTATION_CELL || this == HIP_COMPRESSOR || this == BLACK_HOLE_COMPRESSOR
+                    || this == PLASMA_FORGE || this == TT_FUEL_REFINERY || this == SPINMATRON
+                    || this == QUANTUM_FORCE_TRANSFORMER && "supportsBatchMode".equals(name)) return type;
+            }
+            return MULTI;
+        }
         if (this == PURIFICATION_PLANT) return "supportsSingleRecipeLocking".equals(name) ? type
             : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == PLASMA_MIXER) return "supportsVoidProtection".equals(name) || "supportsPowerPanel".equals(name)
