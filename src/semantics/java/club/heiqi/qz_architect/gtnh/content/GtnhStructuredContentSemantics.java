@@ -27,8 +27,8 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
     public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
         // 只有main关系及材质/移动内容会委托transformState；其余门状态与结构边界闭合在本地。
         SemanticValue state = record.value;
-        if (state == null || state.type != SemanticValue.Type.PROPERTIES
-            || SemanticFields.get(SemanticFields.get(state, "relations"), "main") != null)
+        if (state == null || !shapeProblem(state).isEmpty()) return maximumInterpretationBytes();
+        if (SemanticFields.get(SemanticFields.get(state, "relations"), "main") != null)
             return context.maximumInterpretationBytes();
         for (String name : state.propertyValues().keySet())
             if (name.startsWith("material_") || name.startsWith("moving_")) return context.maximumInterpretationBytes();
@@ -49,6 +49,8 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
     @Override
     public SemanticValue transform(ContentSemantics context, String identity, SemanticValue state,
         SpatialTransform transform) throws IOException {
+        // 内容字段损坏不等于来源损坏；保留原值，由解释反馈单项问题并继续后项。
+        if (!shapeProblem(state).isEmpty()) return state;
         SemanticValue next = MalisisDoorsContracts.contract(identity) == null
             ? SpatialState.transform(state, transform)
             : MalisisDoorsState.transform(identity, state, transform);
@@ -137,8 +139,27 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
         return next;
     }
 
+    private static String shapeProblem(SemanticValue state) {
+        if (state.type != SemanticValue.Type.PROPERTIES) return "GTNH结构状态不是属性容器：" + state.type;
+        SemanticValue directions = SemanticFields.get(state, "directions");
+        if (directions != null) {
+            if (directions.type != SemanticValue.Type.LIST) return "正式方向集合需要LIST：" + directions.type;
+            for (SemanticValue entry : directions.list()) {
+                String facing = SemanticFields.text(entry, "facing");
+                if (entry.type != SemanticValue.Type.PROPERTIES || !("down".equals(facing) || "up".equals(facing)
+                    || "north".equals(facing) || "south".equals(facing) || "west".equals(facing) || "east".equals(facing)))
+                    return "正式方向集合含未知方向";
+            }
+        }
+        return MalisisDoorsStructure.problem(SemanticFields.get(state, "structure"));
+    }
+
     private static Interpretation resolve(ContentRecord record) throws IOException {
         SemanticValue state = record.value;
+        String invalid = shapeProblem(state);
+        if (!invalid.isEmpty()) return new Interpretation(record.contract, state, false, java.util.Collections.emptyList(),
+            java.util.Collections.emptyList(), "", null, false, invalid, state, new int[] {1, 2, 3},
+            java.util.Collections.emptyList(), SemanticValue.properties(), false);
         Definition definition = MalisisDoorsContracts.contract(record.contract);
         List<Material> materials = new ArrayList<>(), returned = new ArrayList<>();
         boolean dependent = false;

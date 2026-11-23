@@ -43,19 +43,37 @@ public final class MalisisDoorsStructure {
         return read(bounds(pair[0], pair[1], SemanticFields.text(structure, "facing"), true, null));
     }
 
-    private static double[][] read(SemanticValue box) throws IOException {
-        if (box.type != SemanticValue.Type.LIST || box.list()
-            .size() != 6) throw new IOException("多格边界需要六个DOUBLE");
-        double[][] pair = new double[2][3];
-        for (int i = 0; i < 6; i++) {
-            SemanticValue value = box.list()
-                .get(i);
-            if (value.type != SemanticValue.Type.DOUBLE) throw new IOException("多格边界类型错误");
-            pair[i / 3][i % 3] = Double.longBitsToDouble(value.bits());
+    /** 坏结构属于单项语义问题；变换与解释共用同一边界合同。 */
+    public static String problem(SemanticValue structure) {
+        if (structure == null) return "";
+        if (structure.type != SemanticValue.Type.PROPERTIES) return "多格结构需要属性容器";
+        SemanticValue facing = SemanticFields.get(structure, "facing");
+        if (facing == null) return "多格结构缺少命名方向";
+        if (facing.type != SemanticValue.Type.TEXT || !("none".equals(facing.text())
+            || "down".equals(facing.text()) || "up".equals(facing.text()) || "north".equals(facing.text())
+            || "south".equals(facing.text()) || "west".equals(facing.text()) || "east".equals(facing.text())))
+            return "多格结构含未知方向";
+        return boundsProblem(SemanticFields.get(structure, "bounds"));
+    }
+
+    private static String boundsProblem(SemanticValue box) {
+        if (box == null) return "";
+        if (box.type != SemanticValue.Type.LIST || box.list().size() != 6) return "多格边界需要六个DOUBLE";
+        for (SemanticValue value : box.list())
+            if (value.type != SemanticValue.Type.DOUBLE) return "多格边界类型错误";
+        for (int i = 0; i < 3; i++) {
+            double low = Double.longBitsToDouble(box.list().get(i).bits());
+            double high = Double.longBitsToDouble(box.list().get(i + 3).bits());
+            if (!Double.isFinite(low) || !Double.isFinite(high) || low > high) return "多格边界非法";
         }
-        for (int i = 0; i < 3; i++)
-            if (!Double.isFinite(pair[0][i]) || !Double.isFinite(pair[1][i]) || pair[0][i] > pair[1][i])
-                throw new IOException("多格边界非法");
+        return "";
+    }
+
+    private static double[][] read(SemanticValue box) throws IOException {
+        String problem = boundsProblem(box);
+        if (!problem.isEmpty()) throw new IOException(problem);
+        double[][] pair = new double[2][3];
+        for (int i = 0; i < 6; i++) pair[i / 3][i % 3] = Double.longBitsToDouble(box.list().get(i).bits());
         return pair;
     }
 
