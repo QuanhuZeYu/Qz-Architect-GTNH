@@ -48,7 +48,6 @@ public final class GregTechNanoComplexBinding implements GregTechMetaBindings.Bi
         try { source(definition, null); GregTechNanoComplexFacts.targetValues(GregTechMetaProfiles.values(state, ID)); return ""; }
         catch (IOException invalid) { return invalid.getMessage(); }
     }
-    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) { return true; }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { normal(definition, meta).preflight(meta, value); }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, value, meta);
