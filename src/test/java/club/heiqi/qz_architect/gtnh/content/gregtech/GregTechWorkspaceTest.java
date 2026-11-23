@@ -13,6 +13,7 @@ import java.util.Set;
 import org.junit.Test;
 
 import club.heiqi.qz_architect.core.content.ContentRecord;
+import club.heiqi.qz_architect.core.content.ContentRegistry;
 import club.heiqi.qz_architect.core.content.ContentSemantics;
 import club.heiqi.qz_architect.core.content.RecordRef;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -23,12 +24,19 @@ public class GregTechWorkspaceTest {
     private static int nextIdentity;
     private static final SemanticValue EMPTY = SemanticValue.properties();
 
-    @Test public void fixedFastPathAndUnreachableUnquotedExtensionKeepLocalWorkspace() {
+    @Test public void fixedFastPathAndUnreachableUnquotedExtensionKeepLocalWorkspace() throws ReflectiveOperationException {
         try (Registrations registrations = new Registrations()) {
-            // 三个任意typed模板内建沿未报价合同；普通测试替换后才构成全报价快照。
-            registrations.replace(GregTechAutoChiselProfile.ID, 0);
-            registrations.replace(GregTechExtrusionProfile.ID, 0);
-            registrations.replace(GregTechSolidifierProfile.ID, 0);
+            // 快路前提是普通能力全部已报价；固定目录枚举后，仍经正式注册替换并对称恢复。
+            // Core 目录为包内视图，反射仅限此夹具，避免给生产增加测试专用入口或维护内建名单。
+            ContentRegistry<GregTechMetaProfiles.Profile> profiles = GregTechMetaProfiles.snapshot();
+            java.lang.reflect.Method identities = ContentRegistry.class.getDeclaredMethod("identities");
+            identities.setAccessible(true);
+            for (Object identity : (Iterable<?>) identities.invoke(profiles)) {
+                String id = (String) identity;
+                GregTechMetaProfiles.Profile profile = profiles.find(id);
+                if (!(profile instanceof ResourceOnlyProfile) && profile.maximumInterpretationBytes() == -1)
+                    registrations.replace(id, 0);
+            }
             Quote circuit = registrations.replace(GregTechMetaProfiles.CIRCUIT, 0);
             Quote cover = registrations.cover(0);
             ContentSemantics fast = registrations.snapshot();

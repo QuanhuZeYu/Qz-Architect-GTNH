@@ -47,23 +47,25 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         SemanticValue state = record.value;
         if (state == null || state.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
         // 逐项查询可达回调是否已报价；固定快照已经持有数值上界，继续查询以保留全部回调。
-        boolean quoted = true;
+        GregTechProfileBudget variable = new GregTechProfileBudget();
         SemanticValue configured = SemanticFields.get(state, "profiles");
-        if (configured != null && configured.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
-        if (configured != null) for (String id : configured.propertyValues().keySet()) quoted &= profileQuoted(id);
+        boolean quoted = configured == null || configured.type == SemanticValue.Type.PROPERTIES;
+        // 坏配置仍可能进入资源材料回调；继续收集所属费用，不能提前丢回全局额度。
+        if (configured != null && configured.type == SemanticValue.Type.PROPERTIES)
+            for (String id : configured.propertyValues().keySet()) quoted &= profileQuoted(profiles.find(id), state, variable);
         // 旧输入可在正规化中新增正式配置；始终执行的资源 owner 初装策略也属于完整调用。
-        if (SemanticFields.get(state, "ghost_circuit") != null) quoted &= profileQuoted(GregTechMetaProfiles.CIRCUIT);
-        if ("fluid_pipe".equals(SemanticFields.text(state, "family"))) quoted &= profileQuoted(GregTechFluidPipeProfile.ID);
+        if (SemanticFields.get(state, "ghost_circuit") != null) quoted &= profileQuoted(profiles.find(GregTechMetaProfiles.CIRCUIT), state, variable);
+        if ("fluid_pipe".equals(SemanticFields.text(state, "family"))) quoted &= profileQuoted(profiles.find(GregTechFluidPipeProfile.ID), state, variable);
         SemanticValue raw = SemanticFields.get(state, "properties");
-        if (SemanticFields.get(configured, GregTechBaseFacingProfile.ID) != null) quoted &= profileQuoted(GregTechBaseFacingProfile.ID);
+        if (SemanticFields.get(configured, GregTechBaseFacingProfile.ID) != null) quoted &= profileQuoted(profiles.find(GregTechBaseFacingProfile.ID), state, variable);
         else if (SemanticFields.get(raw, "eRotation") != null || SemanticFields.get(raw, "eFlip") != null
-            || SemanticFields.get(configured, GregTechMultiblockProfile.ID) != null) quoted &= profileQuoted(GregTechAlignmentProfile.ID);
+            || SemanticFields.get(configured, GregTechMultiblockProfile.ID) != null) quoted &= profileQuoted(profiles.find(GregTechAlignmentProfile.ID), state, variable);
         SemanticValue observations = SemanticFields.get(raw, "qz:observations");
         if (SemanticFields.get(observations, GregTechHatchProfiles.APPEARANCE_ID) != null
             || SemanticFields.get(SemanticFields.get(configured, GregTechMetaProfiles.INPUT_BUS), "hatch_appearance") != null)
-            quoted &= profileQuoted(GregTechHatchProfiles.APPEARANCE_ID);
+            quoted &= profileQuoted(profiles.find(GregTechHatchProfiles.APPEARANCE_ID), state, variable);
         for (GregTechMetaProfiles.Profile owner : resourceOwners.profiles)
-            if (resourceOwners.reachable(owner, state)) quoted &= owner.maximumInterpretationBytes() >= 0;
+            if (resourceOwners.reachable(owner, state)) quoted &= profileQuoted(owner, state, variable);
         SemanticValue attachments = SemanticFields.get(state, "covers");
         if (attachments != null && attachments.type == SemanticValue.Type.PROPERTIES) {
             for (SemanticValue cover : attachments.propertyValues().values()) {
@@ -71,7 +73,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
                 if (profile != null) quoted &= profile.maximumInterpretationBytes() >= 0;
             }
         }
-        return quoted ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
+        // 未知扩展仍保留整快照回退，已知资源副本另外收费，避免被回退分支吞掉。
+        return Math.addExact(quoted ? maximumInterpretationBytes() : context.maximumInterpretationBytes(), variable.maximumBytes());
     }
 
     private boolean resourceOnlyReached(SemanticValue state) {
@@ -82,9 +85,12 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
             for (String id : configured.propertyValues().keySet()) if (profiles.find(id) instanceof ResourceOnlyProfile) return true;
         return false;
     }
-    private boolean profileQuoted(String identity) {
-        GregTechMetaProfiles.Profile profile = profiles.find(identity);
-        return profile == null || profile.maximumInterpretationBytes() >= 0;
+    private boolean profileQuoted(GregTechMetaProfiles.Profile profile, SemanticValue state, GregTechProfileBudget variable) {
+        if (profile == null || profile.maximumInterpretationBytes() >= 0) return true;
+        if (!(profile instanceof ResourceOnlyProfile)) return false;
+        long bytes = ((ResourceOnlyProfile) profile).interpretationWorkspaceBytes(state);
+        variable.include(bytes);
+        return bytes >= 0;
     }
 
     /** 在既有 GtnhContentSemantics.install 之后安装；显式接管旧 basic 合同。 */

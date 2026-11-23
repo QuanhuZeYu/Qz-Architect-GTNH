@@ -272,4 +272,10 @@ public final class GregTechMetaResources {
 }
 
 /** 包内资源职责：不提供配置值，资源键缺席时没有 owner 策略副作用，也不从 raw 隐式提升资源。 */
-interface ResourceOnlyProfile extends GregTechMetaProfiles.Profile {}
+interface ResourceOnlyProfile extends GregTechMetaProfiles.Profile {
+    /**
+     * 固定上界未报价时，按当前原记录声明完整调用的额外工作区，含保留输出与资源副本。
+     * 事前只读语义形状，不做正规化、校验或负载复制；-1仍走未知能力的保守回退。
+     */
+    default long interpretationWorkspaceBytes(SemanticValue state) { return -1; }
+}

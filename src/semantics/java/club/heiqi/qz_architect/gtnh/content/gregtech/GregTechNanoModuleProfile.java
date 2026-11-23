@@ -15,6 +15,12 @@ public final class GregTechNanoModuleProfile implements ResourceOnlyProfile {
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public Set<String> resourceSourceFields() { return Collections.singleton("currentEU"); }
     @Override public Set<String> resourceKeys() { return Collections.singleton(ENERGY); }
+    @Override public long interpretationWorkspaceBytes(SemanticValue state) {
+        SemanticValue energy = SemanticFields.get(SemanticFields.get(state, "resources"), ENERGY);
+        // 校验的单份字节副本不逃逸；多次顺序校验按峰值计量，与输入持有量、宿主保存分别计费。
+        // BYTES 的结构估算包含数组及对象开销，报价只读长度事实，不提前复制负载。
+        return energy != null && energy.type == SemanticValue.Type.BYTES ? energy.memoryBytes() : 0;
+    }
     @Override public String validate(SemanticValue value) { return "Nano 模块没有可写的资源配置 profile"; }
     @Override public SemanticValue transform(SemanticValue value, SpatialTransform transform) { return value; }
     @Override public String resourceProblem(SemanticValue resources) {
