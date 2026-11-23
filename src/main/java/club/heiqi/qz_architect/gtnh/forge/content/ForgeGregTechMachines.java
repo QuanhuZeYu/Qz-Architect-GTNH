@@ -967,7 +967,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object resourceMeta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             GregTechMagicalAbsorberBinding.afterReload(definition, previousMeta, resourceMeta);
             GregTechMagLevPylonBinding.afterReload(definition, previousMeta, resourceMeta);
-            SemanticValue configuration = resources == null ? state : resources.configurationState(resourceMeta,state);
+            SemanticValue configuration = resources == null ? definition.profiles.configurationState(definition,state,resourceMeta)
+                : resources.configurationState(resourceMeta,state);
             // 初放阶段只应用当前可独立成立的配置；完整关系目标仍由原token持有，最终阶段沿原生坐标入口建立。
             int legacyPhase = role == GregTechConfiguration.Role.RESTORE_PLACEMENT ? 0
                 : role == GregTechConfiguration.Role.RESTORE_FINAL ? 1 : -1;

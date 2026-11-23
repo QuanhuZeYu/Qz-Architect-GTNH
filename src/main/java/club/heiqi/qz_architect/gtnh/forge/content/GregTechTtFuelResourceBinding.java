@@ -5,6 +5,7 @@ import java.util.Optional;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTtFuelResourceProfile;
@@ -62,6 +63,19 @@ public final class GregTechTtFuelResourceBinding implements GregTechMetaBindings
     @Override public void verifyResourceReload(ForgeGregTechMachines.Definition d,SemanticValue state,TileEntity tile,Object meta,GregTechConfiguration.Role role) throws IOException { preflightResourceReload(d,state,tile,meta,role); }
     @Override public void preflightReload(ForgeGregTechMachines.Definition d,SemanticValue state,TileEntity tile,Object meta,GregTechConfiguration.Role role) throws IOException { preflightResourceReload(d,state,tile,meta,role); }
     @Override public void verifyReload(ForgeGregTechMachines.Definition d,SemanticValue state,TileEntity tile,Object meta,GregTechConfiguration.Role role) throws IOException { verifyResourceReload(d,state,tile,meta,role); }
+    @Override public SemanticValue configurationState(ForgeGregTechMachines.Definition d,SemanticValue state,Object meta) throws IOException {
+        GregTechTtFuelControllerFacts source = fixed(d,meta);
+        if (source.kind != GregTechTtFuelControllerFacts.Kind.REACTOR) return state;
+        source.requireTarget(state); source.requireColdLive(meta);
+        SemanticValue resources = SemanticFields.get(state,"resources");
+        SemanticValue wanted = SemanticFields.get(resources,GregTechTtFuelResourceProfile.KEY);
+        SemanticValue held = SemanticFields.get(captureLiveResources(d,meta),GregTechTtFuelResourceProfile.KEY);
+        SemanticValue before = SemanticFields.get(wanted,"mTimes"), after = SemanticFields.get(held,"mTimes");
+        // 原生空载load把冷态倍率1还原为0；只投影这一推导叶，原token仍保留完整来源与其它资源。
+        if (before == null || after == null || before.equals(after)) return state;
+        return SemanticFields.with(state,"resources",SemanticFields.with(resources,GregTechTtFuelResourceProfile.KEY,
+            SemanticFields.with(wanted,"mTimes",after)));
+    }
     @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition d,Object meta,SemanticValue values) throws IOException { fixed(d,meta); return null; }
     @Override public void preflight(ForgeGregTechMachines.Definition d,SemanticValue value,Object meta) throws IOException { GregTechTtFuelControllerFacts f=fixed(d,meta); if(meta!=null) f.requireColdLive(meta); }
     @Override public void apply(ForgeGregTechMachines.Definition d,SemanticValue value,Object meta) throws IOException { preflight(d,value,meta); }
