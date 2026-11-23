@@ -13,6 +13,8 @@ public final class GregTechMolecularAssemblerProfile implements GregTechInvarian
     public static final String ID = "gregtech:molecular_assembler_fx", ROOT = "config:hiddenCraftingFX";
     public static final GregTechMolecularAssemblerProfile INSTANCE = new GregTechMolecularAssemblerProfile();
     private GregTechMolecularAssemblerProfile() {}
+    // 固定字段校验和不变变换复用原值，父固定项覆盖临时量。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.singleton(ROOT); }
     @Override public String validate(SemanticValue value) {
         return value != null && value.type == SemanticValue.Type.PROPERTIES && value.propertyValues().keySet().equals(Collections.singleton("hidden"))
@@ -23,6 +25,8 @@ public final class GregTechMolecularAssemblerProfile implements GregTechInvarian
         public static final String ID = "gregtech:molecular_assembler_network";
         public static final Network INSTANCE = new Network();
         private Network() {}
+        // 网络意图按引用保留；纯语义校验不复制节点来源，宿主恢复另行计费。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public Set<String> sourceFields() { return Collections.singleton("proxy"); }
         @Override public String validate(SemanticValue value) {
             if (value == null || value.type != SemanticValue.Type.PROPERTIES || !value.propertyValues().keySet().equals(new LinkedHashSet<>(Arrays.asList("intent", "node_present", "ready")))) return "分子装配厂须完整持有网络意图";
@@ -37,6 +41,8 @@ public final class GregTechMolecularAssemblerProfile implements GregTechInvarian
         public static final String ID = "gregtech:molecular_assembler_resources", OUTPUTS = "lma_cached_outputs", JOBS = "lma_ae_jobs";
         public static final Resources INSTANCE = new Resources();
         private Resources() {}
+        // 资产树复用原值且不派生材料；输入持有量继续独立计账。
+        @Override public long maximumInterpretationBytes() { return 0; }
         @Override public Set<String> sourceFields() { return Collections.emptySet(); }
         @Override public Set<String> resourceSourceFields() { return Collections.singleton("cachedOutputs"); }
         @Override public Set<String> resourceKeys() { return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(OUTPUTS, JOBS))); }

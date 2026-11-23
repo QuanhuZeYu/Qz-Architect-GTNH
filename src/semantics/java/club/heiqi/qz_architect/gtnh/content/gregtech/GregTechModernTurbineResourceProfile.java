@@ -10,6 +10,8 @@ public final class GregTechModernTurbineResourceProfile implements ResourceOnlyP
     public static final String ID = "gregtech:modern_turbine_resources", HOLDER = "turbineHolder";
     public static final GregTechModernTurbineResourceProfile INSTANCE = new GregTechModernTurbineResourceProfile();
     private GregTechModernTurbineResourceProfile() {}
+    // 仅投影原资源引用，无派生材料或负载复制；宿主容器保存另行计费。
+    @Override public long maximumInterpretationBytes() { return 0; }
     @Override public Set<String> sourceFields() { return Collections.emptySet(); }
     @Override public Set<String> resourceSourceFields() { return Collections.singleton(HOLDER); }
     @Override public Set<String> resourceKeys() { return Collections.singleton(HOLDER); }
