@@ -118,7 +118,8 @@ final class GregTechStandardController {
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
-        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily() || descriptor.beamFamily()
+        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily() || descriptor.beamFamily() || descriptor.airFilterFamily()
+            || descriptor == GregTechStandardControllerType.SOLAR_FACTORY
             || descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.STEAM_MIXER) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
@@ -155,7 +156,8 @@ final class GregTechStandardController {
         }
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()
-            || descriptor.family != null || descriptor.beamFamily() || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
+            || descriptor.family != null || descriptor.beamFamily() || descriptor == GregTechStandardControllerType.SOLAR_FACTORY
+            || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
@@ -163,9 +165,10 @@ final class GregTechStandardController {
                 && !descriptor.modernXLTurbineFamily() ? descriptor.parent : null;
             // 太阳塔叶移除正常解绑扫描到的反射镜；首次tick仍沿Common，不视作客户端覆盖票。
             method(type, "onRemoval", clientOverlay || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER ? descriptor.type : descriptor.drillerFamily() ? GregTechDrillerFacts.BASE
-                : descriptor.turbineFamily() && !descriptor.modernXLTurbineFamily() ? descriptor.parent : MULTI, void.class);
+                : descriptor.airFilterFamily() || descriptor.turbineFamily() && !descriptor.modernXLTurbineFamily() ? descriptor.parent : MULTI, void.class);
             method(type, "onBlockDestroyed", descriptor.modernXLTurbineFamily() ? descriptor.parent : GregTechMetaFacts.META, void.class);
-            method(type, "onFirstTick", clientOverlay ? descriptor.type : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
+            method(type, "onFirstTick", clientOverlay ? descriptor.type : descriptor.airFilterFamily() ? descriptor.parent
+                : turbineOverlay != null ? turbineOverlay : GregTechMetaFacts.COMMON, void.class,
                 nativeClass(GregTechMetaFacts.TILE, type.getClassLoader()));
         }
         if (descriptor.steamFamily()) {

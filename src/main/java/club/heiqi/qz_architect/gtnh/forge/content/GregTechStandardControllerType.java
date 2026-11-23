@@ -31,6 +31,11 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        SOLAR_FACTORY = new GregTechStandardControllerType(ROOT + "MTESolarFactory", EXTENDED, ROOT + "MTESolarFactory",
+            ROOT + "MTESolarFactory", 367, "multimachine.solarfactory", true, MULTI),
+        AIR_FILTER1 = airFilter(1, 12020, "multimachine.airfilter.01"),
+        AIR_FILTER2 = airFilter(2, 12021, "multimachine.airfilter.02"),
+        AIR_FILTER3 = airFilter(3, 12022, "multimachine.airfilter.03"),
         BEAM_MIRROR = new GregTechStandardControllerType(ROOT + "beamcrafting.MTEBeamMirror", BEAM_BASE, EXTENDED, EXTENDED,
             3016, "multimachine.beam-mirror", false, MULTI),
         BEAM_SPLITTER = new GregTechStandardControllerType(ROOT + "beamcrafting.MTEBeamSplitter", BEAM_BASE, EXTENDED, EXTENDED,
@@ -309,6 +314,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        SOLAR_FACTORY, AIR_FILTER1, AIR_FILTER2, AIR_FILTER3,
         BEAM_MIRROR, BEAM_SPLITTER,
         MODERN_XL_TURBINE_STEAM, MODERN_XL_TURBINE_HP_STEAM, MODERN_XL_TURBINE_SC_STEAM, MODERN_XL_TURBINE_GAS, MODERN_XL_TURBINE_PLASMA,
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
@@ -407,6 +413,13 @@ public final class GregTechStandardControllerType {
     }
 
     /** 表内叶均独立保存加载；容量owner与是否派生分别声明，避免混入旧GT++父存档合同。 */
+    private static GregTechStandardControllerType airFilter(int tier, int id, String machine) {
+        String type = ROOT + "MTEAirFilter" + tier;
+        return new GregTechStandardControllerType(type, GregTechControllerFamily.AIR_FILTER.parent,
+            GregTechControllerFamily.AIR_FILTER.parent, GregTechControllerFamily.AIR_FILTER.parent, id, machine, false,
+            MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.AIR_FILTER);
+    }
+
     private static GregTechStandardControllerType gtppLeaf(String type, int id, String machine, boolean capacityAtLeaf, GregTechDerivedControllerCapacity derived) {
         return new GregTechStandardControllerType(type, GTPP, type, type, id, machine, false,
             capacityAtLeaf ? type : MULTI, null, MachineModes.NONE, derived);
@@ -444,6 +457,7 @@ public final class GregTechStandardControllerType {
     boolean defaultNanoInputSeparation() { return this != NANO_ASSEMBLY_MATRIX && this != NANO_ENCASEMENT_WRAPPER; }
     String defaultNanoInputSeparationOwner() { return defaultNanoInputSeparation() ? parent : type; }
 
+    boolean airFilterFamily() { return family == GregTechControllerFamily.AIR_FILTER; }
     boolean beamFamily() { return this == BEAM_MIRROR || this == BEAM_SPLITTER; }
     boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
     String itemCallbacksOwner() { return this == GTPP_MACERATOR_LEGACY ? type : GregTechMetaFacts.COMMON; }
@@ -527,7 +541,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
+    boolean horizontalAlignment() { return airFilterFamily() || drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -539,6 +553,8 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (this == SOLAR_FACTORY) return "supportsBatchMode".equals(name) || "supportsSingleRecipeLocking".equals(name)
+            ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == HEAT_EXCHANGER) return "supportsSingleRecipeLocking".equals(name) || "supportsPowerPanel".equals(name) ? type
             : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;

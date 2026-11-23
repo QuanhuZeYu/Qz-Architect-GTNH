@@ -27,6 +27,7 @@ final class GregTechControllerAlignmentDomain {
     }
     static String initialOwner(GregTechStandardControllerType descriptor) {
         if (descriptor.heatExchangerAlignment() || descriptor == GregTechStandardControllerType.STEAM_WASHER) return descriptor.type;
+        if (descriptor.airFilterFamily()) return descriptor.parent;
         if (descriptor.drillerFamily()) return GregTechDrillerFacts.BASE;
         if (descriptor.modernXLTurbineFamily()) return GregTechStandardControllerType.ENHANCED;
         if (descriptor.turbineFamily()) return descriptor.parent;

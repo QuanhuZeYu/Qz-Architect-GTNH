@@ -7,6 +7,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControl
 
 /** 表内精确控制器族的不可变owner事实；不据运行时继承扩大型号准入。 */
 enum GregTechControllerFamily {
+    AIR_FILTER(GregTechAirFilterFacts.BASE, ENHANCED, true),
     LEGACY_BOILER("gregtech.common.tileentities.machines.multi.MTELargeBoiler", ENHANCED, true),
     OIL_DRILL("gregtech.common.tileentities.machines.multi.MTEOilDrillBase", GregTechDrillerFacts.BASE, false),
     ORE_DRILL("gregtech.common.tileentities.machines.multi.MTEOreDrillingPlantBase", GregTechDrillerFacts.BASE, false),

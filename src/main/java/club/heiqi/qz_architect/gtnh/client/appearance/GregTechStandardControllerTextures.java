@@ -31,6 +31,15 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        // Solar未成型mTier0合法；只读原型机壳getter返回49，不把ProcessingLogic内部并行当公开容量。
+        new Descriptor(GregTechStandardControllerType.SOLAR_FACTORY, 0, 49,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_SOLAR_FACTORY_INACTIVE, () -> Textures.BlockIcons.OVERLAY_FRONT_SOLAR_FACTORY_INACTIVE_GLOW),
+        new Descriptor(GregTechStandardControllerType.AIR_FILTER1, 0, 57,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.AIR_FILTER2, 0, 59,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
+        new Descriptor(GregTechStandardControllerType.AIR_FILTER3, 0, 60,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE, () -> Textures.BlockIcons.OVERLAY_FRONT_DIESEL_ENGINE_GLOW),
         new Descriptor(GregTechStandardControllerType.BEAM_MIRROR, 0, 0,
             () -> Textures.BlockIcons.OVERLAY_FRONT_BEAM_MIRROR, () -> null, false, GeometryScope.STANDARD_CUBE,
             GregTechStandardControllerTextures::shieldedAcceleratorBody),

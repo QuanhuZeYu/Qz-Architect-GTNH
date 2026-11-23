@@ -44,7 +44,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         return new GregTechConfiguration.Declaration(java.util.Arrays.asList(GregTechMultiblockProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID),
             java.util.Arrays.asList("facing", "color", "work_allowed"), GregTechControllerAnimationCodec.descriptor(fixedPrototype) != null
                 || GregTechTurbineFittingCodec.descriptor(fixedPrototype) != null || GregTechDrillerFacts.descriptor(fixedPrototype) != null
-                || type == GregTechStandardControllerType.STEAM_WASHER || type == GregTechStandardControllerType.STEAM_MIXER,
+                || type == GregTechStandardControllerType.STEAM_WASHER || type == GregTechStandardControllerType.STEAM_MIXER
+                || type != null && type.airFilterFamily(),
             java.util.EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     }
     @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {
