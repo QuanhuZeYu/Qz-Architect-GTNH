@@ -22,9 +22,12 @@ public final class GregTechNanoModuleProfile implements ResourceOnlyProfile {
         return energy == null ? "" : energyProblem(energy);
     }
     public static String energyProblem(SemanticValue energy) {
-        if (energy == null || energy.type != SemanticValue.Type.BYTES || energy.bytes().length == 0)
+        if (energy == null || energy.type != SemanticValue.Type.BYTES)
             return "Nano 私有能源需要完整的 BigInteger BYTE_ARRAY";
-        return new BigInteger(energy.bytes()).signum() < 0 ? "Nano 私有能源不能为负" : "";
+        byte[] bytes = energy.bytes();
+        if (bytes.length == 0) return "Nano 私有能源需要完整的 BigInteger BYTE_ARRAY";
+        // BigInteger 的非空二补码符号只由首字节决定，包括冗余的前导零或符号扩展。
+        return bytes[0] < 0 ? "Nano 私有能源不能为负" : "";
     }
     public static SemanticValue resources(byte[] energy) {
         return SemanticValue.properties(SemanticValue.property(ENERGY, SemanticValue.bytes(new BigInteger(energy).toByteArray())));
