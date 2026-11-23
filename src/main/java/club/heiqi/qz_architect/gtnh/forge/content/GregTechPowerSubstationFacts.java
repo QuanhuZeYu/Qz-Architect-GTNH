@@ -120,12 +120,13 @@ final class GregTechPowerSubstationFacts {
         }
     }
     static final class Operations {
-        final Source source; final Method toggle, inventory, owner;
+        final Source source; final Method toggle, inventory, owner, privateAccess;
         Operations(Source source) throws ReflectiveOperationException, IOException {
             this.source = source;
             toggle = method(source.type, "onModeChangeByScrewdriver", TYPE, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class);
             inventory = method(source.type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
             owner = method(source.carrier.carrierType, "getOwnerUuid", GregTechMetaFacts.BASE, UUID.class);
+            privateAccess = method(source.carrier.carrierType, "privateAccess", GregTechMetaFacts.BASE, boolean.class);
             method(source.type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
         }
         void preflight(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted, EntityPlayer actor) throws IOException {
@@ -135,7 +136,7 @@ final class GregTechPowerSubstationFacts {
             source.configuration(meta); source.requireEmptyLive(meta);
             if (Boolean.TRUE.equals(call(source.active, tile))) throw gap("储能站正常配置要求冷机");
             GregTechActors.require(tile.getWorldObj(), actor);
-            if (!actor.getUniqueID().equals(call(owner, tile))) throw gap("储能站真实操作者归属变化");
+            if (Boolean.TRUE.equals(call(privateAccess, tile)) && !actor.getUniqueID().equals(call(owner, tile))) throw gap("储能站真实操作者归属变化");
         }
         void apply(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted, EntityPlayer actor) throws IOException {
             preflight(definition, meta, wanted, actor); if (meta == null) throw gap("正常配置缺少MTE");

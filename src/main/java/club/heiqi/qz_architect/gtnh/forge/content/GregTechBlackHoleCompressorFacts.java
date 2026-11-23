@@ -136,11 +136,12 @@ final class GregTechBlackHoleCompressorFacts {
         void requireZero(Object meta) throws IOException { source.requireZeroLive(meta); }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Method screw, owner;
+        final SourceFacts source; final Method screw, owner, privateAccess;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source;
             screw = method(source.type, "onScrewdriverRightClick", TYPE, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
             owner = method(source.carrier.carrierType, "getOwnerUuid", GregTechMetaFacts.BASE, java.util.UUID.class);
+            privateAccess = method(source.carrier.carrierType, "privateAccess", GregTechMetaFacts.BASE, boolean.class);
             method(source.type, "loadNBTData", TYPE, void.class, NBTTagCompound.class);
         }
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -149,7 +150,7 @@ final class GregTechBlackHoleCompressorFacts {
         void actor(ForgeGregTechMachines.Definition definition, Object meta, EntityPlayer actor) throws IOException {
             if (meta == null) { GregTechActors.require(actor == null ? null : actor.worldObj, actor); return; }
             TileEntity tile = live(definition, meta); GregTechActors.require(tile.getWorldObj(), actor);
-            if (!actor.getUniqueID().equals(call(owner, tile))) throw gap("正常工具操作者不是当前所有者");
+            if (Boolean.TRUE.equals(call(privateAccess, tile)) && !actor.getUniqueID().equals(call(owner, tile))) throw gap("正常工具操作者不是当前所有者");
         }
         void preflight(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted, EntityPlayer actor) throws IOException {
             source.checked(wanted); if (meta == null) { actor(definition, null, actor); return; }

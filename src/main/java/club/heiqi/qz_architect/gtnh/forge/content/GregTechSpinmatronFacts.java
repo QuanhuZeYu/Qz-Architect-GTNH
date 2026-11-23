@@ -132,10 +132,11 @@ final class GregTechSpinmatronFacts {
     }
     static final class OperationFacts {
         static final String HATCH = "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.MTEHatchTurbine";
-        final SourceFacts source; final Method screw, owner, validHatches, hatchBase; final Field hatches, hatchAnimation, hatchInventory;
+        final SourceFacts source; final Method screw, owner, validHatches, hatchBase, privateAccess; final Field hatches, hatchAnimation, hatchInventory;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source; screw = method(source.type, "onScrewdriverRightClick", TYPE, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
             owner = method(source.carrier.carrierType, "getOwnerUuid", GregTechMetaFacts.BASE, java.util.UUID.class);
+            privateAccess = method(source.carrier.carrierType, "privateAccess", GregTechMetaFacts.BASE, boolean.class);
             hatches = publicField(source.type, "turbineRotorHatchList", ArrayList.class, false);
             Class<?> hatch = Class.forName(HATCH, false, source.type.getClassLoader()); hatchAnimation = publicField(hatch, "mUsingAnimation", boolean.class, false);
             hatchBase = method(hatch, "getBaseMetaTileEntity", "gregtech.api.metatileentity.MetaTileEntity", Class.forName("gregtech.api.interfaces.tileentity.IGregTechTileEntity", false, source.type.getClassLoader()));
@@ -146,7 +147,7 @@ final class GregTechSpinmatronFacts {
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException { source.require(definition, meta); return source.carrier.live(meta, source.registry.id, definition.baseType, false, "Spinmatron配置"); }
         void actor(ForgeGregTechMachines.Definition definition, Object meta, EntityPlayer actor) throws IOException {
             if (meta == null) { GregTechActors.require(actor == null ? null : actor.worldObj, actor); return; }
-            TileEntity tile = live(definition, meta); GregTechActors.require(tile.getWorldObj(), actor); if (!actor.getUniqueID().equals(call(owner, tile))) throw gap("操作者不是当前所有者");
+            TileEntity tile = live(definition, meta); GregTechActors.require(tile.getWorldObj(), actor); if (Boolean.TRUE.equals(call(privateAccess, tile)) && !actor.getUniqueID().equals(call(owner, tile))) throw gap("操作者不是当前所有者");
         }
         void preflight(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue wanted, EntityPlayer actor) throws IOException {
             source.checked(wanted);

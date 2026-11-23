@@ -98,7 +98,7 @@ final class GregTechAirFilterFacts {
         void empty(Object meta) throws IOException { source.emptyLive(meta); }
     }
     static final class OperationFacts {
-        final SourceFacts source; final Method screw, first, owner;
+        final SourceFacts source; final Method screw, first, owner, privateAccess;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
             this.source = source;
             screw = method(source.type, "onScrewdriverRightClick", BASE, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
@@ -108,6 +108,7 @@ final class GregTechAirFilterFacts {
             Class<?> parent = source.type.getSuperclass().getSuperclass();
             method(parent, "onPreTick", GregTechMetaFacts.COMMON, void.class, carrierInterface, long.class);
             owner = method(source.carrier.carrierType, "getOwnerUuid", GregTechMetaFacts.BASE, java.util.UUID.class);
+            privateAccess = method(source.carrier.carrierType, "privateAccess", GregTechMetaFacts.BASE, boolean.class);
             method(source.type, "loadNBTData", BASE, void.class, NBTTagCompound.class);
         }
         TileEntity live(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -116,7 +117,7 @@ final class GregTechAirFilterFacts {
         void actor(ForgeGregTechMachines.Definition definition, Object meta, EntityPlayer actor) throws IOException {
             if (meta == null) { GregTechActors.require(actor == null ? null : actor.worldObj, actor); return; }
             TileEntity tile = live(definition, meta); GregTechActors.require(tile.getWorldObj(), actor);
-            if (!actor.getUniqueID().equals(call(owner, tile))) throw gap("正常工具操作者不是当前载体所有者");
+            if (Boolean.TRUE.equals(call(privateAccess, tile)) && !actor.getUniqueID().equals(call(owner, tile))) throw gap("正常工具操作者不是当前载体所有者");
         }
         void initialize(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             TileEntity tile = live(definition, meta);
