@@ -31,6 +31,17 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        BEAM_COLLIDER = beamController(GregTechBeamControllerFacts.Kind.COLLIDER, false),
+        BEAM_CRAFTER = beamController(GregTechBeamControllerFacts.Kind.CRAFTER, true),
+        BEAM_STABILIZER = beamController(GregTechBeamControllerFacts.Kind.STABILIZER, false),
+        NANO_COMPLEX = new GregTechStandardControllerType(GregTechNanoComplexFacts.TYPE, EXTENDED, GregTechNanoComplexFacts.TYPE, GregTechNanoComplexFacts.TYPE,
+            9500, GregTechNanoComplexFacts.NAME, false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.NANO_COMPLEX),
+        NANO_BOARD_PROCESSOR = nano("MTEBoardProcessorModule", 9506, "boadprocessor"),
+        CHARCOAL_PIT = new GregTechStandardControllerType(ROOT + "MTECharcoalPit", GregTechBaseFacingFacts.TOOLTIP, MULTI, MULTI,
+            1155, "multimachine.charcoalpile", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.BASE_FACING),
+        CLEANROOM = new GregTechStandardControllerType(ROOT + "MTECleanroom", GregTechBaseFacingFacts.TOOLTIP, MULTI, MULTI,
+            1172, "multimachine.cleanroom", false, MULTI, null, MachineModes.NONE, null, GregTechControllerFamily.BASE_FACING),
+        OIL_DRILL_INFINITE = driller("MTEOilDrillInfinite", 15567, "oildrillinfinite", GregTechControllerFamily.OIL_DRILL),
         PCB_FACTORY = new GregTechStandardControllerType(GregTechPCBConfigurationFacts.FACTORY, EXTENDED, GregTechPCBConfigurationFacts.FACTORY, GregTechPCBConfigurationFacts.FACTORY,
             356, "multimachine.pcbfactory", true, MULTI, null, MachineModes.NONE, null, null),
         PCB_BIO_CHAMBER = new GregTechStandardControllerType(GregTechPCBConfigurationFacts.PREFIX + "MTEPCBBioChamber", GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE, GregTechPCBConfigurationFacts.UPGRADE,
@@ -360,6 +371,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        BEAM_COLLIDER, BEAM_CRAFTER, BEAM_STABILIZER, NANO_COMPLEX, NANO_BOARD_PROCESSOR, CHARCOAL_PIT, CLEANROOM, OIL_DRILL_INFINITE,
         PCB_FACTORY, PCB_BIO_CHAMBER, PCB_COOLING_TOWER, FLOTATION_CELL, FLOTATION_CELL_LEGACY, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, PLASMA_FORGE, TT_CHEMICAL_ENGINE, TT_FUEL_REFINERY, TT_NAQUADAH_REACTOR, POWER_SUBSTATION, SPINMATRON, DECAY_WAREHOUSE, QUANTUM_FORCE_TRANSFORMER,
         PURIFICATION_PLANT, PURIFICATION_CLARIFIER, PURIFICATION_OZONATION, PURIFICATION_FLOCCULATION, PURIFICATION_PH_ADJUSTMENT,
         PURIFICATION_PLASMA_HEATER, PURIFICATION_UV_TREATMENT, PURIFICATION_DEGASSER, PURIFICATION_BARYONIC,
@@ -513,10 +525,17 @@ public final class GregTechStandardControllerType {
     boolean drillerFamily() { return family == GregTechControllerFamily.OIL_DRILL || family == GregTechControllerFamily.ORE_DRILL
         || family == GregTechControllerFamily.BACKFILLER; }
 
+    private static GregTechStandardControllerType beamController(GregTechBeamControllerFacts.Kind kind, boolean inputSeparation) {
+        return new GregTechStandardControllerType(kind.type, BEAM_BASE, kind.type, kind.type, kind.id, kind.machine, inputSeparation,
+            kind == GregTechBeamControllerFacts.Kind.CRAFTER ? kind.type : MULTI, null, MachineModes.NONE, null, null);
+    }
+    public boolean baseFacingFamily() { return family == GregTechControllerFamily.BASE_FACING; }
+    public String poseProfileId() { return baseFacingFamily() ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile.ID
+        : club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID; }
     private static GregTechStandardControllerType nano(String leaf, int id, String name) {
         GregTechControllerFamily family = GregTechControllerFamily.NANO_MODULE;
         String type = ROOT + "nanochip.modules." + leaf;
-        String saved = id == 9504 || id == 9510 ? type : family.parent;
+        String saved = id == 9504 || id == 9506 || id == 9510 ? type : family.parent;
         return new GregTechStandardControllerType(type, family.parent, saved, saved, id, "multimachine.nanochipmodule." + name,
             id != 9510, MULTI, null, MachineModes.NONE, null, family);
     }
@@ -526,7 +545,7 @@ public final class GregTechStandardControllerType {
 
     boolean purificationFamily() { return this == PURIFICATION_PLANT || family == GregTechControllerFamily.PURIFICATION_UNIT; }
     boolean airFilterFamily() { return family == GregTechControllerFamily.AIR_FILTER; }
-    boolean beamFamily() { return this == BEAM_MIRROR || this == BEAM_SPLITTER; }
+    boolean beamFamily() { return this == BEAM_MIRROR || this == BEAM_SPLITTER || this == BEAM_COLLIDER || this == BEAM_CRAFTER || this == BEAM_STABILIZER; }
     boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
     String itemCallbacksOwner() { return this == GTPP_MACERATOR_LEGACY ? type : GregTechMetaFacts.COMMON; }
 
@@ -538,11 +557,11 @@ public final class GregTechStandardControllerType {
     boolean legacyCombustionEngine() { return this == DIESEL_ENGINE_LEGACY || this == EXTREME_DIESEL_ENGINE_LEGACY; }
     boolean combustionEngine() { return legacyCombustionEngine() || this == LARGE_COMBUSTION_ENGINE || this == EXTREME_COMBUSTION_ENGINE; }
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
-    public String staticBodyCasingOwner() { return specializedController() || purificationFamily() ? type : parent; }
+    public String staticBodyCasingOwner() { return specializedController() || purificationFamily() || baseFacingFamily() || this == NANO_COMPLEX ? type : parent; }
     public String textureOwner() {
         if (this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
         if (specializedController()) return this == FLOTATION_CELL_LEGACY ? GTPP : type;
-        if (beamFamily() || purificationFamily()) return type;
+        if (beamFamily() || purificationFamily() || baseFacingFamily() || this == NANO_COMPLEX || this == NANO_BOARD_PROCESSOR) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (modernXLTurbineFamily()) return parent;
         if (nanoModuleFamily()) return type;
@@ -645,10 +664,13 @@ public final class GregTechStandardControllerType {
             : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == SOLAR_FACTORY) return "supportsBatchMode".equals(name) || "supportsSingleRecipeLocking".equals(name)
             ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+        if (baseFacingFamily()) return "supportsSingleRecipeLocking".equals(name) ? type
+            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+        if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable"
+            : this == BEAM_CRAFTER && "supportsVoidProtection".equals(name) || this == BEAM_COLLIDER && "supportsMachineModeSwitch".equals(name) ? type : MULTI;
         if (this == HEAT_EXCHANGER) return "supportsSingleRecipeLocking".equals(name) || "supportsPowerPanel".equals(name) ? type
             : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (this == OIL_DRILL_INFINITE_LEGACY && "supportsBatchMode".equals(name)) return type;
+        if ((this == OIL_DRILL_INFINITE_LEGACY || this == OIL_DRILL_INFINITE) && "supportsBatchMode".equals(name)) return type;
         if (family != null) return family.configurationOwner(name);
         switch (name) {
             case "supportsBatchMode":

@@ -44,18 +44,24 @@ final class GregTechAlignedControllerCube {
     private static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
         SemanticValue state, Object background, IIconContainer front, IIconContainer light, IntPredicate overlayFaces,
         boolean alignedOverlayUv) {
-        if (!definition.profiles.has(GregTechAlignmentProfile.ID) || !definition.profiles.has(GregTechMultiblockProfile.ID))
-            throw gap("固定Definition缺少姿态或标准配置绑定");
-        SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID),
+        club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType type =
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType.find(definition.prototype());
+        boolean baseFacing = type != null && type.baseFacingFamily();
+        String poseId = baseFacing ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile.ID : GregTechAlignmentProfile.ID;
+        if (!definition.profiles.has(poseId) || !definition.profiles.has(GregTechMultiblockProfile.ID))
+            throw gap("固定Definition缺少所属姿态或标准配置绑定");
+        if (baseFacing && (alignedOverlayUv || overlayFaces == null)) throw gap("普通front本体须使用固定世界面与世界UV");
+        SemanticValue pose = GregTechMetaProfiles.values(state, poseId),
             mode = GregTechMetaProfiles.values(state, GregTechMultiblockProfile.ID);
-        String problem = new GregTechAlignmentProfile().validate(pose);
+        String problem = baseFacing ? club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile.INSTANCE.validate(pose, state)
+            : new GregTechAlignmentProfile().validate(pose);
         if (!problem.isEmpty()) throw gap(problem);
         problem = new GregTechMultiblockProfile().validate(mode);
         if (!problem.isEmpty()) throw gap(problem);
         int forward = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "forward")),
-            up = GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "up"));
-        boolean mirrored = SemanticFields.flag(pose, "mirrored");
-        int rotation = GregTechVacuumTextures.rotation(forward, up, mirrored);
+            up = baseFacing ? -1 : GregTechMetaState.SIDES.indexOf(SemanticFields.text(pose, "up"));
+        boolean mirrored = !baseFacing && SemanticFields.flag(pose, "mirrored");
+        int rotation = baseFacing ? 0 : GregTechVacuumTextures.rotation(forward, up, mirrored);
         long revision = GregTechMachineResources.revision();
         boolean fixedBottom = GregTechMachineResources.fixedBottom(), glow = GregTechMachineResources.glowEnabled();
         if (background == null) throw gap("原生机壳底纹缺失");

@@ -54,6 +54,14 @@ public final class GregTechMetaProfiles {
         builtin(GregTechTurbineFittingProfile.ID, GregTechTurbineFittingProfile.INSTANCE);
         builtin(GregTechNanoModuleProfile.ID, GregTechNanoModuleProfile.INSTANCE);
         builtin(GregTechModernTurbineResourceProfile.ID, GregTechModernTurbineResourceProfile.INSTANCE);
+        builtin(GregTechBaseFacingProfile.ID, GregTechBaseFacingProfile.INSTANCE);
+        builtin(GregTechColliderModeProfile.ID, GregTechColliderModeProfile.INSTANCE);
+        builtin(GregTechBeamControllerProfile.ID, GregTechBeamControllerProfile.INSTANCE);
+        builtin(GregTechBeamResourceProfile.ID, GregTechBeamResourceProfile.INSTANCE);
+        builtin(GregTechNanoComplexProfile.ID, GregTechNanoComplexProfile.INSTANCE);
+        builtin(GregTechNanoComplexProfile.Resources.ID, GregTechNanoComplexProfile.Resources.INSTANCE);
+        builtin(GregTechNanoBoardProcessorProfile.ID, GregTechNanoBoardProcessorProfile.INSTANCE);
+        builtin(GregTechNanoBoardProcessorProfile.Resources.ID, GregTechNanoBoardProcessorProfile.Resources.INSTANCE);
         builtin(GregTechPCBConfigurationProfile.ID, GregTechPCBConfigurationProfile.INSTANCE);
         builtin(GregTechFlotationMaterialLockProfile.ID, GregTechFlotationMaterialLockProfile.INSTANCE);
         builtin(GregTechHIPCompressorResources.ID, GregTechHIPCompressorResources.INSTANCE);

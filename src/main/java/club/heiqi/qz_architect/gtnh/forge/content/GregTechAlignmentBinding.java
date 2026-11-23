@@ -23,7 +23,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
     public GregTechAlignmentBinding() { fixedPrototype = null; }
     private GregTechAlignmentBinding(Object prototype) { fixedPrototype = prototype; }
     public static boolean isVacuum(Object meta) { return meta != null && meta.getClass().getName().equals(VACUUM); }
-    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechStandardController.supported(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
+    public static boolean supported(Object meta) { return isVacuum(meta) || GregTechStandardController.supportedExtendedAlignment(meta) || GregTechDroneBinding.isCentre(meta) || GregTechCokeConfigurationBinding.supported(meta); }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public boolean requiredFor(Object prototype) { return supported(prototype) || GregTechMaintenanceBinding.supported(prototype); }
     @Override public boolean probe(Object prototype) {
@@ -32,7 +32,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         try { access(prototype); return true; } catch (IOException unavailable) { return false; }
     }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) {
-        if (GregTechStandardController.supported(prototype)) return new GregTechAlignmentBinding(prototype);
+        if (GregTechStandardController.supportedExtendedAlignment(prototype)) return new GregTechAlignmentBinding(prototype);
         if (GregTechCokeConfigurationBinding.supported(prototype)) return GregTechCokeConfigurationBinding.alignment(prototype);
         return GregTechMaintenanceBinding.supported(prototype) ? GregTechMaintenanceBinding.alignment(prototype) : GregTechMetaBindings.Binding.super.bindEntry(prototype);
     }
@@ -118,7 +118,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
         final Map<Integer, Native> sources;
         Access(Object prototype) throws ReflectiveOperationException, IOException {
             type = prototype.getClass();
-            controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
+            controller = GregTechStandardController.supportedExtendedAlignment(prototype) ? new GregTechStandardController(prototype) : null;
             ClassLoader loader = type.getClassLoader();
             Class<?> alignment = Class.forName("com.gtnewhorizon.structurelib.alignment.IAlignment", false, loader);
             Class<?> extended = Class.forName("com.gtnewhorizon.structurelib.alignment.enumerable.ExtendedFacing", false, loader);

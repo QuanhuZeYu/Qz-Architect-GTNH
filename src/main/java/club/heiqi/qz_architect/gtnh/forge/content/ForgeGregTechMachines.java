@@ -475,6 +475,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
         public GregTechFluidFacts fluidFacts() { return fluidFacts; }
         long resourceCapacity(String key) throws IOException {
+            if (key.equals("stored_energy") && GregTechStandardControllerType.find(prototype) == GregTechStandardControllerType.NANO_COMPLEX) {
+                GregTechMetaBindings.Binding source = profiles.requiredBinding(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiblockProfile.ID);
+                if (!(source instanceof GregTechMultiblockBinding)) throw new ForgeBlockContent.HostEncodingGap("Nano主控缺少固定纯容量来源");
+                return ((GregTechMultiblockBinding) source).pureEnergyCapacity(this);
+            }
             if (key.equals("stored_steam") && energyStore != null && energyStore.preservesRawSteam()) return energyStore.nominalSteamCapacity();
             if (key.equals("stored_energy") && energyStore != null) return energyStore.nominalCapacity();
             if (key.equals("fluid") && multiInput != null) return multiInput.capacity();
@@ -554,6 +559,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     /** 命名能力缺口只产生拒绝状态；不填充可被当作有效身份的 machine。 */
     SemanticValue sourceGapBound(String canonical, NBTTagCompound data) {
         String problem = names.sourceProblem(canonical, data);
+        if (problem == null && data != null && data.hasKey("mID", 3)) {
+            int id = data.getInteger("mID");
+            String semantic = names.semantic(id);
+            if (semantic != null && sourceNameBound(canonical, data) == null)
+                problem = "GT注册来源未对应固定定义：mID=" + id + ", actualcanonical=" + canonical
+                    + ", expectedcanonical=" + names.canonical(id) + ", semantic=" + semantic + ", fixeddefinition=" + machines.containsKey(semantic);
+        }
         return problem == null ? null : SemanticValue.properties(
             SemanticValue.property("semantic_gap", SemanticValue.text(problem)),
             SemanticValue.property("semantic_complete", SemanticValue.bool(false)),

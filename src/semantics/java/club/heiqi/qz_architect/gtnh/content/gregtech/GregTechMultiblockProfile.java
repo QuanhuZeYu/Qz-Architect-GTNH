@@ -29,5 +29,12 @@ public final class GregTechMultiblockProfile implements GregTechInvariantProfile
             && maximum != null && maximum.type == SemanticValue.Type.BOOLEAN && limit != null && limit.type == SemanticValue.Type.INT && limit.bits() >= 1
             ? "" : "GT并行配置需要use_maximum与正INT limit";
     }
+    @Override public String validate(SemanticValue value, SemanticValue state) {
+        String problem = validate(value); if (!problem.isEmpty()) return problem;
+        SemanticValue profiles = SemanticFields.get(state, "profiles");
+        boolean extended = SemanticFields.get(profiles, GregTechAlignmentProfile.ID) != null,
+            base = SemanticFields.get(profiles, GregTechBaseFacingProfile.ID) != null;
+        return extended == base ? "GT标准控制器需要唯一的extended姿态或普通front声明" : "";
+    }
     @Override public Set<String> sourceFields() { return SOURCE; }
 }

@@ -188,6 +188,14 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModernTurbineResourceProfile.ID, new GregTechModernTurbineResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile.ID, new GregTechBaseFacingBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechColliderModeProfile.ID, new GregTechColliderModeBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBeamControllerProfile.ID, new GregTechBeamControllerBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBeamResourceProfile.ID, new GregTechBeamResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoComplexProfile.ID, new GregTechNanoComplexBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoComplexProfile.Resources.ID, new GregTechNanoComplexBinding.ResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoBoardProcessorProfile.ID, new GregTechNanoBoardProcessorBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoBoardProcessorProfile.Resources.ID, new GregTechNanoBoardProcessorBinding.ResourceBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPCBConfigurationProfile.ID, new GregTechPCBConfigurationBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFlotationMaterialLockProfile.ID, new GregTechFlotationMaterialLockBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechHIPCompressorResources.ID, new GregTechHIPCompressorResourceBinding());

@@ -7,6 +7,8 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControl
 
 /** 表内精确控制器族的不可变owner事实；不据运行时继承扩大型号准入。 */
 enum GregTechControllerFamily {
+    BASE_FACING(GregTechBaseFacingFacts.TOOLTIP, MULTI, false),
+    NANO_COMPLEX(GregTechStandardControllerType.EXTENDED, ENHANCED, false),
     PCB_UPGRADE(GregTechPCBConfigurationFacts.UPGRADE, ENHANCED, false),
     TT_FUEL(GregTechTtFuelControllerFacts.TT, EXTENDED, false),
     PURIFICATION_UNIT(GregTechPurificationFacts.UNIT, EXTENDED, true),
@@ -38,7 +40,7 @@ enum GregTechControllerFamily {
             case "isBatchModeEnabled":
             case "isInputSeparationEnabled": return MULTI;
             case "supportsSingleRecipeLocking": return recipeLockAtParent || this == XL_TURBINE ? parent : MULTI;
-            case "supportsPowerPanel": return this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION || this == NANO_MODULE || this == OIL_DRILL || this == ORE_DRILL || this == BACKFILLER ? MULTI : parent;
+            case "supportsPowerPanel": return this == BASE_FACING || this == NANO_COMPLEX || this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION || this == NANO_MODULE || this == OIL_DRILL || this == ORE_DRILL || this == BACKFILLER ? MULTI : parent;
             case "getAllowedVoidingModes": return this == FUSION || this == PURIFICATION_UNIT ? parent : "gregtech.api.interfaces.tileentity.IVoidable";
             default: throw new IllegalArgumentException("未声明的控制器族配置方法：" + name);
         }

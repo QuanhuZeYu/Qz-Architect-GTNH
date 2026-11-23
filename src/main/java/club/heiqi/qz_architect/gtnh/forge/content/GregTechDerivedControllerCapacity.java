@@ -91,8 +91,11 @@ enum GregTechDerivedControllerCapacity {
         if (this == HIP_COMPRESSOR) return new Bound(this, capacity, new GregTechHIPCompressorFacts.IndependentParallelFacts(type)::maximum, type);
         if (this == BLACK_HOLE_COMPRESSOR) return new Bound(this, capacity, new GregTechBlackHoleCompressorFacts.IndependentParallelFacts(type)::maximum, type);
         if (this == TT_FUEL_REFINERY) {
-            java.lang.reflect.Field tier = GregTechAbi.field(type, "tier", type.getName(), int.class);
-            if (!Modifier.isPrivate(tier.getModifiers())) throw gap("TT精炼tier可见性变化");
+            // tier归叶private域；GregTechAbi.field走public getField，不能用于这里的独立公式输入。
+            java.lang.reflect.Field tier = type.getDeclaredField("tier");
+            if (tier.getType() != int.class || !Modifier.isPrivate(tier.getModifiers()) || Modifier.isStatic(tier.getModifiers()))
+                throw gap("TT精炼tier类型或可见性变化");
+            tier.setAccessible(true);
             return new Bound(this, capacity, meta -> {
                 int value = (Integer) GregTechAbi.read(tier, meta);
                 if (value < -1 || value > 4) throw gap("TT精炼结构tier不在-1/0..4");

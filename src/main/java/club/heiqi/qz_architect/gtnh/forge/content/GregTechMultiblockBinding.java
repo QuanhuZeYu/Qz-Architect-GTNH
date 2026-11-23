@@ -41,12 +41,13 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (fixedPrototype == null) return null;
         GregTechStandardControllerType type = GregTechStandardControllerType.find(fixedPrototype);
         // 同MTE直配与原生两阶段新载体恢复分开；Steam两台须与所属模式/revision声明共同许可空载体。
-        return new GregTechConfiguration.Declaration(java.util.Arrays.asList(GregTechMultiblockProfile.ID, club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile.ID),
+        return new GregTechConfiguration.Declaration(java.util.Arrays.asList(GregTechMultiblockProfile.ID, type.poseProfileId()),
             java.util.Arrays.asList("facing", "color", "work_allowed"), GregTechControllerAnimationCodec.descriptor(fixedPrototype) != null
                 || GregTechTurbineFittingCodec.descriptor(fixedPrototype) != null || GregTechDrillerFacts.descriptor(fixedPrototype) != null
                 || type == GregTechStandardControllerType.STEAM_WASHER || type == GregTechStandardControllerType.STEAM_MIXER
                 || type != null && type.airFilterFamily() || type == GregTechStandardControllerType.PLASMA_MIXER
-                || type == GregTechStandardControllerType.NANO_SPLITTER || type != null && (type.purificationFamily() || type.specializedController()),
+                || type == GregTechStandardControllerType.NANO_SPLITTER || type == GregTechStandardControllerType.NANO_COMPLEX
+                || type == GregTechStandardControllerType.NANO_BOARD_PROCESSOR || type != null && (type.baseFacingFamily() || type.beamFamily()) || type != null && (type.purificationFamily() || type.specializedController()),
             java.util.EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     }
     @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {
@@ -65,6 +66,21 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         if (GregTechStandardController.supported(prototype)) return new GregTechMultiblockBinding(prototype);
         return GregTechCokeConfigurationBinding.supported(prototype) ? GregTechCokeConfigurationBinding.multiblock(prototype)
             : GregTechMetaBindings.Binding.super.bindEntry(prototype);
+    }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        if (GregTechStandardControllerType.find(prototype) != GregTechStandardControllerType.NANO_COMPLEX)
+            return GregTechMetaBindings.Binding.super.bindRequiredEntry(prototype, operation);
+        return operation instanceof GregTechMultiblockBinding && ((GregTechMultiblockBinding) operation).fixedPrototype == prototype
+            ? operation : new GregTechMultiblockBinding(prototype);
+    }
+    long pureEnergyCapacity(ForgeGregTechMachines.Definition definition) throws IOException {
+        if (fixedPrototype == null || definition.prototype() != fixedPrototype
+            || definition.profiles.requiredBinding(GregTechMultiblockProfile.ID) != this
+            || GregTechStandardControllerType.find(fixedPrototype) != GregTechStandardControllerType.NANO_COMPLEX)
+            throw gap("纯容量来源固定用途变化");
+        Access abi = access(fixedPrototype);
+        abi.controller.require(definition, null);
+        return abi.controller.pureEnergyCapacity(fixedPrototype);
     }
     @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, net.minecraft.tileentity.TileEntity tile) throws IOException {
         if (fixedPrototype != null) access(definition.prototype()).controller.preflightRemoval(definition, tile);
@@ -236,7 +252,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         synchronized (this) {
             if (access == null) {
                 try { access = new Access(prototype, centre); }
-                catch (ReflectiveOperationException | LinkageError unavailable) { throw GregTechAbi.expectedGap("GT标准多方块公开ABI未准入", unavailable); }
+                catch (ReflectiveOperationException | LinkageError unavailable) { throw GregTechAbi.expectedGap("GT标准多方块公开ABI未准入：" + unavailable.getClass().getSimpleName() + ": " + unavailable.getMessage(), unavailable); }
                 catch (IOException unavailable) {
                     GregTechAbi.expectedFailure(unavailable);
                     if (fixedPrototype != null) throw GregTechAbi.expectedGap("GT标准控制器模式能力缺口", unavailable);

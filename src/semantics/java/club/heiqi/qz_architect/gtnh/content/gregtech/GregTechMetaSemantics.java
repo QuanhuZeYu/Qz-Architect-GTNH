@@ -55,7 +55,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         if (SemanticFields.get(state, "ghost_circuit") != null) quoted &= profileQuoted(GregTechMetaProfiles.CIRCUIT);
         if ("fluid_pipe".equals(SemanticFields.text(state, "family"))) quoted &= profileQuoted(GregTechFluidPipeProfile.ID);
         SemanticValue raw = SemanticFields.get(state, "properties");
-        if (SemanticFields.get(raw, "eRotation") != null || SemanticFields.get(raw, "eFlip") != null
+        if (SemanticFields.get(configured, GregTechBaseFacingProfile.ID) != null) quoted &= profileQuoted(GregTechBaseFacingProfile.ID);
+        else if (SemanticFields.get(raw, "eRotation") != null || SemanticFields.get(raw, "eFlip") != null
             || SemanticFields.get(configured, GregTechMultiblockProfile.ID) != null) quoted &= profileQuoted(GregTechAlignmentProfile.ID);
         SemanticValue observations = SemanticFields.get(raw, "qz:observations");
         if (SemanticFields.get(observations, GregTechHatchProfiles.APPEARANCE_ID) != null

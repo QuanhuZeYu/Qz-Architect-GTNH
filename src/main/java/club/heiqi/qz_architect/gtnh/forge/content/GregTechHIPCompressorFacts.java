@@ -22,16 +22,29 @@ final class GregTechHIPCompressorFacts {
     static boolean matches(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     static ForgeBlockContent.HostEncodingGap gap(String message) { return new ForgeBlockContent.HostEncodingGap("HIP热态：" + message); }
     static NBTTagCompound defaults() { NBTTagCompound tag = new NBTTagCompound(); tag.setFloat("heat", 0F); tag.setBoolean("cooling", false); tag.setInteger("coolingTimer", 0); return tag; }
-    static SemanticValue resource(NBTTagCompound raw) throws IOException {
+    private static NBTTagCompound thermal(NBTTagCompound raw) throws IOException {
+        if (raw == null) throw gap("来源热态缺席");
         NBTTagCompound thermal = defaults();
         for (String root : ROOTS) if (raw.hasKey(root)) thermal.setTag(root, raw.getTag(root).copy());
+        return thermal;
+    }
+    private static boolean cold(NBTTagCompound thermal) {
+        if (!thermal.hasKey("heat", 5) || !thermal.hasKey("cooling", 1) || !thermal.hasKey("coolingTimer", 3)) return false;
+        float heat = thermal.getFloat("heat");
+        return !Float.isNaN(heat) && !Float.isInfinite(heat) && heat == 0F
+            && !thermal.getBoolean("cooling") && thermal.getInteger("coolingTimer") >= 0;
+    }
+    static SemanticValue resource(NBTTagCompound raw) throws IOException {
+        NBTTagCompound thermal = thermal(raw);
+        // 原生每秒idle时timer+=2、heat钳至0；加工分支会先清timer。
+        // cooling=true时该计数才参与付费冷却过程；零热未冷却时它只是非迁移意图的idle时钟。
+        // 资源统一投影为0，原INT仍由retainsSourceEvidence留在properties；绝不重置现场时钟。
+        // 极大正数未来溢出属于原生时钟行为，不承诺恢复tick未来等价；负值仍保原态并拒绝。
+        if (cold(thermal)) thermal.setInteger("coolingTimer", 0);
         return GregTechHIPCompressorResources.resources(ForgeSemanticNbt.project(thermal));
     }
     static void requireCold(NBTTagCompound raw) throws IOException {
-        for (String root : ROOTS) if (raw.hasKey(root) && !raw.hasKey(root, 99)) throw gap(root + "非数值原根已完整保留");
-        float heat = raw.getFloat("heat");
-        if (Float.isNaN(heat) || Float.isInfinite(heat) || heat != 0F || raw.getBoolean("cooling") || raw.getInteger("coolingTimer") != 0)
-            throw gap("已付热量或冷却过程尚无迁移能力，完整热态保留");
+        if (!cold(thermal(raw))) throw gap("已付热量、冷却过程或异常typed热态尚无迁移能力，完整原态保留");
     }
     static final class SourceFacts {
         final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;

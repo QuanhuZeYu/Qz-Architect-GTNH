@@ -28,6 +28,7 @@ final class GregTechNanoModuleFacts {
     private static final Descriptor[] TYPES = {
         new Descriptor(9504, "MTEAssemblyMatrixModule", "assemblymatrix"),
         new Descriptor(9505, "MTEPartProcessorModule", "smdprocessor"),
+        new Descriptor(9506, "MTEBoardProcessorModule", "boadprocessor"),
         new Descriptor(9507, "MTEEtchingArrayModule", "etchingarray"),
         new Descriptor(9508, "MTECuttingChamberModule", "cuttingchamber"),
         new Descriptor(9509, "MTEWireTracerModule", "wiretracer"),
@@ -58,7 +59,7 @@ final class GregTechNanoModuleFacts {
             carrier = GregTechMetaFacts.carrier(type);
             current = method(type, "getCurrentEUStored", BASE, BigInteger.class);
             buffer = method(type, "getBufferSize", BASE, BigInteger.class);
-            String owner = descriptor.id == 9504 || descriptor.id == 9510 ? descriptor.type : BASE;
+            String owner = descriptor.id == 9504 || descriptor.id == 9506 || descriptor.id == 9510 ? descriptor.type : BASE;
             save = method(type, "saveNBTData", owner, void.class, NBTTagCompound.class);
             method(type, "loadNBTData", owner, void.class, NBTTagCompound.class);
             live(prototype);

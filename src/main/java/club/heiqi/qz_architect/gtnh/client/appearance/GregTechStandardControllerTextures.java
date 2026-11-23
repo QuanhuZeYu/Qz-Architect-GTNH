@@ -31,6 +31,21 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.BEAM_COLLIDER, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LHC, () -> null, false, GeometryScope.STANDARD_CUBE, GregTechStandardControllerTextures::colliderBody),
+        new Descriptor(GregTechStandardControllerType.BEAM_CRAFTER, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BEAMCRAFTER, () -> null, false, GeometryScope.STANDARD_CUBE, GregTechStandardControllerTextures::shieldedAcceleratorBody),
+        new Descriptor(GregTechStandardControllerType.BEAM_STABILIZER, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BEAM_STABILIZER, () -> null, false, GeometryScope.STANDARD_CUBE, GregTechStandardControllerTextures::shieldedAcceleratorBody),
+        new Descriptor(GregTechStandardControllerType.NANO_COMPLEX, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_NANOCHIP_ASSEMBLY_COMPLEX, () -> Textures.BlockIcons.OVERLAY_FRONT_NANOCHIP_ASSEMBLY_COMPLEX_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_BOARD_PROCESSOR, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BOARD_PROCESSOR, () -> Textures.BlockIcons.OVERLAY_FRONT_BOARD_PROCESSOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.CHARCOAL_PIT, 0, 10,
+            () -> Textures.BlockIcons.OVERLAY_CHARCOAL_PIT, () -> Textures.BlockIcons.OVERLAY_CHARCOAL_PIT_GLOW, true, GeometryScope.BASE_WORLD_UP),
+        new Descriptor(GregTechStandardControllerType.CLEANROOM, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_TOP_CLEANROOM, () -> Textures.BlockIcons.OVERLAY_TOP_CLEANROOM_GLOW, true, GeometryScope.BASE_WORLD_ENDS),
+        driller(GregTechStandardControllerType.OIL_DRILL_INFINITE, true),
         new Descriptor(GregTechStandardControllerType.PCB_FACTORY, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings8, 11),
             () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE, () -> Textures.BlockIcons.OVERLAY_FRONT_ASSEMBLY_LINE_GLOW),
         new Descriptor(GregTechStandardControllerType.PCB_BIO_CHAMBER, () -> blockBody(gregtech.api.GregTechAPI.sBlockCasings4, 1),
@@ -469,6 +484,23 @@ final class GregTechStandardControllerTextures {
             oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL_GLOW : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLOW,
             true, GeometryScope.DRILLER_BODY);
     }
+    /** LHC的底材是叶静态注册号；冷态前脸不随两种处理策略变化。 */
+    private static Object colliderBody() {
+        try {
+            Class<?> owner = Class.forName(GregTechStandardControllerType.BEAM_COLLIDER.type, false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getDeclaredField("ColliderCasingTextureID");
+            int flags = field.getModifiers();
+            if (field.getType() != int.class || !java.lang.reflect.Modifier.isPrivate(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags)) throw gap("LHC静态机壳声明变化");
+            field.setAccessible(true);
+            int id = field.getInt(null);
+            Object body = id < 0 ? null : Textures.BlockIcons.getCasingTextureForId(id);
+            if (body == null) throw gap("LHC机壳底纹缺席");
+            return body;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("LHC所属静态机壳不可用", unavailable);
+        }
+    }
     private static Object blockBody(net.minecraft.block.Block block, int meta) {
         return Textures.BlockIcons.getCasingTextureForId(gregtech.api.util.GTUtility.getCasingTextureIndex(block, meta));
     }
@@ -595,6 +627,11 @@ final class GregTechStandardControllerTextures {
         descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
+            if (descriptor.geometryScope == GeometryScope.BASE_WORLD_UP || descriptor.geometryScope == GeometryScope.BASE_WORLD_ENDS) {
+                Object casing = definition.prototype().getClass().getMethod("getCasingTexture").invoke(definition.prototype());
+                return GregTechAlignedControllerCube.prepare(definition, state, casing, descriptor.front.get(), descriptor.glow.get(),
+                    side -> side == ForgeDirection.UP.ordinal() || descriptor.geometryScope == GeometryScope.BASE_WORLD_ENDS && side == ForgeDirection.DOWN.ordinal());
+            }
             if (descriptor.geometryScope == GeometryScope.SOLAR_WORLD_ENDS) {
                 // 原生按世界UP/DOWN选两端；图标沿固定世界面UV，不读取继承的GTPP默认机壳0或结构壳121。
                 return GregTechAlignedControllerCube.prepare(definition, state, Textures.BlockIcons.getCasingTextureForId(descriptor.index),
@@ -687,7 +724,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { BASE_WORLD_UP, BASE_WORLD_ENDS, QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
@@ -739,7 +776,7 @@ final class GregTechStandardControllerTextures {
                 // 自有预览只表达新装控制器本体；形成态mMachine和锯片renderSawbladeTier未捕获，不绘制额外运行几何。
                 ABI.cubeBody(nativeType);
             } else {
-                ABI.geometry(nativeType, true);
+                ABI.geometry(nativeType, !type.baseFacingFamily());
             }
         }
         void verify(Class<?> nativeType) {

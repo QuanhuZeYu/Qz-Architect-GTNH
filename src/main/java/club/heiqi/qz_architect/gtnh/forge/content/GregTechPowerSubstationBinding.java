@@ -45,13 +45,22 @@ final class GregTechPowerSubstationBinding implements GregTechMetaBindings.Bindi
     private GregTechPowerSubstationFacts.Source source(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
         if (definition == null || definition.prototype() != prototype
             || definition.profiles.binding(ID) != this && definition.profiles.requiredBinding(ID) != this) throw GregTechPowerSubstationFacts.gap("固定用途身份变化");
-        if (source == null) throw expectedGap("GT储能站来源不可用", sourceFailure);
+        if (source == null) throw preparationGap("GT储能站来源不可用", sourceFailure);
         source.require(definition, meta); return source;
     }
     private GregTechPowerSubstationFacts.Operations normal(ForgeGregTechMachines.Definition definition) throws IOException {
         source(definition, null);
-        if (operations == null) throw expectedGap("GT储能站正常操作不可用", operationFailure);
+        if (operations == null) throw preparationGap("GT储能站正常操作不可用", operationFailure);
         return operations;
+    }
+    private static club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap preparationGap(String context, Throwable failure) {
+        // 能力诊断面只消费message；固定准备失败的cause须在此显露，仍保留原cause链。
+        StringBuilder detail = new StringBuilder(context);
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            detail.append(" <- ").append(cause.getClass().getSimpleName());
+            if (cause.getMessage() != null) detail.append(": ").append(cause.getMessage());
+        }
+        return expectedGap(detail.toString(), failure);
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
