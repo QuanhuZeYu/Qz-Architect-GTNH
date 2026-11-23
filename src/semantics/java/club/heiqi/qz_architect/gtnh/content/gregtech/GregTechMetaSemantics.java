@@ -90,8 +90,8 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     }
     private boolean profileQuoted(GregTechMetaProfiles.Profile profile, SemanticValue state, GregTechProfileBudget variable) {
         if (profile == null || profile.maximumInterpretationBytes() >= 0) return true;
-        if (!(profile instanceof ResourceOnlyProfile)) return false;
-        long bytes = ((ResourceOnlyProfile) profile).interpretationWorkspaceBytes(state);
+        if (!(profile instanceof RecordWorkspaceProfile)) return false;
+        long bytes = ((RecordWorkspaceProfile) profile).interpretationWorkspaceBytes(state);
         variable.include(bytes);
         return bytes >= 0;
     }

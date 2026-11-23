@@ -9,7 +9,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 合成输入仓只声明本机玩家配置；Slave关系以相对LONG格位表达，AE任务与网络资料只留原来源。 */
-public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.Profile {
+public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.Profile, RecordWorkspaceProfile {
     public static final String MASTER_ID = "gregtech:crafting_input", SLAVE_ID = "gregtech:crafting_input_slave", RESOURCE = "crafting_patterns";
     public static final GregTechCraftingInputProfile MASTER = new GregTechCraftingInputProfile(false), SLAVE = new GregTechCraftingInputProfile(true);
     public static final int MASTER_SLOTS = 46, PATTERNS = 36, CIRCUIT = 36, MANUAL_FIRST = 37, MANUAL_LAST = 45;
@@ -42,7 +42,28 @@ public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.
         return GregTechItemResources.materials(amounts);
     }
 
-    @Override public long maximumInterpretationBytes() { return 0; }
+    @Override public long maximumInterpretationBytes() { return slave ? 0 : -1; }
+    @Override public long interpretationWorkspaceBytes(SemanticValue state) {
+        if (slave) return 0;
+        SemanticValue value = SemanticFields.get(SemanticFields.get(state, "resources"), RESOURCE);
+        if (value == null) return 0;
+        SemanticValue items = SemanticFields.get(value, "items");
+        // 槽图、差分图、Material及列表引用按每槽1024、共享16384保守包络；不是JVM精确堆大小。
+        long nodes = 16384;
+        if (items == null || items.type != SemanticValue.Type.LIST || items.list().size() > PATTERNS) return nodes;
+        nodes = Math.addExact(nodes, Math.multiplyExact(1024L, items.list().size()));
+        long total = 0, largest = 0;
+        for (SemanticValue entry : items.list()) {
+            SemanticValue data = SemanticFields.get(SemanticFields.get(entry, "item"), "data");
+            if (data != null && data.type == SemanticValue.Type.BYTES) {
+                long bytes = data.memoryBytes();
+                total = Math.addExact(total, bytes); largest = Math.max(largest, bytes);
+            }
+        }
+        // 输出保留全部Material副本，当前物品还同时有bytes()临时副本；校验也可能先复制超长data再拒绝。
+        // 只读实际memoryBytes，不截断到合法长度，不先执行entries/validate/bytes。
+        return Math.addExact(nodes, Math.addExact(total, largest));
+    }
     @Override public Set<String> sourceFields() { return slave ? SLAVE_SOURCE : MASTER_SOURCE; }
     @Override public String validate(SemanticValue value) {
         if (!only(value, slave ? SLAVE_KEYS : MASTER_KEYS)) return "ME合成输入配置字段不完整";
