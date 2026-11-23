@@ -78,6 +78,13 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             || actor != null && actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile));
     }
     public static boolean ownerMatches(WorldServer world, int[] p, Target target, ForgeBlockContent content, UUID actor) throws IOException {
+        return ownerMatches(world, p, target, content, actor, false);
+    }
+    private static boolean readbackMismatch(boolean diagnostic, String problem) throws IOException {
+        if (diagnostic) throw new IOException(problem);
+        return false;
+    }
+    private static boolean ownerMatches(WorldServer world, int[] p, Target target, ForgeBlockContent content, UUID actor, boolean diagnostic) throws IOException {
         if (target.interpretation == null || !club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.supports(target.interpretation.identity)) return true;
         if (!target.interpretation.semanticComplete || !ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(world.getBlock(p[0], p[1], p[2])))) return false;
         try {
@@ -87,7 +94,8 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             // privateAccess/getOwnerUuid均只读；playerOwnsThis会给无主机赋主，不能作为查询。
             if (!allowsAccess(tile, machine, actor)) return false;
             Interpretation observed = content.observeContent(ForgeGregTechMachines.HOST, machine.baseType, tile, target.interpretation);
-            if (!observed.semanticComplete || !observed.problem.isEmpty()) return false;
+            if (!observed.semanticComplete || !observed.problem.isEmpty())
+                return readbackMismatch(diagnostic, "GT正式观察未完整：" + observed.problem);
             SemanticValue inventory = target.content==null ? null : SemanticFields.get(target.content.value,"inventory");
             SemanticValue entries = SemanticFields.get(inventory,"items");
             if (machine.digitalChest!=null && target.content!=null
@@ -102,8 +110,23 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
                     && club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalChestStore.withoutOwnedResource(target.interpretation.comparisonState())
                         .equals(club.heiqi.qz_architect.gtnh.forge.content.GregTechDigitalChestStore.withoutOwnedResource(observed.comparisonState()));
             }
-            return GregTechMetaResources.mismatch(target.interpretation.state, observed.state).isEmpty()
-                && target.interpretation.comparisonState().equals(observed.comparisonState());
+            String resourceMismatch = GregTechMetaResources.mismatch(target.interpretation.state, observed.state);
+            if (!resourceMismatch.isEmpty()) return readbackMismatch(diagnostic, "GT正式资源读回：" + resourceMismatch);
+            if (!target.interpretation.comparisonState().equals(observed.comparisonState())) {
+                java.util.List<String> fields = new java.util.ArrayList<>();
+                SemanticValue expected = target.interpretation.comparisonState(), actual = observed.comparisonState();
+                if (expected.type == SemanticValue.Type.PROPERTIES && actual.type == SemanticValue.Type.PROPERTIES) {
+                    java.util.Set<String> names = new java.util.TreeSet<>(expected.propertyValues().keySet());
+                    names.addAll(actual.propertyValues().keySet());
+                    for (String name : names) if (!java.util.Objects.equals(SemanticFields.get(expected, name), SemanticFields.get(actual, name))) {
+                        fields.add(name);
+                        if ("profiles".equals(name) && diagnostic)
+                            fields.add("profiles: " + SemanticFields.get(expected, name) + " -> " + SemanticFields.get(actual, name));
+                    }
+                }
+                return readbackMismatch(diagnostic, "GT正式配置读回字段不符：" + fields);
+            }
+            return true;
         } catch (ForgeBlockContent.HostEncodingGap gap) {
             return false;
         } catch (ReflectiveOperationException error) {
@@ -161,10 +184,13 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (resources != null) resources.applyInstalled(tile,action.state,machine);
             world.markBlockForUpdate(p[0], p[1], p[2]);
             world.notifyBlocksOfNeighborChange(p[0], p[1], p[2], world.getBlock(p[0], p[1], p[2]));
-            if (!live.getAsBoolean() || tile != world.getTileEntity(p[0], p[1], p[2])
-                || !machine.pipe && (!actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile))
-                    || !player.getDisplayName().equals(tile.getClass().getMethod("getOwnerName").invoke(tile)))
-                || !ownerMatches(world, p, action.target, content, actor)) return unknown("GT安装配置或当前玩家归属读回不符", null);
+            if (!live.getAsBoolean()) return unknown("GT安装读回时授权失效", null);
+            if (tile != world.getTileEntity(p[0], p[1], p[2])) return unknown("GT安装读回时载体引用变化", null);
+            if (!machine.pipe && !actor.equals(tile.getClass().getMethod("getOwnerUuid").invoke(tile)))
+                return unknown("GT安装读回时所属玩家UUID不符", null);
+            if (!machine.pipe && !player.getDisplayName().equals(tile.getClass().getMethod("getOwnerName").invoke(tile)))
+                return unknown("GT安装读回时所属玩家名称不符", null);
+            if (!ownerMatches(world, p, action.target, content, actor, true)) return unknown("GT安装正式配置或资源读回不符", null);
         } catch (ReflectiveOperationException | RuntimeException | IOException error) {
             return unknown("GT安装后的配置或读回异常：" + error.getClass().getSimpleName() + ": " + error.getMessage(), ForgeGregTechMachines.cause(error));
         }
