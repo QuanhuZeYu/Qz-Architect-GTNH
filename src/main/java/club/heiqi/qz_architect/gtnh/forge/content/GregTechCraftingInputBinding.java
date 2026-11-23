@@ -67,6 +67,12 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     }
     @Override public boolean probe(Object prototype) { return supported(prototype, slave); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechCraftingInputBinding(slave, prototype) : null; }
+    @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
+        // 来源声明与操作各自固定；同一原型和分型可复用，否则保留独立的必需来源事实。
+        return operation instanceof GregTechCraftingInputBinding
+            && ((GregTechCraftingInputBinding) operation).prototype == prototype
+            && ((GregTechCraftingInputBinding) operation).slave == slave ? operation : bindEntry(prototype);
+    }
     private GregTechCraftingInputCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechCraftingInputCodec.sourceSlots(definition, prototype, this, slave); if (source == null) throw GregTechCraftingInputCodec.gap(sourceProblem); source.definition(definition); return source;
     }

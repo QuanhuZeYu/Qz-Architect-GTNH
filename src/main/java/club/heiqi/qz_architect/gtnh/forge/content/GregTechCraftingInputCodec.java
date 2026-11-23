@@ -29,6 +29,7 @@ final class GregTechCraftingInputCodec {
     static int sourceSlots(ForgeGregTechMachines.Definition definition, Object prototype, GregTechCraftingInputBinding binding, boolean slave) throws IOException {
         if (definition == null || definition.prototype() != prototype || definition.pipe || !GregTechCraftingInputBinding.supported(prototype, slave)
             || definition.profiles.binding(slave ? GregTechCraftingInputProfile.SLAVE_ID : GregTechCraftingInputProfile.MASTER_ID) != binding
+                && definition.profiles.requiredBinding(slave ? GregTechCraftingInputProfile.SLAVE_ID : GregTechCraftingInputProfile.MASTER_ID) != binding
             || !java.util.Objects.equals(GregTechCraftingInputProfile.machine(definition.id), definition.nativeCanonical)
             || (slave ? definition.id != 2716 : definition.id != 2714 && definition.id != 2715)) throw gap("ME合成输入来源不属于当前固定2714..2716");
         return slave ? 0 : GregTechCraftingInputProfile.MASTER_SLOTS;
