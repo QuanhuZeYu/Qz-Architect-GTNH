@@ -12,7 +12,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 
 /** 整个数字箱tick搬运图为单一资源owner；布局只存一份，总量由小collector派生。 */
-public final class GregTechDigitalChestProfile implements GregTechInvariantProfile {
+public final class GregTechDigitalChestProfile implements GregTechInvariantProfile, RecordWorkspaceProfile {
     public static final String ID = "gregtech:digital_chest", RESOURCE = "digital_items";
     private static final int MAX_RESOURCE_BYTES = 262144;
     private static final Set<String> SOURCE = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("mVoidOverflow", "mDisableFilter")));
@@ -20,8 +20,29 @@ public final class GregTechDigitalChestProfile implements GregTechInvariantProfi
     @Override public Set<String> resourceKeys() { return Collections.singleton(RESOURCE); }
     @Override public Set<String> resourceSourceFields() { return new java.util.LinkedHashSet<>(java.util.Arrays.asList("mItemCount", "mItemStack", "Inventory")); }
     @Override public boolean initialResource(String key, club.heiqi.qz_architect.core.construction.ConstructionConfig.InitialContents contents) { return contents.inventory; }
-    // 本地校验、复用输出与临时字节复制随记录线性，已由Core 8P覆盖；无独立额外工作区。
-    @Override public long maximumInterpretationBytes() { return 0; }
+    @Override public long maximumInterpretationBytes() { return -1; }
+    @Override public long interpretationWorkspaceBytes(SemanticValue state) {
+        SemanticValue value = SemanticFields.get(SemanticFields.get(state, "resources"), RESOURCE);
+        if (value == null) return 0;
+        // 最多模板与两个物理槽；小collector、Material及列表引用按共享16384加每位置1024保守包络。
+        long nodes = 16384 + 3 * 1024;
+        if (value.type != SemanticValue.Type.PROPERTIES || value.memoryBytes() > MAX_RESOURCE_BYTES) return nodes;
+        long total = dataBytes(SemanticFields.get(value, "template")), largest = total;
+        SemanticValue slots = SemanticFields.get(value, "slots");
+        // totals先校验模板再拒绝超长槽表，因此坏槽表也必须保留模板的副本费用。
+        if (slots != null && slots.type == SemanticValue.Type.LIST && slots.list().size() <= 2)
+            for (SemanticValue slot : slots.list()) {
+                long bytes = dataBytes(slot);
+                total = Math.addExact(total, bytes); largest = Math.max(largest, bytes);
+            }
+        // 保留输出数据总和，加当前Material构造时并存的bytes()临时副本；零量也可能先校验复制。
+        // 只读原字段与memoryBytes，不正规化、不复制负载；资源整体超限在totals复制之前拒绝。
+        return Math.addExact(nodes, Math.addExact(total, largest));
+    }
+    private static long dataBytes(SemanticValue stack) {
+        SemanticValue data = SemanticFields.get(SemanticFields.get(stack, "item"), "data");
+        return data != null && data.type == SemanticValue.Type.BYTES ? data.memoryBytes() : 0;
+    }
     @Override public String validate(SemanticValue values) {
         if (!only(values, "void_overflow", "filter_enabled")) return "数字箱需要完整溢出与过滤开关";
         for (String key : Arrays.asList("void_overflow", "filter_enabled")) {
