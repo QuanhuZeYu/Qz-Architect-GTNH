@@ -28,7 +28,8 @@ final class GregTechStandardController {
     boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
     String initialAlignmentOwner() { return GregTechControllerAlignmentDomain.initialOwner(descriptor); }
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
-    String inputSeparationOwner() { return descriptor.nanoModuleFamily() ? descriptor.parent : descriptor.inputSeparation ? descriptor.type : MULTI; }
+    String inputSeparationOwner() { return descriptor == GregTechStandardControllerType.NANO_SPLITTER ? descriptor.type
+        : descriptor.nanoModuleFamily() ? descriptor.parent : descriptor.inputSeparation ? descriptor.type : MULTI; }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
     IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
     GregTechDerivedControllerCapacity.Bound bindDerivedCapacity() throws ReflectiveOperationException, IOException {
@@ -119,7 +120,8 @@ final class GregTechStandardController {
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
         if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily() || descriptor.beamFamily() || descriptor.airFilterFamily()
-            || descriptor == GregTechStandardControllerType.SOLAR_FACTORY
+            || descriptor == GregTechStandardControllerType.SOLAR_FACTORY || descriptor == GregTechStandardControllerType.PLASMA_MIXER
+            || descriptor == GregTechStandardControllerType.RESEARCH_COMPLETER
             || descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.STEAM_MIXER) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
@@ -143,7 +145,9 @@ final class GregTechStandardController {
                 throw gap("Nano模块构造默认输入分离变化");
         }
         method(type, "initDefaultModes", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
-        method(type, "setItemNBT", descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
+        // Splitter叶将规则与私有能源写入物品；initDefaultModes仍沿Common，两个回调不能共用叶owner。
+        method(type, "setItemNBT", descriptor == GregTechStandardControllerType.NANO_SPLITTER ? descriptor.type
+            : descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
@@ -157,6 +161,7 @@ final class GregTechStandardController {
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()
             || descriptor.family != null || descriptor.beamFamily() || descriptor == GregTechStandardControllerType.SOLAR_FACTORY
+            || descriptor == GregTechStandardControllerType.PLASMA_MIXER || descriptor == GregTechStandardControllerType.RESEARCH_COMPLETER
             || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY

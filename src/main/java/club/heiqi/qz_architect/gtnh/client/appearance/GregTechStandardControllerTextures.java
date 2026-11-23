@@ -31,6 +31,12 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.PLASMA_MIXER, 0, 12,
+            () -> Textures.BlockIcons.OVERLAY_DTPF_OFF, () -> null, false),
+        new Descriptor(GregTechStandardControllerType.RESEARCH_COMPLETER, 1, 56,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_RESEARCH_COMPLETER, () -> Textures.BlockIcons.OVERLAY_FRONT_RESEARCH_COMPLETER_GLOW),
+        new Descriptor(GregTechStandardControllerType.NANO_SPLITTER, GregTechStandardControllerTextures::nanoBody,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_SPLITTER, () -> Textures.BlockIcons.OVERLAY_FRONT_SPLITTER_GLOW),
         // Solar未成型mTier0合法；只读原型机壳getter返回49，不把ProcessingLogic内部并行当公开容量。
         new Descriptor(GregTechStandardControllerType.SOLAR_FACTORY, 0, 49,
             () -> Textures.BlockIcons.OVERLAY_FRONT_SOLAR_FACTORY_INACTIVE, () -> Textures.BlockIcons.OVERLAY_FRONT_SOLAR_FACTORY_INACTIVE_GLOW),

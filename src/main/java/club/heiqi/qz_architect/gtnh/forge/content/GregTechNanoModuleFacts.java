@@ -15,7 +15,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 九叶的只读来源与现场移除事实分别冻结；这里从不改能源、连接或调用处理 tick。 */
+/** 精确叶的只读来源与现场移除事实分别冻结；这里从不改能源、连接或调用处理 tick。 */
 final class GregTechNanoModuleFacts {
     static final String BASE = "gregtech.common.tileentities.machines.multi.nanochip.MTENanochipAssemblyModuleBase";
     private static final String MODULES = "gregtech.common.tileentities.machines.multi.nanochip.modules.",
@@ -31,6 +31,7 @@ final class GregTechNanoModuleFacts {
         new Descriptor(9507, "MTEEtchingArrayModule", "etchingarray"),
         new Descriptor(9508, "MTECuttingChamberModule", "cuttingchamber"),
         new Descriptor(9509, "MTEWireTracerModule", "wiretracer"),
+        new Descriptor(9510, "MTESplitterModule", "splitter"),
         new Descriptor(9511, "MTESuperconductorSplitterModule", "superconductorsplitter"),
         new Descriptor(9512, "MTEOpticalOrganizerModule", "opticalorganizer"),
         new Descriptor(9513, "MTEEncasementWrapperModule", "encasementwrapper"),
@@ -57,7 +58,7 @@ final class GregTechNanoModuleFacts {
             carrier = GregTechMetaFacts.carrier(type);
             current = method(type, "getCurrentEUStored", BASE, BigInteger.class);
             buffer = method(type, "getBufferSize", BASE, BigInteger.class);
-            String owner = descriptor.id == 9504 ? descriptor.type : BASE;
+            String owner = descriptor.id == 9504 || descriptor.id == 9510 ? descriptor.type : BASE;
             save = method(type, "saveNBTData", owner, void.class, NBTTagCompound.class);
             method(type, "loadNBTData", owner, void.class, NBTTagCompound.class);
             live(prototype);

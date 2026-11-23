@@ -31,6 +31,12 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        PLASMA_MIXER = new GregTechStandardControllerType(GregTechPlasmaMixerFacts.TYPE, ENHANCED, GregTechPlasmaMixerFacts.TYPE,
+            GregTechPlasmaMixerFacts.TYPE, 1006, GregTechPlasmaMixerFacts.CANONICAL, false, GregTechPlasmaMixerFacts.TYPE,
+            null, MachineModes.NONE, GregTechDerivedControllerCapacity.PLASMA_MIXER),
+        RESEARCH_COMPLETER = new GregTechStandardControllerType(ROOT + "MTEResearchCompleter", ENHANCED, ROOT + "MTEResearchCompleter",
+            ROOT + "MTEResearchCompleter", 13001, "research_completer", false, MULTI),
+        NANO_SPLITTER = nano("MTESplitterModule", 9510, "splitter"),
         SOLAR_FACTORY = new GregTechStandardControllerType(ROOT + "MTESolarFactory", EXTENDED, ROOT + "MTESolarFactory",
             ROOT + "MTESolarFactory", 367, "multimachine.solarfactory", true, MULTI),
         AIR_FILTER1 = airFilter(1, 12020, "multimachine.airfilter.01"),
@@ -314,6 +320,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        PLASMA_MIXER, RESEARCH_COMPLETER, NANO_SPLITTER,
         SOLAR_FACTORY, AIR_FILTER1, AIR_FILTER2, AIR_FILTER3,
         BEAM_MIRROR, BEAM_SPLITTER,
         MODERN_XL_TURBINE_STEAM, MODERN_XL_TURBINE_HP_STEAM, MODERN_XL_TURBINE_SC_STEAM, MODERN_XL_TURBINE_GAS, MODERN_XL_TURBINE_PLASMA,
@@ -449,9 +456,9 @@ public final class GregTechStandardControllerType {
     private static GregTechStandardControllerType nano(String leaf, int id, String name) {
         GregTechControllerFamily family = GregTechControllerFamily.NANO_MODULE;
         String type = ROOT + "nanochip.modules." + leaf;
-        String saved = id == 9504 ? type : family.parent;
+        String saved = id == 9504 || id == 9510 ? type : family.parent;
         return new GregTechStandardControllerType(type, family.parent, saved, saved, id, "multimachine.nanochipmodule." + name,
-            true, MULTI, null, MachineModes.NONE, null, family);
+            id != 9510, MULTI, null, MachineModes.NONE, null, family);
     }
     boolean nanoModuleFamily() { return family == GregTechControllerFamily.NANO_MODULE; }
     boolean defaultNanoInputSeparation() { return this != NANO_ASSEMBLY_MATRIX && this != NANO_ENCASEMENT_WRAPPER; }
@@ -553,6 +560,10 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (this == PLASMA_MIXER) return "supportsVoidProtection".equals(name) || "supportsPowerPanel".equals(name)
+            ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+        if (this == RESEARCH_COMPLETER) return "supportsSingleRecipeLocking".equals(name) ? type
+            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == SOLAR_FACTORY) return "supportsBatchMode".equals(name) || "supportsSingleRecipeLocking".equals(name)
             ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
