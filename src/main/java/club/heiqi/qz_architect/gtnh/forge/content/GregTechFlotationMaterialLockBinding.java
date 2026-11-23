@@ -76,7 +76,6 @@ public final class GregTechFlotationMaterialLockBinding implements GregTechMetaB
         source(definition, meta); GregTechFlotationMaterialLockFacts.requireEmpty(value);
         if (meta != null) source.requireEmptyLive(meta);
     }
-    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) { return true; }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         // 空对空无状态写入；非空或不同身份在预检拒绝，不能用GUI同步或合成nest setter换料。
         preflight(definition, value, meta); normal(definition, meta);

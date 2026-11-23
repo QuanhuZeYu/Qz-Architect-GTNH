@@ -77,7 +77,6 @@ public final class GregTechNanoSplitterBinding implements GregTechMetaBindings.B
             return "";
         } catch (IOException failure) { return failure.getMessage(); }
     }
-    @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) { return true; }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         normal(definition, meta).preflight(value);
     }
