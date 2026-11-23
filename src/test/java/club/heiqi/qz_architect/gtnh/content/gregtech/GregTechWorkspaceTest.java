@@ -50,7 +50,8 @@ public class GregTechWorkspaceTest {
             assertWorkspace(registrations, scanning, fields("profiles", fields("qz:absent-profile", EMPTY)), false);
             assertWorkspace(registrations, scanning, reached, false, circuit.id, cover.id);
             assertWorkspace(registrations, scanning, fields("profiles", SemanticValue.text("坏容器")), true);
-            assertWorkspace(registrations, scanning, SemanticValue.text("坏记录"), true);
+            // 错型主体只产生单项问题，不再执行扩展回调，保留本能力固定工作区。
+            assertWorkspace(registrations, scanning, SemanticValue.text("坏记录"), false);
             // 后续注册不改变早先快照的整体报价事实。
             assertWorkspace(registrations, fast, reached, false);
         }

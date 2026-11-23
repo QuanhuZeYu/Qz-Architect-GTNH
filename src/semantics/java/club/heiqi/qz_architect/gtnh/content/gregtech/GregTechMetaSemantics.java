@@ -42,12 +42,13 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
     // 保留固定快照的全部已报价上界；仅当前记录可达的未报价回调需要 Core 全局兜底。
     // 报价阶段只读字段与能力声明，不能先调用 normalize/validate/transform 再申请其费用。
     @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
+        // 错型主体只返回本能力的单项问题，不调用配置、资源或盖板扩展，无需整快照回退。
+        if (record.value.type != SemanticValue.Type.PROPERTIES) return maximumInterpretationBytes();
         if (profileBudget.fullyQuoted() && covers.budget().fullyQuoted()) return maximumInterpretationBytes();
         // 纯资源缺席的记录保持原固定快路；显式资源或错误配置值仍进入完整逐项报价。
         if (unconditionalBudget.fullyQuoted() && covers.budget().fullyQuoted() && !resourceOnlyReached(record.value))
             return maximumInterpretationBytes();
         SemanticValue state = record.value;
-        if (state == null || state.type != SemanticValue.Type.PROPERTIES) return context.maximumInterpretationBytes();
         // 逐项查询可达回调是否已报价；固定快照已经持有数值上界，继续查询以保留全部回调。
         GregTechProfileBudget variable = new GregTechProfileBudget();
         SemanticValue configured = SemanticFields.get(state, "profiles");
