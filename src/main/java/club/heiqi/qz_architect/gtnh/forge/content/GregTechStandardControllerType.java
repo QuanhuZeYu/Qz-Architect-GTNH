@@ -31,6 +31,16 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        PURIFICATION_PLANT = new GregTechStandardControllerType(GregTechPurificationFacts.PLANT, EXTENDED, GregTechPurificationFacts.PLANT,
+            GregTechPurificationFacts.PLANT, 9402, "multimachine.purificationplant", false, MULTI),
+        PURIFICATION_CLARIFIER = purification("MTEPurificationUnitClarifier", 9403, "clarifier", false),
+        PURIFICATION_OZONATION = purification("MTEPurificationUnitOzonation", 9404, "ozonation", false),
+        PURIFICATION_FLOCCULATION = purification("MTEPurificationUnitFlocculation", 9405, "flocculator", true),
+        PURIFICATION_PH_ADJUSTMENT = purification("MTEPurificationUnitPhAdjustment", 9406, "phadjustment", true),
+        PURIFICATION_PLASMA_HEATER = purification("MTEPurificationUnitPlasmaHeater", 9408, "plasmaheater", true),
+        PURIFICATION_UV_TREATMENT = purification("MTEPurificationUnitUVTreatment", 9409, "uvtreatment", true),
+        PURIFICATION_DEGASSER = purification("MTEPurificationUnitDegasser", 9412, "degasifier", true),
+        PURIFICATION_BARYONIC = purification("MTEPurificationUnitBaryonicPerfection", 9414, "extractor", true),
         PLASMA_MIXER = new GregTechStandardControllerType(GregTechPlasmaMixerFacts.TYPE, ENHANCED, GregTechPlasmaMixerFacts.TYPE,
             GregTechPlasmaMixerFacts.TYPE, 1006, GregTechPlasmaMixerFacts.CANONICAL, false, GregTechPlasmaMixerFacts.TYPE,
             null, MachineModes.NONE, GregTechDerivedControllerCapacity.PLASMA_MIXER),
@@ -320,6 +330,8 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        PURIFICATION_PLANT, PURIFICATION_CLARIFIER, PURIFICATION_OZONATION, PURIFICATION_FLOCCULATION, PURIFICATION_PH_ADJUSTMENT,
+        PURIFICATION_PLASMA_HEATER, PURIFICATION_UV_TREATMENT, PURIFICATION_DEGASSER, PURIFICATION_BARYONIC,
         PLASMA_MIXER, RESEARCH_COMPLETER, NANO_SPLITTER,
         SOLAR_FACTORY, AIR_FILTER1, AIR_FILTER2, AIR_FILTER3,
         BEAM_MIRROR, BEAM_SPLITTER,
@@ -419,7 +431,15 @@ public final class GregTechStandardControllerType {
             capacityOwner, parallel, MachineModes.NONE, derived);
     }
 
-    /** 表内叶均独立保存加载；容量owner与是否派生分别声明，避免混入旧GT++父存档合同。 */
+    /** 净水两叶沿Base存档，其余叶追加周期字段；公开机器容量始终独立归Multi。 */
+    private static GregTechStandardControllerType purification(String leaf, int id, String name, boolean leafSave) {
+        GregTechControllerFamily family = GregTechControllerFamily.PURIFICATION_UNIT;
+        String type = GregTechPurificationFacts.PREFIX + leaf, saved = leafSave ? type : family.parent;
+        return new GregTechStandardControllerType(type, family.parent, saved, saved, id, "multimachine.purificationunit" + name,
+            false, MULTI, null, MachineModes.NONE, null, family);
+    }
+
+    /** 三型沿共同Base存档，配置并行与机器容量分责。 */
     private static GregTechStandardControllerType airFilter(int tier, int id, String machine) {
         String type = ROOT + "MTEAirFilter" + tier;
         return new GregTechStandardControllerType(type, GregTechControllerFamily.AIR_FILTER.parent,
@@ -464,6 +484,7 @@ public final class GregTechStandardControllerType {
     boolean defaultNanoInputSeparation() { return this != NANO_ASSEMBLY_MATRIX && this != NANO_ENCASEMENT_WRAPPER; }
     String defaultNanoInputSeparationOwner() { return defaultNanoInputSeparation() ? parent : type; }
 
+    boolean purificationFamily() { return this == PURIFICATION_PLANT || family == GregTechControllerFamily.PURIFICATION_UNIT; }
     boolean airFilterFamily() { return family == GregTechControllerFamily.AIR_FILTER; }
     boolean beamFamily() { return this == BEAM_MIRROR || this == BEAM_SPLITTER; }
     boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
@@ -479,7 +500,7 @@ public final class GregTechStandardControllerType {
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
     public String textureOwner() {
         if (this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
-        if (beamFamily()) return type;
+        if (beamFamily() || purificationFamily()) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (modernXLTurbineFamily()) return parent;
         if (nanoModuleFamily()) return type;
@@ -548,7 +569,7 @@ public final class GregTechStandardControllerType {
     }
 
     /** 所属原型的默认姿态声明：水平控制器只保留直立四向及水平镜像。 */
-    boolean horizontalAlignment() { return airFilterFamily() || drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
+    boolean horizontalAlignment() { return this == PURIFICATION_CLARIFIER || this == PURIFICATION_FLOCCULATION || airFilterFamily() || drillerFamily() || this == DISTILLATION || this == ALGAE_POND || this == ORE_WASHING || this == INDUSTRIAL_CHEMICAL_BATH || this == INDUSTRIAL_FISHING_POND || this == STEAM_WATER_PUMP || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_FISHING_POND_LEGACY || this == GTPP_SPARGE_TOWER || this == GTPP_WASH_PLANT_LEGACY || this == GTPP_ADVANCED_DISTILLATION; }
 
     boolean hasMagnetParallelCapacity() { return this == ELECTROMAGNETIC_SEPARATOR; }
 
@@ -560,6 +581,8 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (this == PURIFICATION_PLANT) return "supportsSingleRecipeLocking".equals(name) ? type
+            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == PLASMA_MIXER) return "supportsVoidProtection".equals(name) || "supportsPowerPanel".equals(name)
             ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == RESEARCH_COMPLETER) return "supportsSingleRecipeLocking".equals(name) ? type

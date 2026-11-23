@@ -197,12 +197,14 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                         SemanticValue endpoint = GregTechTargetEndpointBinding.captureObservation(chunk, x, y, z, request, remaining);
                         SemanticValue observations = endpoint == null ? covers : SemanticFields.with(covers, GregTechTargetEndpointBinding.OBSERVATION, endpoint);
                         SemanticValue appearance = value.captureHatchAppearance(chunk, x, y, z);
-                        if (appearance == null) return observations;
+                        SemanticValue liveResources = value.captureLiveResourceObservation(chunk, x, y, z);
                         SemanticValue combined = observations;
-                        for (Map.Entry<String, SemanticValue> fact : appearance.propertyValues().entrySet())
+                        if (appearance != null) for (Map.Entry<String, SemanticValue> fact : appearance.propertyValues().entrySet())
                             combined = SemanticFields.with(combined, fact.getKey(), fact.getValue());
-                        if (combined.memoryBytes() > maximumBytes)
-                            throw new club.heiqi.qz_architect.core.capture.CaptureJob.SnapshotSpaceException("GT仓机壳观察超过本格字节预算");
+                        if (liveResources != null) for (Map.Entry<String, SemanticValue> fact : liveResources.propertyValues().entrySet())
+                            combined = SemanticFields.with(combined, fact.getKey(), fact.getValue());
+                        if (combined != null && combined.memoryBytes() > maximumBytes)
+                            throw new club.heiqi.qz_architect.core.capture.CaptureJob.SnapshotSpaceException("GT现场观察超过本格字节预算");
                         return combined;
                     }
                 });
@@ -591,6 +593,20 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition definition = machines.get(name);
         if (definition == null || !name.equals(names.resolve(definition.nativeCanonical, data))) return null;
         return GregTechMetaContent.capture(definition, name, data, slots, fresh, observations);
+    }
+
+    private SemanticValue captureLiveResourceObservation(net.minecraft.world.chunk.Chunk chunk, int x, int y, int z) throws IOException {
+        // 仅消费已持有区块同格实体，不触发加载或借用原型资源。
+        TileEntity tile = chunk.chunkTileEntityMap.get(new ChunkPosition(x & 15, y, z & 15));
+        if (tile == null || tile.getWorldObj() != chunk.worldObj || tile.xCoord != x || tile.yCoord != y || tile.zCoord != z) return null;
+        try {
+            int id = ((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue();
+            Definition definition = machines.get(names.semantic(id));
+            if (definition == null || !definition.matches(tile)) return null;
+            Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
+            return definition.profiles.captureLiveResourceObservation(definition, meta);
+        } catch (NoSuchMethodException absent) { return null; }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT现场资源身份读取失败", cause(failure)); }
     }
 
     private SemanticValue captureHatchAppearance(net.minecraft.world.chunk.Chunk chunk, int x, int y, int z) throws IOException {

@@ -113,6 +113,10 @@ public final class GregTechMetaBindings {
             catch (ReflectiveOperationException failure) { throw new IOException("GT资源写前原生读回失败", ForgeGregTechMachines.cause(failure)); }
             return captureResources(definition, source);
         }
+        /** 现场值与来源资格共同交付；旧模块保留既有只读hook，新模块可由同一现场快照附带诊断。 */
+        default ResourceCapture captureLiveResourceResult(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+            return new ResourceCapture(captureLiveResources(definition, meta), "");
+        }
         default void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException {}
         /** 已知非物理位独立于配置完整性；坏ghost仍保来源与gap，不可转成收费实物。 */
         default Set<Integer> hiddenInventorySlots(ForgeGregTechMachines.Definition definition) { return Collections.emptySet(); }
@@ -184,6 +188,8 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModernTurbineResourceProfile.ID, new GregTechModernTurbineResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPurificationProfile.ID, new GregTechPurificationBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPurificationResources.ID, new GregTechPurificationResourceBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechPlasmaMixerProfile.ID, new GregTechPlasmaMixerBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoSplitterProfile.ID, new GregTechNanoSplitterBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechResearchAspectProfile.ID, new GregTechResearchAspectBinding());
@@ -410,7 +416,7 @@ public final class GregTechMetaBindings {
         private final ContentRegistry<GregTechMetaProfiles.Profile> semantics;
         private final GregTechHatchContext hatchContext;
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
-        private final Set<String> sourceFields;
+        private final Set<String> sourceFields, resourceSourceFields;
         private final GregTechFluidContent.SingleTank singleTank;
         private final boolean singleTankConflict;
         final GregTechCoverContent.SidePolicy coverSidePolicy;
@@ -447,6 +453,7 @@ public final class GregTechMetaBindings {
         }
         /** 有界来源：固定语义快照声明消费的原生配置根与资源根。 */
         public Set<String> sourceFields() { return sourceFields; }
+        Set<String> resourceSourceFields() { return resourceSourceFields; }
         /** 只查询本用途已固定的所属binding，异常来源不扩大Profile的编码根声明。 */
         public boolean retainsSourceEvidence(String root) {
             for (Entry entry : entries) if (entry.binding.retainsSourceEvidence(root)) return true;
@@ -476,11 +483,13 @@ public final class GregTechMetaBindings {
             if (!declared) roles.clear();
             this.declaredConfiguration = declared;
             this.configuration = new GregTechConfiguration.Declaration(configuredProfiles, commonFields, declared && emptyCarrier, roles);
-            Set<String> fields = new LinkedHashSet<>();
+            Set<String> fields = new LinkedHashSet<>(), resourceFields = new LinkedHashSet<>();
             for (Entry entry : this.entries) {
                 fields.addAll(entry.profile.sourceFields());
-                fields.addAll(entry.profile.resourceSourceFields());
+                resourceFields.addAll(entry.profile.resourceSourceFields());
             }
+            this.resourceSourceFields = Collections.unmodifiableSet(resourceFields);
+            fields.addAll(resourceFields);
             this.sourceFields = Collections.unmodifiableSet(fields);
             this.hostRevision = hostRevision;
             this.semantics = semantics.snapshot();
@@ -749,7 +758,7 @@ public final class GregTechMetaBindings {
             String gap = "";
             for (Entry entry : entries) {
                 // 成品资源先独立采集一次；配置关系或历史gap不能抹掉已经确认的实物所有权。
-                ResourceCapture captured = captureResourceResult(entry, definition, source);
+                ResourceCapture captured = withLiveResourceObservation(entry, captureResourceResult(entry, definition, source), observations);
                 for (java.util.Map.Entry<String, SemanticValue> resource : captured.resources.propertyValues().entrySet())
                     resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
                 if (!captured.problem.isEmpty()) {
@@ -772,10 +781,13 @@ public final class GregTechMetaBindings {
         }
         /** 与完整捕获共用逐模块资源规则；空resourceKeys也可能承担原生残余资料检查。 */
         ResourceCapture captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
+            return captureResources(definition, source, null);
+        }
+        ResourceCapture captureResources(ForgeGregTechMachines.Definition definition, NBTTagCompound source, SemanticValue observations) throws IOException {
             SemanticValue resources = SemanticValue.properties();
             String problem = "";
             for (Entry entry : entries) {
-                ResourceCapture captured = captureResourceResult(entry, definition, source);
+                ResourceCapture captured = withLiveResourceObservation(entry, captureResourceResult(entry, definition, source), observations);
                 for (java.util.Map.Entry<String, SemanticValue> resource : captured.resources.propertyValues().entrySet())
                     resources = SemanticFields.with(resources, resource.getKey(), resource.getValue());
                 if (!captured.problem.isEmpty()) {
@@ -784,6 +796,56 @@ public final class GregTechMetaBindings {
                 }
             }
             return new ResourceCapture(resources, problem);
+        }
+        private static final String LIVE_RESOURCES = "qz:gregtech_live_resources";
+        /** 只采本用途固定的来源声明，不使用可替换配置操作，也不以原型冒充现场。 */
+        SemanticValue captureLiveResourceObservation(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
+            if (meta == null) return null;
+            SemanticValue owners = SemanticValue.properties();
+            for (Entry entry : entries) {
+                if (entry.profile.resourceKeys().isEmpty()) continue;
+                Binding source = entry.declaration == null ? entry.binding : entry.declaration;
+                ResourceCapture captured;
+                try {
+                    captured = source.captureLiveResourceResult(definition, meta);
+                    requireOwnedResources(entry, captured.resources);
+                } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+                    captured = new ResourceCapture(SemanticValue.properties(), unavailable.getMessage());
+                }
+                owners = SemanticFields.with(owners, entry.id, SemanticValue.properties(
+                    SemanticValue.property("resources", captured.resources), SemanticValue.property("problem", SemanticValue.text(captured.problem))));
+            }
+            return owners.propertyValues().isEmpty() ? null : SemanticValue.properties(SemanticValue.property(LIVE_RESOURCES, owners));
+        }
+        private static void requireOwnedResources(Entry entry, SemanticValue resources) throws ForgeBlockContent.HostEncodingGap {
+            if (resources == null || resources.type != SemanticValue.Type.PROPERTIES)
+                throw new ForgeBlockContent.HostEncodingGap("GT profile资源不是compound");
+            for (String key : resources.propertyValues().keySet()) if (!entry.profile.resourceKeys().contains(key))
+                throw new ForgeBlockContent.HostEncodingGap("GT binding产生未认领资源：" + key);
+        }
+        /** raw资格保留；现场观察只覆盖同一固定owner自己的键，已获typed值先合并再附加诊断。 */
+        private ResourceCapture withLiveResourceObservation(Entry entry, ResourceCapture raw, SemanticValue observations) {
+            SemanticValue observed = SemanticFields.get(SemanticFields.get(observations, LIVE_RESOURCES), entry.id);
+            if (observed == null) return raw;
+            SemanticValue resources = raw.resources;
+            String problem = raw.problem;
+            try {
+                SemanticValue live = SemanticFields.get(observed, "resources");
+                requireOwnedResources(entry, live);
+                for (java.util.Map.Entry<String, SemanticValue> value : live.propertyValues().entrySet())
+                    resources = SemanticFields.with(resources, value.getKey(), value.getValue());
+                String liveProblem = SemanticFields.text(observed, "problem");
+                if (liveProblem != null && !liveProblem.isEmpty())
+                    problem = appendResourceProblem(problem, entry.id + "/live-resources:" + liveProblem);
+                String invalid = entry.profile.resourceProblem(resources);
+                if (!invalid.isEmpty()) problem = appendResourceProblem(problem, entry.id + "/live-resources:" + invalid);
+            } catch (ForgeBlockContent.HostEncodingGap unavailable) {
+                problem = appendResourceProblem(problem, entry.id + "/live-resources:" + unavailable.getMessage());
+            }
+            return new ResourceCapture(resources, problem);
+        }
+        private static String appendResourceProblem(String previous, String next) {
+            return previous.isEmpty() ? next : previous + ";" + next;
         }
         private ResourceCapture captureResourceResult(Entry entry, ForgeGregTechMachines.Definition definition, NBTTagCompound source) throws IOException {
             try {

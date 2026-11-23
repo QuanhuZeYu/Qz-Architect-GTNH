@@ -54,6 +54,8 @@ public final class GregTechMetaProfiles {
         builtin(GregTechTurbineFittingProfile.ID, GregTechTurbineFittingProfile.INSTANCE);
         builtin(GregTechNanoModuleProfile.ID, GregTechNanoModuleProfile.INSTANCE);
         builtin(GregTechModernTurbineResourceProfile.ID, GregTechModernTurbineResourceProfile.INSTANCE);
+        builtin(GregTechPurificationProfile.ID, GregTechPurificationProfile.INSTANCE);
+        builtin(GregTechPurificationResources.ID, GregTechPurificationResources.INSTANCE);
         builtin(GregTechPlasmaMixerProfile.ID, GregTechPlasmaMixerProfile.INSTANCE);
         builtin(GregTechNanoSplitterProfile.ID, GregTechNanoSplitterProfile.INSTANCE);
         builtin(GregTechResearchAspectProfile.ID, GregTechResearchAspectProfile.INSTANCE);

@@ -310,6 +310,9 @@ public final class GregTechMetaContent {
             throw new IOException("GT所属本地库存观察失败", ForgeGregTechMachines.cause(failure));
         }
         SemanticValue observations = GregTechHatchBindings.captureAppearanceObservation(definition, tile, meta);
+        SemanticValue liveResources = definition.profiles.captureLiveResourceObservation(definition, meta);
+        if (liveResources != null) for (Map.Entry<String, SemanticValue> fact : liveResources.propertyValues().entrySet())
+            observations = SemanticFields.with(observations, fact.getKey(), fact.getValue());
         SemanticValue state = capture(definition, name, data, slots, true, observations);
         if (state == null) return null;
         try { state = definition.profiles.observeConfiguration(definition, meta, state); }
@@ -337,13 +340,18 @@ public final class GregTechMetaContent {
         String name = names.resolve(canonical, data);
         ForgeGregTechMachines.Definition definition = observedDefinition(tile, definitions, name);
         if (definition == null) return null;
-        GregTechMetaBindings.ResourceCapture captured = definition.profiles.captureResources(definition, data);
-        if (!captured.problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(captured.problem);
+        Object meta;
+        try { meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile); }
+        catch (ReflectiveOperationException failure) { throw new IOException("GT现场资源meta读取失败", ForgeGregTechMachines.cause(failure)); }
+        SemanticValue observations = definition.profiles.captureLiveResourceObservation(definition, meta);
+        GregTechMetaBindings.ResourceCapture captured = definition.profiles.captureResources(definition, data, observations);
         SemanticValue state = SemanticValue.properties(SemanticValue.property("machine", SemanticValue.text(name)));
         if (!definition.family.equals("basic")) state = SemanticFields.with(state, "family", SemanticValue.text(definition.family));
-        // normalizer仍接收原typed能源根；其余来源无需物化，原NBT继续由所属decoder消费。
+        // 资源normalizer保留各owner原typed根；现场overlay只改所属资源，不改写raw证据。
         SemanticValue source = SemanticValue.properties();
         for (String root : new String[] {"mStoredEnergy", "mStoredSteam"})
+            if (data.hasKey(root)) source = SemanticFields.with(source, root, ForgeSemanticNbt.project(data.getTag(root)));
+        for (String root : definition.profiles.resourceSourceFields())
             if (data.hasKey(root)) source = SemanticFields.with(source, root, ForgeSemanticNbt.project(data.getTag(root)));
         state = SemanticFields.with(state, "properties", source);
         if (definition.multiInput != null && definition.profiles.has(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.ID))
@@ -352,6 +360,7 @@ public final class GregTechMetaContent {
                 club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMultiInputProfile.values())));
         state = captureFluids(definition, data, withCapturedResources(state, captured.resources, data));
         state = definition.profiles.normalizeResources(state);
+        if (!captured.problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(captured.problem);
         String problem = SemanticFields.text(state, "semantic_gap");
         if (problem != null && !problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
         problem = definition.profiles.resourceProblem(state);

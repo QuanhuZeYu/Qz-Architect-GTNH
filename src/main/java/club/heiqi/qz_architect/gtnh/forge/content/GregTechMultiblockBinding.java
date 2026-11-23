@@ -46,7 +46,7 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
                 || GregTechTurbineFittingCodec.descriptor(fixedPrototype) != null || GregTechDrillerFacts.descriptor(fixedPrototype) != null
                 || type == GregTechStandardControllerType.STEAM_WASHER || type == GregTechStandardControllerType.STEAM_MIXER
                 || type != null && type.airFilterFamily() || type == GregTechStandardControllerType.PLASMA_MIXER
-                || type == GregTechStandardControllerType.NANO_SPLITTER,
+                || type == GregTechStandardControllerType.NANO_SPLITTER || type != null && type.purificationFamily(),
             java.util.EnumSet.of(GregTechConfiguration.Role.RESTORE_PLACEMENT, GregTechConfiguration.Role.RESTORE_FINAL));
     }
     @Override public boolean supportsCreativeDirectConfiguration(ForgeGregTechMachines.Definition definition) {

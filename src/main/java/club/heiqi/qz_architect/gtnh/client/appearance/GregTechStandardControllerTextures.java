@@ -31,6 +31,33 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_PLANT,
+            () -> Textures.BlockIcons.getCasingTextureForId(gregtech.api.util.GTUtility.getCasingTextureIndex(gregtech.api.GregTechAPI.sBlockCasings9, 4)),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT, () -> Textures.BlockIcons.OVERLAY_FRONT_PURIFICATION_PLANT_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_CLARIFIER,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_CLARIFIER, "CASING_TEXTURE_INDEX"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER, () -> Textures.BlockIcons.OVERLAY_FRONT_DISTILLATION_TOWER_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_OZONATION,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_OZONATION, "MAIN_CASING_INDEX"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_FLOCCULATION,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_FLOCCULATION, "MAIN_CASING_INDEX"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_PH_ADJUSTMENT,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_PH_ADJUSTMENT, "CASING_INDEX_MIDDLE"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_PLASMA_HEATER,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_PLASMA_HEATER, "CASING_INDEX_HEATER"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_UV_TREATMENT,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_UV_TREATMENT, "CASING_INDEX_MAIN"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_DEGASSER,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_DEGASSER, "CASING_INDEX_MAIN"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR, () -> Textures.BlockIcons.OVERLAY_FRONT_LARGE_CHEMICAL_REACTOR_GLOW),
+        new Descriptor(GregTechStandardControllerType.PURIFICATION_BARYONIC,
+            () -> purificationBody(GregTechStandardControllerType.PURIFICATION_BARYONIC, "CASING_INDEX_MAIN"),
+            () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_T8, () -> Textures.BlockIcons.OVERLAY_FRONT_WATER_T8_GLOW),
         new Descriptor(GregTechStandardControllerType.PLASMA_MIXER, 0, 12,
             () -> Textures.BlockIcons.OVERLAY_DTPF_OFF, () -> null, false),
         new Descriptor(GregTechStandardControllerType.RESEARCH_COMPLETER, 1, 56,
@@ -412,6 +439,26 @@ final class GregTechStandardControllerTextures {
             oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL_GLOW : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL_GLOW,
             true, GeometryScope.DRILLER_BODY);
     }
+    /** 净水每叶机壳getter仅引用该私有静态常量；只读注册号，纹理交自有网格表达。 */
+    private static Object purificationBody(GregTechStandardControllerType type, String name) {
+        try {
+            Class<?> owner = Class.forName(type.type, false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = owner.getDeclaredField(name);
+            int flags = field.getModifiers();
+            if (field.getDeclaringClass() != owner || field.getType() != int.class || !java.lang.reflect.Modifier.isPrivate(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags))
+                throw gap("净水本体纹理号声明变化");
+            field.setAccessible(true);
+            int index = field.getInt(null);
+            if (index < 0) throw gap("净水本体纹理号未注册");
+            Object body = Textures.BlockIcons.getCasingTextureForId(index);
+            if (body == null) throw gap("净水本体纹理缺席");
+            return body;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("净水所属本体纹理不可用", unavailable);
+        }
+    }
+
     /** Complex运行时注册的本体纹理号；避免把开发闭包之外的Casings父接口带入静态链接。 */
     private static Object nanoBody() {
         try {
