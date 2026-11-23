@@ -31,6 +31,12 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.BEAM_MIRROR, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BEAM_MIRROR, () -> null, false, GeometryScope.STANDARD_CUBE,
+            GregTechStandardControllerTextures::shieldedAcceleratorBody),
+        new Descriptor(GregTechStandardControllerType.BEAM_SPLITTER, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_BEAM_SPLITTER, () -> null, false, GeometryScope.STANDARD_CUBE,
+            GregTechStandardControllerTextures::shieldedAcceleratorBody),
         new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_STEAM, 0, 0,
             () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow, true, GeometryScope.MODERN_XL_BODY),
         new Descriptor(GregTechStandardControllerType.MODERN_XL_TURBINE_HP_STEAM, 0, 0,
@@ -410,6 +416,27 @@ final class GregTechStandardControllerTextures {
             throw new VanillaBlockAppearance.Unavailable("Nano所属本体纹理不可用", unavailable);
         }
     }
+    /** 束流两台原生getTexture直接引用此静态机壳；只读枚举纹理号，交自有网格解释。 */
+    private static Object shieldedAcceleratorBody() {
+        try {
+            Class<?> casings = Class.forName("gregtech.api.casing.Casings", false, GregTechStandardControllerTextures.class.getClassLoader());
+            java.lang.reflect.Field field = casings.getField("ShieldedAcceleratorCasing");
+            int flags = field.getModifiers();
+            if (field.getDeclaringClass() != casings || field.getType() != casings || !java.lang.reflect.Modifier.isPublic(flags)
+                || !java.lang.reflect.Modifier.isStatic(flags) || !java.lang.reflect.Modifier.isFinal(flags))
+                throw gap("束流静态机壳声明变化");
+            Object casing = field.get(null);
+            if (casing == null) throw gap("束流静态机壳缺席");
+            int textureId = ABI.immutableField(casings, "textureId", casings.getName(), int.class).getInt(casing);
+            if (textureId < 0) throw gap("束流机壳纹理号未注册");
+            Object body = Textures.BlockIcons.getCasingTextureForId(textureId);
+            if (body == null) throw gap("束流机壳底纹缺席");
+            return body;
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            throw new VanillaBlockAppearance.Unavailable("束流机壳材质不可用", unavailable);
+        }
+    }
+
     /** 复用叶类已注册的静态图标；不另建CustomIcon或调用覆盖层/renderer。 */
     private static IIconContainer isaMillFront() {
         try {

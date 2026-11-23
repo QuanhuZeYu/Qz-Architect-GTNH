@@ -28,7 +28,13 @@ public final class GregTechStandardControllerType {
         GTPP_DEHYDRATOR_CLASS = GTPP_PROCESSING + "MTEIndustrialDehydrator",
         LEGACY_DIESEL_CLASS = ROOT + "MTEDieselEngineLegacy";
 
+    private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
+
     public static final GregTechStandardControllerType
+        BEAM_MIRROR = new GregTechStandardControllerType(ROOT + "beamcrafting.MTEBeamMirror", BEAM_BASE, EXTENDED, EXTENDED,
+            3016, "multimachine.beam-mirror", false, MULTI),
+        BEAM_SPLITTER = new GregTechStandardControllerType(ROOT + "beamcrafting.MTEBeamSplitter", BEAM_BASE, EXTENDED, EXTENDED,
+            3017, "multimachine.beam-splitter", false, MULTI),
         MODERN_XL_TURBINE_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineSteam", 15519, "multimachine.largerturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
         MODERN_XL_TURBINE_HP_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineHPSteam", 15520, "multimachine.largerhpturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
         MODERN_XL_TURBINE_SC_STEAM = turbine("gregtech.common.tileentities.machines.multi.xlturbines.MTEXLTurbineSCSteam", 15521, "multimachine.largerscturbine", GregTechControllerFamily.MODERN_XL_TURBINE),
@@ -303,6 +309,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        BEAM_MIRROR, BEAM_SPLITTER,
         MODERN_XL_TURBINE_STEAM, MODERN_XL_TURBINE_HP_STEAM, MODERN_XL_TURBINE_SC_STEAM, MODERN_XL_TURBINE_GAS, MODERN_XL_TURBINE_PLASMA,
         TURBINE_STEAM_LEGACY, TURBINE_GAS_LEGACY, TURBINE_HP_STEAM_LEGACY, TURBINE_PLASMA_LEGACY, TURBINE_STEAM, TURBINE_HP_STEAM, TURBINE_SC_STEAM, TURBINE_GAS, TURBINE_PLASMA, XL_TURBINE_STEAM, XL_TURBINE_HP_STEAM, XL_TURBINE_GAS, XL_TURBINE_PLASMA, XL_TURBINE_SC_STEAM,
         CHEMICAL, IMPLOSION, CRACKER, BLAST, PYROLYSE, DISTILLATION, CRYOGENIC, MEGA_CHEMICAL, MOLECULAR, MOLECULAR_LEGACY, THERMAL,
@@ -437,6 +444,7 @@ public final class GregTechStandardControllerType {
     boolean defaultNanoInputSeparation() { return this != NANO_ASSEMBLY_MATRIX && this != NANO_ENCASEMENT_WRAPPER; }
     String defaultNanoInputSeparationOwner() { return defaultNanoInputSeparation() ? parent : type; }
 
+    boolean beamFamily() { return this == BEAM_MIRROR || this == BEAM_SPLITTER; }
     boolean fusionFamily() { return family == GregTechControllerFamily.FUSION; }
     String itemCallbacksOwner() { return this == GTPP_MACERATOR_LEGACY ? type : GregTechMetaFacts.COMMON; }
 
@@ -450,6 +458,7 @@ public final class GregTechStandardControllerType {
     /** 客户端沿同一型号声明校验只读纹理入口，不运行原生绘制。 */
     public String textureOwner() {
         if (this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER) return type;
+        if (beamFamily()) return type;
         if (drillerFamily()) return family == GregTechControllerFamily.OIL_DRILL ? parent : GregTechDrillerFacts.BASE;
         if (modernXLTurbineFamily()) return parent;
         if (nanoModuleFamily()) return type;
@@ -530,6 +539,7 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == HEAT_EXCHANGER) return "supportsSingleRecipeLocking".equals(name) || "supportsPowerPanel".equals(name) ? type
             : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
         if (this == OIL_DRILL_INFINITE_LEGACY && "supportsBatchMode".equals(name)) return type;

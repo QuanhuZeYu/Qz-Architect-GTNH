@@ -118,7 +118,7 @@ final class GregTechStandardController {
         slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
         inventory = method(type, "getRealInventory", GregTechMetaFacts.COMMON, ItemStack[].class);
         method(type, "isValidSlot", descriptor.validSlotOwner(), boolean.class, int.class);
-        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily()
+        if (descriptor.turbineFamily() || descriptor.nanoModuleFamily() || descriptor.drillerFamily() || descriptor.beamFamily()
             || descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.STEAM_MIXER) {
             method(type, "getControllerSlot", MULTI, ItemStack.class);
             Method slotIndex = method(type, "getControllerSlotIndex", MULTI, int.class);
@@ -146,9 +146,16 @@ final class GregTechStandardController {
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
         method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
+        if (descriptor.beamFamily()) {
+            if (!EXTENDED.equals(type.getSuperclass().getSuperclass().getName())) throw gap("束流公共父链变化");
+            // 外置packet归原生hatch；移除沿Multi虚调Beam.clearHatches，仅清本体三列表缓存。
+            method(type, "clearHatches", descriptor.parent, void.class);
+            Method maintenance = method(type, "getDefaultHasMaintenanceChecks", descriptor.parent, boolean.class);
+            if (!Boolean.FALSE.equals(call(maintenance, prototype))) throw gap("束流默认维护策略变化");
+        }
         if (descriptor.gtppFamily() || descriptor == GregTechStandardControllerType.MEGA_ALLOY_BLAST
             || descriptor == GregTechStandardControllerType.FLUID_SHAPER || descriptor.combustionEngine() || descriptor.steamFamily()
-            || descriptor.family != null || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
+            || descriptor.family != null || descriptor.beamFamily() || descriptor == GregTechStandardControllerType.HEAT_EXCHANGER) {
             // 旧离心机与IsaMill在这两个入口只追加客户端覆盖票的生成和清理。
             boolean clientOverlay = descriptor == GregTechStandardControllerType.GTPP_CENTRIFUGE_LEGACY
                 || descriptor == GregTechStandardControllerType.GTPP_ISA_MILL;
