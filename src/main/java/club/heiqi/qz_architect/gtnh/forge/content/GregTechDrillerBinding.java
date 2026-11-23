@@ -39,7 +39,7 @@ public final class GregTechDrillerBinding implements GregTechMetaBindings.Bindin
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return probe(prototype) ? new GregTechDrillerBinding(prototype) : null; }
     @Override public GregTechMetaBindings.Binding bindRequiredEntry(Object prototype, GregTechMetaBindings.Binding operation) {
         // 内建操作复用同一固定事实；替换操作仍保留按本原型绑定的独立必需声明。
-        return operation instanceof GregTechDrillerBinding ? operation : bindEntry(prototype);
+        return operation instanceof GregTechDrillerBinding && ((GregTechDrillerBinding) operation).prototype == prototype ? operation : bindEntry(prototype);
     }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() { return CONFIGURATION; }
     private GregTechDrillerFacts.SourceFacts source(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {

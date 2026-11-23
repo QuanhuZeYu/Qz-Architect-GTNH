@@ -34,7 +34,7 @@ public final class GregTechDrillerProfile implements GregTechInvariantProfile {
         if (!problem.isEmpty()) return problem;
         String machine = SemanticFields.text(state, "machine"), family = family(value);
         int maximum = maximum(machine, family);
-        if (maximum < 0) return "GT钻井配置与固定十一型身份不符";
+        if (maximum < 0) return "GT钻井配置与固定十二型身份不符";
         if ("backfill".equals(family)) return "";
         long range = SemanticFields.get(SemanticFields.get(value, family), "oil".equals(family) ? "range" : "radius").bits();
         return range <= maximum ? "" : "GT钻井范围超出本型号正常UI上限";
@@ -46,6 +46,7 @@ public final class GregTechDrillerProfile implements GregTechInvariantProfile {
             case "multimachine.oildrill2": return 2;
             case "multimachine.oildrill3": return 4;
             case "multimachine.oildrill4":
+            case "multimachine.oildrillinfinite":
             case "multimachine.oildrillinfinite@multiblock_pump_infinite_controller": return 8;
             default: return -1;
         }

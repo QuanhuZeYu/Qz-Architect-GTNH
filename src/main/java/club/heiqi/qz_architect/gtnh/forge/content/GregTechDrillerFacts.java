@@ -12,15 +12,16 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDrillerProfile;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
-/** 十一叶的来源与正常操作分别冻结；预检仅观察，不加工、不检查管柱或结构。 */
+/** 十二叶的来源与正常操作分别冻结；预检仅观察，不加工、不检查管柱或结构。 */
 final class GregTechDrillerFacts {
     private static final String PREFIX = "gregtech.common.tileentities.machines.multi.";
     static final String BASE = PREFIX + "MTEDrillerBase";
     static final class Descriptor {
-        final int id, maximum; final String type, owner, canonical, family;
-        Descriptor(int id, String leaf, String parent, String name, String family, int maximum) {
+        final int id, maximum, minimumTier; final String type, owner, canonical, family;
+        Descriptor(int id, String leaf, String parent, String name, String family, int maximum) { this(id, leaf, parent, name, family, maximum, -1); }
+        Descriptor(int id, String leaf, String parent, String name, String family, int maximum, int minimumTier) {
             this.id = id; type = PREFIX + leaf; owner = PREFIX + parent; canonical = "multimachine." + name;
-            this.family = family; this.maximum = maximum;
+            this.family = family; this.maximum = maximum; this.minimumTier = minimumTier;
         }
         String rangeKey() { return "oil".equals(family) ? "chunkRangeConfig" : "chunkRadiusConfig"; }
         String rangeName() { return "oil".equals(family) ? "range" : "radius"; }
@@ -32,6 +33,7 @@ final class GregTechDrillerFacts {
         new Descriptor(142, "MTEOilDrill3", "MTEOilDrillBase", "oildrill3", "oil", 4),
         new Descriptor(149, "MTEOilDrill4", "MTEOilDrillBase", "oildrill4", "oil", 8),
         new Descriptor(148, "MTEOilDrillInfiniteLegacy", "MTEOilDrillBase", "oildrillinfinite", "oil", 8),
+        new Descriptor(15567, "MTEOilDrillInfinite", "MTEOilDrillBase", "oildrillinfinite", "oil", 8, 9),
         new Descriptor(1158, "MTEOreDrillingPlant1", "MTEOreDrillingPlantBase", "oredrill1", "ore", 3),
         new Descriptor(1177, "MTEOreDrillingPlant2", "MTEOreDrillingPlantBase", "oredrill2", "ore", 4),
         new Descriptor(1178, "MTEOreDrillingPlant3", "MTEOreDrillingPlantBase", "oredrill3", "ore", 6),
@@ -48,7 +50,7 @@ final class GregTechDrillerFacts {
     static final class SourceFacts {
         final Descriptor descriptor; final Class<?> type;
         final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
-        final Method save, slots, loading, range, show, extra;
+        final Method save, slots, loading, range, show, extra, minimumTier, pipes, batch, parallel;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
             descriptor = descriptor(prototype);
             if (descriptor == null) throw gap("未声明的精确叶");
@@ -65,6 +67,12 @@ final class GregTechDrillerFacts {
             show = backfill ? null : method(type, "isShowWorkArea", descriptor.owner, boolean.class);
             extra = "oil".equals(descriptor.family) ? null : method(type, backfill ? "isLiquidEnabled" : "isReplaceWithCobblestone", descriptor.owner, boolean.class);
             if (!backfill && !Integer.valueOf(descriptor.maximum).equals(call(protectedRead(type, "oil".equals(descriptor.family) ? "getRangeInChunks" : "getRadiusInChunks", descriptor.type), prototype))) throw gap("原型范围最大值变化");
+            boolean infinite = descriptor.minimumTier >= 0;
+            minimumTier = infinite ? protectedRead(type, "getMinTier", descriptor.type) : null;
+            pipes = infinite ? protectedRead(type, "requiresMiningPipes", descriptor.type, boolean.class) : null;
+            batch = infinite ? method(type, "supportsBatchMode", descriptor.type, boolean.class) : null;
+            parallel = infinite ? method(type, "getMaxParallelRecipes", "gregtech.api.metatileentity.implementations.MTEMultiBlockBase", int.class) : null;
+            // getParallelCount是实际抽油量倍率；不作为机器maxParallel，也不在只读配置中执行。
             if (!descriptor.defaults().equals(configuration(prototype))) throw gap("原型配置缺省变化");
         }
         void require(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
@@ -77,6 +85,9 @@ final class GregTechDrillerFacts {
         }
         void shape(Object meta) throws IOException {
             if (meta == null || meta.getClass() != type || !Integer.valueOf(2).equals(call(slots, meta))) throw gap("精确运行类或两槽布局变化");
+            if (minimumTier != null && (!Integer.valueOf(descriptor.minimumTier).equals(call(minimumTier, meta))
+                || !Boolean.FALSE.equals(call(pipes, meta)) || !Boolean.TRUE.equals(call(batch, meta))
+                || !Integer.valueOf(1).equals(call(parallel, meta)))) throw gap("无限油钻最低电压、免采矿管、批量或共同并行合同变化");
         }
         SemanticValue checked(SemanticValue value) throws IOException {
             String problem = GregTechDrillerProfile.INSTANCE.validate(value);
@@ -198,7 +209,8 @@ final class GregTechDrillerFacts {
         if (!raw.hasKey(key, 99)) throw gap(key + "不是原生数值类型");
         return raw.getBoolean(key);
     }
-    private static Method protectedRead(Class<?> type, String name, String owner) throws ReflectiveOperationException, IOException {
+    private static Method protectedRead(Class<?> type, String name, String owner) throws ReflectiveOperationException, IOException { return protectedRead(type, name, owner, int.class); }
+    private static Method protectedRead(Class<?> type, String name, String owner, Class<?> result) throws ReflectiveOperationException, IOException {
         Class<?> declaring = type;
         Method found = null;
         while (declaring != null) {
@@ -206,7 +218,7 @@ final class GregTechDrillerFacts {
             catch (NoSuchMethodException absent) { declaring = declaring.getSuperclass(); }
         }
         if (found == null || !owner.equals(found.getDeclaringClass().getName())) throw gap("只读方法最近owner变化：" + name);
-        if (found.getReturnType() != int.class || !Modifier.isProtected(found.getModifiers()) || Modifier.isStatic(found.getModifiers())) throw gap("只读方法形状变化：" + name);
+        if (found.getReturnType() != result || !Modifier.isProtected(found.getModifiers()) || Modifier.isStatic(found.getModifiers())) throw gap("只读方法形状变化：" + name);
         // 仅调用已核的protected只读getter；没有私字段写入或非公开生命周期操作。
         found.setAccessible(true); return found;
     }
