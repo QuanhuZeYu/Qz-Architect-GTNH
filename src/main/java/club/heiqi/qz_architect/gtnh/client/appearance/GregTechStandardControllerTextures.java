@@ -642,7 +642,7 @@ final class GregTechStandardControllerTextures {
         try {
             if (descriptor.geometryScope == GeometryScope.NEUTRALIZATION_BODY) {
                 SemanticValue tier = SemanticFields.get(SemanticFields.get(state, "properties"), "structureTier");
-                if (tier == null || tier.type != SemanticValue.Type.INT) throw gap("中和引擎本体需要完整INT结构tier来源");
+                if (tier == null || tier.type != SemanticValue.Type.BYTE) throw gap("中和引擎本体需要完整BYTE结构tier来源");
                 int index = tier.bits() == 2 ? 2134 : tier.bits() == 3 ? 2135 : 2133;
                 Object body = Textures.BlockIcons.getCasingTextureForId(index);
                 return GregTechAlignedControllerCube.prepare(definition, state, body, descriptor.front.get(), descriptor.glow.get());

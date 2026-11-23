@@ -50,14 +50,18 @@ public final class GregTechWormholeResourceBinding implements GregTechMetaBindin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition d,NBTTagCompound raw,NBTTagCompound physical,int slots) { return null; }
     @Override public GregTechMetaBindings.ResourceCapture captureResourceResult(ForgeGregTechMachines.Definition d,NBTTagCompound raw) throws IOException {
         SemanticValue assets=GregTechWormholeResourceFacts.resource(raw);
-        try { operations(d,null).requireCold(raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
+        try { GregTechWormholeResourceFacts f=operations(d,null); assets=f.projectRaw(raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
         catch(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap unavailable) { return new GregTechMetaBindings.ResourceCapture(assets,unavailable.getMessage()); }
     }
-    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException { return liveAssets(resourceSource(d,meta).snapshot(meta)); }
+    /** 目标保留比较需要raw/live两键；保存前观察仍仅返回live，不能覆盖坏raw证据。 */
+    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
+        GregTechWormholeResourceFacts f=resourceSource(d,meta); NBTTagCompound snapshot=f.snapshot(meta);
+        return club.heiqi.qz_architect.core.content.SemanticFields.with(f.retainedLive(meta,snapshot),GregTechWormholeResourceProfile.LIVE_KEY,club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt.project(snapshot));
+    }
     private static SemanticValue liveAssets(NBTTagCompound raw) throws IOException { return SemanticValue.properties(SemanticValue.property(GregTechWormholeResourceProfile.LIVE_KEY,club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt.project(raw))); }
     @Override public GregTechMetaBindings.ResourceCapture captureLiveResourceResult(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
         NBTTagCompound raw=resourceSource(d,meta).snapshot(meta); SemanticValue assets=liveAssets(raw);
-        try { operations(d,meta); GregTechWormholeResourceFacts.requireCold(raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
+        try { operations(d,meta).requireColdLive(meta,raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
         catch(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap gap) { return new GregTechMetaBindings.ResourceCapture(assets,gap.getMessage()); }
     }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition d,SemanticValue state) {

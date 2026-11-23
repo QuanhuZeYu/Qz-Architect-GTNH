@@ -28,6 +28,33 @@ public final class GregTechExoFoundryProfile implements GregTechInvariantProfile
         public static final Processing INSTANCE=new Processing();
         public static final Set<String> ROOTS=Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("multiTier","mProgresstime","mMaxProgresstime","mOutputItemsLength","mOutputFluidsLength","mActive","liveCooling","additionalOverclocks","derived")));
         private Processing() {}
+        /** 构造未检查为0；正常checkMachine先置-1，主结构失败便返回。两者仅在全默认冷态等价。 */
+        public static boolean coldTier(int tier) { return tier == 0 || tier == -1; }
+
+        /** 模块与OC派生统计不是可凭空恢复的权益；首版只声明逐typed字段的构造默认域。 */
+        public static String coldDerivedProblem(SemanticValue value) {
+            if (value == null || value.type != SemanticValue.Type.PROPERTIES) return "派生统计不是compound";
+            Set<String> keys = new LinkedHashSet<>();
+            for (String key : new String[] {"tier", "parallelScaleBase", "parallelScaleAdditive", "extraOverclocks"}) {
+                keys.add(key); SemanticValue field = SemanticFields.get(value, key);
+                if (field == null || field.type != SemanticValue.Type.INT
+                    || (key.equals("tier") ? field.bits() != 0 && field.bits() != -1 : field.bits() != (key.equals("parallelScaleBase") ? 16 : 0))) return "派生整数不属默认冷态：" + key;
+            }
+            for (String key : new String[] {"speedModifierBase", "euEffBase", "ocFactorBase", "ocFactorAdditive", "speedAdditive", "speedMultiplier", "speedModifierAdj", "euEffAdditive", "euEffMultiplier", "euEffAdj", "parallelScaleMultiplier", "parallelScaleAdj"}) {
+                keys.add(key); SemanticValue field = SemanticFields.get(value, key);
+                float expected = key.equals("parallelScaleAdj") ? 16F : key.equals("ocFactorBase") ? 2F
+                    : key.equals("speedModifierBase") || key.equals("speedModifierAdj") ? 1.5F
+                    : key.equals("ocFactorAdditive") || key.equals("speedAdditive") || key.equals("euEffAdditive") ? 0F : 1F;
+                if (field == null || field.type != SemanticValue.Type.FLOAT || field.bits() != Float.floatToRawIntBits(expected)) return "派生FLOAT不属默认冷态：" + key;
+            }
+            for (String key : new String[] {"moduleOnlyRecipesEnabled", "hypercoolerPresent", "universalCollapserPresent", "effOCPresent", "allowEternity", "isEfficiencyPairPresent", "isHRPairPresent", "isProductionPairPresent", "isEndPairPresent", "entropySuffixNull"}) {
+                keys.add(key); SemanticValue field = SemanticFields.get(value, key);
+                if (field == null || field.type != SemanticValue.Type.BYTE || field.bits() != 0) return "模块/OC派生标记不属默认冷态：" + key;
+            }
+            keys.add("entropySuffix"); SemanticValue suffix = SemanticFields.get(value, "entropySuffix");
+            if (suffix == null || suffix.type != SemanticValue.Type.TEXT || !suffix.text().isEmpty()) return "模块配对后缀不属默认冷态";
+            return value.propertyValues().keySet().equals(keys) ? "" : "派生统计含未知或缺席字段";
+        }
         @Override public Set<String> sourceFields() { return Collections.emptySet(); }
         @Override public Set<String> resourceSourceFields() { return ROOTS; }
         @Override public Set<String> resourceKeys() { return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(KEY,LIVE_KEY))); }

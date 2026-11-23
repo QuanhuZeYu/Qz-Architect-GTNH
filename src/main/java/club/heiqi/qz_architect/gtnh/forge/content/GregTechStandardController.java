@@ -265,8 +265,10 @@ final class GregTechStandardController {
     private void shape(Object meta) throws IOException {
         if (meta == null || meta.getClass() != type || !Integer.valueOf(2).equals(call(slots, meta))) throw gap("精确类或两槽布局变化");
         if (energyHatches != null) pureEnergyCapacity(meta);
-        if (structureTier != null && !Integer.valueOf(0).equals(read(structureTier, meta)))
-            throw gap("中和结构tier已保留；首版仅恢复构造态tier0，形成结构缓存没有配置writer");
+        if (structureTier != null) {
+            int tier = (Integer) read(structureTier, meta);
+            if (tier != 0 && tier != -1) throw gap("中和结构tier已保留；首版仅恢复构造态0或正常未成形-1，形成结构缓存没有配置writer");
+        }
         Object items = call(inventory, meta);
         if (!(items instanceof ItemStack[]) || ((ItemStack[]) items).length != 2) throw gap("两槽backing变化");
         if (descriptor == GregTechStandardControllerType.INDUSTRIAL_CHISEL)

@@ -4,6 +4,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.item.ItemStack;
@@ -22,8 +23,12 @@ final class GregTechWormholeResourceFacts {
     static final String LINK=GregTechWormholeFacts.TYPE+"$WormholeLink";
     final GregTechWormholeFacts.Source source; final Field link,unloading,progress,duration,items,fluids;
     final Map<String,Field> linked=new LinkedHashMap<>();
+    final Method energy,steam,loadItem;
     GregTechWormholeResourceFacts(GregTechWormholeFacts.Source source) throws ReflectiveOperationException,IOException {
         this.source=source; Class<?> type=source.type,linkType=nativeClass(LINK);
+        energy=method(type,"getEUVar",GregTechMetaFacts.META,long.class); steam=method(type,"getSteamVar",GregTechMetaFacts.META,long.class);
+        Class<?> utility=nativeClass("gregtech.api.util.GTUtility",type.getClassLoader());
+        loadItem=staticMethod(utility,"loadItem",utility.getName(),ItemStack.class,NBTTagCompound.class);
         link=GregTechWormholeFacts.exact(type,"mLink",GregTechWormholeFacts.TYPE,linkType,true);
         unloading=GregTechWormholeFacts.exact(type,"mIsUnloading",GregTechWormholeFacts.TYPE,boolean.class,true);
         progress=field(type,"mProgresstime",GregTechWormholeFacts.MULTI,int.class); duration=field(type,"mMaxProgresstime",GregTechWormholeFacts.MULTI,int.class);
@@ -37,6 +42,36 @@ final class GregTechWormholeResourceFacts {
     static boolean root(String key) { return GregTechWormholeResourceProfile.ROOTS.contains(key)||key.startsWith("mOutputItem")||key.startsWith("mOutputFluid"); }
     static NBTTagCompound evidence(NBTTagCompound raw) { NBTTagCompound n=new NBTTagCompound(); for(Object k:raw.func_150296_c()) if(root((String)k)) n.setTag((String)k,raw.getTag((String)k).copy()); return n; }
     static SemanticValue resource(NBTTagCompound raw) throws IOException { return GregTechWormholeResourceProfile.resources(ForgeSemanticNbt.project(evidence(raw))); }
+    /** 只统一已证无权益的缺根/零值布局；原始properties及非冷态typed段原样保留。 */
+    SemanticValue projectRaw(NBTTagCompound raw) throws IOException {
+        requireRawCold(raw); return GregTechWormholeResourceProfile.resources(ForgeSemanticNbt.project(coldLayout(evidence(raw))));
+    }
+    SemanticValue retainedLive(Object meta,NBTTagCompound snapshot) throws IOException {
+        requireColdLive(meta,snapshot);
+        NBTTagCompound original=evidence(snapshot); original.removeTag("liveLink");
+        return GregTechWormholeResourceProfile.resources(ForgeSemanticNbt.project(coldLayout(original)));
+    }
+    private static NBTTagCompound coldLayout(NBTTagCompound raw) {
+        NBTTagCompound copy=(NBTTagCompound)raw.copy();
+        copy.setBoolean("mActive",false);
+        for(String key:new String[]{"mProgresstime","mMaxProgresstime","mOutputItemsLength","mOutputFluidsLength"}) copy.setInteger(key,0);
+        return copy;
+    }
+    void requireRawCold(NBTTagCompound raw) throws IOException {
+        requireCold(raw);
+        if(raw.hasKey("liveLink")) throw GregTechWormholeFacts.gap("原始来源含非原生现场链接根，完整typed证据已保留");
+        for(String key:new String[]{"mStoredEnergy","mStoredSteam"}) if(raw.hasKey(key)&&(!raw.hasKey(key,4)||raw.getLong(key)!=0L)) throw GregTechWormholeFacts.gap("本体非零或坏类型余额已保留："+key);
+        NBTTagList entries=GregTechInventorySourceLayout.checkIndices(raw,2,"虫洞原始两槽");
+        if(entries!=null) {
+            ItemStack quantum=(ItemStack)read(source.quantum,source.registry.prototype);
+            if(quantum==null) throw GregTechWormholeFacts.gap("频道物品身份不可用");
+            for(int at=0;at<entries.tagCount();at++) {
+                ItemStack item=(ItemStack)call(loadItem,null,entries.getCompoundTagAt(at));
+                if(item==null||item.getItem()==null||item.stackSize<=0) throw GregTechWormholeFacts.gap("原始库存物品无法完整解码");
+                if(quantum.isItemEqual(item)&&item.hasTagCompound()&&item.getTagCompound().hasKey("freq",4)) throw GregTechWormholeFacts.gap("原始频道物品已保留，不能以未链接冷态回放");
+            }
+        }
+    }
     static SemanticValue network(NBTTagCompound raw) throws IOException {
         NBTTagCompound n=new NBTTagCompound(); n.setBoolean("linked",raw.hasKey("mLink")); n.setLong("frequency",0L);
         if(raw.hasKey("mLink",10)) { NBTTagCompound a=raw.getCompoundTag("mLink"); if(a.hasKey("mFrequency")) n.setTag("frequency",a.getTag("mFrequency").copy()); }
@@ -75,13 +110,17 @@ final class GregTechWormholeResourceFacts {
             if(n.func_150296_c().size()!=3) throw GregTechWormholeFacts.gap("非空链接现场权益证据已保留");
         }
     }
-    void requireColdLive(Object meta) throws IOException { requireCold(snapshot(meta)); }
+    void requireColdLive(Object meta) throws IOException { requireColdLive(meta,snapshot(meta)); }
+    void requireColdLive(Object meta,NBTTagCompound snapshot) throws IOException {
+        requireCold(snapshot);
+        if(source.hasFrequency(meta)||(Long)call(energy,meta)!=0L||(Long)call(steam,meta)!=0L) throw GregTechWormholeFacts.gap("现场频道物品或本体余额尚未清空");
+    }
     void requireTarget(SemanticValue state) throws IOException {
         source.requireTargetInventory(state);
         SemanticValue all=SemanticFields.get(state,"resources"),raw=SemanticFields.get(all,GregTechWormholeResourceProfile.KEY),live=SemanticFields.get(all,GregTechWormholeResourceProfile.LIVE_KEY);
         if(raw==null) throw GregTechWormholeFacts.gap("目标缺少原始虫洞typed资源");
         for(SemanticValue value:new SemanticValue[]{raw,live}) if(value!=null) { NBTTagCompound n=ForgeSemanticNbt.compound(value); if(!value.equals(ForgeSemanticNbt.project(n))) throw GregTechWormholeFacts.gap("虫洞资源无损往返失败"); for(Object k:n.func_150296_c()) if(!root((String)k)) throw GregTechWormholeFacts.gap("虫洞资源未知根"); requireCold(n); }
-        SemanticValue properties=SemanticFields.get(state,"properties"); if(properties!=null) requireCold(evidence(ForgeSemanticNbt.compound(properties)));
+        SemanticValue properties=SemanticFields.get(state,"properties"); if(properties!=null) requireRawCold(ForgeSemanticNbt.compound(properties));
         SemanticValue network=club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles.values(state,GregTechWormholeProfile.Network.ID); requireNetwork(network);
     }
     static void requireNetwork(SemanticValue value) throws IOException { String p=GregTechWormholeProfile.Network.INSTANCE.validate(value); if(!p.isEmpty()) throw GregTechWormholeFacts.gap(p); if(SemanticFields.get(value,"linked").bits()!=0) throw GregTechWormholeFacts.gap("网络身份意图已保留，当前不迁移或重建共享链接"); }

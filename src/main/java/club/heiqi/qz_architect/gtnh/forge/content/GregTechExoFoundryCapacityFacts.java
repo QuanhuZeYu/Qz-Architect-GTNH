@@ -4,6 +4,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechExoFoundryProfile;
 
 /** 默认配置冷态的独立容量；原生容量getter会扫描结构，只核ABI。 */
 final class GregTechExoFoundryCapacityFacts {
@@ -32,8 +33,8 @@ final class GregTechExoFoundryCapacityFacts {
         GregTechExoFoundryFacts.requireDefault(source.configuration(meta));
         source.requireCold(meta);
         Object data = read(source.data, meta);
-        if (!Integer.valueOf(0).equals(read(tier, data)))
-            throw GregTechExoFoundryFacts.gap("独立容量首版只支持未成形tier0默认冷态");
+        if (!GregTechExoFoundryProfile.Processing.coldTier((Integer) read(tier, data)))
+            throw GregTechExoFoundryFacts.gap("独立容量首版只支持构造或失败结构的默认冷态");
         float scale = (Float) read(parallelScale, data);
         if (Float.floatToRawIntBits(scale) != Float.floatToRawIntBits(16.0F)
             || !Integer.valueOf(16).equals(read(source.derived.get("parallelScaleBase"), data))

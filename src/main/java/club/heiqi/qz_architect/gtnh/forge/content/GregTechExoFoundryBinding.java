@@ -96,7 +96,25 @@ public final class GregTechExoFoundryBinding implements GregTechMetaBindings.Bin
             if(d==null||d.prototype()!=prototype||d.profiles.binding(RESOURCE_ID)!=this&&d.profiles.requiredBinding(RESOURCE_ID)!=this) throw GregTechExoFoundryFacts.gap("处理权益固定owner变化");
             if(source==null) { if(failure!=null) throw GregTechAbi.expectedGap("铸造厂处理权益来源不可用",failure); throw GregTechExoFoundryFacts.gap("处理权益未绑定"); } source.require(d,meta); return source;
         }
-        private static SemanticValue assets(String key,NBTTagCompound raw) throws IOException { return SemanticValue.properties(SemanticValue.property(key,club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt.project(GregTechExoFoundryFacts.evidence(raw)))); }
+        private static SemanticValue assets(String key,NBTTagCompound raw) throws IOException {
+            NBTTagCompound value=GregTechExoFoundryFacts.evidence(raw);
+            try {
+                value=GregTechExoFoundryFacts.coldProjection(raw);
+                if(key.equals(GregTechExoFoundryProfile.Processing.KEY)) {
+                    // raw保存只持有原生paid根；live派生字段不能混入raw回证schema。
+                    NBTTagCompound canonical=new NBTTagCompound();
+                    canonical.setInteger("multiTier",value.hasKey("derived")?value.getCompoundTag("derived").getInteger("tier"):value.getInteger("multiTier"));
+                    canonical.setByte("mActive",value.getByte("mActive"));
+                    for(String root:new String[]{"mProgresstime","mMaxProgresstime","mOutputItemsLength","mOutputFluidsLength"})
+                        canonical.setInteger(root,value.getInteger(root));
+                    value=canonical;
+                }
+            }
+            catch(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap unsupported) {
+                // 热态、OC、流体或畸形typed证据保留原样；缺口仍由独立结果通道附加。
+            }
+            return SemanticValue.properties(SemanticValue.property(key,club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt.project(value)));
+        }
         @Override public boolean retainsSourceEvidence(String root) { return GregTechExoFoundryFacts.resourceRoot(root); }
         @Override public java.util.Optional<SemanticValue> captureObserved(ForgeGregTechMachines.Definition d,SemanticValue observations) { return java.util.Optional.empty(); }
         @Override public SemanticValue capture(ForgeGregTechMachines.Definition d,NBTTagCompound raw,NBTTagCompound physical,int slots) { return null; }
@@ -105,7 +123,15 @@ public final class GregTechExoFoundryBinding implements GregTechMetaBindings.Bin
             try { facts(d,null); GregTechExoFoundryFacts.requireColdEvidence(raw); return new GregTechMetaBindings.ResourceCapture(evidence,""); }
             catch(club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap gap) { return new GregTechMetaBindings.ResourceCapture(evidence,gap.getMessage()); }
         }
-        @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException { return assets(GregTechExoFoundryProfile.Processing.LIVE_KEY,facts(d,meta).snapshot(meta)); }
+        /** 目标逐键回证用同一快照交raw/live；保存前观察入口仍仅交live，避免覆盖坏raw证据。 */
+        @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
+            NBTTagCompound snapshot=facts(d,meta).snapshot(meta);
+            GregTechExoFoundryFacts.requireColdEvidence(snapshot);
+            SemanticValue raw=assets(GregTechExoFoundryProfile.Processing.KEY,snapshot);
+            SemanticValue live=assets(GregTechExoFoundryProfile.Processing.LIVE_KEY,snapshot);
+            return club.heiqi.qz_architect.core.content.SemanticFields.with(raw,GregTechExoFoundryProfile.Processing.LIVE_KEY,
+                club.heiqi.qz_architect.core.content.SemanticFields.get(live,GregTechExoFoundryProfile.Processing.LIVE_KEY));
+        }
         @Override public GregTechMetaBindings.ResourceCapture captureLiveResourceResult(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
             NBTTagCompound raw=facts(d,meta).snapshot(meta); SemanticValue evidence=assets(GregTechExoFoundryProfile.Processing.LIVE_KEY,raw);
             try { GregTechExoFoundryFacts.requireColdEvidence(raw); return new GregTechMetaBindings.ResourceCapture(evidence,""); }

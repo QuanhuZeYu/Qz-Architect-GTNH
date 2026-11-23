@@ -36,6 +36,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         return GregTechStandardController.supported(prototype) || GregTechAlignmentBinding.isVacuum(prototype)
             ? GregTechCoverContent.standardControllerSidePolicy(prototype) : null;
     }
+    @Override public boolean retainsSourceEvidence(String root) {
+        return GregTechStandardControllerType.find(fixedPrototype) == GregTechStandardControllerType.NEUTRALIZATION_ENGINE && "structureTier".equals(root);
+    }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechConfiguration.Declaration configurationDeclaration() {
         if (fixedPrototype == null) return null;
@@ -94,8 +97,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());
         if (GregTechStandardControllerType.find(definition.prototype()) == GregTechStandardControllerType.NEUTRALIZATION_ENGINE
-            && (!source.hasKey("structureTier", 3) || source.getInteger("structureTier") != 0))
-            throw gap("中和结构tier来源已保留；首版仅恢复构造态INT tier0");
+            && (!source.hasKey("structureTier", 1) || source.getByte("structureTier") != 0 && source.getByte("structureTier") != -1))
+            throw gap("中和结构tier来源已保留；首版仅恢复BYTE构造态0或正常未成形-1");
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
         for (String key : new String[] {"alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);

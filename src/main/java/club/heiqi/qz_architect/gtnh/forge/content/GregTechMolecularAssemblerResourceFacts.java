@@ -7,9 +7,6 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
-import java.util.NavigableSet;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -21,6 +18,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 /** 任务快照在原生保存前直接读取，不触发Orb刷盘、任务解码或AE代理初始化。 */
 final class GregTechMolecularAssemblerResourceFacts {
     private GregTechMolecularAssemblerResourceFacts() {}
+    private static String actualClass(Object value) { return value == null ? "null" : value.getClass().getName(); }
     static boolean matches(Object p) { return GregTechMolecularAssemblerFacts.matches(p); }
     static club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap gap(String p) { return GregTechMolecularAssemblerFacts.gap(p); }
     static NBTTagCompound jobs() { NBTTagCompound j = new NBTTagCompound(); j.setTag("cachedAeJobs", new NBTTagList()); j.setBoolean("aeJobsDirty", false); return j; }
@@ -48,7 +46,7 @@ final class GregTechMolecularAssemblerResourceFacts {
         for (Object key : j.func_150296_c()) if (!"cachedAeJobs".equals(key) && !"aeJobsDirty".equals(key)) throw gap("Orb/任务现场证据完整保留，当前仅支持无Orb任务冷态");
     }
     static final class SourceFacts extends GregTechMolecularAssemblerFacts.SourceFacts {
-        final Field outputs, jobsField, dirty, orb, records, setRecords;
+        final Field outputs, jobsField, dirty, orb, records;
         final Class<?> listType, stackType, concreteList, concreteStack, hashSet;
         final Method item, size, serialize;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
@@ -58,31 +56,31 @@ final class GregTechMolecularAssemblerResourceFacts {
             jobsField = GregTechMolecularAssemblerFacts.declared(type, "cachedAeJobs", List.class, Modifier.PRIVATE, false);
             dirty = GregTechMolecularAssemblerFacts.declared(type, "aeJobsDirty", boolean.class, Modifier.PRIVATE, false);
             orb = GregTechMolecularAssemblerFacts.declared(type, "cachedDataOrb", ItemStack.class, Modifier.PRIVATE, false);
-            concreteList = nativeClass("appeng.util.item.ItemList"); concreteStack = nativeClass("appeng.util.item.AEItemStack");
+            // GT14101两构造都调用createPrimitiveItemList，AE1095精确返回HashBasedItemList。
+            Class<?> storage = nativeClass("appeng.core.api.ApiStorage");
+            method(storage, "createPrimitiveItemList", storage.getName(), listType);
+            concreteList = nativeClass("appeng.util.item.HashBasedItemList"); concreteStack = nativeClass("appeng.util.item.AEItemStack");
             hashSet = nativeClass("it.unimi.dsi.fastutil.objects.ObjectOpenHashSet");
-            records = GregTechMolecularAssemblerFacts.declared(concreteList, "records", NavigableSet.class, Modifier.PRIVATE, false);
-            setRecords = GregTechMolecularAssemblerFacts.declared(concreteList, "setRecords", hashSet, Modifier.PRIVATE, true);
+            records = GregTechMolecularAssemblerFacts.declared(concreteList, "records", hashSet, Modifier.PRIVATE, true);
             serialize = method(concreteStack, "writeToNBT", concreteStack.getName(), void.class, NBTTagCompound.class);
             item = method(stackType, "getItemStack", stackType.getName(), ItemStack.class);
             size = method(nativeClass("appeng.api.storage.data.IAEStack"), "getStackSize", "appeng.api.storage.data.IAEStack", long.class);
         }
         NBTTagCompound snapshot(Object meta) throws IOException {
             if (meta == null || meta.getClass() != type) throw gap("资源精确运行类变化");
-            Object output = read(outputs, meta); if (output == null || output.getClass() != concreteList) throw gap("AE产出容器精确布局变化");
-            Object ordered = read(records, output), hashed = read(setRecords, output);
-            if (ordered != null && !(ordered instanceof NavigableSet) || hashed == null || hashed.getClass() != hashSet) throw gap("AE产出backing布局变化");
-            // ItemList.iterator是MeaningfulItemIterator，hasNext会parent.remove非meaningful项。
-            // 直接复制两个backing的引用，不调用该迭代器、copy或过滤API，所有非正数量/metadata都保留。
-            Object[] sorted = ordered == null ? new Object[0] : ((Set<?>) ordered).toArray(), unsorted = ((Set<?>) hashed).toArray();
-            IdentityHashMap<Object, Boolean> seen = new IdentityHashMap<>(); ArrayList<Object> allRecords = new ArrayList<>();
-            for (Object stack : sorted) if (!seen.containsKey(stack)) { seen.put(stack, true); allRecords.add(stack); }
-            for (Object stack : unsorted) if (!seen.containsKey(stack)) { seen.put(stack, true); allRecords.add(stack); }
+            Object output = read(outputs, meta);
+            if (output == null || output.getClass() != concreteList) throw gap("AE产出容器精确布局变化：expected=" + concreteList.getName() + ", actual=" + actualClass(output));
+            Object backing = read(records, output);
+            if (backing == null || backing.getClass() != hashSet) throw gap("AE产出backing布局变化：expected=" + hashSet.getName() + ", actual=" + actualClass(backing));
+            // HashBasedItemList.iterator同样是MeaningfulItemIterator，hasNext会删除非meaningful项。
+            // 只读原生唯一records backing，不调容器iterator/isEmpty/copy或过滤API；包括null、非正LONG及全部metadata。
+            Object[] allRecords = ((Set<?>) backing).toArray();
             NBTTagCompound raw = new NBTTagCompound(); NBTTagList pending = new NBTTagList();
             for (Object stack : allRecords) {
                 NBTTagCompound entry = new NBTTagCompound();
                 if (stack == null) entry.setBoolean("null", true);
                 else {
-                    if (stack.getClass() != concreteStack) throw gap("AE产出项精确类型变化");
+                    if (stack.getClass() != concreteStack) throw gap("AE产出项精确类型变化：expected=" + concreteStack.getName() + ", actual=" + actualClass(stack));
                     ItemStack value = (ItemStack) call(item, stack);
                     if (value != null) entry.setTag("itemStack", value.copy().writeToNBT(new NBTTagCompound()));
                     entry.setLong("size", (Long) call(size, stack));

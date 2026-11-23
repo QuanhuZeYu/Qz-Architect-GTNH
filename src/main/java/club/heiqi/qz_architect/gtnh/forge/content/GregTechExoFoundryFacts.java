@@ -86,17 +86,29 @@ final class GregTechExoFoundryFacts {
             if(!Integer.valueOf(0).equals(read(progress,meta))||!Integer.valueOf(0).equals(read(duration,meta))) throw gap("已付配方权益必须原机保留");
             Object[] a=(Object[])read(outputs,meta),b=(Object[])read(fluids,meta); if(a!=null&&a.length!=0||b!=null&&b.length!=0) throw gap("待产物必须原机保留");
             if(read(cooling,meta)!=null||!Integer.valueOf(0).equals(read(overclocks,meta))) throw gap("冷却选择/附加超频现场尚未归构造冷态");
+            requireColdEvidence(snapshot(meta));
         }
     }
     static boolean resourceRoot(String key) { return GregTechExoFoundryProfile.Processing.ROOTS.contains(key)||key.startsWith("mOutputItem")||key.startsWith("mOutputFluid"); }
     static NBTTagCompound evidence(NBTTagCompound raw) { NBTTagCompound n=new NBTTagCompound(); for(Object k:raw.func_150296_c()) if(resourceRoot((String)k)) n.setTag((String)k,raw.getTag((String)k).copy()); return n; }
+    /** 只投影已证无paid且派生默认的tier缓存；原始multiTier由retainsSourceEvidence保留在properties。 */
+    static NBTTagCompound coldProjection(NBTTagCompound raw) throws IOException {
+        NBTTagCompound n=evidence(raw); requireColdEvidence(n);
+        if(n.hasKey("multiTier")) n.setInteger("multiTier",0);
+        if(n.hasKey("derived")) n.getCompoundTag("derived").setInteger("tier",0);
+        return n;
+    }
     static void requireColdEvidence(NBTTagCompound n) throws IOException {
         for(String k:new String[]{"mProgresstime","mMaxProgresstime","mOutputItemsLength","mOutputFluidsLength","additionalOverclocks"}) if(n.hasKey(k)&&(!n.hasKey(k,3)||n.getInteger(k)!=0)) throw gap("已付处理权益完整保留："+k);
-        if(n.hasKey("multiTier")&&(!n.hasKey("multiTier",3)||n.getInteger("multiTier")!=0)) throw gap("首版仅恢复结构构造态，tier证据已保留");
+        if(n.hasKey("multiTier")&&(!n.hasKey("multiTier",3)||!GregTechExoFoundryProfile.Processing.coldTier(n.getInteger("multiTier")))) throw gap("首版仅恢复构造或失败结构冷态，tier证据已保留");
         if(n.hasKey("mActive")&&(!n.hasKey("mActive",1)||n.getByte("mActive")!=0)) throw gap("活动权益已保留");
         for(Object key:n.func_150296_c()) if((((String)key).startsWith("mOutputItem")||((String)key).startsWith("mOutputFluid"))&&!key.equals("mOutputItemsLength")&&!key.equals("mOutputFluidsLength")) throw gap("待产物已完整保留");
         if(n.hasKey("liveCooling")) { if(!n.hasKey("liveCooling",10)) throw gap("冷却权益类型不符"); NBTTagCompound c=n.getCompoundTag("liveCooling"); if(!c.hasKey("present",1)||c.getByte("present")!=0||c.func_150296_c().size()!=1) throw gap("冷却选择与OC权益必须原机保留"); }
-        if(n.hasKey("derived")&&(!n.hasKey("derived",10)||!n.getCompoundTag("derived").hasKey("tier",3)||n.getCompoundTag("derived").getInteger("tier")!=0)) throw gap("结构/运行派生证据不属于正常构造态");
+        if(n.hasKey("derived")) {
+            if(!n.hasKey("derived",10)) throw gap("派生统计不是compound");
+            String problem=GregTechExoFoundryProfile.Processing.coldDerivedProblem(ForgeSemanticNbt.project(n.getCompoundTag("derived")));
+            if(!problem.isEmpty()) throw gap(problem);
+        }
     }
     static final class Operations {
         final Source source;
