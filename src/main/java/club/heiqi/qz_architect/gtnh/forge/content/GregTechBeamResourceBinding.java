@@ -40,10 +40,14 @@ public final class GregTechBeamResourceBinding implements GregTechMetaBindings.B
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition d,NBTTagCompound raw,NBTTagCompound physical,int slots) { return null; }
     @Override public GregTechMetaBindings.ResourceCapture captureResourceResult(ForgeGregTechMachines.Definition d,NBTTagCompound raw) throws IOException {
         SemanticValue assets=GregTechBeamResourceFacts.resource(raw);
-        try { operations(d,null).requireCold(raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
+        try { GregTechBeamResourceFacts fixed=operations(d,null); assets=fixed.project(raw); fixed.requireCold(raw); return new GregTechMetaBindings.ResourceCapture(assets,""); }
         catch(IOException unavailable) { return new GregTechMetaBindings.ResourceCapture(assets,unavailable.getMessage()); }
     }
-    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException { return GregTechBeamResourceFacts.resource(source(d,meta).resourceSnapshot(meta)); }
+    @Override public SemanticValue captureLiveResources(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
+        NBTTagCompound raw=source(d,meta).resourceSnapshot(meta);
+        try { return operations(d,meta).project(raw); }
+        catch(IOException unavailable) { return GregTechBeamResourceFacts.resource(raw); }
+    }
     @Override public String requiredStateProblem(ForgeGregTechMachines.Definition d,SemanticValue state) {
         try { operations(d,null).requireTarget(state); return ""; } catch(IOException unavailable) { return unavailable.getMessage(); }
     }

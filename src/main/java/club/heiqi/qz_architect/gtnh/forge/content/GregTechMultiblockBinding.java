@@ -93,6 +93,9 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
         Access abi = access(definition.prototype());
+        if (GregTechStandardControllerType.find(definition.prototype()) == GregTechStandardControllerType.NEUTRALIZATION_ENGINE
+            && (!source.hasKey("structureTier", 3) || source.getInteger("structureTier") != 0))
+            throw gap("中和结构tier来源已保留；首版仅恢复构造态INT tier0");
         if (slots != 2) throw gap("GT首控制器需要两个实物槽");
         for (String key : new String[] {"alwaysMaxParallel", "makePowerfailEvents"})
             if (!source.hasKey(key, 1)) throw gap("GT标准来源缺少明确开关：" + key);

@@ -77,7 +77,7 @@ final class GregTechPowerSubstationFacts {
     static final class Source {
         final Class<?> type; final GregTechMetaFacts.Registry registry; final GregTechMetaFacts.Carrier carrier;
         final Capacity capacity; final Field output, rawEnergy;
-        final Method getter, input, save, slots, eu, baseSave, active;
+        final Method getter, input, save, slots, eu, active;
         Source(Object prototype) throws ReflectiveOperationException, IOException {
             type = prototype.getClass(); capacity = new Capacity(type);
             registry = GregTechMetaFacts.registry(prototype, TYPE, 812, CANONICAL, "储能站"); carrier = GregTechMetaFacts.carrier(type);
@@ -90,7 +90,6 @@ final class GregTechPowerSubstationFacts {
             save = method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
             slots = GregTechInventoryAbi.size(type, GregTechMetaFacts.COMMON);
             eu = method(type, "getEUVar", "gregtech.api.metatileentity.MetaTileEntity", long.class);
-            baseSave = mapped(carrier.carrierType, "writeToNBT", "func_145841_b", GregTechMetaFacts.BASE, void.class, NBTTagCompound.class);
             active = method(carrier.carrierType, "isActive", GregTechMetaFacts.BASE, boolean.class);
             if (!GregTechPowerSubstationProfile.values(false).equals(configuration(prototype))) throw gap("原型输出开关不再缺省false");
         }
@@ -113,7 +112,8 @@ final class GregTechPowerSubstationFacts {
         /** 固有paid余额guard接点：三方读取未截断值，不能使用getStoredEU的min裁剪结果。 */
         void requireEmptyLive(Object meta) throws IOException {
             shape(meta); TileEntity tile = (TileEntity) carrier.tile(meta);
-            NBTTagCompound raw = new NBTTagCompound(); call(baseSave, tile, raw);
+            // 存档沿编译期MCP/SRG重映射和实际GT虚调用，下方仍强核GT余额payload；反射开发名owner不参与来源准入。
+            NBTTagCompound raw = new NBTTagCompound(); tile.writeToNBT(raw);
             long field = (Long) read(rawEnergy, tile), getterValue = (Long) call(eu, meta);
             if (!raw.hasKey("mStoredEnergy", 4) || field != getterValue || field != raw.getLong("mStoredEnergy")) throw gap("rawEU字段/getEUVar/base保存三方不一致");
             if (field != 0L) throw gap("实际rawEU余额非零，保持原载体与唯一stored_energy证据");

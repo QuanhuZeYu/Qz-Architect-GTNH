@@ -31,6 +31,19 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
     private static final Descriptor[] TYPES = {
+        new Descriptor(GregTechStandardControllerType.ORE_FACTORY_LEGACY, 0, 49,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY, () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY_GLOW),
+        new Descriptor(GregTechStandardControllerType.ORE_FACTORY, 0, 49,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY, () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY_GLOW),
+        new Descriptor(GregTechStandardControllerType.NEUTRALIZATION_ENGINE, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_LNE, () -> Textures.BlockIcons.OVERLAY_FRONT_LNE_GLOW, true, GeometryScope.NEUTRALIZATION_BODY),
+        new Descriptor(GregTechStandardControllerType.WORMHOLE, 8, 0,
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced_Glow),
+        new Descriptor(GregTechStandardControllerType.EXOFOUNDRY, 0, 0,
+            () -> Textures.BlockIcons.OVERLAY_FRONT_EXOFOUNDRY, () -> Textures.BlockIcons.OVERLAY_FRONT_EXOFOUNDRY_GLOW, true, GeometryScope.EXOFOUNDRY_BODY,
+            () -> blockBody(gregtech.api.GregTechAPI.sBlockCasingsFoundry, 0)),
+        new Descriptor(GregTechStandardControllerType.MOLECULAR_ASSEMBLER, 0, 48,
+            () -> Textures.BlockIcons.OVERLAY_ME_HATCH, () -> Textures.BlockIcons.OVERLAY_ME_HATCH_GLOW),
         new Descriptor(GregTechStandardControllerType.BEAM_COLLIDER, 0, 0,
             () -> Textures.BlockIcons.OVERLAY_FRONT_LHC, () -> null, false, GeometryScope.STANDARD_CUBE, GregTechStandardControllerTextures::colliderBody),
         new Descriptor(GregTechStandardControllerType.BEAM_CRAFTER, 0, 0,
@@ -627,6 +640,13 @@ final class GregTechStandardControllerTextures {
         descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
+            if (descriptor.geometryScope == GeometryScope.NEUTRALIZATION_BODY) {
+                SemanticValue tier = SemanticFields.get(SemanticFields.get(state, "properties"), "structureTier");
+                if (tier == null || tier.type != SemanticValue.Type.INT) throw gap("中和引擎本体需要完整INT结构tier来源");
+                int index = tier.bits() == 2 ? 2134 : tier.bits() == 3 ? 2135 : 2133;
+                Object body = Textures.BlockIcons.getCasingTextureForId(index);
+                return GregTechAlignedControllerCube.prepare(definition, state, body, descriptor.front.get(), descriptor.glow.get());
+            }
             if (descriptor.geometryScope == GeometryScope.BASE_WORLD_UP || descriptor.geometryScope == GeometryScope.BASE_WORLD_ENDS) {
                 Object casing = definition.prototype().getClass().getMethod("getCasingTexture").invoke(definition.prototype());
                 return GregTechAlignedControllerCube.prepare(definition, state, casing, descriptor.front.get(), descriptor.glow.get(),
@@ -724,7 +744,7 @@ final class GregTechStandardControllerTextures {
         for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
         return null;
     }
-    private enum GeometryScope { BASE_WORLD_UP, BASE_WORLD_ENDS, QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
+    private enum GeometryScope { NEUTRALIZATION_BODY, EXOFOUNDRY_BODY, BASE_WORLD_UP, BASE_WORLD_ENDS, QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
     private static final class Descriptor {
         final GregTechStandardControllerType type;
@@ -769,11 +789,14 @@ final class GregTechStandardControllerTextures {
             } else if (geometryScope == GeometryScope.TURBINE_BODY || geometryScope == GeometryScope.XL_TURBINE_BODY) {
                 // 只画控制器同格本体。原生overlay票、整面转子与外仓运行动画由原生现场维护，不迁移到蓝图网格。
                 ABI.cubeBody(nativeType);
-            } else if (geometryScope == GeometryScope.CONTROLLER_BODY_WITH_RUNTIME_PARTS) {
+            } else if (geometryScope == GeometryScope.CONTROLLER_BODY_WITH_RUNTIME_PARTS || geometryScope == GeometryScope.EXOFOUNDRY_BODY) {
+                if (geometryScope == GeometryScope.EXOFOUNDRY_BODY
+                    && !GregTechCubeAbi.hasType(nativeType, "com.gtnewhorizon.gtnhlib.client.renderer.postprocessing.I3DGeometryRenderer"))
+                    throw gap("铸造厂运行后处理几何接口缺席");
                 if (!GregTechCubeAbi.hasType(nativeType, "gregtech.common.render.IMTERenderer")) throw gap("所属运行部件渲染接口缺席");
                 ABI.method(nativeType, "renderTESR", type.type, void.class, double.class, double.class, double.class, float.class);
                 ABI.method(nativeType, "getRenderBoundingBox", type.type, AxisAlignedBB.class, int.class, int.class, int.class);
-                // 自有预览只表达新装控制器本体；形成态mMachine和锯片renderSawbladeTier未捕获，不绘制额外运行几何。
+                // 自有网格仅表达同格本体；锯片与铸造厂形成态后处理几何沿现场原生生命周期，不进入本体票。
                 ABI.cubeBody(nativeType);
             } else {
                 ABI.geometry(nativeType, !type.baseFacingFamily());

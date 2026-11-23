@@ -470,7 +470,8 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (((Number) tile.getClass().getMethod("getMetaTileID").invoke(tile)).intValue() != id) return false;
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             return registry[id] == prototype && profiles.runtimeClassMatches(this, meta)
-                && nativeCanonical.equals(meta.getClass().getMethod("getMetaName").invoke(meta));
+                && GregTechNativeMachineIdentity.matches(id, prototype, meta, nativeCanonical,
+                    (String) meta.getClass().getMethod("getMetaName").invoke(meta));
         }
 
         public GregTechFluidFacts fluidFacts() { return fluidFacts; }

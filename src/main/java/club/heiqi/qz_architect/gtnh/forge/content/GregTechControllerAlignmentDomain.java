@@ -13,7 +13,7 @@ final class GregTechControllerAlignmentDomain {
             || descriptor == GregTechStandardControllerType.GTPP_SOLAR_TOWER || descriptor == GregTechStandardControllerType.FLOTATION_CELL_LEGACY ? Kind.UP
             : horizontalOnly ? Kind.HORIZONTAL : Kind.DEFAULT;
         if (descriptor == GregTechStandardControllerType.BLACK_HOLE_COMPRESSOR) kind = Kind.NON_VERTICAL;
-        if (descriptor == GregTechStandardControllerType.STEAM_WASHER) kind = Kind.HORIZONTAL_ALL_FLIPS;
+        if (descriptor == GregTechStandardControllerType.STEAM_WASHER || descriptor == GregTechStandardControllerType.EXOFOUNDRY) kind = Kind.HORIZONTAL_ALL_FLIPS;
         if (descriptor != null && descriptor.heatExchangerAlignment()) kind = Kind.HEAT_EXCHANGER;
         if (descriptor != null && descriptor.turbineFamily()) {
             switch (descriptor.family) {

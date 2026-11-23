@@ -32,7 +32,7 @@ enum GregTechDerivedControllerCapacity {
         (momentum, voltageTier) -> (int) ((4D + 4 * momentum / 100D) * voltageTier)),
     MEGA_DISTILLATION("height", int.class, Modifier.PROTECTED, true,
         (height, configuredMax) -> configuredMax * (1 + height / 2)),
-    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT, ARC_FURNACE, PLASMA_MIXER, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, TT_FUEL_REFINERY, SPINMATRON;
+    ENDOTHERMIC, EXOTHERMIC, ENTROPIC, CUTTING, MASS_FABRICATOR, ADVANCED_DISTILLATION, XL_TURBINE, MODERN_XL_TURBINE, CHEMICAL_PLANT, ARC_FURNACE, PLASMA_MIXER, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, TT_FUEL_REFINERY, SPINMATRON, ORE_FACTORY, EXOFOUNDRY;
 
     private static final String GT_UTILITY = "gregtech.api.util.GTUtility";
     private static final String BARTWORKS_MULTIBLOCKS = "bartworks.common.configs.Configuration$Multiblocks";
@@ -101,6 +101,18 @@ enum GregTechDerivedControllerCapacity {
                 if (value < -1 || value > 4) throw gap("TT精炼结构tier不在-1/0..4");
                 return 4 * Math.max(1, value);
             }, type);
+        }
+        if (this == EXOFOUNDRY) return new Bound(this, capacity, new GregTechExoFoundryCapacityFacts(type, prototype)::expected, type);
+        if (this == ORE_FACTORY) {
+            Field cached = null;
+            for (Class<?> owner = type; owner != null; owner = owner.getSuperclass()) {
+                try { cached = owner.getDeclaredField("maxParallel"); break; } catch (NoSuchFieldException absent) { }
+            }
+            if (cached == null || !GregTechStandardControllerType.MULTI.equals(cached.getDeclaringClass().getName())
+                || cached.getType() != int.class || !Modifier.isProtected(cached.getModifiers()) || Modifier.isStatic(cached.getModifiers()))
+                throw gap("集成矿厂并行缓存最近声明变化");
+            cached.setAccessible(true); final Field fixed = cached;
+            return new Bound(this, capacity, meta -> (Integer) GregTechAbi.read(fixed, meta), type);
         }
         if (this == SPINMATRON) {
             // getter会写RP，只核其ABI；容量由已固定的空八槽资源与配置事实独立得出。
@@ -247,7 +259,8 @@ enum GregTechDerivedControllerCapacity {
                 throw gap("现场精确类变化");
             }
             int expected = expectedCapacity(meta);
-            if (descriptor == SPINMATRON) return; // source-only：实际getter含写RP副作用，独立事实已核精确ABI与空八槽。
+            // source-only：Spin会写RP，Exo会checkModules扫描结构；独立来源已核ABI与所属资源/冷态。
+            if (descriptor == SPINMATRON || descriptor == EXOFOUNDRY) return;
             int actual = (Integer) GregTechAbi.call(capacity, meta);
             if (actual != expected) {
                 throw gap("原生并行容量偏离固定派生公式");

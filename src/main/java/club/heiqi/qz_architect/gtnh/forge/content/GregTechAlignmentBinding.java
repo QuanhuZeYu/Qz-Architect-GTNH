@@ -169,7 +169,7 @@ public final class GregTechAlignmentBinding implements GregTechMetaBindings.Bind
             }
             relativeForward = extended.getMethod("getRelativeForwardInWorld"); relativeUp = extended.getMethod("getRelativeUpInWorld"); relativeRight = extended.getMethod("getRelativeRightInWorld");
             requireOwner(getExtended, ENHANCED); requireOwner(type.getMethod("setExtendedFacing", extended), facingWriter);
-            requireOwner(type.getMethod("getAlignmentLimits"), ENHANCED); requireOwner(type.getMethod("onFacingChange"), ENHANCED);
+            requireOwner(type.getMethod("getAlignmentLimits"), descriptor == GregTechStandardControllerType.EXOFOUNDRY ? descriptor.type : ENHANCED); requireOwner(type.getMethod("onFacingChange"), ENHANCED);
             requireOwner(type.getMethod("onMachineBlockUpdate"), "gregtech.api.metatileentity.implementations.MTEMultiBlockBase");
             requireOwner(type.getMethod("shouldTriggerBlockUpdate"), "gregtech.api.metatileentity.MetaTileEntity");
             requireOwner(type.getMethod("getAlignment"), alignment.getName()); requireOwner(type.getMethod("checkedSetExtendedFacing", extended), alignment.getName());

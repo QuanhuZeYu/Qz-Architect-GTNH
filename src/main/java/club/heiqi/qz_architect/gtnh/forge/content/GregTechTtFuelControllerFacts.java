@@ -63,7 +63,7 @@ final class GregTechTtFuelControllerFacts {
     void require(ForgeGregTechMachines.Definition d,Object meta) throws IOException {
         registry.published("TT燃料控制器"); if(d==null || d.prototype()!=registry.prototype || d.id!=kind.id) throw gap("固定用途变化");
         Object actual=meta==null?registry.prototype:meta;
-        if(actual.getClass()!=type || !kind.machine.equals(call(registry.name,actual))) throw gap("精确运行身份变化");
+        if(actual.getClass()!=type || !GregTechNativeMachineIdentity.matches(kind.id, registry.prototype, actual, kind.machine, (String) call(registry.name,actual))) throw gap("精确运行身份变化");
         carrier.present(actual,kind.id,d.baseType,true,"TT燃料控制器");
         expectedCapacity(actual);
     }

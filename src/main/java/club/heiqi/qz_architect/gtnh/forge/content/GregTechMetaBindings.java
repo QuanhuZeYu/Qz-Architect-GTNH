@@ -188,6 +188,17 @@ public final class GregTechMetaBindings {
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechTurbineFittingProfile.ID, new GregTechTurbineFittingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNanoModuleProfile.ID, new GregTechNanoModuleBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechModernTurbineResourceProfile.ID, new GregTechModernTurbineResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOreFactoryProfile.ID, new GregTechOreFactoryBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutralizationProfile.ID, new GregTechNeutralizationBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechNeutralizationResources.ID, new GregTechNeutralizationResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWormholeProfile.ID, new GregTechWormholeBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWormholeProfile.Network.ID, new GregTechWormholeResourceBinding.NetworkBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechWormholeResourceProfile.ID, new GregTechWormholeResourceBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechExoFoundryProfile.ID, new GregTechExoFoundryBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechExoFoundryProfile.Processing.ID, new GregTechExoFoundryBinding.ProcessingBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMolecularAssemblerProfile.ID, new GregTechMolecularAssemblerBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMolecularAssemblerProfile.Network.ID, new GregTechMolecularAssemblerBinding.NetworkBinding());
+        builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMolecularAssemblerProfile.Resources.ID, new GregTechMolecularAssemblerResourceBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile.ID, new GregTechBaseFacingBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechColliderModeProfile.ID, new GregTechColliderModeBinding());
         builtin(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBeamControllerProfile.ID, new GregTechBeamControllerBinding());

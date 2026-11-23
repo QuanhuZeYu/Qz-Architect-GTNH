@@ -55,6 +55,18 @@ final class GregTechBeamResourceFacts {
         NBTTagCompound copy=new NBTTagCompound(); for(Object key:raw.func_150296_c()) if(root((String)key)) copy.setTag((String)key,raw.getTag((String)key).copy()); return copy;
     }
     static SemanticValue resource(NBTTagCompound raw) throws IOException { if(raw==null) throw gap("来源缺席"); return GregTechBeamResourceProfile.resources(ForgeSemanticNbt.project(evidence(raw))); }
+    SemanticValue project(NBTTagCompound raw) throws IOException {
+        if(raw==null) throw gap("来源缺席"); NBTTagCompound projected=evidence(raw);
+        if(source.kind==GregTechBeamControllerFacts.Kind.CRAFTER) {
+            try { requireCold(raw); }
+            catch(IOException notCold) { return resource(raw); } // 有权益、坏类型及未知粒子ID仍交完整typed证据。
+            // 原生构造是空Map/false；首次tick只按固定Particle.VALUES填INT0并置true。
+            // 两者没有粒子权益，仅消去副本中的初始化布局，原BYTE与各VALUE仍由properties保留。
+            projected.removeTag("bufferMapInitialized");
+            for(String key:valueRoots) projected.removeTag(key);
+        }
+        return GregTechBeamResourceProfile.resources(ForgeSemanticNbt.project(projected));
+    }
     private void particles() throws IOException {
         if(values==null) return; Object[] current=(Object[])read(values,null);
         if(current==null||current.length!=particleTable.length) throw gap("固定粒子表变化");

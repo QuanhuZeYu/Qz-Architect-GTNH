@@ -47,6 +47,7 @@ public final class GregTechDrillerProfile implements GregTechInvariantProfile {
             case "multimachine.oildrill3": return 4;
             case "multimachine.oildrill4":
             case "multimachine.oildrillinfinite":
+            case "multimachine.oildrillinfinite@infinitefluiddrillingrig":
             case "multimachine.oildrillinfinite@multiblock_pump_infinite_controller": return 8;
             default: return -1;
         }

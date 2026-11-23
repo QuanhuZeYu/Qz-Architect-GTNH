@@ -355,7 +355,11 @@ final class GregTechRecipeLockBinding {
             // 模式的当前表及锁能力允许由机器覆写，虚调用经过同一个原生签名。
             recipeMap = GregTechAbi.method(base, "getRecipeMap", MULTI, RecipeMap.class);
             supports = GregTechAbi.method(base, "supportsSingleRecipeLocking", MULTI, boolean.class);
-            getEnabled = GregTechAbi.method(type, "isRecipeLockingEnabled", MULTI, boolean.class);
+            // 两代浮选的锁getter代表材料身份，最近声明在精确叶；setter与检查器仍归Multi。
+            // 空材料/空检查器仍须走正式observe与读回，不能为安装成功跳过资格或返回伪造disabled。
+            String enabledOwner = GregTechFlotationMaterialLockFacts.MODERN.equals(type.getName())
+                || GregTechFlotationMaterialLockFacts.LEGACY.equals(type.getName()) ? type.getName() : MULTI;
+            getEnabled = GregTechAbi.method(type, "isRecipeLockingEnabled", enabledOwner, boolean.class);
             setEnabled = GregTechAbi.method(type, "setRecipeLocking", MULTI, void.class, boolean.class);
             getCheck = GregTechAbi.method(type, "getSingleRecipeCheck", MULTI, SingleRecipeCheck.class);
             setCheck = GregTechAbi.method(type, "setSingleRecipeCheck", MULTI, void.class, SingleRecipeCheck.class);

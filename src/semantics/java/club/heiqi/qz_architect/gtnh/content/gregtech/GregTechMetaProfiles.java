@@ -54,6 +54,17 @@ public final class GregTechMetaProfiles {
         builtin(GregTechTurbineFittingProfile.ID, GregTechTurbineFittingProfile.INSTANCE);
         builtin(GregTechNanoModuleProfile.ID, GregTechNanoModuleProfile.INSTANCE);
         builtin(GregTechModernTurbineResourceProfile.ID, GregTechModernTurbineResourceProfile.INSTANCE);
+        builtin(GregTechOreFactoryProfile.ID, GregTechOreFactoryProfile.INSTANCE);
+        builtin(GregTechNeutralizationProfile.ID, GregTechNeutralizationProfile.INSTANCE);
+        builtin(GregTechNeutralizationResources.ID, GregTechNeutralizationResources.INSTANCE);
+        builtin(GregTechWormholeProfile.ID, GregTechWormholeProfile.INSTANCE);
+        builtin(GregTechWormholeProfile.Network.ID, GregTechWormholeProfile.Network.INSTANCE);
+        builtin(GregTechWormholeResourceProfile.ID, GregTechWormholeResourceProfile.INSTANCE);
+        builtin(GregTechExoFoundryProfile.ID, GregTechExoFoundryProfile.INSTANCE);
+        builtin(GregTechExoFoundryProfile.Processing.ID, GregTechExoFoundryProfile.Processing.INSTANCE);
+        builtin(GregTechMolecularAssemblerProfile.ID, GregTechMolecularAssemblerProfile.INSTANCE);
+        builtin(GregTechMolecularAssemblerProfile.Network.ID, GregTechMolecularAssemblerProfile.Network.INSTANCE);
+        builtin(GregTechMolecularAssemblerProfile.Resources.ID, GregTechMolecularAssemblerProfile.Resources.INSTANCE);
         builtin(GregTechBaseFacingProfile.ID, GregTechBaseFacingProfile.INSTANCE);
         builtin(GregTechColliderModeProfile.ID, GregTechColliderModeProfile.INSTANCE);
         builtin(GregTechBeamControllerProfile.ID, GregTechBeamControllerProfile.INSTANCE);

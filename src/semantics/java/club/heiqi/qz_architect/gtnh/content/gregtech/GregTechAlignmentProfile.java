@@ -44,6 +44,8 @@ public final class GregTechAlignmentProfile implements GregTechMetaProfiles.Prof
         if (declared != null && declared.type != SemanticValue.Type.PROPERTIES) return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT配置profiles不是compound"));
         // normalize本身由MetaProfiles调用，直接读取当前profile，避免values再次进入normalize。
         SemanticValue value = SemanticFields.get(declared, ID), legacy = SemanticFields.get(state, "facing"), raw = SemanticFields.get(state, "properties");
+        // 普通Tooltip的显式front有独立校验与迁移边界；缺extended不是旧存档姿态缺失。
+        if (value == null && SemanticFields.get(declared, GregTechBaseFacingProfile.ID) != null) return state;
         if (value == null) {
             SemanticValue rotation = SemanticFields.get(raw, "eRotation"), flip = SemanticFields.get(raw, "eFlip");
             if (rotation == null && flip == null && SemanticFields.get(declared, GregTechMultiblockProfile.ID) == null) return state;

@@ -13,22 +13,23 @@ import net.minecraft.nbt.NBTTagCompound;
 
 /** loadComplete 闭合的命名映射；数字仅作 Host 反向键，正式身份使用原生名与枚举名。 */
 final class GregTechMachineNames {
-    static final GregTechMachineNames EMPTY = new GregTechMachineNames(Collections.emptyMap(), Collections.emptyMap(), Collections.emptySet(), Collections.emptyMap());
-    private final Map<Integer, String> canonicalNames;
+    static final GregTechMachineNames EMPTY = new GregTechMachineNames(Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap(), Collections.emptySet(), Collections.emptyMap());
+    private final Map<Integer, String> canonicalNames, runtimeNames;
     private final Map<Integer, String> semanticNames;
     private final Set<String> ambiguous;
     private final Map<Integer, String> problems;
 
-    private GregTechMachineNames(Map<Integer, String> canonicalNames, Map<Integer, String> semanticNames,
+    private GregTechMachineNames(Map<Integer, String> canonicalNames, Map<Integer, String> runtimeNames, Map<Integer, String> semanticNames,
         Set<String> ambiguous, Map<Integer, String> problems) {
         this.canonicalNames = Collections.unmodifiableMap(new HashMap<>(canonicalNames));
+        this.runtimeNames = Collections.unmodifiableMap(new HashMap<>(runtimeNames));
         this.semanticNames = Collections.unmodifiableMap(new HashMap<>(semanticNames));
         this.ambiguous = Collections.unmodifiableSet(new HashSet<>(ambiguous));
         this.problems = Collections.unmodifiableMap(new HashMap<>(problems));
     }
 
     static GregTechMachineNames create(Object[] prototypes) throws ReflectiveOperationException {
-        Map<Integer, String> canonical = new HashMap<>();
+        Map<Integer, String> canonical = new HashMap<>(), runtime = new HashMap<>();
         Set<String> originals = new HashSet<>(), duplicate = new HashSet<>();
         for (int id = 0; id < prototypes.length; id++) {
             Object prototype = prototypes[id];
@@ -36,6 +37,7 @@ final class GregTechMachineNames {
             String name = (String) prototype.getClass().getMethod("getMetaName").invoke(prototype);
             if (name == null || name.isEmpty()) continue;
             canonical.put(id, name);
+            runtime.put(id, GregTechNativeMachineIdentity.runtimeCanonical(id, prototype, name));
             if (!originals.add(name)) duplicate.add(name);
         }
         EnumNames variants = duplicate.isEmpty() ? new EnumNames(null) : enumNames();
@@ -65,7 +67,7 @@ final class GregTechMachineNames {
                 semantic.remove(previous);
             } else semantic.put(id, name);
         }
-        return new GregTechMachineNames(canonical, semantic, duplicate, problems);
+        return new GregTechMachineNames(canonical, runtime, semantic, duplicate, problems);
     }
 
     private static final class EnumNames {
@@ -116,6 +118,7 @@ final class GregTechMachineNames {
 
     private boolean matches(String canonical, NBTTagCompound data) {
         return canonical != null && data != null && data.hasKey("mID", 3)
-            && canonical.equals(canonicalNames.get(data.getInteger("mID")));
+            && (canonical.equals(canonicalNames.get(data.getInteger("mID")))
+                || canonical.equals(runtimeNames.get(data.getInteger("mID"))));
     }
 }

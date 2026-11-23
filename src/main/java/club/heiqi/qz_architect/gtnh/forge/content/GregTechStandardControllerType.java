@@ -31,6 +31,12 @@ public final class GregTechStandardControllerType {
     private static final String BEAM_BASE = ROOT + "beamcrafting.MTEBeamMultiBase";
 
     public static final GregTechStandardControllerType
+        ORE_FACTORY_LEGACY = finalController(GregTechOreFactoryFacts.LEGACY.type, EXTENDED, 1132, "multimachine.oreprocessor", false, MULTI, null),
+        ORE_FACTORY = finalController(GregTechOreFactoryFacts.MODERN.type, EXTENDED, 15564, "multimachine.oreprocessor", false, GregTechOreFactoryFacts.MODERN.type, GregTechDerivedControllerCapacity.ORE_FACTORY),
+        NEUTRALIZATION_ENGINE = finalController(GregTechNeutralizationFacts.TYPE, ENHANCED, 31088, GregTechNeutralizationFacts.CANONICAL, false, MULTI, null),
+        WORMHOLE = finalController(GregTechWormholeFacts.TYPE, ENHANCED, 13115, GregTechWormholeFacts.MACHINE, false, MULTI, null),
+        EXOFOUNDRY = finalController(GregTechExoFoundryFacts.TYPE, EXTENDED, 14050, GregTechExoFoundryFacts.MACHINE, true, GregTechExoFoundryFacts.TYPE, GregTechDerivedControllerCapacity.EXOFOUNDRY),
+        MOLECULAR_ASSEMBLER = finalController(GregTechMolecularAssemblerFacts.TYPE, EXTENDED, 14101, "largemolecularassembler", false, MULTI, null),
         BEAM_COLLIDER = beamController(GregTechBeamControllerFacts.Kind.COLLIDER, false),
         BEAM_CRAFTER = beamController(GregTechBeamControllerFacts.Kind.CRAFTER, true),
         BEAM_STABILIZER = beamController(GregTechBeamControllerFacts.Kind.STABILIZER, false),
@@ -371,6 +377,7 @@ public final class GregTechStandardControllerType {
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
     private static final GregTechStandardControllerType[] TYPES = {
+        ORE_FACTORY_LEGACY, ORE_FACTORY, NEUTRALIZATION_ENGINE, WORMHOLE, EXOFOUNDRY, MOLECULAR_ASSEMBLER,
         BEAM_COLLIDER, BEAM_CRAFTER, BEAM_STABILIZER, NANO_COMPLEX, NANO_BOARD_PROCESSOR, CHARCOAL_PIT, CLEANROOM, OIL_DRILL_INFINITE,
         PCB_FACTORY, PCB_BIO_CHAMBER, PCB_COOLING_TOWER, FLOTATION_CELL, FLOTATION_CELL_LEGACY, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, PLASMA_FORGE, TT_CHEMICAL_ENGINE, TT_FUEL_REFINERY, TT_NAQUADAH_REACTOR, POWER_SUBSTATION, SPINMATRON, DECAY_WAREHOUSE, QUANTUM_FORCE_TRANSFORMER,
         PURIFICATION_PLANT, PURIFICATION_CLARIFIER, PURIFICATION_OZONATION, PURIFICATION_FLOCCULATION, PURIFICATION_PH_ADJUSTMENT,
@@ -512,9 +519,15 @@ public final class GregTechStandardControllerType {
         return new GregTechStandardControllerType(ROOT + leaf, family.parent, family.parent, family.parent, id, "multimachine." + name,
             false, MULTI, null, MachineModes.NONE, null, family);
     }
+    private static GregTechStandardControllerType finalController(String type, String parent, int id, String machine,
+        boolean separated, String capacityOwner, GregTechDerivedControllerCapacity capacity) {
+        return new GregTechStandardControllerType(type, parent, type, type, id, machine, separated, capacityOwner, null, MachineModes.NONE, capacity);
+    }
+    boolean finalWaveController() { return this == ORE_FACTORY_LEGACY || this == ORE_FACTORY || this == NEUTRALIZATION_ENGINE
+        || this == WORMHOLE || this == EXOFOUNDRY || this == MOLECULAR_ASSEMBLER; }
     /** 独立配置与资源模块覆盖的精确身份，共享普通双槽恢复声明；不按继承扩大许可。 */
     boolean specializedController() {
-        return this == PCB_FACTORY || this == PCB_BIO_CHAMBER || this == PCB_COOLING_TOWER || flotationFamily()
+        return finalWaveController() || this == PCB_FACTORY || this == PCB_BIO_CHAMBER || this == PCB_COOLING_TOWER || flotationFamily()
             || this == HIP_COMPRESSOR || this == BLACK_HOLE_COMPRESSOR || this == PLASMA_FORGE || ttFuelFamily()
             || this == POWER_SUBSTATION || this == SPINMATRON || this == DECAY_WAREHOUSE || this == QUANTUM_FORCE_TRANSFORMER;
     }
@@ -642,6 +655,14 @@ public final class GregTechStandardControllerType {
 
     /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
     String configurationOwner(String name) {
+        if (finalWaveController()) {
+            if ("getAllowedVoidingModes".equals(name)) return "gregtech.api.interfaces.tileentity.IVoidable";
+            if ("supportsPowerPanel".equals(name) && (this == ORE_FACTORY_LEGACY || this == ORE_FACTORY || this == NEUTRALIZATION_ENGINE || this == WORMHOLE)) return type;
+            if ("supportsBatchMode".equals(name) && (this == ORE_FACTORY_LEGACY || this == EXOFOUNDRY)) return type;
+            if ("supportsVoidProtection".equals(name) && (this == ORE_FACTORY || this == EXOFOUNDRY)) return type;
+            if ("supportsSingleRecipeLocking".equals(name) && (this == ORE_FACTORY || this == WORMHOLE || this == MOLECULAR_ASSEMBLER)) return type;
+            return MULTI;
+        }
         if (specializedController()) {
             if ("isInputSeparationEnabled".equals(name) && fixedInputSeparation()) return type;
             if ("getAllowedVoidingModes".equals(name)) return "gregtech.api.interfaces.tileentity.IVoidable";
