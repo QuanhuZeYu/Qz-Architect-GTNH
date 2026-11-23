@@ -29,7 +29,16 @@ final class GregTechMolecularAssemblerFacts {
     static SemanticValue network(NBTTagCompound raw) throws IOException {
         if (raw == null) throw gap("来源NBT缺席"); NBTTagCompound intent = new NBTTagCompound();
         if (raw.hasKey("proxy")) intent.setTag("proxy", raw.getTag("proxy").copy());
-        return Network.values(ForgeSemanticNbt.project(intent), false, false);
+        return networkValue(intent, false, false);
+    }
+    private static SemanticValue networkValue(NBTTagCompound intent, boolean nodePresent, boolean ready) throws IOException {
+        // 即时安装回证与原生保存：空proxy根和未建wrapper的无根意图都是无身份冷态。
+        // 统一raw捕获/live观察的正本语义，原proxy存在性仍保在properties；不改变任何现场字段。
+        boolean emptyProxy = intent.func_150296_c().size() == 1 && intent.hasKey("proxy", 10)
+            && intent.getCompoundTag("proxy").hasNoTags();
+        SemanticValue projected = !nodePresent && !ready && (intent.hasNoTags() || emptyProxy)
+            ? SemanticValue.properties() : ForgeSemanticNbt.project(intent);
+        return Network.values(projected, nodePresent, ready);
     }
     static void requireNetwork(SemanticValue value) throws IOException {
         String p = Network.INSTANCE.validate(value); if (!p.isEmpty()) throw gap(p);
@@ -67,7 +76,7 @@ final class GregTechMolecularAssemblerFacts {
         SemanticValue configuration(Object meta) throws IOException { if (meta == null || meta.getClass() != type) throw gap("精确运行类变化"); return GregTechMolecularAssemblerProfile.values((Boolean) call(getter, meta)); }
         SemanticValue networkLive(Object meta) throws IOException {
             if (meta == null || meta.getClass() != type) throw gap("精确运行类变化"); Object proxy = read(gridProxy, meta);
-            if (proxy == null) return Network.values(SemanticValue.properties(), false, false);
+            if (proxy == null) return networkValue(new NBTTagCompound(), false, false);
             if (proxy.getClass() != proxyType) throw gap("代理精确类型变化");
             NBTTagCompound intent = new NBTTagCompound(); Object delayed = read(data, proxy);
             if (delayed != null) intent.setTag("proxy", ((NBTTagCompound) delayed).copy());
@@ -78,7 +87,7 @@ final class GregTechMolecularAssemblerFacts {
                 call(nodeSave, actualNode, "proxy", saved);
                 intent.setTag("node_identity", saved);
             }
-            return Network.values(ForgeSemanticNbt.project(intent), actualNode != null, (Boolean) read(ready, proxy));
+            return networkValue(intent, actualNode != null, (Boolean) read(ready, proxy));
         }
         void requireNetworkLive(Object meta) throws IOException { requireNetwork(networkLive(meta)); }
         void networkTarget(SemanticValue state) throws IOException {
