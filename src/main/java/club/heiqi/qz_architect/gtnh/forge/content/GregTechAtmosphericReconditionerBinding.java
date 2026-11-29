@@ -11,31 +11,30 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 public final class GregTechAtmosphericReconditionerBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = GregTechAtmosphericReconditionerCodec.TYPE;
     private final Object prototype;
-    private final GregTechAtmosphericReconditionerCodec.SourceFacts source;
-    private final GregTechAtmosphericReconditionerCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
-    public GregTechAtmosphericReconditionerBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "净化器尚未绑定原型"; }
+    private final GregTechPreparedFacts<GregTechAtmosphericReconditionerCodec.SourceFacts> source;
+    private final GregTechPreparedFacts<GregTechAtmosphericReconditionerCodec.OperationFacts> operations;
+    public GregTechAtmosphericReconditionerBinding() {
+        prototype = null;
+        source = GregTechPreparedFacts.unavailable("大气净化器：净化器尚未绑定原型");
+        operations = source.derive("大气净化器：净化器正常配置不可用：", GregTechAtmosphericReconditionerCodec.OperationFacts::new);
+    }
     private GregTechAtmosphericReconditionerBinding(Object prototype) {
-        this.prototype = prototype; GregTechAtmosphericReconditionerCodec.SourceFacts facts = null; String problem = "";
-        try { facts = new GregTechAtmosphericReconditionerCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器来源不可用：" + GregTechAbi.expectedFailure(unavailable); }
-        source = facts; sourceProblem = problem; GregTechAtmosphericReconditionerCodec.OperationFacts normal = null;
-        if (facts != null) try { normal = new GregTechAtmosphericReconditionerCodec.OperationFacts(facts); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError unavailable) { problem = "净化器正常配置不可用：" + GregTechAbi.expectedFailure(unavailable); }
-        operations = normal; operationProblem = problem;
+        this.prototype = prototype;
+        source = GregTechPreparedFacts.prepare("大气净化器：净化器来源不可用：", () -> new GregTechAtmosphericReconditionerCodec.SourceFacts(prototype));
+        operations = source.derive("大气净化器：净化器正常配置不可用：", GregTechAtmosphericReconditionerCodec.OperationFacts::new);
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public boolean requiresConfiguration() { return true; }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechAtmosphericReconditionerBinding(prototype) : null; }
     private GregTechAtmosphericReconditionerCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
-        if (source == null) throw GregTechAtmosphericReconditionerCodec.gap(sourceProblem);
-        source.definition(definition);
+        GregTechAtmosphericReconditionerCodec.SourceFacts fixed = source.require();
+        fixed.definition(definition);
         if (definition.profiles.binding(GregTechAtmosphericReconditionerProfile.ID) != this) throw GregTechAtmosphericReconditionerCodec.gap("缺固定所属binding");
-        return source;
+        return fixed;
     }
     private GregTechAtmosphericReconditionerCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
-        source(definition); if (operations == null) throw GregTechAtmosphericReconditionerCodec.gap(operationProblem); return operations;
+        source(definition); return operations.require();
     }
     private static GregTechAtmosphericReconditionerBinding bound(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechAtmosphericReconditionerProfile.ID);

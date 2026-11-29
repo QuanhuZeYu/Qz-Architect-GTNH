@@ -13,29 +13,28 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechOwnerDetectorBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = GregTechOwnerDetectorCodec.TYPE;
     private final Object prototype;
-    private final GregTechOwnerDetectorCodec.SourceFacts source;
-    private final GregTechOwnerDetectorCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
-    public GregTechOwnerDetectorBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "玩家检测器尚未绑定原型"; }
+    private final GregTechPreparedFacts<GregTechOwnerDetectorCodec.SourceFacts> source;
+    private final GregTechPreparedFacts<GregTechOwnerDetectorCodec.OperationFacts> operations;
+    public GregTechOwnerDetectorBinding() {
+        prototype = null;
+        source = GregTechPreparedFacts.unavailable("玩家检测器尚未绑定原型");
+        operations = source.derive("玩家检测器正常工具不可用：", GregTechOwnerDetectorCodec.OperationFacts::new);
+    }
     private GregTechOwnerDetectorBinding(Object prototype) {
-        this.prototype = prototype; GregTechOwnerDetectorCodec.SourceFacts fixed = null; String problem = "";
-        try { fixed = new GregTechOwnerDetectorCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器来源不可用：" + GregTechAbi.expectedFailure(failure); }
-        source = fixed; sourceProblem = problem; GregTechOwnerDetectorCodec.OperationFacts normal = null;
-        if (fixed != null) try { normal = new GregTechOwnerDetectorCodec.OperationFacts(fixed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "玩家检测器正常工具不可用：" + GregTechAbi.expectedFailure(failure); }
-        operations = normal; operationProblem = problem;
+        this.prototype = prototype;
+        source = GregTechPreparedFacts.prepare("玩家检测器来源不可用：", () -> new GregTechOwnerDetectorCodec.SourceFacts(prototype));
+        operations = source.derive("玩家检测器正常工具不可用：", GregTechOwnerDetectorCodec.OperationFacts::new);
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechOwnerDetectorBinding(prototype) : null; }
-    private GregTechOwnerDetectorCodec.SourceFacts sourceFacts() throws IOException { if (source == null) throw GregTechOwnerDetectorCodec.gap(sourceProblem); source.shape(prototype); return source; }
+    private GregTechOwnerDetectorCodec.SourceFacts sourceFacts() throws IOException { GregTechOwnerDetectorCodec.SourceFacts fixed = source.require(); fixed.shape(prototype); return fixed; }
     private GregTechOwnerDetectorCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechOwnerDetectorCodec.SourceFacts fixed = sourceFacts(); fixed.definition(definition);
         if (definition.profiles.binding(GregTechOwnerDetectorProfile.ID) != this) throw GregTechOwnerDetectorCodec.gap("玩家检测器缺同用途所属binding"); return fixed;
     }
     private GregTechOwnerDetectorCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
-        source(definition); if (operations == null) throw GregTechOwnerDetectorCodec.gap(operationProblem); return operations;
+        source(definition); return operations.require();
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechOwnerDetectorProfile.ID);
@@ -65,7 +64,7 @@ public final class GregTechOwnerDetectorBinding implements GregTechMetaBindings.
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, value, meta); GregTechOwnerDetectorCodec.OperationFacts normal = normal(definition);
-        SemanticValue current = meta == null ? GregTechOwnerDetectorProfile.values(true) : source.shape(meta);
+        SemanticValue current = meta == null ? GregTechOwnerDetectorProfile.values(true) : source.require().shape(meta);
         if (actor != null || !value.equals(current)) normal.requireActor(meta, actor);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { apply(definition, value, meta, null); }

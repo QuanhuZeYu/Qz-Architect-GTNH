@@ -13,24 +13,22 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstru
 public final class GregTechBuckBinding implements GregTechMetaBindings.Binding {
     public static final String TYPE = GregTechBuckCodec.TYPE;
     private final Object prototype;
-    private final GregTechBuckCodec.SourceFacts source;
-    private final GregTechBuckCodec.OperationFacts operations;
-    private final String sourceProblem, operationProblem;
-    public GregTechBuckBinding() { prototype = null; source = null; operations = null; sourceProblem = operationProblem = "Buck尚未绑定原型"; }
+    private final GregTechPreparedFacts<GregTechBuckCodec.SourceFacts> source;
+    private final GregTechPreparedFacts<GregTechBuckCodec.OperationFacts> operations;
+    public GregTechBuckBinding() {
+        prototype = null;
+        source = GregTechPreparedFacts.unavailable("Buck尚未绑定原型");
+        operations = source.derive("Buck正常工具不可用：", GregTechBuckCodec.OperationFacts::new);
+    }
     private GregTechBuckBinding(Object prototype) {
-        this.prototype = prototype; GregTechBuckCodec.SourceFacts fixed = null; String problem = "";
-        try { fixed = new GregTechBuckCodec.SourceFacts(prototype); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck来源不可用：" + GregTechAbi.expectedFailure(failure); }
-        source = fixed; sourceProblem = problem; GregTechBuckCodec.OperationFacts normal = null;
-        if (fixed != null) try { normal = new GregTechBuckCodec.OperationFacts(fixed); }
-        catch (ReflectiveOperationException | IOException | RuntimeException | LinkageError failure) { problem = "Buck正常工具不可用：" + GregTechAbi.expectedFailure(failure); }
-        operations = normal; operationProblem = problem;
+        this.prototype = prototype;
+        source = GregTechPreparedFacts.prepare("Buck来源不可用：", () -> new GregTechBuckCodec.SourceFacts(prototype));
+        operations = source.derive("Buck正常工具不可用：", GregTechBuckCodec.OperationFacts::new);
     }
     public static boolean supported(Object prototype) { return prototype != null && TYPE.equals(prototype.getClass().getName()); }
     @Override public boolean probe(Object prototype) { return supported(prototype); }
     @Override public GregTechEnergyContent.EnergyQualification energyQualification()throws IOException {
-        if(source==null)throw GregTechBuckCodec.gap(sourceProblem);
-        final GregTechBuckCodec.SourceFacts fixed=source;
+        final GregTechBuckCodec.SourceFacts fixed = source.require();
         return new GregTechEnergyContent.EnergyQualification() {
             @Override public void verifyPublishedIdentity(Object[] registry,int id,int metadata,Object prototype,String canonical)throws IOException {
                 fixed.registry.published("能源来源");
@@ -51,13 +49,13 @@ public final class GregTechBuckBinding implements GregTechMetaBindings.Binding {
     }
 
     @Override public GregTechMetaBindings.Binding bindEntry(Object prototype) { return supported(prototype) ? new GregTechBuckBinding(prototype) : null; }
-    GregTechBuckCodec.SourceFacts energyFacts() throws IOException { if (source == null) throw GregTechBuckCodec.gap(sourceProblem); source.shape(prototype); return source; }
+    GregTechBuckCodec.SourceFacts energyFacts() throws IOException { GregTechBuckCodec.SourceFacts fixed = source.require(); fixed.shape(prototype); return fixed; }
     private GregTechBuckCodec.SourceFacts source(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechBuckCodec.SourceFacts fixed = energyFacts(); fixed.definition(definition);
         if (definition.profiles.binding(GregTechBuckProfile.ID) != this) throw GregTechBuckCodec.gap("Buck缺同用途所属binding"); return fixed;
     }
     private GregTechBuckCodec.OperationFacts normal(ForgeGregTechMachines.Definition definition) throws IOException {
-        source(definition); if (operations == null) throw GregTechBuckCodec.gap(operationProblem); return operations;
+        source(definition); return operations.require();
     }
     public static int requireAppearance(ForgeGregTechMachines.Definition definition) throws IOException {
         GregTechMetaBindings.Binding binding = definition == null ? null : definition.profiles.binding(GregTechBuckProfile.ID);
@@ -85,16 +83,16 @@ public final class GregTechBuckBinding implements GregTechMetaBindings.Binding {
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
         GregTechBuckCodec.checked(value, source(definition).tier); source(definition).shape(meta == null ? prototype : meta);
         if (definition.energyStore == null) throw GregTechBuckCodec.gap("Buck缺固定能源模式与Store");
-        if (meta != null) source.verifyRuntime(meta, null, null);
+        if (meta != null) source.require().verifyRuntime(meta, null, null);
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
         preflight(definition, value, meta); GregTechBuckCodec.OperationFacts normal = normal(definition);
-        SemanticValue current = meta == null ? GregTechBuckProfile.defaults() : source.configuration(meta);
+        SemanticValue current = meta == null ? GregTechBuckProfile.defaults() : source.require().configuration(meta);
         if (actor != null || !value.equals(current)) normal.requireActor(meta, actor);
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { apply(definition, value, meta, null); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException {
-        preflight(definition, value, meta); normal(definition).apply(meta, value, actor); source.verifyRuntime(meta, value, null);
+        preflight(definition, value, meta); normal(definition).apply(meta, value, actor); source.require().verifyRuntime(meta, value, null);
     }
     @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {}
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
