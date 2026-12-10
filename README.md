@@ -8,10 +8,14 @@ GTNH 2.9.0 的蓝图内容适配。当前从原 Architect 迁入 GregTech、Mali
 
 使用 JDK25 与本仓 Gradle Wrapper，生产制品保留 Java8 bytecode。先向同一 Maven URI 发布核心和 Minecraft 的 `development-java8` 接口，再按[属性](gradle.properties)所选版本消费：
 
+自身版本由统一 Git helper 派生，`versionInfo` 显示实际值；精确数字 tag 使用 tag 名，后续提交带距离与哈希，dirty 附内容指纹，无数字 tag 使用 `0.0.0-dev-g<sha>`。自身 `architectGtnhVersion` 和环境版本覆盖已废除；`architectCoreVersion`、`architectHostVersion` 保留为上游依赖版本。正式发布先执行 `verifyReleaseVersion -PreleaseTag=<tag>`，要求 clean、精确 annotated 数字 tag。
+
 ```text
 ./gradlew build -ParchitectRepository=<Maven URI> -ParchitectCoreVersion=<核心版本> -ParchitectHostVersion=<宿主版本>
 ./gradlew publishWorkspace -ParchitectRepository=<Maven URI> -ParchitectPublicationRepository=<发布 Maven URI>
 ```
+
+仓库优先使用 `-ParchitectRepository=<Maven URI>` 或 `ARCHITECT_REPOSITORY`；工作站默认依次发现根 `build/architect-maven`、`.local/maven`、`build/maven`。独立检出或外部 CI 须提供包含所选核心与宿主接口的仓库，版本保持独立声明。
 
 `src/semantics` 只依赖 `asia.quanhuzeyu.architect:core`，通过 `ContentSemanticsProvider` 贡献规则；`semanticsJar` 产出独立的 `gtnh-semantics`，供没有游戏的 Java8 宿主显式配合核心消费。`src/main` 通过 Minecraft 的宿主／客户端扩展接口贡献捕获、安装和外观能力，编译依赖核心与 `minecraft-host:<宿主版本>:development-java8`。正式 Mod 包含本仓语义输出，核心由 Minecraft 主 Mod 提供。
 

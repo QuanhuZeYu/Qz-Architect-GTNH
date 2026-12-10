@@ -3,8 +3,7 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 group = "asia.quanhuzeyu.architect"
-findProperty("architectGtnhVersion")?.toString()?.let { version = it }
-extra["modVersion"] = version.toString()
+apply(from = "gradle/git-version.gradle")
 val semantics by sourceSets.creating
 val architectCoreVersion = providers.gradleProperty("architectCoreVersion").get()
 val architectHostVersion = providers.gradleProperty("architectHostVersion").get()
@@ -36,7 +35,8 @@ publishing {
     }
     repositories.maven {
         name = "ArchitectWorkspace"
-        url = uri(providers.gradleProperty("architectPublicationRepository").orElse(layout.buildDirectory.dir("maven").map { it.asFile.toURI().toString() }).get())
+        url = uri(findProperty("architectPublicationRepository")?.toString()
+            ?: layout.buildDirectory.dir("maven").get().asFile.toURI().toString())
     }
 }
 tasks.register("publishWorkspace") { dependsOn("publishSemanticsPublicationToArchitectWorkspaceRepository") }
