@@ -15,7 +15,7 @@ import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
-/** 仅处理 1.6.63 的独立长方体；不转存原生结构、切角或嵌套实体。 */
+/** 仅独立长方体可安装。固定双格的指针只在捕获端解析，不参与落地或拆旧。 */
 final class LittleTilesTags {
     private static final String TYPE = "LittleTilesTileEntity";
     private static final String[] BOUNDS = { "minX", "minY", "minZ", "maxX", "maxY", "maxZ" };
@@ -23,6 +23,10 @@ final class LittleTilesTags {
     private LittleTilesTags() {}
 
     static LittleTilesState read(NBTTagCompound data) throws HostEncodingGap {
+        return read(data, false);
+    }
+
+    static LittleTilesState read(NBTTagCompound data, boolean capture) throws HostEncodingGap {
         if (data == null || !TYPE.equals(data.getString("id")) || !data.hasKey("tilesCount", 3)) {
             throw new HostEncodingGap("微方块缺少载体或分件数量");
         }
@@ -39,15 +43,82 @@ final class LittleTilesTags {
         if (data.func_150296_c().size() != fields) {
             throw new HostEncodingGap("微方块载体含额外状态");
         }
+        FixedLink link = null;
         List<Box> boxes = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            boxes.add(readBox(data.getCompoundTag("t" + i)));
+            NBTTagCompound part = data.getCompoundTag("t" + i);
+            if (capture && count == 1 && part.getBoolean("isStructure")) {
+                // 只接受恰好一个箱体的两格结构，不复制结构栈、容器或第三方配置。
+                if (part.hasKey("stack") || part.func_150296_c().size() > 32) {
+                    throw new HostEncodingGap("固定结构含掉落栈或额外配置");
+                }
+                // 捕获调用者独立解码了本格，附件持有原始字节；直接移除已核对的键，不递归复制未知内容。
+                link = extractLink(part);
+            }
+            boxes.add(readBox(part));
         }
-        LittleTilesState state = LittleTilesState.checked(boxes);
+        LittleTilesState state = LittleTilesState.checked(boxes, link);
         if (state == null) {
             throw new HostEncodingGap("微方块材质无效、箱体越界或重叠");
         }
         return state;
+    }
+
+    private static FixedLink extractLink(NBTTagCompound part) throws HostEncodingGap {
+        boolean main = part.getBoolean("main");
+        if (!part.hasKey("isStructure", 1) || part.getByte("isStructure") != 1) {
+            throw new HostEncodingGap("微方块结构标记无效");
+        }
+        part.removeTag("isStructure");
+        String prefix = "";
+        if (main) {
+            if (!part.hasKey("main", 1) || part.getByte("main") != 1 || !"fixed".equals(part.getString("id"))
+                || !part.hasKey("count", 3) || part.getInteger("count") != 2) {
+                throw new HostEncodingGap("仅支持两格固定结构的预览");
+            }
+            part.removeTag("main");
+            part.removeTag("id");
+            part.removeTag("count");
+            // 原生主表顺序不固定，按零偏移和自身最小角判定主项。
+            String self = self(part, "i0") ? "i0" : "i1";
+            if (!self(part, self)) throw new HostEncodingGap("固定结构缺少主件自身坐标");
+            removePoint(part, self);
+            prefix = "i0".equals(self) ? "i1" : "i0";
+        }
+        int axis = 0;
+        for (int i = 0; i < 3; i++) {
+            int delta = integer(part, prefix + "coord" + "XYZ".charAt(i));
+            if (delta == 0) continue;
+            if (axis != 0 || delta < -1 || delta > 1) throw new HostEncodingGap("固定结构成员不相邻");
+            axis = delta * (i + 1);
+        }
+        FixedLink link = FixedLink.checked(main, axis, integer(part, prefix + "posx"),
+            integer(part, prefix + "posy"), integer(part, prefix + "posz"));
+        if (link == null) throw new HostEncodingGap("固定结构指针无效");
+        removePoint(part, prefix);
+        return link;
+    }
+
+    private static int integer(NBTTagCompound part, String key) throws HostEncodingGap {
+        if (!part.hasKey(key, 3)) throw new HostEncodingGap("固定结构缺少整数坐标：" + key);
+        return part.getInteger(key);
+    }
+
+    private static boolean self(NBTTagCompound part, String prefix) throws HostEncodingGap {
+        for (int i = 0; i < 3; i++) {
+            if (integer(part, prefix + "coord" + "XYZ".charAt(i)) != 0
+                || integer(part, prefix + "pos" + "xyz".charAt(i)) != integer(part, "bBox0min" + "XYZ".charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void removePoint(NBTTagCompound part, String prefix) {
+        for (int i = 0; i < 3; i++) {
+            part.removeTag(prefix + "coord" + "XYZ".charAt(i));
+            part.removeTag(prefix + "pos" + "xyz".charAt(i));
+        }
     }
 
     private static Box readBox(NBTTagCompound tag) throws HostEncodingGap {

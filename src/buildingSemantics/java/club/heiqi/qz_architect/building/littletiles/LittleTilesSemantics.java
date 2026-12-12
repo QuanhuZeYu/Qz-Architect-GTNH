@@ -15,6 +15,7 @@ import club.heiqi.qz_architect.core.space.SpatialTransform;
 public final class LittleTilesSemantics implements ContentSemantics.Capability {
     public static final String BLOCK = "littletiles:BlockLittleTiles";
     public static final String PROVIDER = "qz:littletiles";
+    public static final String FIXED_PREVIEW = "固定微缩结构仅供预览，需要整组安装，不能拆成独立分件";
 
     private LittleTilesSemantics() {}
 
@@ -44,6 +45,8 @@ public final class LittleTilesSemantics implements ContentSemantics.Capability {
             if (problem == null || problem.isEmpty()) {
                 problem = "微方块材质或格内箱体无效";
             }
+        } else if (state.link != null) {
+            problem = FIXED_PREVIEW;
         } else {
             // 每个箱体是一件成品。宿主用变换后的箱体生成精确物品资料。
             for (LittleTilesState.Box box : state.boxes) {
@@ -52,7 +55,8 @@ public final class LittleTilesSemantics implements ContentSemantics.Capability {
                 products.add(new Material(key, box.meta, 1));
             }
         }
-        return new Interpretation(record.contract, record.value, true, products, Collections.emptyList(), "",
+        String role = state == null || state.link == null ? "" : state.link.main ? "fixed_main" : "fixed_member";
+        return new Interpretation(record.contract, record.value, true, products, Collections.emptyList(), role,
             null, false, problem, record.value, new int[] { 1, 2, 3 }, Collections.emptyList(),
             SemanticValue.properties(), state != null);
     }

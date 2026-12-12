@@ -76,11 +76,25 @@ public final class LittleTilesAppearance implements VanillaBlockAppearance.Rende
         PreviewPart.Key key = new PreviewPart.Key(cell.x + direction.offsetX, cell.y + direction.offsetY,
             cell.z + direction.offsetZ);
         Interpretation value = part.contentStates.get(key);
-        if (value == null || !value.semanticComplete || !value.problem.isEmpty()
-            || !LittleTilesSemantics.BLOCK.equals(value.identity)) {
-            return null;
-        }
-        return LittleTilesState.decode(value.state);
+        if (!readable(value)) return null;
+        LittleTilesState target = LittleTilesState.decode(value.state);
+        if (target == null || target.link == null) return target;
+        // 只在已经读取的相邻记录中查找。目标格差随姿态变化，原生查找键与双方来源最小角核对。
+        PreviewPart.Key other = new PreviewPart.Key(key.x + target.link.offset(1), key.y + target.link.offset(2),
+            key.z + target.link.offset(3));
+        Interpretation peer = part.contentStates.get(other);
+        if (!readable(peer) || !LittleTilesSemantics.FIXED_PREVIEW.equals(peer.problem)
+            || !Arrays.equals(value.localBasis(), peer.localBasis())) return null;
+        LittleTilesState source = LittleTilesState.decode(value.localState);
+        LittleTilesState neighbor = LittleTilesState.decode(peer.localState);
+        if (source == null || source.link == null || !source.link.pointsTo(neighbor)
+            || !neighbor.link.pointsTo(source)) return null;
+        return target;
+    }
+
+    private static boolean readable(Interpretation value) {
+        return value != null && value.semanticComplete && LittleTilesSemantics.BLOCK.equals(value.identity)
+            && (value.problem.isEmpty() || LittleTilesSemantics.FIXED_PREVIEW.equals(value.problem));
     }
 
     private static int boundary(Box box, int side) {

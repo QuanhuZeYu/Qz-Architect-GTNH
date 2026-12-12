@@ -14,9 +14,11 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 public final class LittleTilesState {
     public static final int MAX_BOXES = 128;
     public final List<Box> boxes;
+    public final FixedLink link;
 
-    private LittleTilesState(List<Box> boxes) {
+    private LittleTilesState(List<Box> boxes, FixedLink link) {
         this.boxes = Collections.unmodifiableList(new ArrayList<>(boxes));
+        this.link = link;
     }
 
     public static final class Box {
@@ -97,7 +99,11 @@ public final class LittleTilesState {
     }
 
     static LittleTilesState checked(List<Box> boxes) {
-        if (boxes.isEmpty() || boxes.size() > MAX_BOXES) {
+        return checked(boxes, null);
+    }
+
+    static LittleTilesState checked(List<Box> boxes, FixedLink link) {
+        if (boxes.isEmpty() || boxes.size() > MAX_BOXES || link != null && boxes.size() != 1) {
             return null;
         }
         // 每个格内体素至多访问一次，超出合法体积立即停止。
@@ -117,7 +123,7 @@ public final class LittleTilesState {
                 }
             }
         }
-        return new LittleTilesState(boxes);
+        return new LittleTilesState(boxes, link);
     }
 
     SemanticValue value() {
@@ -125,8 +131,9 @@ public final class LittleTilesState {
         for (Box box : boxes) {
             values.add(box.value());
         }
-        return SemanticValue.properties(property("semantic_complete", SemanticValue.bool(true)),
+        SemanticValue state = SemanticValue.properties(property("semantic_complete", SemanticValue.bool(true)),
             property("boxes", SemanticValue.list(values)));
+        return link == null ? state : SemanticFields.with(state, "fixed", link.value());
     }
 
     LittleTilesState transform(int[] basis) {
@@ -134,12 +141,14 @@ public final class LittleTilesState {
         for (Box box : boxes) {
             result.add(box.transform(basis));
         }
-        return new LittleTilesState(result);
+        return new LittleTilesState(result, link == null ? null : link.transform(basis));
     }
 
     public static LittleTilesState decode(SemanticValue value) {
-        if (value == null || value.type != SemanticValue.Type.PROPERTIES || value.propertyValues().size() != 2
-            || !SemanticFields.flag(value, "semantic_complete")) {
+        if (!SemanticFields.flag(value, "semantic_complete")) return null;
+        SemanticValue fixed = SemanticFields.get(value, "fixed");
+        FixedLink link = FixedLink.decode(fixed);
+        if (fixed != null && link == null || value.propertyValues().size() != (link == null ? 2 : 3)) {
             return null;
         }
         SemanticValue items = SemanticFields.get(value, "boxes");
@@ -150,6 +159,6 @@ public final class LittleTilesState {
         for (SemanticValue item : items.list()) {
             result.add(Box.decode(item));
         }
-        return checked(result);
+        return checked(result, link);
     }
 }

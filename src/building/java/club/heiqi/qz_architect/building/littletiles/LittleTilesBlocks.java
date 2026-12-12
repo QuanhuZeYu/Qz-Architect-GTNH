@@ -74,16 +74,21 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
         if (!supported && (ForgeSourceInput.extension(ID) != null || owner != null && !PROVIDER.equals(owner))) {
             return;
         }
-        ForgeSourceInput source = new ForgeSourceInput().snapshot();
         registry.register(ID, PROVIDER, null, (cell, assembler) -> {
             SemanticValue state;
             if (!supported || !VERSION.equals(cell.modVersion) || !CARRIER.equals(cell.implementation)) {
                 state = gap("微方块来源不是受支持的 LittleTiles 1.6.63");
             } else if (cell.inventorySlots >= 0 || cell.relations != null || cell.observations != null) {
                 state = gap("微方块含未声明的库存、关系或观测");
+            } else if (cell.metadata != 0) {
+                state = gap("微方块载体元数据无效");
             } else {
                 NBTTagCompound data = cell.nbt == null ? null : NbtSnapshot.decode(cell.nbt);
-                state = source.observeContent(ID, cell.metadata, data);
+                try {
+                    state = LittleTilesTags.read(data, true).value();
+                } catch (HostEncodingGap missing) {
+                    state = gap(missing.getMessage());
+                }
             }
             VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
             return assembler.content(ID, state);
@@ -150,7 +155,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
     @Override
     public String problem(SemanticValue state) {
         try {
-            require(state);
+            visual(state);
             return "";
         } catch (HostEncodingGap missing) {
             return missing.getMessage();
@@ -158,6 +163,18 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
     }
 
     private static LittleTilesState require(SemanticValue value) throws HostEncodingGap {
+        LittleTilesState state = visual(value);
+        if (state.link != null) throw new HostEncodingGap(LittleTilesSemantics.FIXED_PREVIEW);
+        return state;
+    }
+
+    @Override
+    public String installationProblem(Interpretation target, int metadata, boolean provider) {
+        if (SemanticFields.get(target.state, "fixed") != null) return LittleTilesSemantics.FIXED_PREVIEW;
+        return ForgeBlockContent.Adapter.super.installationProblem(target, metadata, provider);
+    }
+
+    private static LittleTilesState visual(SemanticValue value) throws HostEncodingGap {
         LittleTilesState state = LittleTilesState.decode(value);
         if (state == null) {
             throw new HostEncodingGap("微方块目标状态不完整");
