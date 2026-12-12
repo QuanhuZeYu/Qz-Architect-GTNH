@@ -48,9 +48,9 @@ public final class GregTechGtppBusTextures {
         IIconContainer[] colors = Textures.BlockIcons.OVERLAY_PIPE_COLORS;
         final IIconContainer marker = input && colors != null && colors.length == 17 ? colors[color + 1] : null;
         if (pipe == null || indicators && sign == null || input && marker == null) throw gap("原静止图标未注册");
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, GregTechGtppBusTextures::gap, side -> {
             if (side < 0 || side > 5) throw new IllegalArgumentException("GT++总线材质面超出六侧");
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳背景不可见");
             if (side == facing) {

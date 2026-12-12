@@ -36,8 +36,8 @@ final class GregTechEnergyHatchTextures {
         SemanticValue appearance = GregTechHatchTextures.appearance(definition, state, model.tier, color, facing, "能源仓");
         GregTechHatchContext contexts = definition.profiles.hatchContext();
         final int texture; try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
         return GregTechResourceModels.faces(model.revision, GregTechEnergyHatchTextures::gap, side -> {
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
             List<GregTechMachineTextures.Layer> layers = GregTechMachineTextures.layers(side == facing
                 ? new Object[] {background, model.front} : new Object[] {background}, side);
             if (layers.isEmpty()) throw gap("机壳与口层不可见");

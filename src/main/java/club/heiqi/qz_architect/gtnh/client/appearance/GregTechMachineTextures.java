@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -31,6 +32,13 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent;
 @SideOnly(Side.CLIENT)
 final class GregTechMachineTextures {
     private static final String ROOT = "gregtech.common.render.";
+    // 仅复用确切实现类上已成功打开的固定字段。图标、染色与子纹理仍从本次实例读取。
+    private static final ClassValue<Map<String, Field>> FIELDS = new ClassValue<Map<String, Field>>() {
+        @Override
+        protected Map<String, Field> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<>();
+        }
+    };
     private GregTechMachineTextures() {}
 
     static List<Layer> layers(Object[] textures, int side) { return layers(textures, side, null); }
@@ -56,7 +64,11 @@ final class GregTechMachineTextures {
                 Object[] faces = array(texture, "mTextures");
                 if (faces.length != 6) throw gap("GTSidedTextureRender缺少六侧材质");
                 // 原生Sided先检查全部子材质有效性；外层mRGBa已写入各子材质，不再二次调制。
-                for (Object face : faces) if (!valid(face, new IdentityHashMap<>())) return;
+                // valid 在 finally 中退出当前路径；兄弟面可以共用同一张空路径表。
+                Map<Object, Boolean> checking = new IdentityHashMap<>();
+                for (Object face : faces) {
+                    if (!valid(face, checking)) return;
+                }
                 append(faces[side], side, output, visiting, pose);
             } else if (type.equals(ROOT + "GTRenderedTexture")) {
                 rendered(texture, side, output, pose);
@@ -207,8 +219,14 @@ final class GregTechMachineTextures {
     /** 仅读确切数据类自身声明的字段；子类在上面的分发处给出独立gap。 */
     private static Object field(Object owner, String name) {
         try {
-            Field field = owner.getClass().getDeclaredField(name);
-            field.setAccessible(true);
+            Class<?> type = owner.getClass();
+            Map<String, Field> fields = FIELDS.get(type);
+            Field field = fields.get(name);
+            if (field == null) {
+                field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                fields.put(name, field);
+            }
             return field.get(owner);
         } catch (ReflectiveOperationException | SecurityException error) {
             throw gap(owner.getClass().getName() + "." + name + "字段ABI不可用：" + error.getClass().getSimpleName());

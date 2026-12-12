@@ -60,9 +60,8 @@ public final class GregTechDataEndpointTextures {
         final Object sideTexture = TextureFactory.of(sideIcon, Dyes.getModulation(color, Dyes.MACHINE_METAL.getRGBA()).clone());
         final Object connectorTexture = TextureFactory.of(connectorIcon);
         final long revision = GregTechMachineResources.revision();
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, GregTechDataEndpointTextures::gap, side -> {
-
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("数据端点背景不可见");
             if (side == facing) layers.addAll(GregTechMachineTextures.layers(new Object[] {sideTexture, connectorTexture}, side));

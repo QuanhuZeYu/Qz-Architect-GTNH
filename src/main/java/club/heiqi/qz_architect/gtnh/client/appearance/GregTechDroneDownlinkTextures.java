@@ -46,8 +46,8 @@ final class GregTechDroneDownlinkTextures {
             GregTechDroneProfiles.ROTATIONS.indexOf(SemanticFields.text(config, "rotation")), 0));
         GregTechHatchContext contexts = definition.profiles.hatchContext();
         final int texture; try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
         return GregTechResourceModels.faces(model.revision, GregTechDroneDownlinkTextures::gap, side -> {
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳背景不可见");
             if (side == facing) layers.addAll(GregTechMachineTextures.extendedIcon(model.front, side, pose));

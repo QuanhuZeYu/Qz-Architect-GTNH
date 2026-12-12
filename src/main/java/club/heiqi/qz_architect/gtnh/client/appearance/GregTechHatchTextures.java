@@ -105,8 +105,8 @@ final class GregTechHatchTextures {
         final int texture;
         try { texture = contexts.textureId(appearance); }
         catch (IOException unavailable) { throw new VanillaBlockAppearance.Unavailable(unavailable.getMessage()); }
+        Object background = background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, reason -> new VanillaBlockAppearance.Unavailable(family + reason), side -> {
-            Object background = background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw new VanillaBlockAppearance.Unavailable(family + "背景不可见");
             if (side == facing) for (IIconContainer front : fronts)
@@ -115,7 +115,7 @@ final class GregTechHatchTextures {
         });
     }
 
-    /** 同包所属仓口复用固定背景解析，资源代次与Active owner校验由此入口统一维护。 */
+    /** 每次准备只核一次命名来源与 Active owner；六侧在同一资源代次内分别解释该背景的面层。 */
     static Object background(GregTechHatchContext contexts, SemanticValue appearance, int textureId, int tier, int color, ForgeBlockContent source) {
         if (textureId != 0) {
             Object texture = Textures.BlockIcons.getCasingTextureForId(textureId);

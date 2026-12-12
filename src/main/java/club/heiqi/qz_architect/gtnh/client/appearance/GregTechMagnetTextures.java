@@ -43,8 +43,8 @@ final class GregTechMagnetTextures {
         final int texture;
         try { texture = contexts.textureId(appearance); }
         catch (IOException unavailable) { GregTechAbi.expectedFailure(unavailable); throw new VanillaBlockAppearance.Unavailable("磁体舱背景不可用", unavailable); }
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
         return GregTechResourceModels.faces(model.revision, GregTechMagnetTextures::gap, side -> {
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, model.tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳背景不可见");
             if (side == facing) {

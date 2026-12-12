@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -648,7 +649,7 @@ final class GregTechStandardControllerTextures {
         Descriptor descriptor = find(definition);
         // Definition已由所属固定命名表按正式身份选出；重名热解炉的语义别名不等于原生构造名。
         if (descriptor == null || definition.pipe || definition.id != descriptor.type.id) throw gap("不是已核命名注册原型");
-        descriptor.verify(definition.prototype().getClass());
+        Method casingGetter = descriptor.verify(definition.prototype().getClass());
         // 只在命中所属型号后解析图标；单个可选ABI缺口不使共享类型表初始化失败。
         try {
             if (descriptor.geometryScope == GeometryScope.NEUTRALIZATION_BODY) {
@@ -659,7 +660,7 @@ final class GregTechStandardControllerTextures {
                 return GregTechAlignedControllerCube.prepare(definition, state, body, descriptor.front.get(), descriptor.glow.get());
             }
             if (descriptor.geometryScope == GeometryScope.BASE_WORLD_UP || descriptor.geometryScope == GeometryScope.BASE_WORLD_ENDS) {
-                Object casing = definition.prototype().getClass().getMethod("getCasingTexture").invoke(definition.prototype());
+                Object casing = casingGetter.invoke(definition.prototype());
                 return GregTechAlignedControllerCube.prepare(definition, state, casing, descriptor.front.get(), descriptor.glow.get(),
                     side -> side == ForgeDirection.UP.ordinal() || descriptor.geometryScope == GeometryScope.BASE_WORLD_ENDS && side == ForgeDirection.DOWN.ordinal());
             }
@@ -673,7 +674,7 @@ final class GregTechStandardControllerTextures {
             if (descriptor.geometryScope == GeometryScope.TURBINE_BODY) return prepareTurbine(definition, state, descriptor);
             if (descriptor.casingTextureMethod) {
                 // 消费已核精确getter的只读结果，避免机壳枚举变更后重复维护页表索引。
-                Object casing = definition.prototype().getClass().getMethod("getCasingTexture").invoke(definition.prototype());
+                Object casing = casingGetter.invoke(definition.prototype());
                 return GregTechAlignedControllerCube.prepare(definition, state, casing, descriptor.front.get(), descriptor.glow.get());
             }
             return GregTechAlignedControllerCube.prepare(definition, state, descriptor.page, descriptor.index,
@@ -762,6 +763,8 @@ final class GregTechStandardControllerTextures {
         final Supplier<Object> body;
         final boolean casingTextureMethod;
         final GeometryScope geometryScope;
+        private Class<?> verifiedType;
+        private Method casingGetter;
         Descriptor(GregTechStandardControllerType type, int page, int index, Supplier<IIconContainer> front, Supplier<IIconContainer> glow) {
             this(type, page, index, front, glow, true);
         }
@@ -811,14 +814,21 @@ final class GregTechStandardControllerTextures {
                 ABI.geometry(nativeType, !type.baseFacingFamily());
             }
         }
-        void verify(Class<?> nativeType) {
+        // 每个型号只保留最近一次完整核验通过的类声明，不持有原型、机壳或图标。
+        synchronized Method verify(Class<?> nativeType) {
+            if (verifiedType == nativeType) return casingGetter;
             try {
                 ABI.parents(nativeType, type.parent);
                 ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
-                if (casingTextureMethod) ABI.method(nativeType, "getCasingTexture", geometryScope == GeometryScope.DRILLER_BODY
-                    ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase" : body != null ? type.staticBodyCasingOwner() : type.textureOwner(), ITexture.class);
+                Method getter = null;
+                if (casingTextureMethod) {
+                    String owner = geometryScope == GeometryScope.DRILLER_BODY
+                        ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase"
+                        : body != null ? type.staticBodyCasingOwner() : type.textureOwner();
+                    getter = ABI.method(nativeType, "getCasingTexture", owner, ITexture.class);
+                }
                 if (geometryScope == GeometryScope.MODERN_XL_BODY) {
                     Class<?> casingOwner = type == GregTechStandardControllerType.MODERN_XL_TURBINE_STEAM ? nativeType.getSuperclass() : nativeType;
                     requireProtected(casingOwner, "getCasing", Class.forName("gregtech.api.casing.Casings", false, nativeType.getClassLoader()));
@@ -847,6 +857,9 @@ final class GregTechStandardControllerTextures {
                         requireProtected(nativeType, "getCurrentCasing", gregtech.api.casing.Casings.class);
                 }
                 verifyGeometry(nativeType);
+                verifiedType = nativeType;
+                casingGetter = getter;
+                return getter;
             } catch (ReflectiveOperationException | SecurityException | LinkageError unavailable) {
                 club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.expectedFailure(unavailable);
                 throw new VanillaBlockAppearance.Unavailable("精确265控制器cube ABI不可用：" + unavailable.getMessage(), unavailable);

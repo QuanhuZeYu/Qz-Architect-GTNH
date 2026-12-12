@@ -107,8 +107,8 @@ final class GregTechDynamicMachineTextures {
         try { texture = contexts.textureId(background); }
         catch (IOException error) { throw gap(error.getMessage()); }
         int tint = GregTechMachineTextures.rgb(Dyes.getModulation(color, Dyes.MACHINE_METAL.getRGBA()));
+        Object casing = GregTechHatchTextures.background(contexts, background, texture, HATCH_TIER, color, source);
         return GregTechResourceModels.faces(port.revision, GregTechDynamicMachineTextures::gap, side -> {
-            Object casing = GregTechHatchTextures.background(contexts, background, texture, HATCH_TIER, color, source);
             List<GregTechMachineTextures.Layer> base = GregTechMachineTextures.layers(new Object[] {casing}, side);
             if (base.isEmpty()) throw gap("视线舱机壳底纹不可见");
             if (side != front) return base;

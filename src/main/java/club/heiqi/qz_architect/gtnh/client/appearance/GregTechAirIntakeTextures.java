@@ -53,9 +53,8 @@ public final class GregTechAirIntakeTextures {
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final GregTechHatchContext contexts = definition.profiles.hatchContext(); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         final Object overlay = TextureFactory.of(definition.id == 31071 ? TexturesGtBlock.Overlay_Water : Textures.BlockIcons.OVERLAY_MUFFLER); final long revision = GregTechMachineResources.revision();
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, GregTechAirIntakeTextures::gap, side -> {
-
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side)); if (layers.isEmpty()) throw gap("进气仓背景不可见");
             if (side == facing) layers.addAll(GregTechMachineTextures.layers(new Object[] {overlay}, side));
              return Collections.unmodifiableList(layers);

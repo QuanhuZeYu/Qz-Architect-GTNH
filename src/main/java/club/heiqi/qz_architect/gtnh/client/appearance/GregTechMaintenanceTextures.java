@@ -65,9 +65,9 @@ public final class GregTechMaintenanceTextures {
         final SemanticValue appearance = GregTechHatchAppearance.observed(state); final int texture;
         try { texture = contexts.textureId(appearance); } catch (IOException unavailable) { throw gap(unavailable.getMessage()); }
         final boolean luminous = glow != null && GregTechMachineResources.glowEnabled();
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, GregTechMaintenanceTextures::gap, side -> {
             if (side < 0 || side > 5) throw new IllegalArgumentException("维护材质面超出六侧");
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("机壳背景不可见");
             if (side == front) {

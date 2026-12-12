@@ -43,8 +43,8 @@ public final class GregTechCraftingInputTextures {
         final IIconContainer marker = colors != null && colors.length == 17 ? colors[color + 1] : null;
         final IIconContainer overlay = definition.id == 2714 ? Textures.BlockIcons.OVERLAY_ME_CRAFTING_INPUT_BUFFER : definition.id == 2715 ? Textures.BlockIcons.OVERLAY_ME_CRAFTING_INPUT_BUS : Textures.BlockIcons.OVERLAY_ME_CRAFTING_INPUT_SLAVE;
         if (marker == null || overlay == null) throw gap("ME合成输入原静止图标未注册");
+        Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
         return GregTechResourceModels.faces(revision, GregTechCraftingInputTextures::gap, side -> {
-            Object background = GregTechHatchTextures.background(contexts, appearance, texture, tier, color, source);
             List<GregTechMachineTextures.Layer> layers = new ArrayList<>(GregTechMachineTextures.layers(new Object[] {background}, side));
             if (layers.isEmpty()) throw gap("ME合成输入机壳背景不可见");
             if (side == facing) { layers.addAll(GregTechMachineTextures.iconLayers(overlay, side, 0xFFFFFF, false)); layers.addAll(GregTechMachineTextures.iconLayers(marker, side, 0xFFFFFF, false)); }
