@@ -5,8 +5,8 @@ plugins {
 group = "asia.quanhuzeyu.architect"
 apply(from = "gradle/git-version.gradle")
 val semantics by sourceSets.creating
-val architectCoreVersion = providers.gradleProperty("architectCoreVersion").get()
-val architectHostVersion = providers.gradleProperty("architectHostVersion").get()
+val architectCoreVersion = project.property("architectCoreVersion").toString()
+val architectHostVersion = project.property("architectHostVersion").toString()
 dependencies {
     add(semantics.implementationConfigurationName, "asia.quanhuzeyu.architect:core:$architectCoreVersion") { isTransitive = false }
     testImplementation("junit:junit:4.13.2")
