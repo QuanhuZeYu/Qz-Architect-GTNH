@@ -30,8 +30,9 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         private final SemanticValue[] projections;
         private final ForgeSourceInput sourceInput;
 
-        boolean hasInternalTile(int metadata) {
-            return VanillaSpatialContracts.kind(identity) != VanillaSpatialContracts.Kind.DOOR || (metadata & 8) == 0;
+        private boolean hasInternalTile(int metadata) {
+            Definition definition = MalisisDoorsContracts.source(identity);
+            return definition == null || definition.family != MalisisDoorsContracts.Family.DOOR || (metadata & 8) == 0;
         }
 
         String configurationProblem(Interpretation target, int metadata) {
@@ -181,12 +182,16 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         }
     
     @Override public String installationIdentity(String contract) { return identity; }
-    @Override public String installationProblem(Interpretation target, int metadata, boolean provider) {
-        MalisisBlockAdapter projected = projections == null ? null : this;
-        if (projected == null) return provider == target.tileEntity ? "" : "目标附加状态与宿主安装能力不符";
-        String problem = projected.configurationProblem(target, metadata);
+    @Override
+    public String installationProblem(Interpretation target, int metadata, boolean provider) {
+        if (projections == null) {
+            // 原生 Door 的两半都声明实体提供能力，但只有下半部实际创建并持有实体。
+            boolean memberTile = provider && (!malisis || hasInternalTile(metadata));
+            return memberTile == target.tileEntity ? "" : "目标附加状态与宿主安装能力不符";
+        }
+        String problem = configurationProblem(target, metadata);
         if (!problem.isEmpty()) return problem;
-        if (!provider || target.tileEntity && !projected.hasInternalTile(metadata))
+        if (!provider || target.tileEntity && !hasInternalTile(metadata))
             return "替换宿主不能承载目标门配置";
         for (String key : new String[] { "door_movement", "door_sound" }) {
             String requested = SemanticFields.text(target.state, key);
