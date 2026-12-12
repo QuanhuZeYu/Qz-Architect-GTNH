@@ -453,11 +453,13 @@ public final class GregTechMetaBindings {
         private final GregTechMetaContent.MachineConfigurationFacts machineConfiguration;
         private final Set<String> sourceFields, resourceSourceFields;
         private final GregTechFluidContent.SingleTank singleTank;
-        private final boolean singleTankConflict;
+        private final IOException singleTankFailure;
+        private final GregTechEnergyContent.EnergyQualification energyQualification;
+        private final IOException energyQualificationFailure;
         final GregTechCoverContent.SidePolicy coverSidePolicy;
         public GregTechMetaContent.MachineConfigurationFacts machineConfiguration() { return machineConfiguration; }
-        GregTechFluidContent.SingleTank singleTank() {
-            if (singleTankConflict) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
+        GregTechFluidContent.SingleTank singleTank() throws IOException {
+            if (singleTankFailure != null) throw singleTankFailure;
             return singleTank;
         }
         GregTechFluidContent.SingleTank tankDeclaration() {
@@ -476,13 +478,27 @@ public final class GregTechMetaBindings {
             }
             return result;
         }
-        GregTechEnergyContent.EnergyQualification energyQualification()throws IOException {
-            GregTechEnergyContent.EnergyQualification result=null;
-            for(Entry entry:entries){
-                GregTechEnergyContent.EnergyQualification own=entry.binding.energyQualification();
-                if(own==null)continue;
-                if(result!=null)throw new IllegalStateException("GT能源所属来源资格重复");
-                result=own;
+        GregTechEnergyContent.EnergyQualification energyQualification() throws IOException {
+            if (energyQualificationFailure != null) throw energyQualificationFailure;
+            return energyQualification;
+        }
+        private GregTechFluidContent.SingleTank composeSingleTank() throws IOException {
+            GregTechFluidContent.SingleTank result = null;
+            for (Entry entry : entries) {
+                GregTechFluidContent.SingleTank own = entry.binding.singleTank();
+                if (own == null) continue;
+                if (result != null) throw new IllegalStateException("GT单罐被多个所属模块重复声明");
+                result = own;
+            }
+            return result;
+        }
+        private GregTechEnergyContent.EnergyQualification composeEnergyQualification() throws IOException {
+            GregTechEnergyContent.EnergyQualification result = null;
+            for (Entry entry : entries) {
+                GregTechEnergyContent.EnergyQualification own = entry.binding.energyQualification();
+                if (own == null) continue;
+                if (result != null) throw new IllegalStateException("GT能源所属来源资格重复");
+                result = own;
             }
             return result;
         }
@@ -530,17 +546,25 @@ public final class GregTechMetaBindings {
             this.semantics = semantics.snapshot();
             this.semanticRevision = semantics.revision();
             this.hatchContext = hatchContext;
-            GregTechFluidContent.SingleTank selected = null;
-            boolean conflict = false;
-            for (Entry entry : this.entries) {
-                GregTechFluidContent.SingleTank own = entry.binding.singleTank();
-                if (own == null) continue;
-                if (selected != null) { conflict = true; break; }
-                selected = own;
+            // 资格随固定Binding共同归并；缺口只在消费对应能力时报告，现场核验仍由所属事实执行。
+            GregTechFluidContent.SingleTank tank = null;
+            IOException tankFailure = null;
+            try {
+                tank = composeSingleTank();
+            } catch (IOException | RuntimeException | LinkageError failure) {
+                tankFailure = GregTechAbi.expectedGap("GT单罐用途资格不可用", failure);
             }
-            this.singleTank = selected;
-            // 固定声明只归并一次；仍在需要单罐时报告冲突，保持其它资源路径的原有准入边界。
-            this.singleTankConflict = conflict;
+            this.singleTank = tank;
+            this.singleTankFailure = tankFailure;
+            GregTechEnergyContent.EnergyQualification energy = null;
+            IOException energyFailure = null;
+            try {
+                energy = composeEnergyQualification();
+            } catch (IOException | RuntimeException | LinkageError failure) {
+                energyFailure = GregTechAbi.expectedGap("GT能源用途资格不可用", failure);
+            }
+            this.energyQualification = energy;
+            this.energyQualificationFailure = energyFailure;
         }
         /** 仅派生需要用途事实的模块；必需声明及语义版本继续沿原快照。 */
         Snapshot forUse(Object prototype, GregTechFluidFacts fluids, GregTechItemNames items) {
