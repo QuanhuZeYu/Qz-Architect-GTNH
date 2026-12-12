@@ -156,7 +156,7 @@ final class GregTechDynamicMachineTextures {
             && type.equals(definition.prototype().getClass().getName());
     }
 
-    static final class Prepared {
+    static final class Prepared implements GregTechMachineStrategies.Geometry {
         private final ObjModel model;
         private final IIcon icon;
         private final int[] basis;
@@ -173,10 +173,14 @@ final class GregTechDynamicMachineTextures {
             this.textures = textures;
         }
 
-        int faceCount() { return model.faceCount(); }
+        @Override
+        public int faceCount() {
+            return model.faceCount();
+        }
 
         /** 调用方先从共享面预算扣除 faceCount，再追加整台 OBJ。 */
-        void append(AppearanceMesh.Builder output) {
+        @Override
+        public void append(AppearanceMesh.Builder output) {
             requireCurrent();
             AppearanceMesh.Builder local = AppearanceMesh.builder().limitQuads(faceCount());
             GregTechEffectGeometry.obj(local, model, icon, new GregTechEffectGeometry.Matrix(), basis, 1, 1, 1, 1);
@@ -191,7 +195,8 @@ final class GregTechDynamicMachineTextures {
             requireCurrent();
         }
 
-        void requireCurrent() {
+        @Override
+        public void requireCurrent() {
             resources.requireCurrent(GregTechDynamicMachineTextures::gap);
             if (models != ObjModelResources.revision() || textures != VanillaGhostTextures.revision())
                 throw gap("冰淇淋机模型或贴图资源版本变化，等待重编译");

@@ -1,5 +1,6 @@
 package club.heiqi.qz_architect.gtnh.client.appearance;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -8,6 +9,7 @@ import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -25,6 +27,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 final class GregTechMachineStrategies {
     private enum Scope { BASIC, META, BOTH }
     private static final Strategy[] CONTRIBUTIONS = {
+        geometry("IceCream", Scope.BOTH, false, GregTechDynamicMachineTextures::matchesIceCream,
+            i -> GregTechDynamicMachineTextures.prepareIceCream(i.definition, i.state)),
         dedicated("OwnerDetector", Scope.META, true, GregTechOwnerDetectorTextures::matches, i -> GregTechOwnerDetectorTextures.prepare(i.definition, i.state, i.color)),
         dedicated("Buck", Scope.META, true, GregTechBuckTextures::matches, i -> GregTechBuckTextures.prepare(i.definition, i.state, i.color, i.direction("facing"))),
         dedicated("Diode", Scope.META, true, GregTechDiodeTextures::matches, i -> GregTechDiodeTextures.prepare(i.definition, i.color, i.direction("facing"))),
@@ -91,14 +95,16 @@ final class GregTechMachineStrategies {
     private static final Map<ForgeGregTechMachines.Definition, Strategy[]> FIXED = new WeakHashMap<>();
     private GregTechMachineStrategies() {}
 
-    static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition,
+    static Prepared prepare(ForgeGregTechMachines.Definition definition,
         boolean basic, SemanticValue state, int color, ForgeBlockContent content) {
         Strategy strategy = select(definition, basic);
         if (!strategy.ownsAlignment && GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID) != null)
             throw gap("控制器forward/up/mirrored尚缺所属自有材质编码：" + strategy.name);
         GregTechMachineResources.Token token = GregTechMachineResources.token();
-        IntFunction<List<GregTechMachineTextures.Layer>> faces = strategy.prepare.apply(new Input(definition, state, color, content));
-        return GregTechResourceModels.faces(token.revision, GregTechMachineStrategies::gap, faces);
+        Prepared prepared = strategy.prepare.apply(new Input(definition, state, color, content));
+        token.requireCurrent(GregTechMachineStrategies::gap);
+        prepared.requireCurrent();
+        return prepared;
     }
 
     private static synchronized Strategy select(ForgeGregTechMachines.Definition definition, boolean basic) {
@@ -113,18 +119,27 @@ final class GregTechMachineStrategies {
             else if (candidate.priority == selected.priority)
                 throw gap("外观策略重复认领：" + selected.name + " / " + candidate.name);
         }
-        if (selected == null) throw gap("固定能力缺少标准cube策略");
+        if (selected == null) throw gap("固定能力缺少机器外观策略");
         fixed[slot] = selected;
         return selected;
     }
     private static Strategy dedicated(String name, Scope scope, boolean ownsAlignment,
         Predicate<ForgeGregTechMachines.Definition> matches,
         Function<Input, IntFunction<List<GregTechMachineTextures.Layer>>> prepare) {
-        return new Strategy(name, scope, 0, ownsAlignment, matches, prepare);
+        return new Strategy(name, scope, 0, ownsAlignment, matches, input -> cube(prepare.apply(input)));
+    }
+    private static Strategy geometry(String name, Scope scope, boolean ownsAlignment,
+        Predicate<ForgeGregTechMachines.Definition> matches, Function<Input, Geometry> prepare) {
+        return new Strategy(name, scope, 0, ownsAlignment, matches,
+            input -> new Prepared(side -> Collections.emptyList(), prepare.apply(input)));
+    }
+    private static Prepared cube(IntFunction<List<GregTechMachineTextures.Layer>> faces) {
+        return new Prepared(faces, null);
     }
     private static Strategy fallback(String name, Scope scope,
         Function<Input, IntFunction<List<GregTechMachineTextures.Layer>>> prepare) {
-        return new Strategy(name, scope, 1, false, definition -> !definition.pipe, prepare);
+        return new Strategy(name, scope, 1, false, definition -> !definition.pipe,
+            input -> cube(prepare.apply(input)));
     }
     private static final class Strategy {
         final String name;
@@ -132,12 +147,56 @@ final class GregTechMachineStrategies {
         final int priority;
         final boolean ownsAlignment;
         final Predicate<ForgeGregTechMachines.Definition> matches;
-        final Function<Input, IntFunction<List<GregTechMachineTextures.Layer>>> prepare;
+        final Function<Input, Prepared> prepare;
         Strategy(String name, Scope scope, int priority, boolean ownsAlignment,
             Predicate<ForgeGregTechMachines.Definition> matches,
-            Function<Input, IntFunction<List<GregTechMachineTextures.Layer>>> prepare) {
-            this.name = name; this.scope = scope; this.priority = priority; this.ownsAlignment = ownsAlignment;
-            this.matches = matches; this.prepare = prepare;
+            Function<Input, Prepared> prepare) {
+            this.name = name;
+            this.scope = scope;
+            this.priority = priority;
+            this.ownsAlignment = ownsAlignment;
+            this.matches = matches;
+            this.prepare = prepare;
+        }
+    }
+    /** 族内几何与六侧材质共同参与共享预算；资源版本由同一准备结果守卫。 */
+    interface Geometry {
+        int faceCount();
+        void append(AppearanceMesh.Builder output);
+        void requireCurrent();
+    }
+    static final class Prepared {
+        private final GregTechMachineResources.Token resources;
+        private final IntFunction<List<GregTechMachineTextures.Layer>> faces;
+        private final Geometry geometry;
+
+        private Prepared(IntFunction<List<GregTechMachineTextures.Layer>> faces, Geometry geometry) {
+            this.resources = GregTechMachineResources.token();
+            this.faces = GregTechResourceModels.faces(resources.revision, GregTechMachineStrategies::gap, faces);
+            this.geometry = geometry;
+        }
+
+        List<GregTechMachineTextures.Layer> layers(int side) {
+            requireCurrent();
+            List<GregTechMachineTextures.Layer> layers = faces.apply(side);
+            requireCurrent();
+            return layers;
+        }
+
+        int geometryFaces() {
+            requireCurrent();
+            return geometry == null ? 0 : geometry.faceCount();
+        }
+
+        void appendGeometry(AppearanceMesh.Builder output) {
+            requireCurrent();
+            if (geometry != null) geometry.append(output);
+            requireCurrent();
+        }
+
+        void requireCurrent() {
+            resources.requireCurrent(GregTechMachineStrategies::gap);
+            if (geometry != null) geometry.requireCurrent();
         }
     }
     static final class Input {
@@ -146,7 +205,10 @@ final class GregTechMachineStrategies {
         final int color;
         final ForgeBlockContent content;
         Input(ForgeGregTechMachines.Definition definition, SemanticValue state, int color, ForgeBlockContent content) {
-            this.definition = definition; this.state = state; this.color = color; this.content = content;
+            this.definition = definition;
+            this.state = state;
+            this.color = color;
+            this.content = content;
         }
         int direction(String field) {
             int side = GregTechMetaState.SIDES.indexOf(SemanticFields.text(state, field));
