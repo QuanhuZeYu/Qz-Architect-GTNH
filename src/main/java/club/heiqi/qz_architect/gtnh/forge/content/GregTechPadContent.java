@@ -50,9 +50,10 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
         ForgeBlockContent.register(IDENTITY, PROVIDER, replaces, adapter);
         ForgeSourceInput.register(IDENTITY, PROVIDER, replaces, adapter);
     }
-    public static void capture(ContentRegistry<VanillaCaptureAdapter.Capability> registry) {
+    public static void capture(VanillaCaptureAdapter blocks) {
+        ContentRegistry<VanillaCaptureAdapter.Capability> registry = blocks.registry();
         registry.register(IDENTITY, PROVIDER, null, (cell, assembler) -> {
-            SemanticValue state = ForgeSourceInput.capture(cell);
+            SemanticValue state = blocks.captureState(cell);
             VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
             return assembler.content(IDENTITY, state);
         });

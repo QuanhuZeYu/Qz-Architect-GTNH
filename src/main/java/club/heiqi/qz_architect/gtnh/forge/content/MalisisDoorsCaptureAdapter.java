@@ -3,7 +3,6 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
-import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 
 
 
@@ -28,7 +27,8 @@ public final class MalisisDoorsCaptureAdapter {
 
     private MalisisDoorsCaptureAdapter() {}
 
-    public static void register(ContentRegistry<VanillaCaptureAdapter.Capability> registry) {
+    public static void register(VanillaCaptureAdapter blocks) {
+        ContentRegistry<VanillaCaptureAdapter.Capability> registry = blocks.registry();
         if (!Loader.isModLoaded("malisisdoors")) return;
         for (Definition definition : MalisisDoorsContracts.definitions()) {
             Block block = (Block) Block.blockRegistry.getObject(definition.identity);
@@ -41,7 +41,7 @@ public final class MalisisDoorsCaptureAdapter {
                 definition.identity,
                 "malisisdoors:capture",
                 null,
-                (cell, assembler) -> interpret(cell, assembler, definition));
+                (cell, assembler) -> interpret(blocks, cell, assembler, definition));
         }
     }
 
@@ -49,10 +49,11 @@ public final class MalisisDoorsCaptureAdapter {
         return name != null && name.startsWith("net.malisis.doors.");
     }
 
-    private static RecordRef interpret(ForgeCaptureSource.Cell cell, ContentAssembler assembler, Definition definition)
+    private static RecordRef interpret(VanillaCaptureAdapter blocks, ForgeCaptureSource.Cell cell,
+        ContentAssembler assembler, Definition definition)
         throws IOException {
         if (!implementation(cell.implementation)) return null;
-        SemanticValue state = ForgeSourceInput.capture(cell);
+        SemanticValue state = blocks.captureState(cell);
         RecordRef content = assembler.content(definition.contract, state);
         // 配置、命名材质与局部关系已经投影为正式语义；共同入口另存完整来源作为未知字段备份。
         VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);

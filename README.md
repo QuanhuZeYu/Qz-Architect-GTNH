@@ -4,6 +4,23 @@ GTNH 2.9.0 的蓝图内容适配。当前从原 Architect 迁入 GregTech、Mali
 
 游戏安装需要 Qz-Architect-Minecraft 主 Mod，本仓 Mod 身份为 `qz_architect_gtnh`。纯语义独立装配，目标 Mod 缺席仍能解释已有蓝图；捕获、材料、安装与外观按当前宿主能力返回结果和缺口。蓝图记录身份、PNG 格式及保存数据保持原有合同。
 
+## 可选建筑扩展
+
+`qz_architect_building` 与 `qz_architect_gtnh` 是两个独立的 Forge 模组。客户端和服务端都安装同版的 `qz_architect`，再按需安装任一扩展或同时安装。使用 `build/libs` 里的正式 Mod 包，不把 `dev`、`sources` 或单独的语义包放进游戏。建筑扩展不附带原建材模组。
+
+| 内容 | 支持范围 |
+| --- | --- |
+| Chisel、Ztones | 装饰花色、连纹玻璃和灯板。ChiselTones 沿用 Ztones 成品。 |
+| ArchitectureCraft | 形状、朝向、主副材及饰面；未实现的模型单独提示预览缺口。 |
+| Carpenter’s Blocks、Catwalks | 普通块、坡、楼梯与贴面，走道、笼梯、支柱、灯带和警示胶带。 |
+| ForgeMultipart、ForgeMicroblock | 面、空心面、角、边、柱，按格从空位开始装配。未知混合部件整格保留。 |
+| LittleTiles | 普通和彩色独立长方体，按原生分件成品计料。跨格结构、切角和嵌套实体不拆成普通方块。 |
+| BiblioCraft、BiblioWoods | 空载书架、展示架、药水架和独立座椅。受锁或带库存的家具不按空家具重建。 |
+| Binnie、Natura、Biomes O’ Plenty、TConstruct、OpenBlocks | 拼花、陶瓷、彩色玻璃、木板、装饰砖与普通电梯。 |
+| ProjectRed、Extra Utilities、Ender IO、FloodLights | 选定灯具的灯体和安装面；不复制能源、燃料或电网连接。家具和部分灯具使用近似外观。 |
+
+`build` 同时生成建筑扩展；`buildingJar` 构建重映射后的正式包，`buildingSemanticsJar` 仅生成可与独立核心配合的纯语义包。缺少原模组时仍可解释蓝图，外观、材料和施工分别报告缺失能力。
+
 ## 独立构建
 
 使用 JDK25 与本仓 Gradle Wrapper，生产制品保留 Java8 bytecode。先向同一 Maven URI 发布核心和 Minecraft 的 `development-java8` 接口，再按[属性](gradle.properties)所选版本消费：

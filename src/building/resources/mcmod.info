@@ -1,0 +1,11 @@
+{
+  "modListVersion": 2,
+  "modList": [{
+    "modid": "${modId}",
+    "name": "Qz Architect Building",
+    "description": "建筑师的可选建筑扩展，支持装饰建材与异形构件。",
+    "version": "${modVersion}",
+    "mcversion": "1.7.10",
+    "useDependencyInformation": false
+  }]
+}

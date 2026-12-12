@@ -51,10 +51,11 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         ForgeSourceInput.register(identity, PROVIDER, replaces, adapter);
     }
 
-    public static void capture(ContentRegistry<VanillaCaptureAdapter.Capability> registry) {
+    public static void capture(VanillaCaptureAdapter blocks) {
+        ContentRegistry<VanillaCaptureAdapter.Capability> registry = blocks.registry();
         for (String identity : GregTechBlockSemantics.identities()) registry.register(identity, PROVIDER, null,
             (cell, assembler) -> {
-                SemanticValue state = ForgeSourceInput.capture(cell);
+                SemanticValue state = blocks.captureState(cell);
                 VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
                 return assembler.content(identity, state);
             });

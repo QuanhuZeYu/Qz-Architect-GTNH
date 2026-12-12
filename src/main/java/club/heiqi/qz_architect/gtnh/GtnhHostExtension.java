@@ -144,8 +144,8 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             GregTechCaptureAdapter.register(blocks.registry());
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet())
                 blocks.registry().register(entry.getKey(), club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER, null, entry.getValue()::capture);
-            GregTechBlockContent.capture(blocks.registry());
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks.registry());
+            GregTechBlockContent.capture(blocks);
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.capture(blocks.registry());
             ForgeBlockContent.Adapter frame = ForgeBlockContent.snapshot().adapter(GregTechFrameSemantics.CONTRACT);
@@ -153,9 +153,9 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 blocks.registry().register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null,
                     ((GregTechFrameContent) frame)::capture);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install(entities);
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.capture(blocks.registry());
+            club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.capture(blocks);
         }
-        if (Loader.isModLoaded("malisisdoors")) MalisisDoorsCaptureAdapter.register(blocks.registry());
+        if (Loader.isModLoaded("malisisdoors")) MalisisDoorsCaptureAdapter.register(blocks);
         if (Loader.isModLoaded("etfuturum")) entities.registry().register(ForgeEtFuturumBoatHost.BOAT_ID, "qz:etfuturum_boat", null, new ForgeEtFuturumBoatInput());
     }
 }
