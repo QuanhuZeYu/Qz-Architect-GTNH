@@ -34,6 +34,8 @@ public final class GregTechMachineAppearance {
         GregTechContracts.META_TILE, GregTechContracts.META_PIPE};
     private static boolean transformsInstalled;
     private static final VanillaBlockAppearance.Renderer PIPE_RENDERER = GregTechPipeAppearance.renderer();
+    // 贡献声明在客户端注册模型时装配。原型选择和纹理解析仍按实际定义及当前图集延迟执行。
+    private static final GregTechMachineStrategies STRATEGIES = new GregTechMachineStrategies();
 
     private GregTechMachineAppearance() {}
 
@@ -41,12 +43,15 @@ public final class GregTechMachineAppearance {
         GregTechMachineResources.install();
         VanillaBlockAppearance.Renderer renderer = new VanillaBlockAppearance.Renderer() {
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
-                return pipe(part, cell) ? PIPE_RENDERER.compile(part, cell, terrain)
-                    : GregTechMachineAppearance.compile(part, cell, terrain, Integer.MAX_VALUE);
+                return compile(part, cell, terrain, Integer.MAX_VALUE);
             }
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
-                return pipe(part, cell) ? PIPE_RENDERER.compile(part, cell, terrain, maximumFaces)
-                    : GregTechMachineAppearance.compile(part, cell, terrain, maximumFaces);
+                return preview(part, cell, terrain, maximumFaces).mesh;
+            }
+            public VanillaBlockAppearance.Compiled preview(PreviewPart part, PreviewPart.Cell cell, boolean terrain,
+                int maximumFaces) {
+                if (pipe(part, cell)) return PIPE_RENDERER.preview(part, cell, terrain, maximumFaces);
+                return GregTechMachineAppearance.compile(part, cell, terrain, maximumFaces);
             }
             public String problem(PreviewPart part, PreviewPart.Cell cell) {
                 return pipe(part, cell) ? PIPE_RENDERER.problem(part, cell) : GregTechMachineAppearance.problem(part, cell);
@@ -91,12 +96,12 @@ public final class GregTechMachineAppearance {
             for (int side = 0; side < 6; side++) prepared.layers(side);
             GregTechCoverAppearance.prepare(prepared.state, false, prepared.host.coverTable(), Integer.MAX_VALUE);
             prepared.requireCurrent();
-            String dynamic = GregTechDynamicMachineTextures.problem(prepared.definition, prepared.state);
-            return dynamic.isEmpty() ? GregTechMachineResources.contextProblem() : dynamic + " " + GregTechMachineResources.contextProblem();
+            return prepared.problem();
         } catch (VanillaBlockAppearance.Unavailable gap) { return gap.getMessage(); }
     }
 
-    private static AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain, int maximumFaces) {
+    private static VanillaBlockAppearance.Compiled compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain,
+        int maximumFaces) {
         Prepared prepared = prepare(part, cell);
         @SuppressWarnings("unchecked")
         List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
@@ -126,7 +131,7 @@ public final class GregTechMachineAppearance {
             covers.append(output, side);
         }
         prepared.requireCurrent();
-        return output.build();
+        return new VanillaBlockAppearance.Compiled(output.build(), prepared.problem());
     }
 
     private static Prepared prepare(PreviewPart part, PreviewPart.Cell cell) {
@@ -153,7 +158,7 @@ public final class GregTechMachineAppearance {
             || !"gregtech.common.blocks.BlockMachines".equals(block.getClass().getName()))
             throw gap("宿主缺少265实际BlockMachines定义");
         return new Prepared(host, definition, state,
-            GregTechMachineStrategies.prepare(definition, basic, state, color, part.blockContent));
+            STRATEGIES.prepare(definition, basic, state, color, part.blockContent));
     }
 
     private static VanillaBlockAppearance.Unavailable gap(String reason) {
@@ -172,6 +177,12 @@ public final class GregTechMachineAppearance {
             this.state = state;
             this.model = model;
         }
+        String problem() {
+            String dynamic = GregTechDynamicMachineTextures.problem(definition, state);
+            String context = GregTechMachineResources.contextProblem();
+            return dynamic.isEmpty() ? context : dynamic + " " + context;
+        }
+
         void requireCurrent() {
             model.requireCurrent();
         }

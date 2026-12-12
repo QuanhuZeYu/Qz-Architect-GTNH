@@ -26,7 +26,8 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 @SideOnly(Side.CLIENT)
 final class GregTechMachineStrategies {
     private enum Scope { BASIC, META, BOTH }
-    private static final Strategy[] CONTRIBUTIONS = {
+    private final GregTechStandardControllerTextures controllers = new GregTechStandardControllerTextures();
+    private final Strategy[] contributions = {
         geometry("IceCream", Scope.BOTH, false, GregTechDynamicMachineTextures::matchesIceCream,
             i -> GregTechDynamicMachineTextures.prepareIceCream(i.definition, i.state)),
         dedicated("OwnerDetector", Scope.META, true, GregTechOwnerDetectorTextures::matches, i -> GregTechOwnerDetectorTextures.prepare(i.definition, i.state, i.color)),
@@ -45,7 +46,8 @@ final class GregTechMachineStrategies {
         dedicated("Vacuum", Scope.META, true, GregTechVacuumTextures::matches, i -> GregTechVacuumTextures.prepare(i.definition, i.state)),
         dedicated("LineOfSight", Scope.META, false, GregTechDynamicMachineTextures::matchesLineOfSight, i -> GregTechDynamicMachineTextures.prepareLineOfSight(i.definition, i.state, i.color, i.content)),
         dedicated("DroneCentre", Scope.META, true, GregTechDroneCentreTextures::matches, i -> GregTechDroneCentreTextures.prepare(i.definition, i.state)),
-        dedicated("StandardController", Scope.META, true, GregTechStandardControllerTextures::matches, i -> GregTechStandardControllerTextures.prepare(i.definition, i.state)),
+        dedicated("StandardController", Scope.META, true, controllers::matches,
+            i -> controllers.prepare(i.definition, i.state)),
         dedicated("Maintenance", Scope.META, true, GregTechMaintenanceTextures::matches, i -> GregTechMaintenanceTextures.prepare(i.definition, i.state, i.color, -1, i.content)),
         dedicated("Coke", Scope.META, true, GregTechCokeTextures::matches, i -> GregTechCokeTextures.prepare(i.definition, i.state, i.color)),
         dedicated("Locker", Scope.META, false, GregTechLockerTextures::matches, i -> GregTechLockerTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
@@ -92,10 +94,9 @@ final class GregTechMachineStrategies {
         dedicated("BlackHoleUtility", Scope.META, false, GregTechBlackHoleUtilityTextures::matches, i -> GregTechBlackHoleUtilityTextures.prepare(i.definition, i.state, i.color, i.direction("facing"), i.content)),
         fallback("BasicMachine", Scope.BASIC, GregTechBasicMachineTextures::prepare)
     };
-    private static final Map<ForgeGregTechMachines.Definition, Strategy[]> FIXED = new WeakHashMap<>();
-    private GregTechMachineStrategies() {}
+    private final Map<ForgeGregTechMachines.Definition, Strategy[]> selections = new WeakHashMap<>();
 
-    static Prepared prepare(ForgeGregTechMachines.Definition definition,
+    Prepared prepare(ForgeGregTechMachines.Definition definition,
         boolean basic, SemanticValue state, int color, ForgeBlockContent content) {
         Strategy strategy = select(definition, basic);
         if (!strategy.ownsAlignment && GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID) != null)
@@ -107,12 +108,12 @@ final class GregTechMachineStrategies {
         return prepared;
     }
 
-    private static synchronized Strategy select(ForgeGregTechMachines.Definition definition, boolean basic) {
-        Strategy[] fixed = FIXED.computeIfAbsent(definition, ignored -> new Strategy[2]);
+    private synchronized Strategy select(ForgeGregTechMachines.Definition definition, boolean basic) {
+        Strategy[] fixed = selections.computeIfAbsent(definition, ignored -> new Strategy[2]);
         int slot = basic ? 0 : 1;
         if (fixed[slot] != null) return fixed[slot];
         Strategy selected = null;
-        for (Strategy candidate : CONTRIBUTIONS) {
+        for (Strategy candidate : contributions) {
             if (candidate.scope != Scope.BOTH && candidate.scope != (basic ? Scope.BASIC : Scope.META)
                 || !candidate.matches.test(definition)) continue;
             if (selected == null || candidate.priority < selected.priority) selected = candidate;

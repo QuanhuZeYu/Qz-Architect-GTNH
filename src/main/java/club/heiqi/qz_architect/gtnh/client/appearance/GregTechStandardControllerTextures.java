@@ -3,7 +3,9 @@ package club.heiqi.qz_architect.gtnh.client.appearance;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import net.minecraft.item.ItemStack;
@@ -30,7 +32,8 @@ import club.heiqi.qz_architect.gtnh.forge.content.GregTechStandardControllerType
 @SideOnly(Side.CLIENT)
 final class GregTechStandardControllerTextures {
     private static final GregTechCubeAbi ABI = new GregTechCubeAbi(GregTechStandardControllerTextures::gap);
-    private static final Descriptor[] TYPES = {
+    // 随客户端策略注册固定型号索引；图标、机壳及原型探测仍由命中的型号按当前资源解析。
+    private final Map<GregTechStandardControllerType, Descriptor> types = index(
         new Descriptor(GregTechStandardControllerType.ORE_FACTORY_LEGACY, 0, 49,
             () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY, () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_FACTORY_GLOW),
         new Descriptor(GregTechStandardControllerType.ORE_FACTORY, 0, 49,
@@ -488,9 +491,17 @@ final class GregTechStandardControllerTextures {
             () -> Textures.BlockIcons.OVERLAY_FRONT_HEARTH, () -> Textures.BlockIcons.OVERLAY_FRONT_HEARTH_GLOW),
         // 熵处理器新装为Thaumium背景；来源casingTier仍是结构/外观缓存，不提升为玩家配置。
         new Descriptor(GregTechStandardControllerType.ENTROPIC_PROCESSOR, 16, 90,
-            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null)
-    };
-    private GregTechStandardControllerTextures() {}
+            () -> TexturesGtBlock.Overlay_Machine_Controller_Advanced, () -> null));
+
+    private static Map<GregTechStandardControllerType, Descriptor> index(Descriptor... descriptors) {
+        Map<GregTechStandardControllerType, Descriptor> index = new IdentityHashMap<>(descriptors.length);
+        for (Descriptor descriptor : descriptors) {
+            if (index.put(descriptor.type, descriptor) != null)
+                throw new IllegalStateException("重复控制器外观：" + descriptor.type.type);
+        }
+        return index;
+    }
+
     private static Descriptor driller(GregTechStandardControllerType type, boolean oil) {
         // 底材沿已构造原型的Driller只读getter；油钻三型保留原生动态机壳注册号。
         return new Descriptor(type, 0, 0, oil ? () -> Textures.BlockIcons.OVERLAY_FRONT_OIL_DRILL : () -> Textures.BlockIcons.OVERLAY_FRONT_ORE_DRILL,
@@ -628,10 +639,10 @@ final class GregTechStandardControllerTextures {
             throw new VanillaBlockAppearance.Unavailable("IsaMill所属静态图标不可用", unavailable);
         }
     }
-    static boolean matches(ForgeGregTechMachines.Definition definition) {
+    boolean matches(ForgeGregTechMachines.Definition definition) {
         return definition != null && definition.id == GregTechStandardControllerType.POWER_SUBSTATION.id || find(definition) != null;
     }
-    static IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
+    IntFunction<List<GregTechMachineTextures.Layer>> prepare(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         if (definition != null && definition.id == GregTechStandardControllerType.POWER_SUBSTATION.id)
             return GregTechPowerSubstationTextures.prepare(definition, state);
         Descriptor descriptor = find(definition);
@@ -739,10 +750,8 @@ final class GregTechStandardControllerTextures {
         return values[0];
     }
 
-    private static Descriptor find(ForgeGregTechMachines.Definition definition) {
-        GregTechStandardControllerType type = definition == null ? null : GregTechStandardControllerType.find(definition.prototype());
-        for (Descriptor descriptor : TYPES) if (descriptor.type == type) return descriptor;
-        return null;
+    private Descriptor find(ForgeGregTechMachines.Definition definition) {
+        return definition == null ? null : types.get(GregTechStandardControllerType.find(definition.prototype()));
     }
     private enum GeometryScope { NEUTRALIZATION_BODY, EXOFOUNDRY_BODY, BASE_WORLD_UP, BASE_WORLD_ENDS, QUANTUM_FORCE_BODY, MODERN_XL_BODY, SOLAR_WORLD_ENDS, DRILLER_BODY, STANDARD_CUBE, CONTROLLER_BODY_WITH_RUNTIME_PARTS, TURBINE_BODY, XL_TURBINE_BODY }
 
