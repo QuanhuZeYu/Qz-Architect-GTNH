@@ -34,21 +34,27 @@ final class GregTechStandardController {
     boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
     String initialAlignmentOwner() { return GregTechControllerAlignmentDomain.initialOwner(descriptor); }
     boolean supportsInputSeparation() { return descriptor.inputSeparation; }
-    String inputSeparationOwner() { return descriptor == GregTechStandardControllerType.NANO_SPLITTER ? descriptor.type
-        : descriptor.nanoModuleFamily() ? descriptor.parent : descriptor.inputSeparation ? descriptor.type : MULTI; }
-    String voidingOwner(String name) {
-        return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE ? descriptor.type
-            : "getDefaultVoidingMode".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+    String inputSeparationOwner() {
+        return descriptor.inputSeparationOwner();
     }
-    boolean restrictedVoidingChoice() { return descriptor.family == GregTechControllerFamily.PURIFICATION_UNIT; }
-    String recipeLockOwner() { return descriptor.flotationFamily() ? descriptor.type : MULTI; }
+    String voidingOwner(String name) {
+        return descriptor.voidingOwner(name);
+    }
+    boolean restrictedVoidingChoice() {
+        return descriptor.restrictedVoidingChoice();
+    }
+    String recipeLockOwner() {
+        return descriptor.recipeLockOwner();
+    }
     String maxParallelOwner() { return descriptor.maxParallelOwner; }
     IntUnaryOperator parallelCapacityByTier() { return descriptor.parallelCapacityByTier; }
     GregTechDerivedControllerCapacity.Bound bindDerivedCapacity() throws ReflectiveOperationException, IOException {
         return descriptor.derivedCapacity == null ? null : descriptor.derivedCapacity.bind(type, prototype);
     }
     boolean hasMagnetParallelCapacity() { return descriptor.hasMagnetParallelCapacity(); }
-    String maxInputVoltageOwner() { return descriptor.baseFacingFamily() ? MULTI : descriptor.gtppFamily() ? EXTENDED : descriptor.parent; }
+    String maxInputVoltageOwner() {
+        return descriptor.maxInputVoltageOwner();
+    }
     boolean gtppFamily() { return descriptor.gtppFamily(); }
     boolean hasInputSeparationFallback(NBTTagCompound source) {
         // Nano的Multi.load缺根直接读false；这里只允许缺席，不接纳显式坏根或构造默认true。
@@ -83,8 +89,12 @@ final class GregTechStandardController {
     }
     String configurationOwner(String name) { return descriptor.configurationOwner(name); }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
-    boolean supportsNativeMachineModeSwitch() { return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE || descriptor == GregTechStandardControllerType.BEAM_COLLIDER || hasMachineModes(); }
-    boolean fixedVoidingMode() { return descriptor == GregTechStandardControllerType.DECAY_WAREHOUSE; }
+    boolean supportsNativeMachineModeSwitch() {
+        return descriptor.supportsNativeMachineModeSwitch();
+    }
+    boolean fixedVoidingMode() {
+        return descriptor.fixedVoidingMode();
+    }
     boolean inputSeparation(NBTTagCompound source) throws IOException {
         // 固定策略由精确叶声明，UI能力仍false；原生save的backing值不代表有效策略。
         if (descriptor.fixedInputSeparation()) return true;

@@ -2,7 +2,9 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMachineModeProfile;
 
@@ -653,68 +655,117 @@ public final class GregTechStandardControllerType {
     /** 工业 Chisel 保留两槽 backing，叶方法限制自动化的槽位资格。 */
     String validSlotOwner() { return this == INDUSTRIAL_CHISEL ? type : MULTI; }
 
-    /** 配置getter的精确声明者与能力真假分别固定；接口默认实现也保留其实际owner。 */
-    String configurationOwner(String name) {
-        if (finalWaveController()) {
-            if ("getAllowedVoidingModes".equals(name)) return "gregtech.api.interfaces.tileentity.IVoidable";
-            if ("supportsPowerPanel".equals(name) && (this == ORE_FACTORY_LEGACY || this == ORE_FACTORY || this == NEUTRALIZATION_ENGINE || this == WORMHOLE)) return type;
-            if ("supportsBatchMode".equals(name) && (this == ORE_FACTORY_LEGACY || this == EXOFOUNDRY)) return type;
-            if ("supportsVoidProtection".equals(name) && (this == ORE_FACTORY || this == EXOFOUNDRY)) return type;
-            if ("supportsSingleRecipeLocking".equals(name) && (this == ORE_FACTORY || this == WORMHOLE || this == MOLECULAR_ASSEMBLER)) return type;
-            return MULTI;
+    String inputSeparationOwner() {
+        if (this == NANO_SPLITTER) return type;
+        if (nanoModuleFamily()) return parent;
+        return inputSeparation ? type : MULTI;
+    }
+
+    String voidingOwner(String name) {
+        if (fixedVoidingMode()) return type;
+        return "getDefaultVoidingMode".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+    }
+
+    boolean restrictedVoidingChoice() {
+        return family == GregTechControllerFamily.PURIFICATION_UNIT;
+    }
+
+    boolean fixedVoidingMode() {
+        return this == DECAY_WAREHOUSE;
+    }
+
+    String recipeLockOwner() {
+        return flotationFamily() ? type : MULTI;
+    }
+
+    String maxInputVoltageOwner() {
+        if (baseFacingFamily()) return MULTI;
+        return gtppFamily() ? EXTENDED : parent;
+    }
+
+    boolean supportsNativeMachineModeSwitch() {
+        return this == DECAY_WAREHOUSE || this == BEAM_COLLIDER || !machineModes.isEmpty();
+    }
+
+    /** 方法只声明偏离公共 ABI 的精确叶；资格真假仍由该次用途的原型核验决定。 */
+    enum Configuration {
+        BATCH("supportsBatchMode", ORE_FACTORY_LEGACY, EXOFOUNDRY, QUANTUM_FORCE_TRANSFORMER, SOLAR_FACTORY,
+            OIL_DRILL_INFINITE_LEGACY, OIL_DRILL_INFINITE, GTPP_THERMAL_BOILER_LEGACY, GTPP_TREE_FARM_LEGACY),
+        VOID_PROTECTION("supportsVoidProtection", ORE_FACTORY, EXOFOUNDRY, PLASMA_MIXER, BEAM_CRAFTER),
+        RECIPE_LOCK("supportsSingleRecipeLocking", ORE_FACTORY, WORMHOLE, MOLECULAR_ASSEMBLER, PLASMA_FORGE,
+            POWER_SUBSTATION, DECAY_WAREHOUSE, PURIFICATION_PLANT, RESEARCH_COMPLETER, SOLAR_FACTORY, HEAT_EXCHANGER,
+            GTPP_ADVANCED_HEAT_EXCHANGER, GTPP_SOLAR_TOWER, GTPP_ROCKET_ENGINE, ASSEMBLY_LINE, TREE_FARM, ALGAE_POND,
+            INDUSTRIAL_CHISEL, GTPP_CHISEL_LEGACY, STEAM_WATER_PUMP, MULTI_FURNACE, GTPP_ALGAE_POND_LEGACY,
+            GTPP_SEMIFLUID_GENERATOR, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_TREE_FARM_LEGACY),
+        POWER_PANEL("supportsPowerPanel", ORE_FACTORY_LEGACY, ORE_FACTORY, NEUTRALIZATION_ENGINE, WORMHOLE,
+            PLASMA_MIXER, HEAT_EXCHANGER, GTPP_ADVANCED_HEAT_EXCHANGER, GTPP_NUCLEAR_REACTOR, GTPP_SOLAR_TOWER,
+            GTPP_ROCKET_ENGINE, ALGAE_POND, MULTI_FURNACE, STEAM_WATER_PUMP, GTPP_ALGAE_POND_LEGACY,
+            GTPP_SEMIFLUID_GENERATOR, GTPP_THERMAL_BOILER_LEGACY),
+        MACHINE_MODE("supportsMachineModeSwitch", DECAY_WAREHOUSE, BEAM_COLLIDER),
+        BATCH_ENABLED("isBatchModeEnabled", TREE_FARM, GTPP_TREE_FARM_LEGACY),
+        SEPARATION_ENABLED("isInputSeparationEnabled"),
+        VOIDING_MODES("getAllowedVoidingModes", ASSEMBLY_LINE);
+
+        private static final Configuration[] METHODS = values();
+        private final String method;
+        private final Set<GregTechStandardControllerType> leaves;
+
+        Configuration(String method, GregTechStandardControllerType... leaves) {
+            this.method = method;
+            this.leaves = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(leaves)));
         }
-        if (specializedController()) {
-            if ("isInputSeparationEnabled".equals(name) && fixedInputSeparation()) return type;
-            if ("getAllowedVoidingModes".equals(name)) return "gregtech.api.interfaces.tileentity.IVoidable";
-            if ("supportsPowerPanel".equals(name) && family == GregTechControllerFamily.PCB_UPGRADE) return parent;
-            if ("supportsSingleRecipeLocking".equals(name) && (this == PLASMA_FORGE || this == POWER_SUBSTATION || this == DECAY_WAREHOUSE)) return type;
-            if ("supportsMachineModeSwitch".equals(name) && this == DECAY_WAREHOUSE) return type;
-            if ("supportsBatchMode".equals(name) || "supportsVoidProtection".equals(name)) {
-                if (this == FLOTATION_CELL_LEGACY || this == POWER_SUBSTATION) return GTPP;
-                if (this == PCB_FACTORY || this == FLOTATION_CELL || this == HIP_COMPRESSOR || this == BLACK_HOLE_COMPRESSOR
-                    || this == PLASMA_FORGE || this == TT_FUEL_REFINERY || this == SPINMATRON
-                    || this == QUANTUM_FORCE_TRANSFORMER && "supportsBatchMode".equals(name)) return type;
+
+        String defaultOwner() {
+            return this == VOIDING_MODES ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
+        }
+
+        static Configuration resolve(String name) {
+            for (Configuration declaration : METHODS) {
+                if (declaration.method.equals(name)) return declaration;
             }
-            return MULTI;
+            throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
         }
-        if (this == PURIFICATION_PLANT) return "supportsSingleRecipeLocking".equals(name) ? type
-            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (this == PLASMA_MIXER) return "supportsVoidProtection".equals(name) || "supportsPowerPanel".equals(name)
-            ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (this == RESEARCH_COMPLETER) return "supportsSingleRecipeLocking".equals(name) ? type
-            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (this == SOLAR_FACTORY) return "supportsBatchMode".equals(name) || "supportsSingleRecipeLocking".equals(name)
-            ? type : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (baseFacingFamily()) return "supportsSingleRecipeLocking".equals(name) ? type
-            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if (beamFamily()) return "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable"
-            : this == BEAM_CRAFTER && "supportsVoidProtection".equals(name) || this == BEAM_COLLIDER && "supportsMachineModeSwitch".equals(name) ? type : MULTI;
-        if (this == HEAT_EXCHANGER) return "supportsSingleRecipeLocking".equals(name) || "supportsPowerPanel".equals(name) ? type
-            : "getAllowedVoidingModes".equals(name) ? "gregtech.api.interfaces.tileentity.IVoidable" : MULTI;
-        if ((this == OIL_DRILL_INFINITE_LEGACY || this == OIL_DRILL_INFINITE) && "supportsBatchMode".equals(name)) return type;
-        if (family != null) return family.configurationOwner(name);
-        switch (name) {
-            case "supportsBatchMode":
-                if (this == GTPP_THERMAL_BOILER_LEGACY || this == GTPP_TREE_FARM_LEGACY) return type;
-                return steamFamily() || combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
-            case "supportsVoidProtection": return steamFamily() ? STEAM : combustionEngine() ? MULTI : gtppFamily() ? GTPP : type;
-            case "supportsSingleRecipeLocking":
-                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_SOLAR_TOWER || this == GTPP_ROCKET_ENGINE) return type;
+    }
+
+    String configurationOwner(String name) {
+        Configuration key = Configuration.resolve(name);
+        if (key.leaves.contains(this)) return type;
+        if (key == Configuration.SEPARATION_ENABLED && fixedInputSeparation()) return type;
+        if (key == Configuration.RECIPE_LOCK && baseFacingFamily()) return type;
+        if (key == Configuration.POWER_PANEL && family == GregTechControllerFamily.PCB_UPGRADE) return parent;
+        if (specializedController() || beamFamily() || baseFacingFamily() || this == PURIFICATION_PLANT
+            || this == RESEARCH_COMPLETER || this == PLASMA_MIXER || this == SOLAR_FACTORY || this == HEAT_EXCHANGER) {
+            return specializedOwner(key);
+        }
+        if (family != null) return family.configurationOwner(key);
+        return standardOwner(key);
+    }
+
+    private String specializedOwner(Configuration key) {
+        if (key == Configuration.BATCH || key == Configuration.VOID_PROTECTION) {
+            if (this == FLOTATION_CELL_LEGACY || this == POWER_SUBSTATION) return GTPP;
+            if (this == PCB_FACTORY || this == FLOTATION_CELL || this == HIP_COMPRESSOR || this == BLACK_HOLE_COMPRESSOR
+                || this == PLASMA_FORGE || this == TT_FUEL_REFINERY || this == SPINMATRON) return type;
+        }
+        return key.defaultOwner();
+    }
+
+    private String standardOwner(Configuration key) {
+        switch (key) {
+            case BATCH:
+            case VOID_PROTECTION:
+                if (steamFamily()) return key == Configuration.BATCH ? MULTI : STEAM;
+                if (combustionEngine()) return MULTI;
+                return gtppFamily() ? GTPP : type;
+            case MACHINE_MODE:
+                return machineModes.isEmpty() ? MULTI : type;
+            case RECIPE_LOCK:
+                return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : MULTI;
+            case POWER_PANEL:
                 if (legacyCombustionEngine()) return LEGACY_DIESEL_CLASS;
-                return this == ASSEMBLY_LINE || this == TREE_FARM || this == ALGAE_POND
-                || this == INDUSTRIAL_CHISEL || this == GTPP_CHISEL_LEGACY || this == STEAM_WATER_PUMP || this == MULTI_FURNACE
-                || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY
-                || this == GTPP_SPARGE_TOWER || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
-            case "supportsPowerPanel":
-                if (this == GTPP_ADVANCED_HEAT_EXCHANGER || this == GTPP_NUCLEAR_REACTOR || this == GTPP_SOLAR_TOWER || this == GTPP_ROCKET_ENGINE) return type;
-                if (combustionEngine()) return legacyCombustionEngine() ? LEGACY_DIESEL_CLASS : type;
-                return this == ALGAE_POND || this == MULTI_FURNACE || this == STEAM_WATER_PUMP
-                    || this == GTPP_ALGAE_POND_LEGACY || this == GTPP_SEMIFLUID_GENERATOR || this == GTPP_THERMAL_BOILER_LEGACY ? type : MULTI;
-            case "supportsMachineModeSwitch": return machineModes.isEmpty() ? MULTI : type;
-            case "isBatchModeEnabled": return this == TREE_FARM || this == GTPP_TREE_FARM_LEGACY ? type : MULTI;
-            case "isInputSeparationEnabled": return fixedInputSeparation() ? type : MULTI;
-            case "getAllowedVoidingModes": return this == ASSEMBLY_LINE ? type : "gregtech.api.interfaces.tileentity.IVoidable";
-            default: throw new IllegalArgumentException("未声明的标准控制器配置方法：" + name);
+                return combustionEngine() ? type : MULTI;
+            default:
+                return key.defaultOwner();
         }
     }
 

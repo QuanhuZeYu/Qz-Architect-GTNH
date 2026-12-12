@@ -29,20 +29,35 @@ enum GregTechControllerFamily {
     private final boolean recipeLockAtParent;
 
     GregTechControllerFamily(String parent, String nextParent, boolean recipeLockAtParent) {
-        this.parent = parent; this.nextParent = nextParent; this.recipeLockAtParent = recipeLockAtParent;
+        this.parent = parent;
+        this.nextParent = nextParent;
+        this.recipeLockAtParent = recipeLockAtParent;
     }
 
-    String configurationOwner(String name) {
-        switch (name) {
-            case "supportsBatchMode": return this == XL_TURBINE ? parent : MULTI;
-            case "supportsVoidProtection": return this == FUSION || this == OIL_DRILL || this == ORE_DRILL ? parent : this == XL_TURBINE ? GTPP : MULTI;
-            case "supportsMachineModeSwitch":
-            case "isBatchModeEnabled":
-            case "isInputSeparationEnabled": return MULTI;
-            case "supportsSingleRecipeLocking": return recipeLockAtParent || this == XL_TURBINE ? parent : MULTI;
-            case "supportsPowerPanel": return this == BASE_FACING || this == NANO_COMPLEX || this == LEGACY_TURBINE || this == MODERN_TURBINE || this == FUSION || this == NANO_MODULE || this == OIL_DRILL || this == ORE_DRILL || this == BACKFILLER ? MULTI : parent;
-            case "getAllowedVoidingModes": return this == FUSION || this == PURIFICATION_UNIT ? parent : "gregtech.api.interfaces.tileentity.IVoidable";
-            default: throw new IllegalArgumentException("未声明的控制器族配置方法：" + name);
+    /** 仅声明族相对公共实现有差异的调用归属。 */
+    String configurationOwner(GregTechStandardControllerType.Configuration key) {
+        switch (key) {
+            case BATCH:
+                if (this == XL_TURBINE) return parent;
+                break;
+            case VOID_PROTECTION:
+                if (this == FUSION || this == OIL_DRILL || this == ORE_DRILL) return parent;
+                if (this == XL_TURBINE) return GTPP;
+                break;
+            case RECIPE_LOCK:
+                if (recipeLockAtParent || this == XL_TURBINE) return parent;
+                break;
+            case POWER_PANEL:
+                if (this == BASE_FACING || this == NANO_COMPLEX || this == LEGACY_TURBINE || this == MODERN_TURBINE
+                    || this == FUSION || this == NANO_MODULE || this == OIL_DRILL || this == ORE_DRILL || this == BACKFILLER)
+                    return MULTI;
+                return parent;
+            case VOIDING_MODES:
+                if (this == FUSION || this == PURIFICATION_UNIT) return parent;
+                break;
+            default:
+                break;
         }
+        return key.defaultOwner();
     }
 }
