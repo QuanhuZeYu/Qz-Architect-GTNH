@@ -25,12 +25,17 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.construction.SiteInspection;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechAlignmentProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechBaseFacingProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCompressedInputProfile;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechContracts;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechDigitalChestProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 import cpw.mods.fml.common.Loader;
@@ -1176,6 +1181,83 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         return local == null ? club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.execute(world, p, action, content, actor, live) : local;
     }
     @Override public boolean ownerMatches(net.minecraft.world.WorldServer world, int[] p, club.heiqi.qz_architect.core.construction.ConstructionData.Target target, ForgeBlockContent content, java.util.UUID actor) throws IOException { return club.heiqi.qz_architect.gtnh.forge.construction.ForgeGregTechConstruction.ownerMatches(world, p, target, content, actor); }
+    @Override
+    public void describeSite(Interpretation subject, SiteInspection.Description details) {
+        if (!subject.problem.isEmpty()) details.unknown(subject.problem);
+        SemanticValue state = subject.state;
+        String machine = SemanticFields.text(state, "machine");
+        if (machine != null) {
+            details.identity(machine);
+        }
+        // 基础机器以主面定位；独立的 facing 是输出面。两者都已随实例姿态变换。
+        if (GregTechContracts.BASIC_MACHINE.equals(subject.identity)) {
+            details.field("facing", SemanticFields.text(state, "main_facing"));
+            details.field("output", SemanticFields.text(state, "facing"));
+        }
+
+        SemanticValue pose = GregTechMetaProfiles.values(state, GregTechAlignmentProfile.ID);
+        if (pose == null) {
+            pose = GregTechMetaProfiles.values(state, GregTechBaseFacingProfile.ID);
+        }
+        if (pose != null) {
+            details.field("facing", SemanticFields.text(pose, "forward"));
+            details.field("up", SemanticFields.text(pose, "up"));
+            SemanticValue mirrored = SemanticFields.get(pose, "mirrored");
+            if (mirrored != null && mirrored.type == SemanticValue.Type.BOOLEAN) {
+                details.field("mirrored", Boolean.toString(mirrored.bits() != 0));
+            }
+        }
+
+        describeSides(state, "connections", details);
+        describeSides(state, "input_disabled", details);
+        SemanticValue flags = SemanticFields.get(state, "connection_flags");
+        if (flags != null && flags.type == SemanticValue.Type.INT) {
+            details.field("connection_flags", Long.toString(flags.bits()));
+        }
+
+        SemanticValue attachments = SemanticFields.get(state, "covers");
+        if (attachments != null) {
+            for (String side : GregTechMetaState.SIDES) {
+                SemanticValue cover = SemanticFields.get(attachments, side);
+                if (cover != null) {
+                    details.field("cover." + side, coverIdentity(cover));
+                }
+            }
+        }
+    }
+
+    private static void describeSides(SemanticValue state, String key, SiteInspection.Description details) {
+        SemanticValue sides = SemanticFields.get(state, key);
+        if (sides == null) {
+            return;
+        }
+        if (sides.type != SemanticValue.Type.LIST) {
+            details.unknown("GT 侧面集合格式无效：" + key);
+            return;
+        }
+        // 缺省集合不参与比较，显式空集合则表示没有选中任何侧面。
+        List<String> names = new ArrayList<>();
+        for (SemanticValue side : sides.list()) {
+            if (side.type != SemanticValue.Type.TEXT || !GregTechMetaState.SIDES.contains(side.text())
+                || names.contains(side.text())) {
+                details.unknown("GT 侧面集合含未知或重复方向：" + key);
+                return;
+            }
+            names.add(side.text());
+        }
+        details.field(key, names.isEmpty() ? "none" : String.join(",", names));
+    }
+
+    private static String coverIdentity(SemanticValue cover) {
+        SemanticValue item = SemanticFields.get(cover, "item");
+        String identity = SemanticFields.text(item, "identity");
+        SemanticValue damage = SemanticFields.get(item, "damage");
+        if (identity != null && damage != null && damage.type == SemanticValue.Type.INT) {
+            return identity + "#" + damage.bits();
+        }
+        return SemanticFields.text(cover, "profile");
+    }
+
     @Override public Interpretation observe(ForgeBlockContent content, String host, int metadata, TileEntity tile, Interpretation target) throws IOException {
         SemanticValue machine = observeBound(tile);
         if (machine == null) return null;
