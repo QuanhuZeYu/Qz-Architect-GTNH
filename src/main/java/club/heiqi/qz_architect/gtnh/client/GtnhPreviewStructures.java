@@ -91,8 +91,10 @@ public final class GtnhPreviewStructures implements PreviewStructures.Capability
                 finish(unknown(chain.start, "车库门完整结构关系未知，保留蓝图内容并显示占位"));
                 return;
             }
-            PreviewPart.Key declared = point(relation);
-            if (!key.equals(declared)) {
+            // 门段位置由当前记录给出；上下链接才必须带坐标。若来源也声明了自身坐标，则仍校验。
+            boolean declared = SemanticFields.get(relation, "x") != null || SemanticFields.get(relation, "y") != null
+                || SemanticFields.get(relation, "z") != null;
+            if (declared && !key.equals(point(relation))) {
                 finish(unknown(chain.start, "车库门结构关系位置不一致"));
                 return;
             }

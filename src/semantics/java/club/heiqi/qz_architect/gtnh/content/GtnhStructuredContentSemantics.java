@@ -175,8 +175,9 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
                 materials.add(new Material(identity, 0, 1));
             }
             dependent = definition.family == Family.COLLISION;
-            if (definition.family == Family.CUSTOM_DOOR || definition.family == Family.BIG_DOOR
-                || definition.family == Family.GARAGE
+            if (definition.family == Family.GARAGE) {
+                problem = garageProblem(state);
+            } else if (definition.family == Family.CUSTOM_DOOR || definition.family == Family.BIG_DOOR
                 || definition.family == Family.MIXED
                 || definition.family == Family.VANISHING
                 || definition.family == Family.FORCEFIELD) problem = "该组成的生存安装需要专用能力";
@@ -209,4 +210,42 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
             relations,
             complete);
     }
+
+    // 原生每个门段消耗一个同名成品，顶部由竖向相邻段决定。动态或定制门继续保留来源。
+    private static String garageProblem(SemanticValue state) {
+        SemanticValue chain = SemanticFields.get(SemanticFields.get(state, "relations"), "garage");
+        if (!SemanticFields.flag(chain, "complete")) return "该车库门段相邻关系不完整";
+        for (String name : state.propertyValues().keySet()) {
+            if (!name.equals("facing") && !name.equals("role") && !name.equals("open")
+                && !name.equals("block_entity") && !name.equals("properties") && !name.equals("relations")
+                && !name.equals("semantic_complete")) return "车库门含未声明的目标状态：" + name;
+        }
+        String face = SemanticFields.text(state, "facing");
+        if (!"north".equals(face) && !"south".equals(face) && !"east".equals(face) && !"west".equals(face)) {
+            return "车库门段需要水平朝向";
+        }
+        SemanticValue fields = SemanticFields.get(state, "properties");
+        if (!SemanticFields.flag(state, "block_entity") || !"segment".equals(SemanticFields.text(state, "role"))
+            || !SemanticValue.bool(false).equals(SemanticFields.get(state, "open"))
+            || !"garageDoorTileEntity".equals(SemanticFields.text(fields, "id"))
+            || !SemanticValue.intValue(0).equals(SemanticFields.get(fields, "state"))
+            || !SemanticValue.byteValue((byte) 0).equals(SemanticFields.get(fields, "centered"))
+            || !SemanticValue.byteValue((byte) 0).equals(SemanticFields.get(fields, "powered"))) {
+            return "仅支持关闭、未供电的默认车库门段";
+        }
+        // 首次放置时没有 descriptor，1.19.13-GTNH 重载后会补入以下完整默认值。
+        SemanticValue descriptor = SemanticFields.without(fields, "id", "x", "y", "z", "state", "centered", "powered");
+        if (!descriptor.propertyValues().isEmpty() && !DEFAULT_GARAGE.equals(descriptor)) {
+            return "车库门含非默认开合配置";
+        }
+        return "";
+    }
+
+    private static final SemanticValue DEFAULT_GARAGE = SemanticValue.properties(
+        SemanticValue.property("autoCloseTime", SemanticValue.intValue(0)),
+        SemanticValue.property("block", SemanticValue.intValue(-1)),
+        SemanticValue.property("doubleDoor", SemanticValue.byteValue((byte) 1)),
+        SemanticValue.property("item", SemanticValue.intValue(0)),
+        SemanticValue.property("openingTime", SemanticValue.intValue(6)),
+        SemanticValue.property("redstone", SemanticValue.byteValue((byte) 0)));
 }
