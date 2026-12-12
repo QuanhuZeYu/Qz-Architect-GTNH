@@ -378,7 +378,7 @@ public final class GregTechStandardControllerType {
             new MachineModes("machineMode", MEGA_DISTILLATION,
                 new Mode(0, GregTechMachineModeProfile.DISTILLATION, "distillationTowerRecipes"),
                 new Mode(1, GregTechMachineModeProfile.DISTILLERY, "distilleryRecipes")), GregTechDerivedControllerCapacity.MEGA_DISTILLATION);
-    private static final GregTechStandardControllerType[] TYPES = {
+    private static final java.util.Map<String, GregTechStandardControllerType> TYPES = byPrototype(
         ORE_FACTORY_LEGACY, ORE_FACTORY, NEUTRALIZATION_ENGINE, WORMHOLE, EXOFOUNDRY, MOLECULAR_ASSEMBLER,
         BEAM_COLLIDER, BEAM_CRAFTER, BEAM_STABILIZER, NANO_COMPLEX, NANO_BOARD_PROCESSOR, CHARCOAL_PIT, CLEANROOM, OIL_DRILL_INFINITE,
         PCB_FACTORY, PCB_BIO_CHAMBER, PCB_COOLING_TOWER, FLOTATION_CELL, FLOTATION_CELL_LEGACY, HIP_COMPRESSOR, BLACK_HOLE_COMPRESSOR, PLASMA_FORGE, TT_CHEMICAL_ENGINE, TT_FUEL_REFINERY, TT_NAQUADAH_REACTOR, POWER_SUBSTATION, SPINMATRON, DECAY_WAREHOUSE, QUANTUM_FORCE_TRANSFORMER,
@@ -412,8 +412,14 @@ public final class GregTechStandardControllerType {
         ENDOTHERMIC_FRIDGE, EXOTHERMIC_HEARTH, ENTROPIC_PROCESSOR,
         DIESEL_ENGINE_LEGACY, EXTREME_DIESEL_ENGINE_LEGACY, LARGE_COMBUSTION_ENGINE, EXTREME_COMBUSTION_ENGINE,
         STEAM_WASHER, STEAM_MIXER, STEAM_MACERATOR, STEAM_COMPRESSOR, STEAM_CENTRIFUGE, STEAM_FORGE_HAMMER, STEAM_ALLOY_SMELTER, STEAM_FURNACE, STEAM_WATER_PUMP, GTPP_CHISEL_LEGACY, GTPP_ALGAE_POND_LEGACY, GTPP_SEMIFLUID_GENERATOR,
-        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR, GTPP_ADVANCED_DISTILLATION
-    };
+        GTPP_FISHING_POND_LEGACY, GTPP_THERMAL_BOILER_LEGACY, GTPP_SPARGE_TOWER, GTPP_WASH_PLANT_LEGACY, GTPP_MASS_FABRICATOR, GTPP_ADVANCED_DISTILLATION);
+
+    private static java.util.Map<String, GregTechStandardControllerType> byPrototype(GregTechStandardControllerType... types) {
+        java.util.Map<String, GregTechStandardControllerType> index = new java.util.HashMap<>();
+        // 同一原型有多项历史命名时，按声明顺序保留原先第一个匹配。
+        for (GregTechStandardControllerType type : types) index.putIfAbsent(type.type, type);
+        return index;
+    }
 
     public final String type, parent;
     final String saveOwner, loadOwner, machine, maxParallelOwner;
@@ -770,8 +776,6 @@ public final class GregTechStandardControllerType {
     }
 
     public static GregTechStandardControllerType find(Object prototype) {
-        if (prototype != null) for (GregTechStandardControllerType value : TYPES)
-            if (value.type.equals(prototype.getClass().getName())) return value;
-        return null;
+        return prototype == null ? null : TYPES.get(prototype.getClass().getName());
     }
 }
