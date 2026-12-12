@@ -10,7 +10,7 @@ GTNH 2.9.0 的蓝图内容适配。当前从原 Architect 迁入 GregTech、Mali
 
 | 内容 | 支持范围 |
 | --- | --- |
-| Chisel、Ztones | 装饰花色、连纹玻璃和灯板。ChiselTones 沿用 Ztones 成品。 |
+| Chisel、Ztones | 装饰花色、连纹玻璃和灯板。无方向整格成品支持投影辅助放置。ChiselTones 沿用 Ztones 成品。 |
 | ArchitectureCraft | 形状、朝向、主副材及饰面；未实现的模型单独提示预览缺口。 |
 | Carpenter’s Blocks、Catwalks | 普通块、坡、楼梯与贴面，走道、笼梯、支柱、灯带和警示胶带。 |
 | ForgeMultipart、ForgeMicroblock | 面、空心面、角、边、柱，按格从空位开始装配。未知混合部件整格保留。 |

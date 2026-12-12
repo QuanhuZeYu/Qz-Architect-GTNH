@@ -20,6 +20,11 @@ public final class BuildingClient implements ArchitectClientExtension {
     private long revision;
 
     @Override
+    public void initialize() {
+        DecorativeAssist.install();
+    }
+
+    @Override
     public void appearance(VanillaBlockAppearance models) {
         for (DecorativeFamily family : ZtonesBlocks.active()) {
             models.registry().register(family.identity, family.provider, null, models::vanilla);
