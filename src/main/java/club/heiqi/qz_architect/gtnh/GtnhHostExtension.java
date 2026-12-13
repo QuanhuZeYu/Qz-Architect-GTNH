@@ -19,6 +19,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechFrameContent;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.MalisisDoorsStateCodec;
@@ -112,11 +113,7 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                     frames = GregTechFrameContent.prepare((GregTechFrameSemantics) capability, covers);
                     ForgeBlockContent.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null, frames);
                     ForgeSourceInput.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null, frames);
-                    GregTechFrameContent captured = frames;
-                    ForgeCaptureSource.registerSnapshot(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, null,
-                        new ForgeCaptureSource.BlockSnapshot() {
-                            public String machine(TileEntity tile) throws IOException { return captured.machineName(tile); }
-                        });
+                    frameCapture(frames, covers, null);
                 }
             } catch (IOException failure) {
                 throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
@@ -128,12 +125,21 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
         }
     }
+    private static void frameCapture(GregTechFrameContent frame, GregTechCoverContent.Snapshot covers, String replaces) {
+        ForgeCaptureSource.registerSnapshot(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, replaces,
+            new ForgeCaptureSource.BlockSnapshot() {
+                @Override public ForgeCaptureSource.ConnectionFactory connections() { return covers; }
+                @Override public String machine(TileEntity tile) throws IOException { return frame.machineName(tile); }
+            });
+    }
+
     /** 物品或流体事实变更共同重发机器与框架盖板表，纯能力仍由各自依赖快照交付。 */
     private void publishCoverTable(club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent.Snapshot covers) {
         ForgeGregTechMachines.publishCoverTable(covers);
         synchronized (ForgeBlockContent.class) {
             if (frames == null || !GregTechFrameSemantics.PROVIDER.equals(ForgeBlockContent.provider(GregTechFrameSemantics.CONTRACT))) return;
             GregTechFrameContent replacement = frames.withCoverTable(covers);
+            frameCapture(replacement, covers, GregTechFrameSemantics.PROVIDER);
             ForgeBlockContent.register(GregTechFrameSemantics.CONTRACT, GregTechFrameSemantics.PROVIDER, GregTechFrameSemantics.PROVIDER, replacement);
             // 历史SOURCE不解析当前盖板ID；新捕获已绑定content adapter，保留独立来源能力所有者。
             frames = replacement;

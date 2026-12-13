@@ -52,6 +52,11 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
     private final Table table;
     private final GregTechFrameSemantics semantics;
     private final GregTechCoverContent.Snapshot covers;
+
+    @Override public ForgeBlockContent.ConnectionDomain connections(SemanticValue state) {
+        return GregTechLegacyChannels.required(state) ? covers : null;
+    }
+
     private GregTechFrameContent(Table table, GregTechFrameSemantics semantics, GregTechCoverContent.Snapshot covers) {
         this.table = table; this.semantics = Objects.requireNonNull(semantics);
         this.covers = covers.profiles == semantics.coverProfiles() ? covers : GregTechCoverContent.rebind(covers, semantics.coverProfiles());
@@ -213,6 +218,7 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         if (state == null) state = gap(SemanticValue.properties(), table.problem.isEmpty() ? "GT框架来源metadata没有命名材料绑定" : table.problem);
         if (SemanticFields.flag(state, "block_entity") && !Objects.equals(cell.machineName, SemanticFields.text(state, "machine")))
             state = gap(state, "GT框架捕获时实际MTE名称与材料不符");
+        state = GregTechChannelSurvey.attach(state, cell.observations);
         VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
         return assembler.content(GregTechFrameSemantics.CONTRACT, state);
     }

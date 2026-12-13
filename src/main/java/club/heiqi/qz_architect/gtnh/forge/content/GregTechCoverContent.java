@@ -18,6 +18,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -27,6 +28,10 @@ import cpw.mods.fml.common.ModContainer;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.capture.CaptureRequest;
+import club.heiqi.qz_architect.core.instance.InstanceFacts;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechChannel;
+import club.heiqi.qz_architect.platform.forge.ForgeCaptureSource;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
@@ -43,7 +48,7 @@ public final class GregTechCoverContent {
     private static Snapshot eventSnapshot;
     private static java.util.function.Consumer<Snapshot> publication;
     private GregTechCoverContent() {}
-    public static final class Snapshot {
+    public static final class Snapshot implements ForgeCaptureSource.ConnectionFactory, ForgeBlockContent.ConnectionDomain {
         public final GregTechCoverProfiles.Snapshot profiles;
         public final long revision, mappingGeneration;
         public final String problem;
@@ -76,6 +81,30 @@ public final class GregTechCoverContent {
             return entries.containsKey(exact) ? entries.get(exact) : entries.get(key(name, 32767));
         }
         private Bound find(int id) { return find(names.get(id & 65535), id >>> 16); }
+
+        @Override public ForgeCaptureSource.Connections open(WorldServer world, CaptureRequest request) {
+            return new GregTechChannelSurvey(this, world, request);
+        }
+
+        @Override public ForgeBlockContent.ConnectionCheck open(WorldServer world, InstanceFacts instance) {
+            return new GregTechLegacyChannels(this, world);
+        }
+
+        String channelProfile(int id) {
+            Bound bound = find(id);
+            return bound == null || GregTechChannel.network(bound.profile) == null ? null : bound.profile;
+        }
+
+        SemanticValue channelConfiguration(int id, NBTBase data) throws IOException {
+            return find(id).prepared.decode(data);
+        }
+
+        SemanticValue observeChannel(TileEntity tile, ForgeDirection side) throws IOException {
+            Object current = validCoverAt(tile, side);
+            if (current == null || channelProfile(readNativeId(current)) == null) return null;
+            String name = GregTechCoverState.SIDES.get(side.ordinal());
+            return SemanticFields.get(observeCover(tile, current, name, this, SemanticValue.properties(), true), name);
+        }
     }
     /** 固定原生注册事实；未知exact仍占位遮蔽wildcard，后续binding替换不重跑factory。 */
     private static final class Registration {

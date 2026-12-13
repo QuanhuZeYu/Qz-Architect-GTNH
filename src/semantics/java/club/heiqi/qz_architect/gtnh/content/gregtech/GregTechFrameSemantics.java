@@ -12,6 +12,7 @@ import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.ContentSemantics;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.core.instance.InstanceFacts;
 import club.heiqi.qz_architect.core.space.SpatialState;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
@@ -34,6 +35,10 @@ public final class GregTechFrameSemantics implements ContentSemantics.Capability
     // 本地解释/变换闭合；六侧盖板的额外费用固定在同一快照，旧扩展继续保留全局额度。
     @Override public long interpretationWorkspaceBytes(ContentSemantics context, ContentRecord record) {
         return covers.budget().fullyQuoted() ? maximumInterpretationBytes() : context.maximumInterpretationBytes();
+    }
+
+    @Override public SemanticValue projectConnections(ContentRecord record, InstanceFacts instance) {
+        return GregTechChannel.project(record, instance, covers);
     }
 
     @Override public Interpretation interpret(ContentRecord record) throws IOException { return observation(record, null); }

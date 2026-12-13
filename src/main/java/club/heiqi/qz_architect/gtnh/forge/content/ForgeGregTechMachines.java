@@ -3,7 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-
+import club.heiqi.qz_architect.platform.forge.ForgeCaptureSource;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -185,6 +185,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             if (first ? current != null : !owner.equals(current)) throw new IllegalStateException("GT发布不能覆盖已接管内容能力：" + contract);
         }
     }
+    @Override public ForgeBlockContent.ConnectionDomain connections(SemanticValue state) {
+        return GregTechLegacyChannels.required(state) ? covers : null;
+    }
+
     public GregTechCoverContent.Snapshot coverTable() { return covers; }
 
     static void publishReplacement(ForgeGregTechMachines value) { if (value != null) publish(value, false); }
@@ -194,8 +198,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             // Definition准备可能调用扩展；任何宿主注册提交前再次核对固定物品映射代际。
             GregTechCoverContent.requireCurrentMapping(value.covers);
             // capture有独立owner且宿主没有查询入口；先让其冲突失败，再提交已预核的三个content。
-            club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.registerSnapshot(HOST, "qz:gregtech", "qz:gregtech",
-                new club.heiqi.qz_architect.platform.forge.ForgeCaptureSource.BlockSnapshot() {
+            ForgeCaptureSource.registerSnapshot(HOST, "qz:gregtech", "qz:gregtech",
+                new ForgeCaptureSource.BlockSnapshot() {
+                    @Override public ForgeCaptureSource.ConnectionFactory connections() { return value.covers; }
                     @Override public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); }
                     @Override public int inventorySlots(TileEntity tile) throws IOException { return value.captureInventorySlotsBound(tile); }
                     @Override public SemanticValue observations(net.minecraft.world.chunk.Chunk chunk, Block block, int metadata, int x, int y, int z,

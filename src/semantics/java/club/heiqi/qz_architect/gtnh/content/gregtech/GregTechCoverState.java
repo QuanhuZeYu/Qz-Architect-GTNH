@@ -173,7 +173,10 @@ public final class GregTechCoverState {
     }
     /** 单件身份、配置与周期校验不假造安装侧；所在侧另由完整盖板图校验。 */
     public static String entryProblem(SemanticValue cover, GregTechCoverProfiles.Snapshot profiles) {
-        if (!only(cover, "item", "profile", "configuration", "tick_interval")) return "GT盖板条目包含未知字段或类型";
+        if (!only(cover, "item", "profile", "configuration", "tick_interval", GregTechChannel.LINK))
+            return "GT盖板条目包含未知字段或类型";
+        if (!GregTechChannel.validLink(SemanticFields.text(cover, "profile"), SemanticFields.get(cover, GregTechChannel.LINK)))
+            return "GT盖板内部频道关系无效";
         String itemProblem = itemProblem(SemanticFields.get(cover, "item"));
         if (!itemProblem.isEmpty()) return itemProblem;
         SemanticValue interval = SemanticFields.get(cover, "tick_interval");

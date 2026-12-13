@@ -8,6 +8,7 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.instance.InstanceFacts;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 无 GT/Minecraft 仍可解释、变换和列出命名原型材料。 */
@@ -25,6 +26,10 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         this.unconditionalBudget = GregTechMetaProfiles.unconditionalBudget(this.profiles);
         this.resourceOwners = new GregTechMetaResources.Owners(this.profiles);
         maximumInterpretationBytes();
+    }
+
+    @Override public SemanticValue projectConnections(ContentRecord record, InstanceFacts instance) {
+        return GregTechChannel.project(record, instance, covers);
     }
 
     @Override public SemanticValue constructionState(ContentSemantics context, String identity, SemanticValue state,
