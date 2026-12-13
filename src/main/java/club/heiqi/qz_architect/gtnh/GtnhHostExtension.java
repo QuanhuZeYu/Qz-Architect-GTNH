@@ -90,6 +90,11 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         GtnhBeaconAdapter.install();
     }
     @Override public void loadComplete() {
+        if (Loader.isModLoaded("EnderIO")) {
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.conduit.ConduitContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.machine.MachineContent.install();
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.channel.TransceiverContent.install();
+        }
         if (Loader.isModLoaded("gregtech")) {
             activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet()) {
@@ -146,6 +151,11 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         }
     }
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
+        if (Loader.isModLoaded("EnderIO")) {
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.conduit.ConduitContent.capture(blocks);
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.machine.MachineContent.capture(blocks);
+            club.heiqi.qz_architect.gtnh.forge.content.enderio.channel.TransceiverContent.capture(blocks);
+        }
         if (Loader.isModLoaded("gregtech")) {
             GregTechCaptureAdapter.register(blocks.registry());
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet())

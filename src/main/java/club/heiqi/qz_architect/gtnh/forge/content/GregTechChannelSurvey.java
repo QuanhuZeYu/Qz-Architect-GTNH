@@ -35,7 +35,7 @@ final class GregTechChannelSurvey implements ForgeCaptureSource.Connections {
     private final GregTechCoverContent.Snapshot covers;
     private final WorldServer source;
     private final CaptureRequest area;
-    private final GregTechChannelArea selection;
+    private final ChannelArea selection;
     private final BitSet occupied;
     private final List<Endpoint> pending = new ArrayList<>();
     private Census census;
@@ -50,7 +50,7 @@ final class GregTechChannelSurvey implements ForgeCaptureSource.Connections {
         this.covers = covers;
         this.source = source;
         this.area = area;
-        selection = area == null ? null : new GregTechChannelArea(source, area);
+        selection = area == null ? null : new ChannelArea(source, area);
         occupied = area == null ? new BitSet() : null;
     }
 
@@ -108,7 +108,7 @@ final class GregTechChannelSurvey implements ForgeCaptureSource.Connections {
             while (tiles.hasNext()) {
                 if (System.nanoTime() >= deadline) return false;
                 TileEntity tile = (TileEntity) tiles.next();
-                if (area != null && source == world && GregTechChannelArea.contains(area, tile.xCoord, tile.yCoord, tile.zCoord)) continue;
+                if (area != null && source == world && ChannelArea.contains(area, tile.xCoord, tile.yCoord, tile.zCoord)) continue;
                 observe(tile, false);
             }
             tiles = null;
@@ -315,7 +315,7 @@ final class GregTechChannelSurvey implements ForgeCaptureSource.Connections {
         private void exclude(Path dimension, NBTTagCompound tile) {
             if (!tile.hasKey("gt.covers", 9)) return;
             if (area != null && dimension.equals(directory)
-                && GregTechChannelArea.contains(area, tile.getInteger("x"), tile.getInteger("y"), tile.getInteger("z"))) return;
+                && ChannelArea.contains(area, tile.getInteger("x"), tile.getInteger("y"), tile.getInteger("z"))) return;
             NBTTagList list = tile.getTagList("gt.covers", 10);
             for (int i = 0; i < list.tagCount(); i++) {
                 NBTTagCompound entry = list.getCompoundTagAt(i);

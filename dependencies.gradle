@@ -5,6 +5,10 @@ dependencies {
     // 宿主适配编译当前目标 ABI；纯语义 source set 只依赖核心，运行版本统一来自该正式发布清单。
     def pack = project.extensions.getByName("elytraModpackVersion")
     compileOnly(pack.gtnhdev("GT5-Unofficial")) { transitive = false }
+    compileOnly(pack.gtnhdev("EnderIO")) { transitive = false }
+    compileOnly(pack.gtnhdev("EnderCore")) { transitive = false }
+    // Ender IO 机器和导管公共接口继承的 RF API；对应整合包 CoFH Core 3.1.4-329。
+    compileOnly("curse.maven:cofh-core-69162:2388751") { transitive = false }
     runtimeOnlyNonPublishable(pack.gtnhdev("GT5-Unofficial")) { transitive = false }
     runtimeOnlyNonPublishable(pack.gtnhdev("Botania")) { transitive = false }
     // GT的required模组、基础TE的AE2接口及NEI/Botania的必需运行入口，版本来自同一正式清单。

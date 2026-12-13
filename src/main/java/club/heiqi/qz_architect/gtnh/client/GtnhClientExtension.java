@@ -24,6 +24,9 @@ public final class GtnhClientExtension implements ArchitectClientExtension {
         }
     }
     public void appearance(VanillaBlockAppearance models) {
+        if (cpw.mods.fml.common.Loader.isModLoaded("EnderIO")) {
+            club.heiqi.qz_architect.gtnh.client.appearance.EnderIOAppearance.install(models);
+        }
         for (String identity : club.heiqi.qz_architect.gtnh.forge.content.EtFuturumBlockContent.identities())
             models.registry().register(identity,
                 club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumDecorativeBlocks.PROVIDER, null, models::vanilla);

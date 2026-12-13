@@ -10,14 +10,14 @@ import club.heiqi.qz_architect.core.capture.CaptureRequest;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeConstructionChunks;
 
 /** 只在遇到频道后按区块预读选区内端点。与主捕获共用区块占用规则，不要求另一端已经加载。 */
-final class GregTechChannelArea implements AutoCloseable {
+public final class ChannelArea implements AutoCloseable {
     private final WorldServer world;
     private final CaptureRequest request;
     private final ForgeConstructionChunks chunks;
     private int x, z;
     private Iterator<?> tiles;
 
-    GregTechChannelArea(WorldServer world, CaptureRequest request) {
+    public ChannelArea(WorldServer world, CaptureRequest request) {
         this.world = world;
         this.request = request;
         chunks = new ForgeConstructionChunks(world);
@@ -25,16 +25,16 @@ final class GregTechChannelArea implements AutoCloseable {
         z = Math.toIntExact(request.minZ) >> 4;
     }
 
-    static boolean contains(CaptureRequest area, int x, int y, int z) {
+    public static boolean contains(CaptureRequest area, int x, int y, int z) {
         return x >= area.minX && x <= area.maxX && y >= area.minY && y <= area.maxY
             && z >= area.minZ && z <= area.maxZ;
     }
 
-    interface Observer {
+    public interface Observer {
         void inspect(TileEntity tile) throws IOException;
     }
 
-    boolean scan(long deadline, Observer observer) throws IOException {
+    public boolean scan(long deadline, Observer observer) throws IOException {
         while (x <= request.maxX >> 4) {
             if (System.nanoTime() >= deadline) return false;
             if (tiles == null) {

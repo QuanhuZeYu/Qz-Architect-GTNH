@@ -11,6 +11,9 @@ public final class GtnhContentSemantics implements club.heiqi.qz_architect.core.
     public GtnhContentSemantics() {}
 
     public void install() {
+        club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitSemantics.install();
+        club.heiqi.qz_architect.gtnh.content.enderio.machine.MachineSemantics.install();
+        club.heiqi.qz_architect.gtnh.content.enderio.channel.TransceiverSemantics.install();
         club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumBoats.install();
         club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumDecorativeBlocks.install();
         ContentSemantics.Capability capability = new GtnhStructuredContentSemantics();
