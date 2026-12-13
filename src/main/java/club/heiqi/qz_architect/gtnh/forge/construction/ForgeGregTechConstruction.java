@@ -191,6 +191,7 @@ public final class ForgeGregTechConstruction implements ConstructionCapability {
             if (!machine.pipe && !player.getDisplayName().equals(tile.getClass().getMethod("getOwnerName").invoke(tile)))
                 return unknown("GT安装读回时所属玩家名称不符", null);
             if (!ownerMatches(world, p, action.target, content, actor, true)) return unknown("GT安装正式配置或资源读回不符", null);
+            machine.scheduleInstalledPower(tile);
         } catch (ReflectiveOperationException | RuntimeException | IOException error) {
             return unknown("GT安装后的配置或读回异常：" + error.getClass().getSimpleName() + ": " + error.getMessage(), ForgeGregTechMachines.cause(error));
         }

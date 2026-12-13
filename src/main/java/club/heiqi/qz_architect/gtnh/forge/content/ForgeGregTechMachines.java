@@ -297,9 +297,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             this.power = power;
         }
         static NativeEncoding bind(boolean pipe,ClassLoader loader){
+            GregTechPowerUpdates power = null;
             try{
                 Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
                 if(nativeType!=Class.forName(nativeType.getName(),false,ForgeGregTechMachines.class.getClassLoader())||!TileEntity.class.isAssignableFrom(nativeType))throw new IOException("GT恢复载体classSpace不符");
+                // 普通成品放置只需要端点能力，不依赖完整复原用的 NBT 骨架。
+                if (!pipe) power = new GregTechPowerUpdates(nativeType);
                 Class<?> mod=Class.forName("gregtech.GTMod",false,loader);
                 if(mod!=Class.forName(mod.getName(),false,ForgeGregTechMachines.class.getClassLoader()))throw new IOException("GT版本字段classSpace不符");
                 java.lang.reflect.Field field=mod.getField("NBT_VERSION");int flags=field.getModifiers();
@@ -308,10 +311,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
                 TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);
                 if(!saved.hasKey("id",8)||saved.getString("id").isEmpty())throw new IOException("GT原注册typed id缺失");
-                return new NativeEncoding(saved.getString("id"), version, "", pipe ? null : new GregTechPowerUpdates(nativeType));
+                return new NativeEncoding(saved.getString("id"), version, "", power);
             }catch(ReflectiveOperationException|IOException|LinkageError unavailable){
                 org.apache.logging.log4j.LogManager.getLogger(ForgeGregTechMachines.class).warn("GT正式恢复编码骨架不可用："+(pipe?"pipe":"machine"),unavailable);
-                return new NativeEncoding("", 0, "GT正式恢复编码骨架不可用：" + unavailable.getClass().getSimpleName(), null);
+                return new NativeEncoding("", 0, "GT正式恢复编码骨架不可用：" + unavailable.getClass().getSimpleName(), power);
             }
         }
         void require()throws IOException{if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);}
@@ -540,6 +543,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             String problem = placementProblem();
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
             if (!(world instanceof net.minecraft.world.WorldServer)) throw new ForgeBlockContent.HostEncodingGap("GT施工需要服务端世界");
+            if (!pipe) {
+                if (nativeEncoding.power == null) throw new ForgeBlockContent.HostEncodingGap("GT 新机缺少电气端点刷新能力");
+                nativeEncoding.power.preflight(world, null);
+            }
             // 每次独立创建，避免沿用缓存假玩家的潜行、工具和副手；真实玩家只提供归属。
             EntityPlayer worker = new net.minecraftforge.common.util.FakePlayer((net.minecraft.world.WorldServer) world,
                 new com.mojang.authlib.GameProfile(player.getUniqueID(), player.getCommandSenderName())) {
@@ -556,6 +563,11 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             return (Boolean) stack.getItem().getClass().getMethod("placeBlockAt", ItemStack.class, EntityPlayer.class,
                 World.class, int.class, int.class, int.class, int.class, float.class, float.class, float.class, int.class)
                 .invoke(stack.getItem(), stack, worker, world, p[0], p[1], p[2], ForgeDirection.UNKNOWN.ordinal(), .5F, .5F, .5F, id);
+        }
+
+        /** 只登记已完成配置且读回一致的新载体，原位调整交给 GT 正常处理。 */
+        public void scheduleInstalledPower(TileEntity tile) throws IOException {
+            if (!pipe) nativeEncoding.power.installed(tile);
         }
     }
 
@@ -1531,10 +1543,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         finishRestore(context, token);
-        if (context.phase == 1) {
-            Definition machine = definition(context.target.state);
-            if (!machine.pipe) machine.nativeEncoding.power.installed(context.replacement);
-        }
+        if (context.phase == 1) definition(context.target.state).scheduleInstalledPower(context.replacement);
     }
     private void finishRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         Boolean powerPass = null;

@@ -20,7 +20,7 @@ import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
-/** 只为本轮完整复原的最终电气端点重新定时；建图、供电和锁仍由 GT 自己处理。 */
+/** 生存新装和完整复原均在端点定型后重新定时；建图、供电和锁仍由 GT 自己处理。 */
 public final class GregTechPowerUpdates {
     // GT 265 在年龄 > 20 且倒计时恰为 0 时建图。首轮邻居通知可将初值 30 改成 10，
     // 在年龄门槛前便越过零点；安装当场设置会被同一轮原生更新队列覆盖。
@@ -50,7 +50,8 @@ public final class GregTechPowerUpdates {
 
     void preflight(World world, TileEntity candidate) throws IOException {
         ArrayDeque<Endpoint> pending = queues.get(world);
-        if (pending != null && pending.size() >= MAX_PENDING && electrical(candidate))
+        // 生存放置前尚无真实载体，不能在未挂载的原型上询问电气模式；满载时写前拒绝。
+        if (pending != null && pending.size() >= MAX_PENDING && (candidate == null || electrical(candidate)))
             throw new ForgeBlockContent.HostEncodingGap("GT 供电端点待刷新队列已满");
     }
 
@@ -81,7 +82,7 @@ public final class GregTechPowerUpdates {
                 int remaining = age >= WARMUP ? 1 : WARMUP - (int) age;
                 call(delay, tile, remaining);
             } catch (IOException failure) {
-                LogManager.getLogger(GregTechPowerUpdates.class).error("GT 复原端点重新定时失败，维度 "
+                LogManager.getLogger(GregTechPowerUpdates.class).error("GT 电气端点重新定时失败，维度 "
                     + world.provider.dimensionId + " @ " + tile.xCoord + "," + tile.yCoord + "," + tile.zCoord, failure);
             }
         }
