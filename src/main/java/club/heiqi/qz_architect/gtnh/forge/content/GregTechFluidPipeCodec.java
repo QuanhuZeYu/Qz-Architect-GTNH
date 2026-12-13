@@ -17,16 +17,19 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidTankInfo;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidMaterials;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFluidPipeProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 
@@ -222,7 +225,8 @@ public final class GregTechFluidPipeCodec {
             SemanticValue connections = SemanticFields.get(target, "connections");
             if (connections != null) {
                 if (connections.type != SemanticValue.Type.LIST) throw gap("流体管连接方向须为列表");
-                mask |= 63; desired |= club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState.bits(connections);
+                mask |= 63;
+                desired |= GregTechMetaState.bits(connections);
             }
             SemanticValue flags = SemanticFields.get(target, "connection_flags");
             if (flags != null) { mask |= 192; desired |= (int) flags.bits(); }
@@ -243,49 +247,63 @@ public final class GregTechFluidPipeCodec {
         }
         private void preflightNew(SemanticValue target, boolean replacement) throws IOException {
             require(target);
-            requireNewTopology(target, replacement);
+            if (newConnections(target) != 0 && !replacement && !fluids(target).propertyValues().isEmpty())
+                throw gap("生存铺设已连接的流体管时须先关闭罐内流体初装");
             new Session(this, null, fluids(target), SemanticValue.properties(), false);
         }
-        private void requireNewTopology(SemanticValue target, boolean replacement) throws IOException {
+        private int newConnections(SemanticValue target) throws IOException {
             SemanticValue connections = SemanticFields.get(target, "connections");
             SemanticValue flags = SemanticFields.get(target, "connection_flags");
             if (GregTechFluidPipeBinding.shutter(SemanticFields.get(target, "covers"))
                 || flags != null && (flags.type != SemanticValue.Type.INT || flags.bits() != 0))
                 throw gap("流体管新主体不支持快门或非零连接标志");
-            if (connections == null) return;
+            if (connections == null) return 0;
             if (connections.type != SemanticValue.Type.LIST) throw gap("流体管连接方向须为列表");
-            if (connections.list().isEmpty()) return;
-            // 普通 INSTALL 放置的是未连接成品。只有完整替换先经 GT 自己的 load 还原本格玩家连接。
+            if (connections.list().isEmpty()) return 0;
             SemanticValue layout = GregTechMetaProfiles.values(definition.profiles.normalize(target), GregTechFluidPipeProfile.ID);
-            if (!replacement || !facts.manualConnections || !Boolean.TRUE.equals(GregTechFluidPipeProfile.manualConnections(layout)))
-                throw gap("流体管非空连接需要完整复原及原生持久玩家连接布局");
+            if (!facts.manualConnections || !Boolean.TRUE.equals(GregTechFluidPipeProfile.manualConnections(layout)))
+                throw gap("流体管非空连接需要原生持久玩家连接布局");
+            return GregTechMetaState.bits(connections);
+        }
+        /** 邻居通知可晚于安装回执。即使没有要投入的流体，也不能让 GT 自检替邻管开关。 */
+        public void checkPlacement(World world, int x, int y, int z, SemanticValue target) throws IOException {
+            int mask = newConnections(target);
+            if (!facts.manualConnections) return;
+            int color = SemanticFields.integer(target, "color", -1);
+            SemanticValue covers = GregTechCoverContent.covers(target, definition.covers);
+            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                TileEntity neighbor = GregTechLoadedTiles.neighbor(world, x, y, z, side);
+                boolean covered = SemanticFields.get(covers, GregTechCoverState.SIDES.get(side.ordinal())) != null;
+                checkJoint(neighbor, side, (mask & side.flag) != 0, color, covered);
+            }
         }
         void checkReplacement(ForgeBlockContent.RestoreContext context) throws IOException {
             SemanticValue target = context.target.state;
-            requireNewTopology(target, true);
+            newConnections(target);
             if (!facts.manualConnections) return;
             Object candidate = meta(context.replacement);
             preflightTopology(candidate, target);
-            // GT6 自检会递归 connect / disconnect 同类邻管。这里只接受双方已同意的连接，不替邻格开关。
+            int color = (Byte) call(facts.color, context.replacement);
             Object previous = fluidPipe(context.previous);
             for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
                 boolean open = connected(candidate, side);
                 if (previous != null && connected(previous, side) != open)
                     throw gap("流体管完整替换不能改变已有玩家连接：" + side);
                 TileEntity neighbor = GregTechLoadedTiles.neighbor(context.world, context.x, context.y, context.z, side);
-                Object other = fluidPipe(neighbor);
-                if (other == null) continue;
-                ForgeDirection opposite = side.getOpposite();
-                if (open != connected(other, opposite)) throw gap("流体管与邻管的连接方向不对称：" + side);
-                if (!open) continue;
-                int ownColor = (Byte) call(facts.color, context.replacement);
-                int otherColor = (Byte) call(facts.color, neighbor);
-                if (ownColor >= 0 && otherColor >= 0 && ownColor != otherColor)
-                    throw gap("流体管相邻连接染色不兼容：" + side);
-                if (GregTechCoverContent.validCoverAt(context.replacement, side) != null
-                    || GregTechCoverContent.validCoverAt(neighbor, opposite) != null)
-                    throw gap("流体管相接面带盖板，无法保证原生自检保留连接：" + side);
+                checkJoint(neighbor, side, open, color, open && GregTechCoverContent.validCoverAt(context.replacement, side) != null);
             }
+        }
+        private void checkJoint(TileEntity neighbor, ForgeDirection side, boolean open, int color, boolean covered) throws IOException {
+            Object other = fluidPipe(neighbor);
+            if (other == null) return; // 朝向空位的开口可等待下一节，不提前改写对面。
+            ForgeDirection opposite = side.getOpposite();
+            if (open != connected(other, opposite)) throw gap("流体管与邻管的连接方向不对称：" + side);
+            if (!open) return;
+            int otherColor = (Byte) call(facts.color, neighbor);
+            if (color >= 0 && otherColor >= 0 && color != otherColor)
+                throw gap("流体管相邻连接染色不兼容：" + side);
+            if (covered || GregTechCoverContent.validCoverAt(neighbor, opposite) != null)
+                throw gap("流体管相接面带盖板，无法保证原生自检保留连接：" + side);
         }
         private Object fluidPipe(TileEntity tile) throws IOException {
             if (!GregTechPipeCoverHandling.isPipe(tile)) return null;
