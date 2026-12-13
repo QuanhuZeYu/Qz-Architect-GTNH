@@ -11,6 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
@@ -85,11 +86,22 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         abi.controller.require(definition, null);
         return abi.controller.pureEnergyCapacity(fixedPrototype);
     }
-    @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, net.minecraft.tileentity.TileEntity tile) throws IOException {
-        if (fixedPrototype != null) access(definition.prototype()).controller.preflightRemoval(definition, tile);
+    @Override public void preflightCarrierRemoval(ForgeGregTechMachines.Definition definition, TileEntity tile) throws IOException {
+        Access abi = access(definition.prototype());
+        if (abi.controller != null) {
+            abi.controller.preflightRemoval(definition, tile);
+        } else if (abi.vacuumOwners != null) {
+            abi.vacuumOwners.preflightRemoval(tile, abi.vacuumMeta(tile), definition.id, definition.baseType);
+        }
     }
-    @Override public void prepareNewCarrier(ForgeGregTechMachines.Definition definition, net.minecraft.tileentity.TileEntity tile, net.minecraft.entity.player.EntityPlayer actor) throws IOException {
-        if (fixedPrototype != null) access(definition.prototype()).controller.prepareNew(definition, tile, actor);
+    @Override public void prepareNewCarrier(ForgeGregTechMachines.Definition definition, TileEntity tile,
+        net.minecraft.entity.player.EntityPlayer actor) throws IOException {
+        Access abi = access(definition.prototype());
+        if (abi.controller != null) {
+            abi.controller.prepareNew(definition, tile, actor);
+        } else if (abi.vacuumOwners != null) {
+            abi.vacuumOwners.prepareNew(tile, abi.vacuumMeta(tile), definition.id, definition.baseType, actor);
+        }
     }
     @Override public boolean localFluidSource(ForgeGregTechMachines.Definition definition, String root) {
         return !root.startsWith("mOutputItem") && !root.startsWith("mOutputFluid");
@@ -272,6 +284,8 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
     private static final class Access {
         final Class<?> type;
         final GregTechStandardController controller;
+        final GregTechMetaFacts.Carrier vacuumCarrier;
+        final GregTechControllerOwners vacuumOwners;
         final Map<String, Method> methods;
         final Map<String, Object> voiding;
         final Set<Object> allowedVoiding;
@@ -283,9 +297,19 @@ public final class GregTechMultiblockBinding implements GregTechMetaBindings.Bin
         final GregTechDerivedControllerCapacity.Bound derivedCapacity;
         final Method voltageTier;
         final boolean centre, inputSeparation;
+        private Object vacuumMeta(TileEntity tile) throws IOException {
+            if (tile == null || tile.getClass() != vacuumCarrier.carrierType) throw gap("真空冷冻机载体类型变化");
+            Object meta = call(vacuumCarrier.meta, tile);
+            if (meta == null || meta.getClass() != type) throw gap("真空冷冻机控制器类型变化");
+            return meta;
+        }
+
         Access(Object prototype, boolean centre) throws ReflectiveOperationException, IOException {
             type = prototype.getClass(); this.centre = centre;
             controller = GregTechStandardController.supported(prototype) ? new GregTechStandardController(prototype) : null;
+            // 真空冷冻机独立绑定姿态和模式。最终替换会拆除首阶段载体，停电追踪此时已需要所有者 UUID。
+            vacuumCarrier = GregTechAlignmentBinding.isVacuum(prototype) ? GregTechMetaFacts.carrier(type) : null;
+            vacuumOwners = vacuumCarrier == null ? null : new GregTechControllerOwners(vacuumCarrier, "真空冷冻机");
             inputSeparation = controller != null && controller.supportsInputSeparation();
             parallelCapacityByTier = controller == null ? null : controller.parallelCapacityByTier();
             derivedCapacity = controller == null ? null : controller.bindDerivedCapacity();
