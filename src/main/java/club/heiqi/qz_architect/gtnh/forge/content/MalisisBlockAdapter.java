@@ -182,11 +182,17 @@ public final class MalisisBlockAdapter implements ForgeBlockContent.Adapter {
         }
     
     @Override public String installationIdentity(String contract) { return identity; }
+
+    @Override
+    public boolean memberOwnsTileEntity(int metadata) {
+        // 原生 Door 的两半都声明实体提供能力，但只有下半部实际创建并持有实体。
+        return !malisis || hasInternalTile(metadata);
+    }
+
     @Override
     public String installationProblem(Interpretation target, int metadata, boolean provider) {
         if (projections == null) {
-            // 原生 Door 的两半都声明实体提供能力，但只有下半部实际创建并持有实体。
-            boolean memberTile = provider && (!malisis || hasInternalTile(metadata));
+            boolean memberTile = provider && memberOwnsTileEntity(metadata);
             return memberTile == target.tileEntity ? "" : "目标附加状态与宿主安装能力不符";
         }
         String problem = configurationProblem(target, metadata);
