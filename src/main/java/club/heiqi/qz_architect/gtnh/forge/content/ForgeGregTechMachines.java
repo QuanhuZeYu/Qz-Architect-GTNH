@@ -1558,6 +1558,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         finishRestore(context, token);
+        if (context.phase == 0) GregTechCoverContent.finishIntermediateSolar(context, covers);
         // 快门替换需即时更新旧锁，但此时刚加载的端点可能还不能建图，仍需最终载体预热。
         if (context.phase == 1) definition(context.target.state).scheduleInstalledPower(context.replacement);
     }

@@ -157,7 +157,7 @@ final class GregTechCoverObservation {
         for (int i = 0; i < fields; i++) values[i] = SemanticValue.property("bounded_field_0" + i, SemanticValue.text(text));
         return SemanticValue.properties(values);
     }
-    private static final class Observed implements Qualified {
+    static class Observed implements Qualified {
         private final GregTechCoverBindings.Prepared delegate;
         private final Fixed observation;
         Observed(GregTechCoverBindings.Prepared delegate, Fixed observation) { this.delegate = delegate; this.observation = observation; }

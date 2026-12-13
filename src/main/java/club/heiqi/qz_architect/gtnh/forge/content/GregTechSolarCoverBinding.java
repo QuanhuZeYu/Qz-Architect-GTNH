@@ -46,11 +46,32 @@ public final class GregTechSolarCoverBinding {
             if (facts.constructorIntegers.size() != 1 || voltage == null || voltage <= 0) throw gap("太阳能盖板缺少固定材料电压");
             try {
                 requireNativeAbi(facts.nativeType);
+                MachineCarrier carrier = new MachineCarrier(facts.nativeType.getClassLoader());
                 GregTechCoverBindings.Prepared prepared = GregTechCoverBindings.standard(SOLAR, 1, voltageField(facts.nativeType), voltage,
-                    new SolarData(), new MachineCarrier(facts.nativeType.getClassLoader())).prepare(facts);
+                    new SolarData(), carrier).prepare(facts);
+                if (prepared == null) return null;
                 // Legacy只保存一个INT，解码只构造一个平面INT属性，沿共同有界保存与解释包络。
-                return GregTechCoverObservation.attach(prepared, facts, LEGACY, -1, 0, 1, 0, null);
+                return new SolarPrepared(prepared, facts.nativeType, carrier);
             } catch (ReflectiveOperationException failure) { throw new IOException("太阳能盖板原生ABI不可用", failure); }
+        }
+    }
+
+    static final class SolarPrepared extends GregTechCoverObservation.Observed {
+        private final Method detach;
+
+        SolarPrepared(GregTechCoverBindings.Prepared prepared, Class<?> type, MachineCarrier carrier)
+            throws ReflectiveOperationException, IOException {
+            super(prepared, new GregTechCoverObservation.Fixed(type, LEGACY, -1, 0, 1, 0, null, null));
+            detach = method(carrier.hostType, "detachCover", "gregtech.api.metatileentity.CoverableTileEntity",
+                ItemStack.class, ForgeDirection.class);
+        }
+
+        void finishIntermediate(Object host) throws IOException {
+            // 首阶段已经回证完整配置。只撤下临时主体上的发电板，最终主体由同份蓝图重新装入。
+            // 若让它跨 tick 发电，新增 EU 会阻止最终替换；外部注入的电量仍由正常拆机预检保护。
+            if (!(call(detach, host, ForgeDirection.UP) instanceof ItemStack)
+                || GregTechCoverContent.validCoverAt(host, ForgeDirection.UP) != null)
+                throw new IOException("太阳能盖板未从中间载体卸下");
         }
     }
 

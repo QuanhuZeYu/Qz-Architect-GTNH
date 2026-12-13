@@ -30,6 +30,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.material.MaterialDemand;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverControlProfiles;
+import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechSolarCoverProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryMaterialItems;
@@ -850,6 +851,20 @@ public final class GregTechCoverContent {
                 throw gap("指标发射器的创造载体恢复只能保留同格同型同侧的配对");
             metrics.retainCandidate(next, candidate, metrics.preflightRetire(previous, live));
         }
+    }
+
+    static void finishIntermediateSolar(ForgeBlockContent.RestoreContext context, Snapshot snapshot) throws IOException {
+        SemanticValue desired = SemanticFields.get(context.target.state, "covers");
+        if (desired == null) return;
+        SemanticValue top = SemanticFields.get(desired, "up");
+        if (top == null || !GregTechSolarCoverProfile.ID.equals(SemanticFields.text(top, "profile"))) return;
+        Bound bound = resolveBinding(top, snapshot);
+        if (!(bound.prepared instanceof GregTechSolarCoverBinding.SolarPrepared)) return;
+        Object current = validCoverAt(context.replacement, ForgeDirection.UP);
+        if (current == null || readNativeId(current) != nativeId(top, bound))
+            throw new IOException("中间载体顶面太阳能盖板与目标不符");
+        preflightObservedBinding(context.replacement, current, bound, "中间载体太阳能盖板偏离固定注册");
+        ((GregTechSolarCoverBinding.SolarPrepared) bound.prepared).finishIntermediate(context.replacement);
     }
 
     static void afterReplacementReload(ForgeBlockContent.RestoreContext context, Snapshot snapshot, Boolean powerPass) throws IOException {
