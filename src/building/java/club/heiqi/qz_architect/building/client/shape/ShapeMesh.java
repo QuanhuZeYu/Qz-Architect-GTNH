@@ -14,7 +14,7 @@ import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance.BudgetUn
 import club.heiqi.qz_architect.client.appearance.VanillaBlockAppearance.Unavailable;
 import club.heiqi.qz_architect.client.appearance.VanillaGhostGeometry;
 
-/** 每次编译独占图集引用；局部坐标按安装基变换一次，横移不影响纹理。 */
+/** 每次编译独占图集引用。横移只作用于位置，法线随安装基旋转。 */
 final class ShapeMesh {
     private final AppearanceMesh.Builder output;
     private final ForgeDirection right;
@@ -58,23 +58,25 @@ final class ShapeMesh {
     }
 
     // 仅在发现原生异形方块并实际请求网格后加载可选客户端接口。
-    private static final class Lighting {
-        private static final Lighting INSTANCE = new Lighting();
+    private static final class Materials {
+        private static final Materials INSTANCE = new Materials();
         private Field client;
         private Method emissive;
+        private boolean flipBottom;
         private Throwable failure;
 
-        private Lighting() {
+        private Materials() {
             try {
                 client = Class.forName("gcewing.architecture.ArchitectureCraft").getField("client");
                 emissive = client.getType().getMethod("isBlockAndMetaEmissive", Block.class, int.class);
+                flipBottom = client.getType().getField("enabledHodgepodgeBottomFaceUVFix").getBoolean(null);
             } catch (ReflectiveOperationException | LinkageError missing) {
                 failure = missing;
             }
         }
 
         boolean fullBright(Block block, int meta) {
-            if (failure != null) throw new Unavailable("建筑工艺材质亮度接口不可用", failure);
+            if (failure != null) throw new Unavailable("建筑工艺材质接口不可用", failure);
             try {
                 Object owner = client.get(null);
                 if (owner == null) throw new Unavailable("建筑工艺材质尚未就绪");
@@ -98,7 +100,7 @@ final class ShapeMesh {
                 throw new Unavailable("缺少建筑材料图标：" + name + ":" + meta);
             }
             color = VanillaGhostGeometry.color(block.getRenderColor(meta));
-            fullBright = Lighting.INSTANCE.fullBright(block, meta);
+            fullBright = Materials.INSTANCE.fullBright(block, meta);
         }
     }
 
@@ -120,11 +122,54 @@ final class ShapeMesh {
             u = 1 - u;
         }
         double v = face < 2 ? point.z : 1 - point.y;
-        float shade = surface.fullBright ? 1F : shades[face];
-        output.vertex((float) (0.5 + right.offsetX * x + up.offsetX * y + back.offsetX * z),
-            (float) (0.5 + right.offsetY * x + up.offsetY * y + back.offsetY * z),
-            (float) (0.5 + right.offsetZ * x + up.offsetZ * y + back.offsetZ * z),
-            surface.icon.getInterpolatedU(16 * u), surface.icon.getInterpolatedV(16 * v),
+        emit(surface, x, y, z, shades[face], -1, u, v);
+    }
+
+    // 偶数槽使用模型 UV，奇数槽按世界面投影。未装饰面时后两槽沿用主材。
+    void triangle(int texture, double[] a, double[] b, double[] c) {
+        Surface surface = texture < 2 ? base : cover;
+        boolean projected = (texture & 1) != 0;
+        vertex(surface, projected, a);
+        vertex(surface, projected, b);
+        vertex(surface, projected, c);
+        vertex(surface, projected, c);
+    }
+
+    private void vertex(Surface surface, boolean projected, double[] p) {
+        double nx = right.offsetX * p[3] + up.offsetX * p[4] + back.offsetX * p[5];
+        double ny = right.offsetY * p[3] + up.offsetY * p[4] + back.offsetY * p[5];
+        double nz = right.offsetZ * p[3] + up.offsetZ * p[4] + back.offsetZ * p[5];
+        float shade = (float) (nx * nx * VanillaGhostGeometry.shade(5)
+            + ny * ny * VanillaGhostGeometry.shade(ny > 0 ? 1 : 0) + nz * nz * VanillaGhostGeometry.shade(3));
+        int face = projected ? dominantFace(nx, ny, nz) : -1;
+        emit(surface, p[0] + shift, p[1], p[2], shade, face, p[6], p[7]);
+    }
+
+    private static int dominantFace(double x, double y, double z) {
+        if (Math.abs(y) >= Math.abs(x) && Math.abs(y) >= Math.abs(z)) {
+            return y < 0 ? 0 : 1;
+        }
+        if (Math.abs(x) >= Math.abs(z)) {
+            return x < 0 ? 4 : 5;
+        }
+        return z < 0 ? 2 : 3;
+    }
+
+    private void emit(Surface surface, double x, double y, double z, float light, int face, double u, double v) {
+        double px = 0.5 + right.offsetX * x + up.offsetX * y + back.offsetX * z;
+        double py = 0.5 + right.offsetY * x + up.offsetY * y + back.offsetY * z;
+        double pz = 0.5 + right.offsetZ * x + up.offsetZ * y + back.offsetZ * z;
+        if (face >= 0) {
+            u = face < 4 ? px : pz;
+            if (face == 2 || face == 5 || face == 0 && Materials.INSTANCE.flipBottom) {
+                u = 1 - u;
+            }
+            v = face < 2 ? pz : 1 - py;
+        }
+        float shade = surface.fullBright ? 1F : light;
+        output.vertex((float) px, (float) py, (float) pz,
+            surface.icon.getInterpolatedU(16 * Math.max(0, Math.min(1, u))),
+            surface.icon.getInterpolatedV(16 * Math.max(0, Math.min(1, v))),
             surface.color[0] * shade, surface.color[1] * shade, surface.color[2] * shade, 1F);
     }
 }
