@@ -6,16 +6,16 @@ import java.util.List;
 
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
+import club.heiqi.qz_architect.core.construction.ConstructionData.Pairing;
 import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.content.ContentSemantics;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
-public final class LittleTilesSemantics implements ContentSemantics.Capability {
+public final class LittleTilesSemantics implements ContentSemantics.Capability, Pairing {
     public static final String BLOCK = "littletiles:BlockLittleTiles";
     public static final String PROVIDER = "qz:littletiles";
-    public static final String FIXED_PREVIEW = "固定微缩结构仅供预览，需要整组安装，不能拆成独立分件";
 
     private LittleTilesSemantics() {}
 
@@ -45,8 +45,6 @@ public final class LittleTilesSemantics implements ContentSemantics.Capability {
             if (problem == null || problem.isEmpty()) {
                 problem = "微方块材质或格内箱体无效";
             }
-        } else if (state.link != null) {
-            problem = FIXED_PREVIEW;
         } else {
             // 每个箱体是一件成品。宿主用变换后的箱体生成精确物品资料。
             for (LittleTilesState.Box box : state.boxes) {
@@ -55,10 +53,32 @@ public final class LittleTilesSemantics implements ContentSemantics.Capability {
                 products.add(new Material(key, box.meta, 1));
             }
         }
-        String role = state == null || state.link == null ? "" : state.link.main ? "fixed_main" : "fixed_member";
+        FixedLink link = state == null ? null : state.link;
+        String role = link == null ? "" : link.main ? "fixed_main" : "fixed_member";
+        int[] offset = link == null ? null : new int[] { link.offset(1), link.offset(2), link.offset(3) };
         return new Interpretation(record.contract, record.value, true, products, Collections.emptyList(), role,
-            null, false, problem, record.value, new int[] { 1, 2, 3 }, Collections.emptyList(),
-            SemanticValue.properties(), state != null);
+            offset, false, problem, record.value, new int[] { 1, 2, 3 }, Collections.emptyList(),
+            SemanticValue.properties(), state != null, link == null ? null : this);
+    }
+
+    @Override
+    public boolean primary(String role) {
+        return "fixed_main".equals(role);
+    }
+
+    @Override
+    public boolean pointsTo(SemanticValue local, SemanticValue peer) {
+        LittleTilesState source = LittleTilesState.decode(local);
+        return source != null && source.link != null && source.link.pointsTo(LittleTilesState.decode(peer));
+    }
+
+    @Override
+    public SemanticValue bind(SemanticValue target, SemanticValue peer) {
+        FixedLink link = LittleTilesState.decode(target).link;
+        // 镜像后最小角由对方箱体的新边界决定，单独变换来源角点会指向最大角。
+        LittleTilesState.Box box = LittleTilesState.decode(peer).boxes.get(0);
+        FixedLink bound = FixedLink.checked(link.main, link.axis, box.minX, box.minY, box.minZ);
+        return SemanticFields.with(target, "fixed", bound.value());
     }
 
     @Override

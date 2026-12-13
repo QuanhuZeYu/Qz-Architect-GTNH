@@ -83,18 +83,12 @@ public final class LittleTilesAppearance implements VanillaBlockAppearance.Rende
         PreviewPart.Key other = new PreviewPart.Key(key.x + target.link.offset(1), key.y + target.link.offset(2),
             key.z + target.link.offset(3));
         Interpretation peer = part.contentStates.get(other);
-        if (!readable(peer) || !LittleTilesSemantics.FIXED_PREVIEW.equals(peer.problem)
-            || !Arrays.equals(value.localBasis(), peer.localBasis())) return null;
-        LittleTilesState source = LittleTilesState.decode(value.localState);
-        LittleTilesState neighbor = LittleTilesState.decode(peer.localState);
-        if (source == null || source.link == null || !source.link.pointsTo(neighbor)
-            || !neighbor.link.pointsTo(source)) return null;
-        return target;
+        return readable(peer) && value.matchesCompanion(peer) ? target : null;
     }
 
     private static boolean readable(Interpretation value) {
         return value != null && value.semanticComplete && LittleTilesSemantics.BLOCK.equals(value.identity)
-            && (value.problem.isEmpty() || LittleTilesSemantics.FIXED_PREVIEW.equals(value.problem));
+            && value.problem.isEmpty();
     }
 
     private static int boundary(Box box, int side) {

@@ -10,7 +10,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 public final class FixedLink {
     public final boolean main;
     public final int axis;
-    private final int sourceX, sourceY, sourceZ;
+    final int sourceX, sourceY, sourceZ;
 
     private FixedLink(boolean main, int axis, int x, int y, int z) {
         this.main = main;

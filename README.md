@@ -14,7 +14,7 @@ GTNH 2.9.0 的蓝图内容适配。当前从原 Architect 迁入 GregTech、Mali
 | ArchitectureCraft 1.12.19 | 105 种可放置形状均有预览。76 种读取当前资源包的模型，29 种按接缝、窗框或坡度生成。模型缺失、损坏或目标姿态无法表达时按格提示。 |
 | Carpenter’s Blocks、Catwalks | 普通块、坡、楼梯与贴面，走道、笼梯、支柱、灯带和警示胶带。 |
 | ForgeMultipart、ForgeMicroblock | 面、空心面、角、边、柱，按格从空位开始装配。未知混合部件整格保留。 |
-| LittleTiles | 普通和彩色独立长方体按原生分件成品计料。相邻两格、每格一个箱体且无掉落栈的固定结构支持配对预览和变换，不逐格施工。切角和嵌套实体保留来源。 |
+| LittleTiles | 普通和彩色长方体按原生分件成品计料。固定结构限相邻两格、每格一个箱体、双向引用匹配且无掉落栈。支持变换预览、生存整组扣料和创造复原，安装需要两个空位。切角和嵌套实体保留来源。 |
 | BiblioCraft、BiblioWoods | 空载书架、展示架、药水架和独立座椅。受锁或带库存的家具不按空家具重建。 |
 | Binnie、Natura、Biomes O’ Plenty、TConstruct、OpenBlocks | 拼花、陶瓷、彩色玻璃、木板、装饰砖与普通电梯。 |
 | ProjectRed、Extra Utilities、Ender IO、FloodLights | 选定灯具的灯体和安装面；不复制能源、燃料或电网连接。家具和部分灯具使用近似外观。 |

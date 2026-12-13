@@ -15,7 +15,7 @@ import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
-/** 仅独立长方体可安装。固定双格的指针只在捕获端解析，不参与落地或拆旧。 */
+/** 独立分件与固定结构共用箱体编码。只有结构主体携带引用，供料物品始终是独立分件。 */
 final class LittleTilesTags {
     private static final String TYPE = "LittleTilesTileEntity";
     private static final String[] BOUNDS = { "minX", "minY", "minZ", "maxX", "maxY", "maxZ" };
@@ -26,7 +26,7 @@ final class LittleTilesTags {
         return read(data, false);
     }
 
-    static LittleTilesState read(NBTTagCompound data, boolean capture) throws HostEncodingGap {
+    static LittleTilesState read(NBTTagCompound data, boolean allowFixed) throws HostEncodingGap {
         if (data == null || !TYPE.equals(data.getString("id")) || !data.hasKey("tilesCount", 3)) {
             throw new HostEncodingGap("微方块缺少载体或分件数量");
         }
@@ -47,7 +47,7 @@ final class LittleTilesTags {
         List<Box> boxes = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             NBTTagCompound part = data.getCompoundTag("t" + i);
-            if (capture && count == 1 && part.getBoolean("isStructure")) {
+            if (allowFixed && count == 1 && part.getBoolean("isStructure")) {
                 // 只接受恰好一个箱体的两格结构，不复制结构栈、容器或第三方配置。
                 if (part.hasKey("stack") || part.func_150296_c().size() > 32) {
                     throw new HostEncodingGap("固定结构含掉落栈或额外配置");
@@ -74,7 +74,7 @@ final class LittleTilesTags {
         if (main) {
             if (!part.hasKey("main", 1) || part.getByte("main") != 1 || !"fixed".equals(part.getString("id"))
                 || !part.hasKey("count", 3) || part.getInteger("count") != 2) {
-                throw new HostEncodingGap("仅支持两格固定结构的预览");
+                throw new HostEncodingGap("仅支持相邻两格的固定结构");
             }
             part.removeTag("main");
             part.removeTag("id");
@@ -177,9 +177,31 @@ final class LittleTilesTags {
         tag.setInteger("tilesCount", state.boxes.size());
         int index = 0;
         for (Box box : state.boxes) {
-            tag.setTag("t" + index, tile(box));
+            NBTTagCompound part = tile(box);
+            if (state.link != null) writeLink(part, state.link, box);
+            tag.setTag("t" + index, part);
             index++;
         }
+    }
+
+    private static void writeLink(NBTTagCompound part, FixedLink link, Box box) {
+        part.setBoolean("isStructure", true);
+        if (link.main) {
+            part.setBoolean("main", true);
+            part.setString("id", "fixed");
+            part.setInteger("count", 2);
+            point(part, "i0", null, box.minX, box.minY, box.minZ);
+        }
+        point(part, link.main ? "i1" : "", link, link.sourceX, link.sourceY, link.sourceZ);
+    }
+
+    private static void point(NBTTagCompound part, String prefix, FixedLink link, int x, int y, int z) {
+        for (int i = 0; i < 3; i++) {
+            part.setInteger(prefix + "coord" + "XYZ".charAt(i), link == null ? 0 : link.offset(i + 1));
+        }
+        part.setInteger(prefix + "posx", x);
+        part.setInteger(prefix + "posy", y);
+        part.setInteger(prefix + "posz", z);
     }
 
     static List<Material> products(Block block, LittleTilesState state) throws IOException {
@@ -203,29 +225,41 @@ final class LittleTilesTags {
     }
 
     static NBTTagCompound snapshot(TileEntity tile) throws HostEncodingGap {
-        return snapshot(tile, false);
+        return snapshot(tile, false, false);
+    }
+
+    static LittleTilesState observe(TileEntity tile) throws HostEncodingGap {
+        return read(snapshot(tile, false, true), true);
+    }
+
+    static boolean emptyCarrier(TileEntity tile) throws HostEncodingGap {
+        NBTTagCompound tag = snapshot(tile, true, false);
+        return tag.getInteger("tilesCount") == 0 && empty(tag);
+    }
+
+    private static boolean empty(NBTTagCompound tag) {
+        if (!TYPE.equals(tag.getString("id")) || !tag.hasKey("tilesCount", 3)) return false;
+        for (Object key : tag.func_150296_c()) {
+            if (!"id".equals(key) && !"x".equals(key) && !"y".equals(key) && !"z".equals(key)
+                && !"tilesCount".equals(key)) return false;
+        }
+        return true;
     }
 
     // 新安装的容器允许暂时为空，现场观察和覆盖前核验仍要求完整的独立分件。
     static void prepare(TileEntity tile, NBTTagCompound fresh) throws HostEncodingGap {
-        NBTTagCompound old = snapshot(tile, true);
+        NBTTagCompound old = snapshot(tile, true, false);
         if (!old.equals(fresh)) throw new HostEncodingGap("微方块配置前现场已变化");
         int count = old.getInteger("tilesCount");
         if (count == 0) {
-            if (!TYPE.equals(old.getString("id")) || !old.hasKey("tilesCount", 3)) {
-                throw new HostEncodingGap("无法识别微方块空载体");
-            }
-            for (Object key : old.func_150296_c()) {
-                if (!"id".equals(key) && !"x".equals(key) && !"y".equals(key) && !"z".equals(key)
-                    && !"tilesCount".equals(key)) throw new HostEncodingGap("微方块空载体含额外状态");
-            }
+            if (!empty(old)) throw new HostEncodingGap("无法识别微方块空载体");
         } else {
             read(old);
             for (int i = 0; i < count; i++) fresh.removeTag("t" + i);
         }
     }
 
-    private static NBTTagCompound snapshot(TileEntity tile, boolean allowEmpty) throws HostEncodingGap {
+    private static NBTTagCompound snapshot(TileEntity tile, boolean allowEmpty, boolean allowFixed) throws HostEncodingGap {
         if (tile == null || tile.isInvalid() || !tile.getClass().getName().equals(
             "com.creativemd.littletiles.common.tileentity.TileEntityLittleTiles")) {
             throw new HostEncodingGap("微方块实体类型不符");
@@ -240,7 +274,8 @@ final class LittleTilesTags {
                 String type = part == null ? "" : part.getClass().getName();
                 if (!type.equals("com.creativemd.littletiles.common.utils.LittleTileBlock")
                     && !type.equals("com.creativemd.littletiles.common.utils.LittleTileBlockColored")
-                    || part.getClass().getField("isStructureBlock").getBoolean(part)) {
+                    || part.getClass().getField("isStructureBlock").getBoolean(part)
+                        && (!allowFixed || tiles.size() != 1 || !FixedStructure.bounded(part))) {
                     throw new HostEncodingGap("现场微方块含结构或特殊分件");
                 }
             }

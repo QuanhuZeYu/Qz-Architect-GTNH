@@ -26,7 +26,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
+public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, ForgeBlockContent.PairedInstallation {
     private static final String ID = LittleTilesSemantics.BLOCK;
     private static final String PROVIDER = LittleTilesSemantics.PROVIDER;
     private static final String VERSION = "1.6.63";
@@ -139,7 +139,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
         Interpretation target) throws IOException {
         SemanticValue state;
         try {
-            state = input.observeContent(ID, metadata, LittleTilesTags.snapshot(tile));
+            state = metadata == 0 ? LittleTilesTags.observe(tile).value() : gap("微方块载体元数据无效");
         } catch (HostEncodingGap missing) {
             state = gap(missing.getMessage());
         }
@@ -164,14 +164,36 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
 
     private static LittleTilesState require(SemanticValue value) throws HostEncodingGap {
         LittleTilesState state = visual(value);
-        if (state.link != null) throw new HostEncodingGap(LittleTilesSemantics.FIXED_PREVIEW);
+        if (state.link != null) throw new HostEncodingGap("固定结构必须整组安装");
         return state;
     }
 
     @Override
-    public String installationProblem(Interpretation target, int metadata, boolean provider) {
-        if (SemanticFields.get(target.state, "fixed") != null) return LittleTilesSemantics.FIXED_PREVIEW;
-        return ForgeBlockContent.Adapter.super.installationProblem(target, metadata, provider);
+    public Boolean targetSupported(net.minecraft.world.World world, int[] p, ConstructionData.Target target,
+        ForgeBlockContent content) {
+        return target.interpretation.pairing != null ? Boolean.TRUE : null;
+    }
+
+    @Override
+    public boolean adjacent(Interpretation target, int dx, int dy, int dz) {
+        LittleTilesState state = LittleTilesState.decode(target.state);
+        return state != null && state.link != null && state.link.offset(1) == dx
+            && state.link.offset(2) == dy && state.link.offset(3) == dz;
+    }
+
+    @Override
+    public TileEntity prepareMember(Interpretation target, int x, int y, int z) throws IOException {
+        return FixedStructure.prepare(visual(target.state), x, y, z);
+    }
+
+    @Override
+    public boolean emptyCarrier(TileEntity tile) throws IOException {
+        return LittleTilesTags.emptyCarrier(tile);
+    }
+
+    @Override
+    public void connect(TileEntity main, TileEntity member, java.util.function.BooleanSupplier live) throws IOException {
+        FixedStructure.connect(main, member, live);
     }
 
     private static LittleTilesState visual(SemanticValue value) throws HostEncodingGap {
@@ -197,7 +219,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
 
     @Override
     public List<Material> materials(Interpretation value) throws IOException {
-        return LittleTilesTags.products(block(), require(value.state));
+        return LittleTilesTags.products(block(), visual(value.state));
     }
 
     @Override
@@ -232,13 +254,17 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter {
 
     private static void refresh(TileEntity tile, SemanticValue expected) throws IOException {
         // 离线读取 NBT 时原生方块不会刷新光照与邻接；挂载后刷新，再按真实分件验收。
+        update(tile);
+        if (!expected.equals(LittleTilesTags.read(LittleTilesTags.snapshot(tile)).value())) {
+            throw new IOException("微方块安装后分件与目标不一致");
+        }
+    }
+
+    static void update(TileEntity tile) throws IOException {
         try {
             tile.getClass().getMethod("updateTiles").invoke(tile);
         } catch (ReflectiveOperationException failure) {
             throw new IOException("无法刷新已安装的微方块", failure);
-        }
-        if (!expected.equals(LittleTilesTags.read(LittleTilesTags.snapshot(tile)).value())) {
-            throw new IOException("微方块安装后分件与目标不一致");
         }
     }
 
