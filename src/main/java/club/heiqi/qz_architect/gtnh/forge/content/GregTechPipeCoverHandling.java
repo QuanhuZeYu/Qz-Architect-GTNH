@@ -121,13 +121,13 @@ final class GregTechPipeCoverHandling {
                 throw gap("管道完整替换前后命名原型不符");
             connections(context.previous, old, context.target.state);
         }
-        graph.requireReplacement(context.world, next.getClass() == frame);
+        graph.requireUpdate(context.world, next.getClass() == frame);
     }
 
     void submitReplacement(TileEntity tile) throws IOException {
         Object meta = carrier(tile, false);
         requireWorld(tile);
-        graph.submitReplacement(tile, meta.getClass() == frame);
+        graph.submitUpdate(tile, meta.getClass() == frame);
     }
 
     void preflightShutterRemoval(TileEntity tile, ForgeDirection side, Object expectedCover, SemanticValue target,

@@ -22,6 +22,7 @@ final class GregTechPipeJoints {
     private static final class Facts {
         final Class<?> tile, pipe;
         final Method meta, base, style, connected, color;
+        final GregTechPipeGraphRestore graph;
 
         Facts(ClassLoader loader) throws ReflectiveOperationException, IOException {
             tile = nativeClass("gregtech.api.metatileentity.BaseMetaPipeEntity", loader);
@@ -33,13 +34,16 @@ final class GregTechPipeJoints {
             style = method(pipe, "getGT6StyleConnection", pipe.getName(), boolean.class);
             connected = method(pipe, "isConnectedAtSide", pipe.getName(), boolean.class, ForgeDirection.class);
             color = method(tile, "getColorization", tile.getName(), byte.class);
+            graph = new GregTechPipeGraphRestore(loader, tile);
         }
     }
 
     private final Facts facts;
     private final IOException problem;
+    private final GregTechPowerUpdates updates;
 
-    GregTechPipeJoints(ClassLoader loader) {
+    GregTechPipeJoints(ClassLoader loader, GregTechPowerUpdates updates) {
+        this.updates = updates;
         Facts bound = null;
         IOException failure = null;
         try {
@@ -49,6 +53,19 @@ final class GregTechPipeJoints {
         }
         facts = bound;
         problem = failure;
+    }
+
+    void requireCableUpdate(World world) throws IOException {
+        if (problem != null) throw problem;
+        facts.graph.requireUpdate(world, false);
+        updates.requireRoom(world);
+    }
+
+    void cableInstalled(TileEntity tile) throws IOException {
+        requireCableUpdate(tile.getWorldObj());
+        // 同步写入 TE 和 MTE 的连接位后，GT 265 的 updateConnections 会直接返回。
+        // 从补齐的这节线提交原生通知，由 GT 沿所有已接侧重新唤醒旧端点。
+        updates.schedule(tile, facts.meta, cable -> facts.graph.submitUpdate(cable, false));
     }
 
     private boolean manual(ForgeGregTechMachines.Definition machine) throws IOException {

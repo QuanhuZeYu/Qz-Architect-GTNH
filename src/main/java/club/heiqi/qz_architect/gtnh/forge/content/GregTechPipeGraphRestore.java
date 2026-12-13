@@ -21,7 +21,7 @@ final class GregTechPipeGraphRestore {
         String replacementProblem = "", emptySideProblem = "";
         try { replacement = new ReplacementAbi(loader); }
         catch (ReflectiveOperationException | IOException | LinkageError failure) {
-            replacementProblem = "管道完整替换通知ABI不可用：" + failure.getMessage();
+            replacementProblem = "管线更新通知 ABI 不可用：" + failure.getMessage();
         }
         try { emptySide = new EmptySideAbi(loader, base); }
         catch (ReflectiveOperationException | IOException | LinkageError failure) {
@@ -43,20 +43,20 @@ final class GregTechPipeGraphRestore {
         if (call(emptySide.node, tile) != null) call(emptySide.release, tile, tile, side);
     }
 
-    void requireReplacement(World world, boolean structural) throws IOException {
+    void requireUpdate(World world, boolean structural) throws IOException {
         if (replacement == null) throw gap(replacementProblem);
         if (world == null || world.isRemote || Boolean.TRUE.equals(call(replacement.dummy, null, world))
             || !Boolean.TRUE.equals(call(replacement.enabled, null))
             || structural && !Boolean.TRUE.equals(call(replacement.threadEnabled, null)))
-            throw gap("GT原生派生更新队列当前不接受完整替换通知");
+            throw gap("GT 原生队列当前不接受管线更新通知");
     }
 
-    void submitReplacement(TileEntity tile, boolean structural) throws IOException {
-        requireReplacement(tile.getWorldObj(), structural);
+    void submitUpdate(TileEntity tile, boolean structural) throws IOException {
+        requireUpdate(tile.getWorldObj(), structural);
         // 这里只提交队列。GT自己的END tick和后续自然tick负责清旧图、建新图及重新计算锁。
         if (!Boolean.TRUE.equals(call(structural ? replacement.machineUpdate : replacement.cableUpdate, null,
             tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord)))
-            throw new IOException("GT原生完整替换更新通知未受理");
+            throw new IOException("GT 原生管线更新通知未受理");
     }
 
     private static final class EmptySideAbi {

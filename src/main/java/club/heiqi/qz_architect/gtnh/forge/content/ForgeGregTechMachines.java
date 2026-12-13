@@ -121,7 +121,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             GregTechMetaBindings.Catalog catalog = GregTechMetaBindings.catalog(club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaSemantics.profilesSnapshot());
             Class<?> apiType=Class.forName(API);
             Object[] prototypes = (Object[]) apiType.getField("METATILEENTITIES").get(null);
-            NativeEncoding machineEncoding=NativeEncoding.bind(false,apiType.getClassLoader()),pipeEncoding=NativeEncoding.bind(true,apiType.getClassLoader());
+            GregTechPowerUpdates updates = new GregTechPowerUpdates();
+            NativeEncoding machineEncoding = NativeEncoding.bind(false, apiType.getClassLoader(), updates);
+            NativeEncoding pipeEncoding = NativeEncoding.bind(true, apiType.getClassLoader(), updates);
             Map<String, Definition> values = new HashMap<>();
             GregTechMachineNames names = GregTechMachineNames.create(prototypes);
             GregTechItemNames itemNames = table.itemNames();
@@ -139,7 +141,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 values.put(name, Definition.publish(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, itemNames, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
             }
             publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
-            if (machineEncoding.power != null) machineEncoding.power.register();
+            updates.register();
 
         } catch (ReflectiveOperationException | IOException error) {
             throw new IllegalStateException("读取GT普通机器注册快照失败", cause(error));
@@ -289,23 +291,24 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     /** typed标签骨架只在GT发布时由当前原生空载体生成；每格不重新发现类型/版本。 */
     private static final class NativeEncoding {
         final String nativeId,problem;final int version;
-        final GregTechPowerUpdates power;
+        final GregTechPowerUpdates.Endpoints power;
         final GregTechPipeJoints joints;
-        private NativeEncoding(String nativeId, int version, String problem, GregTechPowerUpdates power, GregTechPipeJoints joints) {
+        private NativeEncoding(String nativeId, int version, String problem, GregTechPowerUpdates.Endpoints power,
+            GregTechPipeJoints joints) {
             this.nativeId = nativeId;
             this.version = version;
             this.problem = problem;
             this.power = power;
             this.joints = joints;
         }
-        static NativeEncoding bind(boolean pipe,ClassLoader loader){
-            GregTechPowerUpdates power = null;
-            GregTechPipeJoints joints = pipe ? new GregTechPipeJoints(loader) : null;
+        static NativeEncoding bind(boolean pipe, ClassLoader loader, GregTechPowerUpdates updates) {
+            GregTechPowerUpdates.Endpoints power = null;
+            GregTechPipeJoints joints = pipe ? new GregTechPipeJoints(loader, updates) : null;
             try{
                 Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
                 if(nativeType!=Class.forName(nativeType.getName(),false,ForgeGregTechMachines.class.getClassLoader())||!TileEntity.class.isAssignableFrom(nativeType))throw new IOException("GT恢复载体classSpace不符");
                 // 普通成品放置只需要端点能力，不依赖完整复原用的 NBT 骨架。
-                if (!pipe) power = new GregTechPowerUpdates(nativeType);
+                if (!pipe) power = new GregTechPowerUpdates.Endpoints(nativeType, updates);
                 Class<?> mod=Class.forName("gregtech.GTMod",false,loader);
                 if(mod!=Class.forName(mod.getName(),false,ForgeGregTechMachines.class.getClassLoader()))throw new IOException("GT版本字段classSpace不符");
                 java.lang.reflect.Field field=mod.getField("NBT_VERSION");int flags=field.getModifiers();
@@ -546,10 +549,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             String problem = placementProblem();
             if (!problem.isEmpty()) throw new ForgeBlockContent.HostEncodingGap(problem);
             if (!(world instanceof net.minecraft.world.WorldServer)) throw new ForgeBlockContent.HostEncodingGap("GT施工需要服务端世界");
-            if (!pipe) {
-                if (nativeEncoding.power == null) throw new ForgeBlockContent.HostEncodingGap("GT 新机缺少电气端点刷新能力");
-                nativeEncoding.power.preflight(world, null);
-            }
+            preflightInstalledPower(world, null);
             // 每次独立创建，避免沿用缓存假玩家的潜行、工具和副手；真实玩家只提供归属。
             EntityPlayer worker = new net.minecraftforge.common.util.FakePlayer((net.minecraft.world.WorldServer) world,
                 new com.mojang.authlib.GameProfile(player.getUniqueID(), player.getCommandSenderName())) {
@@ -568,9 +568,19 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 .invoke(stack.getItem(), stack, worker, world, p[0], p[1], p[2], ForgeDirection.UNKNOWN.ordinal(), .5F, .5F, .5F, id);
         }
 
+        private void preflightInstalledPower(World world, TileEntity candidate) throws IOException {
+            if (!pipe) {
+                if (nativeEncoding.power == null) throw new ForgeBlockContent.HostEncodingGap("GT 新机缺少电气端点刷新能力");
+                nativeEncoding.power.preflight(world, candidate);
+            } else if ("cable".equals(family)) {
+                nativeEncoding.joints.requireCableUpdate(world);
+            }
+        }
+
         /** 只登记已完成配置且读回一致的新载体，原位调整交给 GT 正常处理。 */
         public void scheduleInstalledPower(TileEntity tile) throws IOException {
             if (!pipe) nativeEncoding.power.installed(tile);
+            else if ("cable".equals(family)) nativeEncoding.joints.cableInstalled(tile);
         }
 
         public void preflightPipePlacement(SemanticValue state, World world, int[] position) throws IOException {
@@ -1444,9 +1454,9 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition machine = definition(context.target.state);
         GregTechCoverContent.preflightPlacement(context.world, context.x, context.y, context.z, context.target.state, machine.covers);
         GregTechConfiguration.Role role = restorationRole(context.phase);
-        if (role == GregTechConfiguration.Role.RESTORE_FINAL && !machine.pipe) {
-            machine.nativeEncoding.require();
-            machine.nativeEncoding.power.preflight(context.world, context.replacement);
+        if (role == GregTechConfiguration.Role.RESTORE_FINAL) {
+            if (!machine.pipe) machine.nativeEncoding.require();
+            machine.preflightInstalledPower(context.world, context.replacement);
         }
         SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);
@@ -1548,6 +1558,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         finishRestore(context, token);
+        // 快门替换需即时更新旧锁，但此时刚加载的端点可能还不能建图，仍需最终载体预热。
         if (context.phase == 1) definition(context.target.state).scheduleInstalledPower(context.replacement);
     }
     private void finishRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
