@@ -290,14 +290,17 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     private static final class NativeEncoding {
         final String nativeId,problem;final int version;
         final GregTechPowerUpdates power;
-        private NativeEncoding(String nativeId, int version, String problem, GregTechPowerUpdates power) {
+        final GregTechPipeJoints joints;
+        private NativeEncoding(String nativeId, int version, String problem, GregTechPowerUpdates power, GregTechPipeJoints joints) {
             this.nativeId = nativeId;
             this.version = version;
             this.problem = problem;
             this.power = power;
+            this.joints = joints;
         }
         static NativeEncoding bind(boolean pipe,ClassLoader loader){
             GregTechPowerUpdates power = null;
+            GregTechPipeJoints joints = pipe ? new GregTechPipeJoints(loader) : null;
             try{
                 Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
                 if(nativeType!=Class.forName(nativeType.getName(),false,ForgeGregTechMachines.class.getClassLoader())||!TileEntity.class.isAssignableFrom(nativeType))throw new IOException("GT恢复载体classSpace不符");
@@ -311,10 +314,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
                 TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);
                 if(!saved.hasKey("id",8)||saved.getString("id").isEmpty())throw new IOException("GT原注册typed id缺失");
-                return new NativeEncoding(saved.getString("id"), version, "", power);
+                return new NativeEncoding(saved.getString("id"), version, "", power, joints);
             }catch(ReflectiveOperationException|IOException|LinkageError unavailable){
                 org.apache.logging.log4j.LogManager.getLogger(ForgeGregTechMachines.class).warn("GT正式恢复编码骨架不可用："+(pipe?"pipe":"machine"),unavailable);
-                return new NativeEncoding("", 0, "GT正式恢复编码骨架不可用：" + unavailable.getClass().getSimpleName(), power);
+                return new NativeEncoding("", 0, "GT正式恢复编码骨架不可用：" + unavailable.getClass().getSimpleName(), power, joints);
             }
         }
         void require()throws IOException{if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);}
@@ -568,6 +571,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         /** 只登记已完成配置且读回一致的新载体，原位调整交给 GT 正常处理。 */
         public void scheduleInstalledPower(TileEntity tile) throws IOException {
             if (!pipe) nativeEncoding.power.installed(tile);
+        }
+
+        public void preflightPipePlacement(SemanticValue state, World world, int[] position) throws IOException {
+            if (pipe) nativeEncoding.joints.placement(this, state, world, position);
         }
     }
 
@@ -1473,9 +1480,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         }
         GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
         if (resources != null) resources.preflightRestoreNew(context.target.state);
-        if (GregTechFluidPipeBinding.supported(machine.prototype())) {
-            GregTechFluidPipeBinding.store(machine).checkReplacement(context);
-        }
+        if (machine.pipe) machine.nativeEncoding.joints.replacement(machine, context);
         if (resources == null && machine.compressedInput==null && !machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
         if (GregTechDigitalTankBinding.supported(machine.prototype())) {
             GregTechDigitalTankBinding.restorable(context.target.state);

@@ -31,13 +31,13 @@ final class GregTechLoadedTiles {
         z += side.offsetZ;
         if (y < 0 || y >= world.getHeight()) return null;
         if (!world.getChunkProvider().chunkExists(x >> 4, z >> 4))
-            throw new ForgeBlockContent.HostEncodingGap("邻区块未加载，无法核对流体管连接：" + side);
+            throw new ForgeBlockContent.HostEncodingGap("邻区块未加载，无法核对管线连接：" + side);
         Chunk chunk = world.getChunkFromChunkCoords(x >> 4, z >> 4);
         TileEntity tile = tileAt(chunk, x, y, z);
         if (tile != null && !tile.isInvalid()) return tile;
         Block block = chunk.getBlock(x & 15, y, z & 15);
         if (ForgeGregTechMachines.HOST.equals(Block.blockRegistry.getNameForObject(block)))
-            throw new ForgeBlockContent.HostEncodingGap("邻接 GT 主体缺少有效实体，无法核对流体管连接：" + side);
+            throw new ForgeBlockContent.HostEncodingGap("邻接 GT 主体缺少有效实体，无法核对管线连接：" + side);
         return null;
     }
 }
