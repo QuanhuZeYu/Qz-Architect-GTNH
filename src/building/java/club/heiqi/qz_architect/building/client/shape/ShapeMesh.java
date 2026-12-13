@@ -126,13 +126,13 @@ final class ShapeMesh {
     }
 
     // 偶数槽使用模型 UV，奇数槽按世界面投影。未装饰面时后两槽沿用主材。
-    void triangle(int texture, double[] a, double[] b, double[] c) {
+    void modelQuad(int texture, double[] a, double[] b, double[] c, double[] d) {
         Surface surface = texture < 2 ? base : cover;
         boolean projected = (texture & 1) != 0;
         vertex(surface, projected, a);
         vertex(surface, projected, b);
         vertex(surface, projected, c);
-        vertex(surface, projected, c);
+        vertex(surface, projected, d);
     }
 
     private void vertex(Surface surface, boolean projected, double[] p) {
@@ -168,8 +168,12 @@ final class ShapeMesh {
         }
         float shade = surface.fullBright ? 1F : light;
         output.vertex((float) px, (float) py, (float) pz,
-            surface.icon.getInterpolatedU(16 * Math.max(0, Math.min(1, u))),
-            surface.icon.getInterpolatedV(16 * Math.max(0, Math.min(1, v))),
+            surface.icon.getInterpolatedU(16 * clampUV(u)),
+            surface.icon.getInterpolatedV(16 * clampUV(v)),
             surface.color[0] * shade, surface.color[1] * shade, surface.color[2] * shade, 1F);
+    }
+
+    static double clampUV(double value) {
+        return Math.max(0, Math.min(1, value));
     }
 }

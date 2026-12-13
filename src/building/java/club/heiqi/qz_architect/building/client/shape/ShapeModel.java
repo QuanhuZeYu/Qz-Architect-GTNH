@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.client.resources.IResourceManager;
 import net.minecraft.util.ResourceLocation;
@@ -73,8 +75,21 @@ final class ShapeModel {
         }
     }
 
-    private final Face[] faces;
-    private final int triangleCount;
+    /** 资源快照只保留提交顺序。独立三角形仍按原绕序重复末点。 */
+    private static final class Quad {
+        final int texture;
+        final double[] a, b, c, d;
+
+        Quad(int texture, double[] a, double[] b, double[] c, double[] d) {
+            this.texture = texture;
+            this.a = a;
+            this.b = b;
+            this.c = c;
+            this.d = d;
+        }
+    }
+
+    private final Quad[] quads;
 
     private ShapeModel(Face[] faces) throws IOException {
         int triangles = 0;
@@ -90,8 +105,67 @@ final class ShapeModel {
                 throw new IOException("模型几何超出上限");
             }
         }
-        this.faces = faces;
-        triangleCount = triangles;
+        // 输入上限始终按原始几何检查，压实只影响每次编译的面额度。
+        List<Quad> output = new ArrayList<>(triangles);
+        for (Face face : faces) {
+            for (int i = 0; i < face.triangles.length; i++) {
+                int[] first = face.triangles[i];
+                Quad pair = i + 1 < face.triangles.length ? merge(face, first, face.triangles[i + 1]) : null;
+                if (pair != null) {
+                    output.add(pair);
+                    i++;
+                } else {
+                    double[][] v = face.vertices;
+                    output.add(new Quad(face.texture, v[first[0]], v[first[1]], v[first[2]], v[first[2]]));
+                }
+            }
+        }
+        quads = output.toArray(new Quad[output.size()]);
+    }
+
+    // 同面下标共享坐标、法线和 UV。沿反向公共边 AC 拼接 ACD 和 CAB，保留两侧绕序。
+    private static Quad merge(Face face, int[] first, int[] second) {
+        for (int i = 0; i < 3; i++) {
+            int a = first[i], c = first[(i + 1) % 3];
+            for (int j = 0; j < 3; j++) {
+                if (second[j] != c || second[(j + 1) % 3] != a) continue;
+                double[][] v = face.vertices;
+                Quad quad = new Quad(face.texture, v[a], v[second[(j + 2) % 3]], v[c], v[first[(i + 2) % 3]]);
+                return interpolates(quad) ? quad : null;
+            }
+        }
+        return null;
+    }
+
+    /** GL_QUADS 可换对角线。只接受非退化平行四边形，且两条对角线中点的各项插值必须相同。 */
+    private static boolean interpolates(Quad quad) {
+        double[] a = quad.a, b = quad.b, c = quad.c, d = quad.d;
+        boolean projected = (quad.texture & 1) != 0;
+        double area = 0;
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(a[i] + c[i] - b[i] - d[i]) > 1e-10) return false;
+            // 世界投影受安装方向、横移及 UV 钳制影响，每轴成对相等才能保证钳制后仍线性。
+            if (projected && !(a[i] == b[i] && c[i] == d[i] || a[i] == d[i] && b[i] == c[i])) return false;
+            int j = (i + 1) % 3;
+            double cross = (c[i] - a[i]) * (d[j] - b[j]) - (c[j] - a[j]) * (d[i] - b[i]);
+            area = Math.max(area, Math.abs(cross));
+        }
+        if (area < 1e-7) return false;
+        // 明暗是旋转后法线的非线性函数。要求法线沿一组对边各自相同，世界投影则要求四点同向。
+        boolean alongAB = sameNormal(a, b) && sameNormal(c, d);
+        boolean alongAD = sameNormal(a, d) && sameNormal(b, c);
+        if (projected) return alongAB && alongAD;
+        if (!alongAB && !alongAD) return false;
+        for (int i = 6; i < 8; i++) {
+            double ac = ShapeMesh.clampUV(a[i]) + ShapeMesh.clampUV(c[i]);
+            double bd = ShapeMesh.clampUV(b[i]) + ShapeMesh.clampUV(d[i]);
+            if (Math.abs(ac - bd) > 1e-10) return false;
+        }
+        return true;
+    }
+
+    private static boolean sameNormal(double[] a, double[] b) {
+        return a[3] == b[3] && a[4] == b[4] && a[5] == b[5];
     }
 
     static ShapeModel read(IResourceManager resources, ResourceLocation location) throws IOException {
@@ -112,15 +186,12 @@ final class ShapeModel {
     }
 
     AppearanceMesh compile(ShapeState state, int maximumFaces) {
-        if (triangleCount > maximumFaces) {
-            throw new BudgetUnavailable("建筑形状需要 " + triangleCount + " 个面");
+        if (quads.length > maximumFaces) {
+            throw new BudgetUnavailable("建筑形状需要 " + quads.length + " 个面");
         }
         ShapeMesh mesh = new ShapeMesh(state, maximumFaces);
-        for (Face face : faces) {
-            for (int[] triangle : face.triangles) {
-                mesh.triangle(face.texture, face.vertices[triangle[0]], face.vertices[triangle[1]],
-                    face.vertices[triangle[2]]);
-            }
+        for (Quad quad : quads) {
+            mesh.modelQuad(quad.texture, quad.a, quad.b, quad.c, quad.d);
         }
         return mesh.build();
     }
