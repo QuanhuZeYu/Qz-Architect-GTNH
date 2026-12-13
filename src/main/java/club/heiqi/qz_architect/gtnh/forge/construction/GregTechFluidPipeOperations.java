@@ -14,6 +14,9 @@ public final class GregTechFluidPipeOperations extends GregTechFluidOperations<G
         store.preflightTopology(meta, target); if (!fluids(target).equals(store.read(meta))) throw new IOException("流体管普通配置须保现场流体；资源变化归所属 INSTALL/恢复");
     }
     @Override public void preflightNew(SemanticValue target) throws IOException { store.preflightNew(target); }
+    @Override public void preflightRestoreNew(SemanticValue target) throws IOException {
+        store.preflightRestoreNew(target);
+    }
     @Override public Object prepareRestore(Object meta, SemanticValue target, boolean newMachine) throws IOException {
         store.require(target); SemanticValue held = store.read(meta);
         if (newMachine && !held.propertyValues().isEmpty()) throw new IOException("流体管新主体须空，已有流体不能抵扣或覆盖");

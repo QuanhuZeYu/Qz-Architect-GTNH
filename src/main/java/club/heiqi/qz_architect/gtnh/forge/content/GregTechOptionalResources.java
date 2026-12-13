@@ -66,6 +66,9 @@ final class GregTechOptionalResources implements GregTechResourceOperations {
     @Override public SemanticValue configurationState(Object meta, SemanticValue target) throws IOException { return owner.configurationState(meta, target); }
     @Override public void preflightRewrite(Object meta, SemanticValue target) throws IOException { owner.preflightRewrite(meta, owner.configurationState(meta, target)); }
     @Override public void preflightNew(SemanticValue target) throws IOException { if (declared(target)) owner.preflightNew(target); }
+    @Override public void preflightRestoreNew(SemanticValue target) throws IOException {
+        if (declared(target)) owner.preflightRestoreNew(target);
+    }
     private static final class Retained {
         final SemanticValue resources, target;
         final Object ownerToken;

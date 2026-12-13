@@ -139,6 +139,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 values.put(name, Definition.publish(prototypes, id, type, prototype, names.canonical(id), key, catalog, table, itemNames, inherits(prototype.getClass(),"gregtech.api.metatileentity.MetaPipeEntity")?pipeEncoding:machineEncoding));
             }
             publish(new ForgeGregTechMachines(prototypes, values, names, catalog, null, table), true);
+            if (machineEncoding.power != null) machineEncoding.power.register();
 
         } catch (ReflectiveOperationException | IOException error) {
             throw new IllegalStateException("读取GT普通机器注册快照失败", cause(error));
@@ -288,7 +289,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     /** typed标签骨架只在GT发布时由当前原生空载体生成；每格不重新发现类型/版本。 */
     private static final class NativeEncoding {
         final String nativeId,problem;final int version;
-        private NativeEncoding(String nativeId,int version,String problem){this.nativeId=nativeId;this.version=version;this.problem=problem;}
+        final GregTechPowerUpdates power;
+        private NativeEncoding(String nativeId, int version, String problem, GregTechPowerUpdates power) {
+            this.nativeId = nativeId;
+            this.version = version;
+            this.problem = problem;
+            this.power = power;
+        }
         static NativeEncoding bind(boolean pipe,ClassLoader loader){
             try{
                 Class<?> nativeType=Class.forName("gregtech.api.metatileentity."+(pipe?"BaseMetaPipeEntity":"BaseMetaTileEntity"),false,loader);
@@ -301,10 +308,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 // 空载体仅问原注册typed id，不绑定MTE、不读取世界；所有默认运行字段都不进入骨架。
                 TileEntity empty=(TileEntity)nativeType.getConstructor().newInstance();NBTTagCompound saved=new NBTTagCompound();empty.writeToNBT(saved);
                 if(!saved.hasKey("id",8)||saved.getString("id").isEmpty())throw new IOException("GT原注册typed id缺失");
-                return new NativeEncoding(saved.getString("id"),version,"");
+                return new NativeEncoding(saved.getString("id"), version, "", pipe ? null : new GregTechPowerUpdates(nativeType));
             }catch(ReflectiveOperationException|IOException|LinkageError unavailable){
                 org.apache.logging.log4j.LogManager.getLogger(ForgeGregTechMachines.class).warn("GT正式恢复编码骨架不可用："+(pipe?"pipe":"machine"),unavailable);
-                return new NativeEncoding("",0,"GT正式恢复编码骨架不可用："+unavailable.getClass().getSimpleName());
+                return new NativeEncoding("", 0, "GT正式恢复编码骨架不可用：" + unavailable.getClass().getSimpleName(), null);
             }
         }
         void require()throws IOException{if(!problem.isEmpty())throw new ForgeBlockContent.HostEncodingGap(problem);}
@@ -1418,6 +1425,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         Definition machine = definition(context.target.state);
         GregTechCoverContent.preflightPlacement(context.world, context.x, context.y, context.z, context.target.state, machine.covers);
         GregTechConfiguration.Role role = restorationRole(context.phase);
+        if (role == GregTechConfiguration.Role.RESTORE_FINAL && !machine.pipe) {
+            machine.nativeEncoding.require();
+            machine.nativeEncoding.power.preflight(context.world, context.replacement);
+        }
         SemanticValue configuration = GregTechCraftingInputBinding.restorationState(machine, context.target.state, context.phase);
         configuration = GregTechEnergyContent.restorationState(machine, configuration, context.phase);
         configuration = GregTechTargetEndpointBinding.restorationState(machine, configuration, context.phase);
@@ -1449,7 +1460,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             return new ChestToken(this,machine,context.replacement,context.target.state,context.targetMetadata);
         }
         GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
-        if (resources != null) resources.preflightNew(context.target.state);
+        if (resources != null) resources.preflightRestoreNew(context.target.state);
+        if (GregTechFluidPipeBinding.supported(machine.prototype())) {
+            GregTechFluidPipeBinding.store(machine).checkReplacement(context);
+        }
         if (resources == null && machine.compressedInput==null && !machine.profiles.resourceMaterials(context.target.state).isEmpty()) throw new ForgeBlockContent.HostEncodingGap("GT完整恢复所属成品资源尚无付费供给能力");
         if (GregTechDigitalTankBinding.supported(machine.prototype())) {
             GregTechDigitalTankBinding.restorable(context.target.state);
@@ -1516,6 +1530,13 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     @Override public void afterRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
+        finishRestore(context, token);
+        if (context.phase == 1) {
+            Definition machine = definition(context.target.state);
+            if (!machine.pipe) machine.nativeEncoding.power.installed(context.replacement);
+        }
+    }
+    private void finishRestore(ForgeBlockContent.RestoreContext context, Object token) throws IOException {
         Boolean powerPass = null;
         if (token instanceof CoverRestoreToken) {
             CoverRestoreToken guarded = (CoverRestoreToken) token;
@@ -1550,7 +1571,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             machine.nativeEncoding.require();
             if(machine.compressedInput!=null)machine.compressedInput.requireNewResource(value.state);
             GregTechResourceOperations resources = machine.profiles.resourceOperations(machine);
-            if (resources != null) resources.preflightNew(value.state);
+            if (resources != null) resources.preflightRestoreNew(value.state);
             // 完整替换由本版本Host的RestoreContext钩子裁决；同TE配置token仍单独使用。
             writeState(value.state, tag, machine, false);
         }

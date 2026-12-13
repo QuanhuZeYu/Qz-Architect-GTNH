@@ -1178,7 +1178,7 @@ public final class GregTechCoverContent {
             SemanticValue values = covers(state, snapshot);
             for (SemanticValue next : values.propertyValues().values())
                 resolveBinding(next, snapshot).prepared.preflightConfiguration(host, SemanticFields.get(next, "configuration"));
-            if (host instanceof TileEntity && GregTechRegulatorConnections.installed((TileEntity) host)) {
+        if (host instanceof TileEntity && GregTechLoadedTiles.installed((TileEntity) host)) {
                 TileEntity tile = (TileEntity) host;
                 GregTechRegulatorConnections.check(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord,
                     nativeRegulatorSides(host) | boundRegulatorSides(covers(state, snapshot), snapshot));
@@ -1407,7 +1407,7 @@ public final class GregTechCoverContent {
     private static ItemStack stack(SemanticValue cover, Bound binding) throws IOException {
         return binding.prepared.stack(binding.registration.item, SemanticFields.get(cover, "item"));
     }
-    private static Object validCoverAt(Object host, ForgeDirection side) throws IOException {
+    static Object validCoverAt(Object host, ForgeDirection side) throws IOException {
         Object cover = invoke(host, "getCoverAtSide", new Class<?>[] { ForgeDirection.class }, side);
         return cover != null && (Boolean) invoke(cover, "isValid", new Class<?>[0]) ? cover : null;
     }
