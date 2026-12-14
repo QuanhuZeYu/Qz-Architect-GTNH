@@ -49,7 +49,7 @@ tasks.named<JavaCompile>(building.compileJavaTaskName) {
 tasks.named<ProcessResources>(building.processResourcesTaskName) {
     val properties = mapOf("modVersion" to project.version.toString(), "modId" to buildingId)
     inputs.properties(properties)
-    filesMatching("mcmod.info") { expand(properties) }
+    filesMatching(listOf("mcmod.info", "version.properties")) { expand(properties) }
 }
 val buildingSemanticsJar by tasks.registering(Jar::class) {
     archiveBaseName.set("building-semantics")
