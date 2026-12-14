@@ -74,6 +74,38 @@ final class GtnhStructuredContentSemantics implements ContentSemantics.Capabilit
         return next;
     }
 
+    @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        Definition definition = MalisisDoorsContracts.contract(identity);
+        if (exact != null || definition == null
+            || (definition.family != Family.MIXER && definition.family != Family.FACTORY)
+            || !singleMachine(source)) {
+            return null;
+        }
+        return MalisisDoorsState.transform(identity, source, transform.uprightOrientation());
+    }
+
+    // 只接收单格机器的元数据姿态和来源附注，不能把组成关系或嵌套材质一起扶正。
+    private static boolean singleMachine(SemanticValue state) {
+        String facing = SemanticFields.text(state, "facing");
+        SemanticValue unoriented = SemanticFields.get(state, "unoriented");
+        if (!("north".equals(facing) || "south".equals(facing) || "west".equals(facing) || "east".equals(facing))
+            || unoriented == null || unoriented.type != SemanticValue.Type.BOOLEAN
+            || (SemanticFields.flag(state, "unoriented") && !"south".equals(facing))) {
+            return false;
+        }
+        for (Map.Entry<String, SemanticValue> field : state.propertyValues().entrySet()) {
+            String key = field.getKey();
+            if (key.equals("facing") || key.equals("unoriented")) continue;
+            if (key.equals("block_entity") && field.getValue().type == SemanticValue.Type.BOOLEAN) continue;
+            if (key.equals("properties") && field.getValue().type == SemanticValue.Type.PROPERTIES) continue;
+            if (key.equals("semantic_complete") && SemanticFields.flag(state, key)) continue;
+            return false;
+        }
+        return true;
+    }
+
     private static SemanticValue transformAdditionalOrientation(SemanticValue state, SemanticValue next,
         SpatialTransform transform) {
         if (SemanticFields.get(state, "main_facing") != null) {

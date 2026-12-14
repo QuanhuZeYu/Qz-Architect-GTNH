@@ -9,6 +9,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.instance.InstanceFacts;
+import club.heiqi.qz_architect.core.space.SpatialState;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 
 /** 无 GT/Minecraft 仍可解释、变换和列出命名原型材料。 */
@@ -157,6 +158,34 @@ public final class GregTechMetaSemantics implements ContentSemantics.Capability 
         // 不给坏主体添加姿态字段；保留原值及解释阶段的问题。
         if (state.type != SemanticValue.Type.PROPERTIES) return state;
         return GregTechMetaState.transform(state, transform, profiles, covers);
+    }
+
+    @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (!GregTechContracts.BASIC_MACHINE.equals(identity) || exact == null) {
+            return null;
+        }
+        String target = SemanticFields.text(exact, "main_facing");
+        if (!"up".equals(target) && !"down".equals(target)) {
+            return null;
+        }
+        String main = SemanticFields.text(source, "main_facing");
+        if (!GregTechBaseFacingProfile.DIRECTIONS.contains(main) || main.equals(SemanticFields.text(source, "facing"))
+            || SemanticFields.get(source, "semantic_gap") != null || SemanticFields.get(source, "material_gap") != null
+            || (SemanticFields.get(source, "semantic_complete") != null && !SemanticFields.flag(source, "semantic_complete"))) {
+            return null;
+        }
+        if (!GregTechMachines.problem(new GregTechMetaState.Checks(source, profiles, covers, resourceOwners)).isEmpty()) {
+            return null;
+        }
+        // 输出、盖板和红石保留精确六面。主面转平后若撞上输出，沿同一水平轴反向。
+        String upright = SpatialState.direction(main, transform.uprightOrientation());
+        if (upright.equals(SemanticFields.text(exact, "facing"))) {
+            int side = GregTechMetaState.SIDES.indexOf(upright);
+            upright = GregTechMetaState.SIDES.get(side ^ 1);
+        }
+        return SemanticFields.with(exact, "main_facing", SemanticValue.text(upright));
     }
 
     @Override public Interpretation interpret(ContentRecord record) {

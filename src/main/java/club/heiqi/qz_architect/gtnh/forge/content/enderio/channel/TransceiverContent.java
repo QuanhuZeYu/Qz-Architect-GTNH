@@ -317,6 +317,7 @@ public final class TransceiverContent implements ForgeBlockContent.Adapter, Forg
             tile.xCoord = tag.getInteger("x");
             tile.yCoord = tag.getInteger("y");
             tile.zCoord = tag.getInteger("z");
+            MachineControlCodec.prepareRestore(tile);
             return tile;
         };
     }

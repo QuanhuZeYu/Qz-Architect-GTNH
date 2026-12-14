@@ -192,6 +192,23 @@ public enum MachineSemantics implements ContentSemantics.Capability {
         if (this != FARM || oriented == null || transform.isTranslation()) {
             return oriented;
         }
+        return rotateLocks(state, oriented, transform);
+    }
+
+    @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (!problem(identity, source).isEmpty() || (exact == null && this != FARM)) {
+            return null;
+        }
+        SemanticValue upright = MachineControls.fitUpright(source, transform, exact);
+        if (this != FARM || upright == null) {
+            return upright;
+        }
+        return rotateLocks(source, upright, transform.uprightOrientation());
+    }
+
+    private static SemanticValue rotateLocks(SemanticValue state, SemanticValue oriented, SpatialTransform transform) {
         // 农场按世界象限选供给槽；倾斜后无水平象限，交回核心保留局部基。
         SemanticValue locks = SemanticFields.get(state, "supply_locks");
         Map<String, SemanticValue> moved = new TreeMap<>();

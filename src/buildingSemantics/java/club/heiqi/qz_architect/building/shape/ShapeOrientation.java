@@ -54,6 +54,13 @@ final class ShapeOrientation {
         throw new IllegalStateException("安装面与局部横轴不正交");
     }
 
+    // 精确镜像不可表达时保留落脚面和局部横轴，横移仍沿该轴；不换左右手成品。
+    static ShapeState fit(ShapeState source, SpatialTransform transform) {
+        int side = rotate(source.side, transform);
+        int east = rotate(source.globalFace(5), transform);
+        return target(source, transform, side, turn(side, east), source.offset);
+    }
+
     static ShapeState transform(ShapeState source, SpatialTransform transform) {
         int side = rotate(source.side, transform);
         int east = rotate(source.globalFace(5), transform);
@@ -83,6 +90,10 @@ final class ShapeOrientation {
                     return null;
             }
         }
+        return target(source, transform, side, turn, offset);
+    }
+
+    private static ShapeState target(ShapeState source, SpatialTransform transform, int side, int turn, int offset) {
         int disabled = 0;
         for (int face = 0; face < 6; face++) {
             if ((source.disabledConnections & (1 << face)) != 0) {

@@ -61,6 +61,24 @@ public final class MachineControls {
         if (oriented == null || transform.isTranslation()) {
             return oriented;
         }
+        return rotateIo(state, oriented, transform);
+    }
+
+    /** 调用方已验证整机配置。机身保持直立，世界六面仍按完整姿态映射。 */
+    public static SemanticValue fitUpright(SemanticValue source, SpatialTransform transform, SemanticValue exact) {
+        if (!"up".equals(SemanticFields.text(source, "up"))
+            || "up".equals(SpatialState.direction("up", transform))) {
+            return null;
+        }
+        SemanticValue upright = SpatialState.transform(source, transform.uprightOrientation());
+        if (upright == null) {
+            return null;
+        }
+        return exact == null ? rotateIo(source, upright, transform)
+            : SemanticFields.with(upright, "io", SemanticFields.get(exact, "io"));
+    }
+
+    private static SemanticValue rotateIo(SemanticValue state, SemanticValue oriented, SpatialTransform transform) {
         SemanticValue io = SemanticFields.get(state, "io");
         Map<String, SemanticValue> rotated = new TreeMap<>();
         for (String face : FACES) {

@@ -70,6 +70,14 @@ public final class BinnieSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null || !designed(identity)) return null;
+        BinnieState state = BinnieState.decode(identity, source);
+        return state == null ? null : state.fit(transform);
+    }
+
+    @Override
     public SemanticValue transform(String identity, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation()) return value;
         BinnieState state = BinnieState.decode(identity, value);

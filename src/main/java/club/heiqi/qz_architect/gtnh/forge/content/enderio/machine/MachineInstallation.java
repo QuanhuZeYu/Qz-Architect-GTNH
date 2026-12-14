@@ -171,6 +171,7 @@ abstract class MachineInstallation implements ForgeBlockContent.Adapter {
             throw new HostEncodingGap("Ender IO 机器工厂返回了已挂载主体");
         }
         MachineControlCodec.check(machine, target.state);
+        MachineControlCodec.prepareRestore(machine);
         machine.readFromNBT(fresh);
         return machine;
     }

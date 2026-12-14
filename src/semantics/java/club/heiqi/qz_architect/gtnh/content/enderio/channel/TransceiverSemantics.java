@@ -70,4 +70,13 @@ public final class TransceiverSemantics implements ContentSemantics.Capability {
         if (!problem(state).isEmpty()) return state;
         return MachineControls.transform(state, transform);
     }
+
+    @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact == null || !problem(source).isEmpty()) {
+            return null;
+        }
+        return MachineControls.fitUpright(source, transform, exact);
+    }
 }

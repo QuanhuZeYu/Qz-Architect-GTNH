@@ -61,7 +61,7 @@ final class CarpenterCover {
         }
     }
 
-    static Part transform(Part part, int[] faces) {
+    static Part transform(Part part, int[] faces, int[] upright) {
         int meta = part.meta;
         switch (part.item) {
             case "minecraft:log":
@@ -79,10 +79,11 @@ final class CarpenterCover {
                 break;
             case "minecraft:pumpkin":
             case "minecraft:lit_pumpkin":
-                if (faces[1] != 1) {
+                // 南瓜贴面只能直立，限制的是纹理朝向而非所在槽位。
+                if (faces[1] != 1 && upright == null) {
                     return null;
                 }
-                int front = faces[HORIZONTAL[meta]];
+                int front = (faces[1] == 1 ? faces : upright)[HORIZONTAL[meta]];
                 for (int index = 0; index < HORIZONTAL.length; index++) {
                     if (front == HORIZONTAL[index]) {
                         meta = index;

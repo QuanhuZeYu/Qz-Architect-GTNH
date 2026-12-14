@@ -68,6 +68,16 @@ public final class CarpenterSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null) return null;
+        CarpenterState state = CarpenterState.decode(identity, source);
+        if (state == null || !state.problem().isEmpty()) return null;
+        CarpenterState target = CarpenterOrientation.fit(state, transform);
+        return target == null || !target.problem().isEmpty() ? null : target.value();
+    }
+
+    @Override
     public SemanticValue transform(String identity, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation()) {
             return value;

@@ -48,6 +48,15 @@ public final class CatwalkSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null) return null;
+        CatwalkState state = CatwalkState.decode(identity, source);
+        if (state == null || state.column) return null;
+        return transform(identity, source, transform.uprightOrientation());
+    }
+
+    @Override
     public SemanticValue transform(String identity, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation() || CatwalkState.decode(identity, value) == null) return value;
         SemanticValue moved = SpatialState.transform(value, transform);

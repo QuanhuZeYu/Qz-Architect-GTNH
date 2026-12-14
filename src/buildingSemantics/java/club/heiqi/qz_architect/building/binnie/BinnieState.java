@@ -81,11 +81,20 @@ public final class BinnieState {
     }
 
     SemanticValue transform(SpatialTransform transform) {
+        return orient(transform, false);
+    }
+
+    SemanticValue fit(SpatialTransform transform) {
+        return orient(transform, true);
+    }
+
+    private SemanticValue orient(SpatialTransform transform, boolean allowReflectionLoss) {
         int normal = map(face, transform);
         int east = map(EAST[face][turn], transform);
         int south = map(EAST[face][(turn + 1) & 3], transform);
         for (int i = 0; i < 4; i++) {
-            if (EAST[normal][i] == east && EAST[normal][(i + 1) & 3] == south) {
+            // 部分适配保留安装法线与纹样横向，不改纹样成品。
+            if (EAST[normal][i] == east && (allowReflectionLoss || EAST[normal][(i + 1) & 3] == south)) {
                 return new BinnieState(primary, secondary, pattern, normal, i).value();
             }
         }

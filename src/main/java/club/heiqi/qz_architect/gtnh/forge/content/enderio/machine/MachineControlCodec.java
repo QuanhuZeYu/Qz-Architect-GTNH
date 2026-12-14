@@ -136,6 +136,18 @@ public final class MachineControlCodec {
         return SemanticFields.with(stopped, "io", SemanticFields.value(closed));
     }
 
+    /**
+     * 客户端按面合并更新。原生空表会省略 NONE，导致临时主体的禁用面残留在最终外观。
+     * 在尚未挂载的新主体上先建立同样的隔离表，让最终配置显式覆盖每个可关闭的面。
+     */
+    public static void prepareRestore(AbstractMachineEntity tile) {
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            if (tile.supportsMode(side, IoMode.DISABLED)) {
+                tile.setIoMode(side, IoMode.DISABLED);
+            }
+        }
+    }
+
     public static void apply(AbstractMachineEntity tile, SemanticValue state) throws IOException {
         check(tile, state);
         tile.setFacing((short) FACES.indexOf(SemanticFields.text(state, "facing")));

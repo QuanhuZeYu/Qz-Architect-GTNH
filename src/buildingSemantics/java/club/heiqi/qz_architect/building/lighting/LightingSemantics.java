@@ -44,6 +44,14 @@ public final class LightingSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null || lamp != Lamp.TORCH && lamp != Lamp.CHANDELIER) return null;
+        // 两种灯体只记录固有上方，没有可独立旋转的出光面。
+        return lamp.decode(source) == null ? null : source;
+    }
+
+    @Override
     public SemanticValue transform(String identity, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation() || lamp.decode(value) == null) return value;
         SemanticValue moved = SpatialState.transform(value, transform);

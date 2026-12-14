@@ -114,6 +114,13 @@ public final class FurnitureSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null || wood(source) < 0) return null;
+        return transform(identity, source, transform.uprightOrientation());
+    }
+
+    @Override
     public SemanticValue transform(String contract, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation() || wood(value) < 0) return value;
         SemanticValue moved = SpatialState.transform(value, transform);

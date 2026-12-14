@@ -104,6 +104,11 @@ public final class LightingBlocks implements ForgeBlockContent.Adapter, ForgeSou
     }
 
     @Override
+    public boolean requiresFloor(Interpretation target) {
+        return tags == LampTags.TORCH;
+    }
+
+    @Override
     public boolean requiresSource() {
         return false;
     }

@@ -54,6 +54,16 @@ public final class ShapeSemantics implements ContentSemantics.Capability {
     }
 
     @Override
+    public SemanticValue fitOrientation(ContentSemantics context, String identity, SemanticValue source,
+        SpatialTransform transform, SemanticValue exact) {
+        if (exact != null) return null;
+        ShapeState state = ShapeState.decode(source);
+        if (state == null || !state.problem().isEmpty()) return null;
+        ShapeState target = ShapeOrientation.fit(state, transform);
+        return target.problem().isEmpty() ? target.value() : null;
+    }
+
+    @Override
     public SemanticValue transform(String identity, SemanticValue value, SpatialTransform transform) {
         if (transform.isTranslation()) {
             return value;

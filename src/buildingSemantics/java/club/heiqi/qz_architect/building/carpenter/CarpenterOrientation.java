@@ -48,13 +48,30 @@ final class CarpenterOrientation {
             || CarpenterSemantics.SLOPE.equals(contract) && shape < 65;
     }
 
-    static CarpenterState transform(CarpenterState source, SpatialTransform transform) {
+    private static int[] faceMap(SpatialTransform transform) {
         int[] faces = new int[7];
         for (int side = 0; side < CarpenterState.BODY; side++) {
             faces[side] = FACES.indexOf(SpatialState.direction(FACES.get(side), transform));
         }
         faces[CarpenterState.BODY] = CarpenterState.BODY;
+        return faces;
+    }
+
+    static CarpenterState transform(CarpenterState source, SpatialTransform transform) {
+        return orient(source, faceMap(transform), null);
+    }
+
+    static CarpenterState fit(CarpenterState source, SpatialTransform transform) {
+        return orient(source, faceMap(transform), faceMap(transform.uprightOrientation()));
+    }
+
+    private static CarpenterState orient(CarpenterState source, int[] faces, int[] upright) {
         int shape = targetShape(source, faces);
+        // 仅当主体无对应编号时，形状和全部槽位才一起改用直立姿态。
+        if (shape < 0 && upright != null) {
+            faces = upright;
+            shape = targetShape(source, faces);
+        }
         if (shape < 0) {
             return null;
         }
@@ -66,7 +83,7 @@ final class CarpenterOrientation {
             int target = faces[side];
             Part cover = source.cover(side);
             if (cover != null) {
-                covers[target] = CarpenterCover.transform(cover, faces);
+                covers[target] = CarpenterCover.transform(cover, faces, upright);
                 if (covers[target] == null) {
                     return null;
                 }
