@@ -1148,9 +1148,8 @@ public final class GregTechCoverContent {
     }
     private static String sidePermissionOwner(Object prototype) {
         try {
-            java.lang.reflect.Method permission = prototype.getClass().getMethod("allowCoverOnSide", ForgeDirection.class, ItemStack.class);
-            return permission.getReturnType() == boolean.class && !java.lang.reflect.Modifier.isStatic(permission.getModifiers())
-                ? permission.getDeclaringClass().getName() : "";
+            return GregTechAbi.virtualOwner(prototype.getClass(), "allowCoverOnSide", boolean.class,
+                ForgeDirection.class, ItemStack.class);
         } catch (ReflectiveOperationException missing) { return ""; }
     }
     public static void preflightInstallation(ForgeGregTechMachines.Definition definition, SemanticValue state, Snapshot snapshot) throws IOException {

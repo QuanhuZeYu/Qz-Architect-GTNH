@@ -13,13 +13,30 @@ public final class GregTechAbi {
     static Class<?> nativeClass(String name, ClassLoader loader) throws ClassNotFoundException {
         return Class.forName(name, false, loader);
     }
+    /** 按 JVM 描述符解析单个虚方法。枚举 GT 叶类方法会在专服解析不相关的客户端贴图类型。 */
+    static String virtualOwner(Class<?> type, String name, Class<?> result, Class<?>... arguments)
+        throws ReflectiveOperationException {
+        java.lang.invoke.MethodHandles.Lookup lookup = java.lang.invoke.MethodHandles.publicLookup();
+        java.lang.invoke.MethodType signature = java.lang.invoke.MethodType.methodType(result, arguments);
+        return lookup.revealDirect(lookup.findVirtual(type, name, signature)).getDeclaringClass().getName();
+    }
+
     static Method method(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments)
         throws ReflectiveOperationException, IOException { return method(type, name, owner, result, false, arguments); }
     static Method staticMethod(Class<?> type, String name, String owner, Class<?> result, Class<?>... arguments)
         throws ReflectiveOperationException, IOException { return method(type, name, owner, result, true, arguments); }
     private static Method method(Class<?> type, String name, String owner, Class<?> result, boolean global, Class<?>... arguments)
         throws ReflectiveOperationException, IOException {
-        Method method = type.getMethod(name, arguments);
+        Method method;
+        try {
+            method = type.getMethod(name, arguments);
+        } catch (NoClassDefFoundError missing) {
+            // 专服上的部分 GT 子类含客户端贴图签名。仅在无法枚举时按完整描述符核实继承来源。
+            if (global || type.getName().equals(owner) || !owner.equals(virtualOwner(type, name, result, arguments))) {
+                throw new IOException("GT方法所在类型不完整：" + type.getName() + "." + name, missing);
+            }
+            method = nativeClass(owner, type.getClassLoader()).getDeclaredMethod(name, arguments);
+        }
         if (!owner.equals(method.getDeclaringClass().getName()) || method.getReturnType() != result
             || java.lang.reflect.Modifier.isStatic(method.getModifiers()) != global)
             throw new IOException("GT方法声明变化：" + name);

@@ -32,9 +32,7 @@ public final class GregTechCapture {
                 .getMethod("getMetaTileEntity")
                 .invoke(tile);
             if (meta == null) return null;
-            String name = (String) meta.getClass()
-                .getMethod("getMetaName")
-                .invoke(meta);
+            String name = ((gregtech.api.interfaces.metatileentity.IMetaTileEntity) meta).getMetaName();
             if (name == null || name.isEmpty()) return null;
             return name;
         } catch (NoSuchMethodException | IllegalAccessException unavailable) {

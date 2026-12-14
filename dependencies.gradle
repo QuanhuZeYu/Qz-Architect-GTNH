@@ -5,6 +5,9 @@ dependencies {
     // 宿主适配编译当前目标 ABI；纯语义 source set 只依赖核心，运行版本统一来自该正式发布清单。
     def pack = project.extensions.getByName("elytraModpackVersion")
     compileOnly(pack.gtnhdev("GT5-Unofficial")) { transitive = false }
+    // IMetaTileEntity 的公开父接口由 GTNHLib 与 ModularUI2 提供；运行时仍使用整合包的同版制品。
+    compileOnly(pack.gtnhdev("GTNHLib")) { transitive = false }
+    compileOnly(pack.gtnhdev("ModularUI2")) { transitive = false }
     compileOnly(pack.gtnhdev("EnderIO")) { transitive = false }
     compileOnly(pack.gtnhdev("EnderCore")) { transitive = false }
     // Ender IO 机器和导管公共接口继承的 RF API；对应整合包 CoFH Core 3.1.4-329。

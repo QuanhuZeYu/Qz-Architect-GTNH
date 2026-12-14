@@ -132,8 +132,10 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
                 if (prototype == null) continue;
                 String name = names.semantic(id);
                 if (name == null) continue;
-                ItemStack stack = (ItemStack) prototype.getClass().getMethod("getStackForm", long.class).invoke(prototype, 1L);
-                int type = ((Number) prototype.getClass().getMethod("getTileEntityBaseType").invoke(prototype)).intValue();
+                gregtech.api.interfaces.metatileentity.IMetaTileEntity machine =
+                    (gregtech.api.interfaces.metatileentity.IMetaTileEntity) prototype;
+                ItemStack stack = machine.getStackForm(1L);
+                int type = machine.getTileEntityBaseType();
                 if (stack == null || stack.stackSize != 1 || stack.getItemDamage() != id || type < 0 || type > 15
                     || !stack.getItem().getClass().getName().equals("gregtech.common.blocks.ItemMachines")) continue;
                 MaterialContainer.Key key = ForgeStoredItems.key(stack);
@@ -497,7 +499,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
             Object meta = tile.getClass().getMethod("getMetaTileEntity").invoke(tile);
             return registry[id] == prototype && profiles.runtimeClassMatches(this, meta)
                 && GregTechNativeMachineIdentity.matches(id, prototype, meta, nativeCanonical,
-                    (String) meta.getClass().getMethod("getMetaName").invoke(meta));
+                    ((gregtech.api.interfaces.metatileentity.IMetaTileEntity) meta).getMetaName());
         }
 
         public GregTechFluidFacts fluidFacts() { return fluidFacts; }
@@ -529,12 +531,12 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
         public String placementProblem() {
             try {
                 if (prototype instanceof gregtech.api.interfaces.metatileentity.IConnectable) {
-                    String owner = prototype.getClass().getMethod("connect", ForgeDirection.class).getDeclaringClass().getName();
+                    String owner = virtualOwner(prototype.getClass(), "connect", int.class, ForgeDirection.class);
                     if (!owner.equals("gregtech.api.metatileentity.MetaPipeEntity")
                         && !owner.equals("gregtech.api.metatileentity.implementations.MTEFrame"))
                         return "GT原型的连接回调尚未确认UNKNOWN侧无邻格副作用";
                 }
-                String defaults = prototype.getClass().getMethod("initDefaultModes", NBTTagCompound.class).getDeclaringClass().getName();
+                String defaults = virtualOwner(prototype.getClass(), "initDefaultModes", void.class, NBTTagCompound.class);
                 if (!defaults.equals("gregtech.api.metatileentity.CommonMetaTileEntity")
                     && !defaults.equals("gregtech.api.metatileentity.MetaPipeEntity")
                     && !defaults.equals("gregtech.api.metatileentity.implementations.MTEBasicMachine")

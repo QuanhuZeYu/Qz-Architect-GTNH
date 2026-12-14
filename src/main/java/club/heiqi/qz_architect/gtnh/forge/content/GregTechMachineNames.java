@@ -34,7 +34,8 @@ final class GregTechMachineNames {
         for (int id = 0; id < prototypes.length; id++) {
             Object prototype = prototypes[id];
             if (prototype == null) continue;
-            String name = (String) prototype.getClass().getMethod("getMetaName").invoke(prototype);
+            // 叶类可能声明仅客户端可解析的贴图参数。只调用公共元机器接口，不枚举叶类方法表。
+            String name = ((gregtech.api.interfaces.metatileentity.IMetaTileEntity) prototype).getMetaName();
             if (name == null || name.isEmpty()) continue;
             canonical.put(id, name);
             runtime.put(id, GregTechNativeMachineIdentity.runtimeCanonical(id, prototype, name));
