@@ -66,7 +66,7 @@ jobs:
             version=$(awk -F '[[:space:]]*=[[:space:]]*' -v key="$key" '$1 == key { print $2 }' gradle.properties)
             [[ "$version" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
             local asset="qz-architect-$module-$version-maven.zip"
-            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$asset" \
+            curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 180 -o "$RUNNER_TEMP/$asset" \
               "https://github.com/QuanhuZeYu/$repo/releases/download/$version/$asset"
             unzip -q "$RUNNER_TEMP/$asset" -d "$RUNNER_TEMP/upstream"
           }
@@ -88,14 +88,27 @@ jobs:
 
       - name: 校验标签并完整构建两个 reobf 游戏包
         id: verify
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           set -euo pipefail
-          ./gradlew --console=plain --stacktrace verifyReleaseVersion versionInfo "-PreleaseTag=$TAG" | tee "$RUNNER_TEMP/version.log"
-          version=$(sed -n 's/^QZ_VERSION=//p' "$RUNNER_TEMP/version.log")
+          init="$RUNNER_TEMP/release-repositories.gradle"
+          git show "$WORKFLOW_SHA:.github/release-repositories.gradle" > "$init"
+          run_gradle() {
+            local log="$RUNNER_TEMP/gradle.log"
+            if ./gradlew -I "$init" --console=plain --stacktrace "$@" 2>&1 | tee "$log"; then
+              return 0
+            fi
+            # 仅网络瞬断或限流时切回 Central，编译和测试失败直接退出。
+            grep -Eq 'Received status code (429|50[0234])|Remote host terminated the handshake|Read timed out|Connection reset' "$log" || return 1
+            ./gradlew --console=plain --stacktrace "$@" 2>&1 | tee "$log"
+          }
+          run_gradle verifyReleaseVersion versionInfo "-PreleaseTag=$TAG"
+          version=$(sed -n 's/^QZ_VERSION=//p' "$RUNNER_TEMP/gradle.log")
           test "$version" = "$TAG"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          ./gradlew --stacktrace setupCIWorkspace
-          ./gradlew --stacktrace build reobfJar buildingJar
+          run_gradle setupCIWorkspace
+          run_gradle build reobfJar buildingJar
 
       - name: 校验正式游戏包的身份、内嵌语义和 Java 8 字节码
         run: |

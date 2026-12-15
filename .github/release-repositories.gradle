@@ -1,0 +1,31 @@
+// 共享 runner 访问 Central 容易触发限流。先从 Central 镜像解析公共依赖，
+// 保留 GTNH 自有仓，避免把 Gradle 插件标记发给会返回 401 的 JitPack。
+def centralMirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+beforeSettings { settings ->
+    def repositories = settings.pluginManagement.repositories
+    repositories.maven {
+        url = centralMirror
+        content {
+            excludeGroupByRegex("com[.]gtnewhorizons([.].*)?")
+            excludeGroupByRegex("com[.]github([.].*)?")
+        }
+    }
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host == "jitpack.io") {
+            repository.content {
+                includeGroupByRegex("com[.]github[.].+")
+            }
+        }
+    }
+}
+
+beforeProject { project ->
+    [project.buildscript.repositories, project.repositories].each { repositories ->
+        repositories.withType(MavenArtifactRepository).configureEach { repository ->
+            if (repository.url?.host == "repo.maven.apache.org") {
+                repository.url = centralMirror
+            }
+        }
+    }
+}
