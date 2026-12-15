@@ -2,7 +2,7 @@
 
 为建筑师增加 GTNH 2.9.0 的工业设备、管线、建材和装饰支持。两个扩展可以单独安装，也可以一起使用。
 
-[0.1.0-beta1 更新说明](.changelogs/0.1.0-beta1.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
+[下载扩展](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta1 更新说明](.changelogs/0.1.0-beta1.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
 
 ## 选哪个包
 

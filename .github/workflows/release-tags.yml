@@ -1,0 +1,168 @@
+name: 建筑师 GTNH 扩展发布
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 既存附注标签（如 0.1.0-beta1）
+        required: true
+        type: string
+      confirm:
+        description: 输入 PUBLISH <tag> 确认发布
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      tag-object: ${{ steps.source.outputs.tag-object }}
+      version: ${{ steps.verify.outputs.version }}
+      artifact: ${{ steps.source.outputs.artifact }}
+    steps:
+      - name: 校验发布输入
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-(alpha|beta|rc)[.-]?[0-9]+)?$ ]]
+          test "$CONFIRM" = "PUBLISH $TAG"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 记录附注标签和构建提交
+        id: source
+        run: |
+          set -euo pipefail
+          ref="refs/tags/$TAG"
+          test "$(git cat-file -t "$ref")" = tag
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$ref^{commit}")"
+          test -s ".changelogs/$TAG.md"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "tag-object=$(git rev-parse "$ref")" >> "$GITHUB_OUTPUT"
+          echo "artifact=release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - name: 按 Gradle 坐标下载核心和宿主开发接口
+        run: |
+          set -euo pipefail
+          fetch() {
+            local repo="$1" module="$2" key="$3"
+            local version
+            version=$(awk -F '[[:space:]]*=[[:space:]]*' -v key="$key" '$1 == key { print $2 }' gradle.properties)
+            [[ "$version" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
+            local asset="qz-architect-$module-$version-maven.zip"
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$asset" \
+              "https://github.com/QuanhuZeYu/$repo/releases/download/$version/$asset"
+            unzip -q "$RUNNER_TEMP/$asset" -d "$RUNNER_TEMP/upstream"
+          }
+          fetch Qz-Architect core architectCoreVersion
+          fetch Qz-Architect-Minecraft minecraft architectHostVersion
+          echo "ARCHITECT_REPOSITORY=file://$RUNNER_TEMP/upstream" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            17
+            21
+            25
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+
+      - name: 校验标签并完整构建两个 reobf 游戏包
+        id: verify
+        run: |
+          set -euo pipefail
+          ./gradlew --console=plain --stacktrace verifyReleaseVersion versionInfo "-PreleaseTag=$TAG" | tee "$RUNNER_TEMP/version.log"
+          version=$(sed -n 's/^QZ_VERSION=//p' "$RUNNER_TEMP/version.log")
+          test "$version" = "$TAG"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          ./gradlew --stacktrace setupCIWorkspace
+          ./gradlew --stacktrace build reobfJar buildingJar
+
+      - name: 校验正式游戏包的身份、内嵌语义和 Java 8 字节码
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          version = os.environ["TAG"]
+          service = "META-INF/services/club.heiqi.qz_architect.core.content.ContentSemanticsProvider"
+          for mod in ("qz_architect_gtnh", "qz_architect_building"):
+              path = Path(f"build/libs/{mod}-{version}.jar")
+              with ZipFile(path) as jar:
+                  info = json.loads(jar.read("mcmod.info"))["modList"][0]
+                  if info["modid"] != mod or info["version"] != version:
+                      raise SystemExit(f"{path} 的模组身份或版本不匹配")
+                  if not jar.read(service).strip():
+                      raise SystemExit(f"{path} 缺少语义服务")
+                  for name in jar.namelist():
+                      if name.endswith(".class") and int.from_bytes(jar.read(name)[6:8], "big") > 52:
+                          raise SystemExit(f"{path} 中的 {name} 不兼容 Java 8")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.source.outputs.artifact }}
+          path: |
+            build/libs/qz_architect_gtnh-${{ inputs.tag }}.jar
+            build/libs/qz_architect_building-${{ inputs.tag }}.jar
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: dist
+      - name: 从已验证提交创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+          TAG_OBJECT: ${{ needs.build.outputs.tag-object }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          test "$(git rev-parse "refs/tags/$TAG")" = "$TAG_OBJECT"
+          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$COMMIT"
+          node tools/release.mjs --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
+            --version "$VERSION" --title "Qz Architect GTNH $TAG" --commit "$COMMIT" --tag-object "$TAG_OBJECT" \
+            --changelog ".changelogs/$TAG.md" --asset "dist/qz_architect_gtnh-$TAG.jar" \
+            --asset "dist/qz_architect_building-$TAG.jar"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-${{ github.run_attempt }}
+          path: release-evidence.md
+          if-no-files-found: error
