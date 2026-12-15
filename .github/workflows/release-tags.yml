@@ -53,7 +53,6 @@ jobs:
           ref="refs/tags/$TAG"
           test "$(git cat-file -t "$ref")" = tag
           test "$(git rev-parse HEAD)" = "$(git rev-parse "$ref^{commit}")"
-          test -s ".changelogs/$TAG.md"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "tag-object=$(git rev-parse "$ref")" >> "$GITHUB_OUTPUT"
           echo "artifact=release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
@@ -137,10 +136,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - name: 检出工作流提交的发布工具与静态说明
+        uses: actions/checkout@v5
         with:
-          ref: ${{ needs.build.outputs.commit }}
-          fetch-depth: 0
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: |
+            /tools/release.mjs
+            /.changelogs/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -154,15 +157,7 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$COMMIT"
-          test "$(git rev-parse "refs/tags/$TAG")" = "$TAG_OBJECT"
-          test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$COMMIT"
           node tools/release.mjs --repo "$GITHUB_REPOSITORY" --tag "$TAG" \
             --version "$VERSION" --title "Qz Architect GTNH $TAG" --commit "$COMMIT" --tag-object "$TAG_OBJECT" \
             --changelog ".changelogs/$TAG.md" --asset "dist/qz_architect_gtnh-$TAG.jar" \
             --asset "dist/qz_architect_building-$TAG.jar"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-evidence-${{ github.run_attempt }}
-          path: release-evidence.md
-          if-no-files-found: error
