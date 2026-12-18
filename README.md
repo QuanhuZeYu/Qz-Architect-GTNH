@@ -2,16 +2,16 @@
 
 为建筑师增加 GTNH 2.9.0 的工业设备、管线、建材和装饰支持。两个扩展可以单独安装，也可以一起使用。
 
-[下载扩展](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta1 更新说明](.changelogs/0.1.0-beta1.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
+[下载扩展](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta2 更新说明](.changelogs/0.1.0-beta2.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
 
 ## 选哪个包
 
-先安装 `qz_architect-0.1.0-beta1.jar` 及其前置：Forge 1.7.10、UniMixins、[UILib 5.0.0-beta6](https://github.com/QuanhuZeYu/Qz-UILib/releases) 完整包和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases)。再按蓝图里的内容选择：
+先安装 `qz_architect-0.1.0-beta2.jar` 及其前置：Forge 1.7.10、UniMixins、[UILib 5.0.0-beta6](https://github.com/QuanhuZeYu/Qz-UILib/releases) 完整包和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases)。再按蓝图里的内容选择：
 
 | 需要处理的内容 | 放入 `mods` 的扩展 |
 | --- | --- |
-| GregTech 机器与管线、Ender IO、Railcraft、MalisisDoors、Et Futurum 等 | `qz_architect_gtnh-0.1.0-beta1.jar` |
-| ArchitectureCraft、Carpenter’s Blocks、Catwalks、LittleTiles、装饰方块与灯具等 | `qz_architect_building-0.1.0-beta1.jar` |
+| GregTech 机器与管线、Ender IO、Railcraft、MalisisDoors、Et Futurum 等 | `qz_architect_gtnh-0.1.0-beta2.jar` |
+| ArchitectureCraft、Carpenter’s Blocks、Catwalks、LittleTiles、装饰方块与灯具等 | `qz_architect_building-0.1.0-beta2.jar` |
 
 客户端与专服安装同一组扩展。扩展不附带原内容模组；缺少原模组时仍可以读取蓝图，但不一定能还原材料、外观或施工动作。`dev`、`sources` 和独立语义包只供开发使用。
 
