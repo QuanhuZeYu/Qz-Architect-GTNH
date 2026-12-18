@@ -6,7 +6,7 @@
 
 ## 选哪个包
 
-先安装 `qz_architect-0.1.0-beta2.jar` 及其前置：Forge 1.7.10、UniMixins、[UILib 5.0.0-beta6](https://github.com/QuanhuZeYu/Qz-UILib/releases) 完整包和 [Compat 1.0.0-beta4](https://github.com/QuanhuZeYu/Qz-UILib-Compat/releases)。再按蓝图里的内容选择：
+先按[主模组 beta2 的安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft/releases/tag/0.1.0-beta2)装好主模组和前置，再按蓝图内容选择对应的扩展。升级时替换 `mods` 内同一扩展的旧版 JAR。
 
 | 需要处理的内容 | 放入 `mods` 的扩展 |
 | --- | --- |
