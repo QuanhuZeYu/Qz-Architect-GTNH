@@ -19,6 +19,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
+import club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechFrameContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCoverContent;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechFrameSemantics;
@@ -74,9 +75,11 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         if (ContentMod.gregTechBlocks()) {
             GregTechBlockContent.install();
         }
+        if (ContentMod.gregTechOres()) {
+            GregTechOreContent.install();
+        }
         if (ContentMod.GREG_TECH.supportedHost()) {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.install();
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.install();
             ForgeCaptureSource.registerSnapshot(ForgeGregTechMachines.HOST, "qz:gregtech", null, new ForgeCaptureSource.BlockSnapshot() { public String machine(TileEntity tile) throws IOException { return GregTechCapture.basicMachineName(tile); } });
@@ -98,8 +101,11 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             club.heiqi.qz_architect.gtnh.forge.content.enderio.machine.MachineContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.enderio.channel.TransceiverContent.install();
         }
-        if (ContentMod.GREG_TECH_BLOCKS_ONLY.supportedHost()) {
+        if (ContentMod.gregTechBlocks() && !ContentMod.GREG_TECH.supportedHost()) {
             GregTechBlockContent.publish();
+        }
+        if (ContentMod.gregTechOres()) {
+            GregTechOreContent.publish();
         }
         if (ContentMod.GREG_TECH.supportedHost()) {
             activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
@@ -130,7 +136,6 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
                 throw new IllegalStateException("GT盖板宿主命名快照发布失败", failure);
             }
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.publish();
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.publish();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEntityContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechEffectContent.publish();
@@ -165,12 +170,14 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         if (ContentMod.gregTechBlocks()) {
             GregTechBlockContent.capture(blocks);
         }
+        if (ContentMod.gregTechOres()) {
+            GregTechOreContent.capture(blocks.registry());
+        }
         if (ContentMod.GREG_TECH.supportedHost()) {
             GregTechCaptureAdapter.register(blocks.registry());
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet())
                 blocks.registry().register(entry.getKey(), club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER, null, entry.getValue()::capture);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks);
-            club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.capture(blocks.registry());
             ForgeBlockContent.Adapter frame = ForgeBlockContent.snapshot().adapter(GregTechFrameSemantics.CONTRACT);
             if (frame instanceof GregTechFrameContent)

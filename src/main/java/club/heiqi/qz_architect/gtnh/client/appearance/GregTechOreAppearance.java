@@ -11,6 +11,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.enums.OrePrefixes;
+import gregtech.api.enums.TextureSet;
 import gregtech.api.enums.Textures;
 import gregtech.api.interfaces.IIconContainer;
 import club.heiqi.qz_architect.client.PreviewPart;
@@ -23,16 +25,19 @@ import club.heiqi.qz_architect.core.content.ContentRecord;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 import club.heiqi.qz_architect.gtnh.client.appearance.GregTechMachineTextures.Layer;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechOreSemantics;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent;
 
-/** MIT；只读265矿石的图标、颜色和完整cube规格，网格交给现有自有backend。 */
+/** MIT；使用当前 GT 的矿石图标与颜色，网格由建筑师生成。 */
 @SideOnly(Side.CLIENT)
 public final class GregTechOreAppearance {
+    private static final boolean PREFIX_TEXTURES = ContentMod.legacyOreTextures();
+    private static final boolean ORE_GLOW = ContentMod.oreGlow();
     private static boolean transformsInstalled;
     private GregTechOreAppearance() {}
 
     public static void install(VanillaBlockAppearance models) {
-        // 共享方块图集与机器显示选项代次；不保留sprite或mesh缓存，每次编译取当前资料。
+        // 只固定宿主接口，图标和显示选项仍按本次编译的资源代次读取。
         GregTechBlockResources.install();
         VanillaBlockAppearance.Renderer renderer = new VanillaBlockAppearance.Renderer() {
             public AppearanceMesh compile(PreviewPart part, PreviewPart.Cell cell, boolean terrain) {
@@ -74,7 +79,7 @@ public final class GregTechOreAppearance {
         Interpretation value = part.contentStates.get(new PreviewPart.Key(cell.x, cell.y, cell.z));
         if (value == null || !value.semanticComplete) throw gap("缺少完整命名矿石状态");
         Object adapter = part.blockContent.adapter(value.identity);
-        if (!(adapter instanceof GregTechOreContent)) throw gap("当前宿主没有265矿石编码快照");
+        if (!(adapter instanceof GregTechOreContent)) throw gap("当前宿主没有 GT 矿石编码快照");
         try { return ((GregTechOreContent) adapter).definition(value.state); }
         catch (club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap missing) { throw gap(missing.getMessage()); }
     }
@@ -106,7 +111,33 @@ public final class GregTechOreAppearance {
     }
 
     private static long resourceRevision() {
-        return Math.addExact(GregTechMachineResources.revision(), GregTechBlockResources.revision());
+        // 显示选项的版本已经包含共享图集，未提供发光接口的宿主只依赖图集。
+        return ORE_GLOW ? GregTechMachineResources.revision() : GregTechBlockResources.revision();
+    }
+
+    // beta-1 没有 hasGlowingOre，只有提供此接口的宿主才加载这一层。
+    private static final class OreGlow {
+        static boolean emissive(GregTechOreContent.Definition definition) {
+            return definition.material.hasGlowingOre();
+        }
+    }
+
+    private static IIconContainer grains(GregTechOreContent.Definition definition) {
+        TextureSet set = definition.material.mIconSet;
+        if (set == null) throw gap("当前矿物缺少纹理集");
+        if (!PREFIX_TEXTURES) return StoneTextures.grains(set, definition);
+        OrePrefixes prefix = definition.small ? OrePrefixes.oreSmall : OrePrefixes.ore;
+        int index = prefix.getTextureIndex();
+        IIconContainer[] textures = set.mTextures;
+        if (textures == null || index < 0 || index >= textures.length) throw gap("矿粒前缀超出当前纹理集");
+        return textures[index];
+    }
+
+    // 按母岩选择矿粒的接口从 beta-3 开始提供，旧版只读取上面的前缀表。
+    private static final class StoneTextures {
+        static IIconContainer grains(TextureSet set, GregTechOreContent.Definition definition) {
+            return set.getOreTexture(definition.substrate, definition.small);
+        }
     }
 
     private static void requireRevision(long revision) {
@@ -118,13 +149,13 @@ public final class GregTechOreAppearance {
         List<Layer> result = new ArrayList<>();
         // GTBlockOre.getTextures明确使用stoneType.getTexture(0)，六侧共享同一基底图标。
         result.add(new Layer(icon(definition.substrate.getIcon(0), "基底"), 0xFFFFFF, false));
-        boolean emissive = definition.material.hasGlowingOre();
+        boolean emissive = ORE_GLOW && OreGlow.emissive(definition);
         // 原生关闭glow时跳过整个前景材质，包含白色overlay；基底始终保留普通面明暗。
         if (emissive && !GregTechMachineResources.glowEnabled()) {
             requireRevision(revision);
             return result;
         }
-        IIconContainer container = definition.material.mIconSet.getOreTexture(definition.substrate, definition.small);
+        IIconContainer container = grains(definition);
         if (container == null || !TextureMap.locationBlocksTexture.equals(container.getTextureFile())) throw gap("矿粒不在当前方块图集");
         // getIconPasses是图标数量，getRenderIconPass是世界不透明/透明pass，可由现有图层表达。
         int iconPasses = container.getIconPasses();
@@ -133,12 +164,13 @@ public final class GregTechOreAppearance {
         if ((worldPass != 0 && worldPass != 1) || !container.canRenderInPass(worldPass)
             || container.canRenderInPass(worldPass ^ 1)) throw gap("矿粒世界pass不是独占的不透明或透明层：" + worldPass);
         IIcon base = container.getIcon(), overlay = container.getOverlayIcon();
+        if (base == null && overlay == null) throw gap("当前纹理集缺少矿粒图标");
         boolean hasBase = base != null && base != Textures.InvisibleIcon.INVISIBLE_ICON;
         boolean hasOverlay = overlay != null && overlay != Textures.InvisibleIcon.INVISIBLE_ICON;
         short[] rgba = definition.material.mRGBa;
         if (rgba == null || rgba.length != 4) throw gap("矿物颜色不是四通道");
         int rgb = (rgba[0] & 255) << 16 | (rgba[1] & 255) << 8 | rgba[2] & 255;
-        // 265 GTRenderedTexture只把RGB用于模型调制，透明度来自图集像素，overlay固定白色。
+        // GTRenderedTexture只把RGB用于模型调制，透明度来自图集像素，overlay固定白色。
         if (hasBase) result.add(new Layer(icon(base, "矿粒"), rgb, emissive));
         if (hasOverlay) result.add(new Layer(icon(overlay, "矿粒overlay"), 0xFFFFFF, emissive));
         requireRevision(revision);

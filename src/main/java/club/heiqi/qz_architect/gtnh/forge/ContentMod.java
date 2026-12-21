@@ -10,8 +10,9 @@ import cpw.mods.fml.common.ModContainer;
 public enum ContentMod {
     // 早期 GT 缺少独立矿石、部分实体与机器接口，只加载普通方块的注册表及其外观。
     GREG_TECH_BLOCKS_ONLY("gregtech", "5.09.45.163", "5.09.45.168", "5.09.50.72", "5.09.50.103", "5.09.50.111",
-        "5.09.50.114", "5.09.50.118", "5.09.50.119", "5.09.51.470", "5.09.51.476", "5.09.51.481", "5.09.51.482",
-        "5.09.52.594", "5.09.54.20"),
+        "5.09.50.114", "5.09.50.118", "5.09.50.119", "5.09.51.470", "5.09.51.476", "5.09.51.481", "5.09.51.482"),
+    // 独立矿石先于机器接口稳定。这两版仍按 OrePrefixes 选图标。
+    GREG_TECH_BLOCKS_AND_ORES("gregtech", "5.09.52.594", "5.09.54.20"),
     GREG_TECH("gregtech", "5.09.54.133", "5.09.54.183", "5.09.54.205", "5.09.54.265", "5.09.54.275", "5.09.54.277", "5.09.54.279"),
     ENDER_IO("EnderIO", "2.7.4", "2.7.6", "2.8.22", "2.8.24", "2.9.26", "2.9.27", "2.9.28", "2.10.30", "2.10.32",
         "2.10.44", "2.10.46", "2.10.48", "2.10.51", "2.10.55", "2.10.56"),
@@ -54,6 +55,23 @@ public enum ContentMod {
     }
 
     public static boolean gregTechBlocks() {
-        return GREG_TECH.supportedHost() || GREG_TECH_BLOCKS_ONLY.supportedHost();
+        return gregTechOres() || GREG_TECH_BLOCKS_ONLY.supportedHost();
+    }
+
+    public static boolean gregTechOres() {
+        return gregTechOres(GREG_TECH.installedVersion());
+    }
+
+    public static boolean gregTechOres(String version) {
+        return GREG_TECH.supports(version) || GREG_TECH_BLOCKS_AND_ORES.supports(version);
+    }
+
+    public static boolean legacyOreTextures() {
+        return GREG_TECH_BLOCKS_AND_ORES.supportedHost();
+    }
+
+    public static boolean oreGlow() {
+        String version = GREG_TECH.installedVersion();
+        return gregTechOres(version) && !"5.09.52.594".equals(version);
     }
 }

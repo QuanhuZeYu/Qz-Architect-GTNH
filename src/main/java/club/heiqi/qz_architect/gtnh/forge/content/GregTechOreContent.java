@@ -50,7 +50,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-/** MIT；265矿石表在loadComplete发布一次，捕获和安装只消费同一不可变编码快照。 */
+/** MIT。独立矿石表在 loadComplete 发布，捕获和安装共用同一不可变编码快照。 */
 public final class GregTechOreContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static final int SMALL = 16000, NATURAL = 8000;
     private static final String LEGACY_TILE = "GT_TileEntity_Ores";
@@ -83,7 +83,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         install();
         if (published) return;
         Map<String, Table> next = new LinkedHashMap<>();
-        if (supportedHost()) {
+        if (ContentMod.gregTechOres()) {
             OreAbi abi = OreAbi.load();
             Materials[] generated = GregTechAPI.sGeneratedMaterials.clone();
             new Publication(abi, generated).buildTables(next);
@@ -199,7 +199,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         }
     }
 
-    /** 仅在265加载完成时解析确切ABI，额外GTNHLib类型始终以opaque返回值通过边界。 */
+    /** 在宿主加载完成时核对返回类型和访问器，不让 GTNHLib 的类型进入编码快照。 */
     private static final class OreAbi {
         final Field stones, itemBlock;
         final Method encode, encodedBlock, encodedMetadata;
@@ -254,10 +254,6 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         }
     }
 
-    private static boolean supportedHost() {
-        return ContentMod.GREG_TECH.supportedHost();
-    }
-
     public static long revision() { return revision; }
 
     /** 数量来自实际发布表，每个normal/small记录具有placed与natural两种精确成品编码。 */
@@ -272,7 +268,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
             (cell, assembler) -> {
                 Table table = tables.get(identity);
                 SemanticValue state = table == null ? GregTechOreSemantics.gap("捕获缺少GT矿石命名快照") : table.capture(cell.metadata);
-                if (!ContentMod.GREG_TECH.supports(cell.modVersion) || !ORE_BLOCK.equals(cell.implementation))
+                if (!ContentMod.gregTechOres(cell.modVersion) || !ORE_BLOCK.equals(cell.implementation))
                     state = GregTechOreSemantics.gap("当前矿石来源不是受支持的 GTBlockOre");
                 if (cell.nbt != null) state = withGap(state, "GT新矿石来源含未声明块实体，原始资料保留在附件");
                 VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
@@ -286,7 +282,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
     }
 
     private static SemanticValue legacyCapture(ForgeCaptureSource.Cell cell) throws IOException {
-        if (!ContentMod.GREG_TECH.supports(cell.modVersion) || cell.nbt == null
+        if (!ContentMod.gregTechOres(cell.modVersion) || cell.nbt == null
             || !"gregtech.common.blocks.BlockOresLegacy".equals(cell.implementation))
             return GregTechOreSemantics.gap("旧GT矿石缺少受支持的来源与完整TileEntityOres资料");
         NBTTagCompound data = NbtSnapshot.decode(cell.nbt);
@@ -294,13 +290,13 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         if (!problem.isEmpty()) return GregTechOreSemantics.gap(problem);
         int metadata = data.getShort("m");
         int slot = metadata % SMALL / 1000;
-        if (metadata < 0 || slot >= LEGACY_STONES.length) return GregTechOreSemantics.gap("旧GT矿石基底编码不属于265固定迁移表");
+        if (metadata < 0 || slot >= LEGACY_STONES.length) return GregTechOreSemantics.gap("旧 GT 矿石的基底编码不在迁移表中");
         Table table = tables.get("gregtech:gt.blockores2");
         if (table == null) return GregTechOreSemantics.gap("当前GT宿主未发布旧矿石的目标命名表");
         SemanticValue state = table.capture(metadata + (data.getBoolean("n") ? NATURAL : 0));
         if (SemanticFields.get(state, "semantic_gap") != null) return state;
         if (!("gregtech:" + LEGACY_STONES[slot]).equals(SemanticFields.text(state, "substrate")))
-            return GregTechOreSemantics.gap("旧GT矿石目标基底与265固定迁移表不符");
+            return GregTechOreSemantics.gap("目标基底与旧 GT 矿石的迁移表不符");
         return state;
     }
 
@@ -441,7 +437,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
             return names.get(key(SemanticFields.text(state, "material"), SemanticFields.text(state, "substrate"), SemanticFields.flag(state, "small")));
         }
         SemanticValue capture(int metadata) {
-            if (metadata < 0 || metadata >= SMALL * 2) return GregTechOreSemantics.gap("GT矿石metadata超出265确切编码域");
+            if (metadata < 0 || metadata >= SMALL * 2) return GregTechOreSemantics.gap("GT 矿石的 metadata 超出编码范围");
             boolean natural = metadata % SMALL >= NATURAL;
             Definition entry = encodings.get(metadata - (natural ? NATURAL : 0));
             return entry == null ? GregTechOreSemantics.gap("GT矿石metadata没有唯一有效命名组合")
