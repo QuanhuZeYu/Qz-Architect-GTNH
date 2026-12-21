@@ -2,18 +2,18 @@
 
 为建筑师增加工业设备、管线、建材和装饰支持。工业与建筑扩展可以单独安装，也可以一起使用。
 
-当前源码在 GTNH 2.6.0 至 2.9.3 的正式版和 [Qz-GTNH](https://github.com/QuanhuZeYu/Qz-GTNH) 列出的预览版上共用一套扩展。GregTech 普通建材从 2.6.0 起支持，独立矿石从 2.9.0-beta-1 起支持，机器和管线从 2.9.0-beta-3 起支持。目标端无法还原的部件会单独提示并跳过，保留对应材料。
+GTNH 2.6.0 至 2.9.3 的正式版和 [Qz-GTNH 列出的预览版](https://github.com/QuanhuZeYu/Qz-GTNH/blob/main/compatibility.json) 共用一套扩展。目标版本缺少对应部件或无法还原配置时，施工会跳过该项并保留对应材料。
 
-[下载扩展](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta2 更新说明](.changelogs/0.1.0-beta2.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
+[下载扩展](#安装) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta3 更新说明](.changelogs/0.1.0-beta3.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
 
-## 已发布的 beta2 安装包（GTNH 2.9.0）
+## 安装
 
-先按[主模组 beta2 的安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft/releases/tag/0.1.0-beta2)装好主模组和前置，再按蓝图内容选择对应的扩展。升级时替换 `mods` 内同一扩展的旧版 JAR。
+先按[建筑师 0.1.0-beta4 的安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft/releases/tag/0.1.0-beta4)装好主模组和前置，再按蓝图内容选择扩展。关闭游戏和专服，将所选 JAR 放入 `mods`，替换同一扩展的旧版。
 
 | 需要处理的内容 | 放入 `mods` 的扩展 |
 | --- | --- |
-| GregTech 机器与管线、Ender IO、Railcraft、MalisisDoors、Et Futurum 等 | `qz_architect_gtnh-0.1.0-beta2.jar` |
-| ArchitectureCraft、Carpenter’s Blocks、Catwalks、LittleTiles、装饰方块与灯具等 | `qz_architect_building-0.1.0-beta2.jar` |
+| GregTech 机器与管线、Ender IO、Railcraft、MalisisDoors、Et Futurum 等 | [qz_architect_gtnh-0.1.0-beta3.jar](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases/download/0.1.0-beta3/qz_architect_gtnh-0.1.0-beta3.jar) |
+| ArchitectureCraft、Carpenter’s Blocks、Catwalks、LittleTiles、装饰方块与灯具等 | [qz_architect_building-0.1.0-beta3.jar](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases/download/0.1.0-beta3/qz_architect_building-0.1.0-beta3.jar) |
 
 客户端与专服安装同一组扩展。扩展不附带原内容模组；缺少原模组时仍可以读取蓝图，但不一定能还原材料、外观或施工动作。`dev`、`sources` 和独立语义包只供开发使用。
 
@@ -21,9 +21,15 @@
 
 ### GregTech
 
-支持部分机壳、储存块、矿石、框架、机器、控制器、舱室和管线。旋转或镜像时，方向、连接、染色和盖板随结构变换。具体机器可恢复的配置以工作台提示为准。
+| 起始版本 | 可还原的内容 |
+| --- | --- |
+| GTNH 2.6.0 | 花岗岩等普通建材、部分机壳和材料储存块 |
+| GTNH 2.9.0-beta-1 | 独立矿石方块 |
+| GTNH 2.9.0-beta-3 | 部分机器、控制器、舱室、框架和管线 |
 
-在 GTNH 2.9.0-beta-3 和 RC-1，ME 输出总线和输出仓的刷新间隔固定为 40 tick。蓝图设置了其他间隔时，施工会跳过对应设备并保留材料。RC-2 起可按蓝图还原刷新间隔。
+旋转或镜像时，方向、连接、染色和盖板随结构变换。具体机器可恢复的配置以工作台提示为准。
+
+**ME 输出总线和输出仓**在 GTNH 2.9.0-beta-3 和 2.9.0-RC-1 上的刷新间隔固定为 40 tick，RC-2 起可按蓝图还原。向固定间隔的版本迁移时，若蓝图设置了其他间隔，施工会跳过该设备。基础容量与对应标准设备不符时也会跳过，保留材料。
 
 **建议保持流体和储能初装关闭。** 补入的流体和电量不能取回。有余额时无法移除实例，关闭选项也不会清除余额。
 
