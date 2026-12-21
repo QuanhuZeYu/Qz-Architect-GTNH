@@ -21,6 +21,21 @@ beforeSettings { settings ->
 }
 
 beforeProject { project ->
+    // Forge 1.7.10 在旧组名下只发布这三个 JAR。按实际制品解析，避免为了找 POM 等待第三方镜像。
+    project.repositories.exclusiveContent {
+        forRepository {
+            project.repositories.maven {
+                name = "ForgeLegacyScala"
+                url = "https://maven.minecraftforge.net/"
+                metadataSources { artifact() }
+            }
+        }
+        filter {
+            includeVersion("org.scala-lang", "scala-parser-combinators_2.11", "1.0.1")
+            includeVersion("org.scala-lang", "scala-swing_2.11", "1.0.1")
+            includeVersion("org.scala-lang", "scala-xml_2.11", "1.0.2")
+        }
+    }
     [project.buildscript.repositories, project.repositories].each { repositories ->
         repositories.withType(MavenArtifactRepository).configureEach { repository ->
             if (repository.url?.host == "repo.maven.apache.org") {
