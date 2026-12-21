@@ -33,10 +33,17 @@ public enum ContentMod {
         return versions.contains(version);
     }
 
-    /** FML 的完整版本包含发行后缀，不能用 mcmod.info 的显示版本替代。 */
+    /** 通常以 FML 注册版本为准，保留各模组的发行后缀。 */
     public String installedVersion() {
         ModContainer mod = Loader.instance().getIndexedModList().get(id);
-        return mod == null ? null : mod.getVersion();
+        if (mod == null) return null;
+        String version = mod.getVersion();
+        // 早期 GT 的 @Mod 只写 MC1710，发行号保存在 mcmod.info。
+        // 仅普通方块用 FML 显示版本核对已有清单，不能凭占位值启用机器和矿石。
+        if (this == GREG_TECH_BLOCKS_ONLY && "MC1710".equals(version)) {
+            return mod.getDisplayVersion();
+        }
+        return version;
     }
 
     public boolean supportedHost() {
