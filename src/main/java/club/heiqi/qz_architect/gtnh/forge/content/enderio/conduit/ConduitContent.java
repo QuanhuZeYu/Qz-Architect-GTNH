@@ -33,6 +33,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.core.space.SpatialTransform;
 import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitKind;
 import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitSemantics;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.RestoreContext;
@@ -56,7 +57,7 @@ public final class ConduitContent implements ForgeBlockContent.Adapter, ForgeSou
 
     public static void capture(VanillaCaptureAdapter blocks) {
         blocks.registry().register(IDENTITY, PROVIDER, null, (cell, assembler) -> {
-            SemanticValue state = ConduitCatalog.VERSION.equals(cell.modVersion) && ConduitCatalog.BLOCK.equals(cell.implementation)
+            SemanticValue state = ContentMod.ENDER_IO.supports(cell.modVersion) && ConduitCatalog.BLOCK.equals(cell.implementation)
                 ? blocks.captureState(cell) : gap("导管束来源版本或实现与固定宿主不符");
             // 通用捕获器已独立保留创造来源。正式记录只交付命名配置，不再附加第二份原生资料。
             return assembler.content(IDENTITY, state);

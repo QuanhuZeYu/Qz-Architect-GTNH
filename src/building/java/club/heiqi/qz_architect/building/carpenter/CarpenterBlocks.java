@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.building.carpenter;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -31,7 +32,7 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
 /** 木匠方块、坡、楼梯以实体形状为准，世界 metadata 可以被主体覆盖物改写。 */
 public final class CarpenterBlocks implements ForgeBlockContent.Adapter {
-    private static final String VERSION = "3.7.3-GTNH";
+    private static final List<String> VERSIONS = Arrays.asList("3.6.2-GTNH", "3.7.0-GTNH", "3.7.2-GTNH", "3.7.3-GTNH");
     private static final String[] TYPES = {
         CarpenterSemantics.BLOCK, CarpenterSemantics.SLOPE, CarpenterSemantics.STAIRS };
     private final String identity;
@@ -80,8 +81,8 @@ public final class CarpenterBlocks implements ForgeBlockContent.Adapter {
             String implementation = block.getClass().getName();
             registry.register(type, CarpenterSemantics.PROVIDER, null, (cell, assembler) -> {
                 SemanticValue state;
-                if (!supported || !VERSION.equals(cell.modVersion) || !implementation.equals(cell.implementation)) {
-                    state = Source.gap("木匠方块缺少受支持的 " + VERSION + " 原生实现");
+                if (!supported || !VERSIONS.contains(cell.modVersion) || !implementation.equals(cell.implementation)) {
+                    state = Source.gap("木匠方块缺少受支持的原生实现");
                 } else if (cell.inventorySlots >= 0 || cell.relations != null || cell.observations != null) {
                     state = Source.gap("木匠方块含未知库存、关系或观测");
                 } else {
@@ -103,7 +104,7 @@ public final class CarpenterBlocks implements ForgeBlockContent.Adapter {
 
     public static Block block(String identity) {
         ModContainer mod = Loader.instance().getIndexedModList().get("CarpentersBlocks");
-        if (mod == null || !VERSION.equals(mod.getVersion())) {
+        if (mod == null || !VERSIONS.contains(mod.getVersion())) {
             return null;
         }
         for (String type : TYPES) {

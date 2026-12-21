@@ -16,6 +16,7 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaEntityCapture;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechCaptureAdapter;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechBlockContent;
 import club.heiqi.qz_architect.gtnh.forge.content.GregTechFrameContent;
@@ -70,8 +71,10 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
             if (!definition.contract.equals(definition.identity) && (kind == club.heiqi.qz_architect.content.vanilla.VanillaSpatialContracts.Kind.DOOR || kind == club.heiqi.qz_architect.content.vanilla.VanillaSpatialContracts.Kind.TRAPDOOR))
                 ForgeBlockContent.register(definition.identity, "qz:malisisdoors", "qz:forge", new MalisisBlockAdapter(definition.identity, true, true));
         }
-        if (Loader.isModLoaded("gregtech")) {
+        if (ContentMod.gregTechBlocks()) {
             GregTechBlockContent.install();
+        }
+        if (ContentMod.GREG_TECH.supportedHost()) {
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.install();
@@ -90,12 +93,15 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         GtnhBeaconAdapter.install();
     }
     @Override public void loadComplete() {
-        if (Loader.isModLoaded("EnderIO")) {
+        if (ContentMod.ENDER_IO.supportedHost()) {
             club.heiqi.qz_architect.gtnh.forge.content.enderio.conduit.ConduitContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.enderio.machine.MachineContent.install();
             club.heiqi.qz_architect.gtnh.forge.content.enderio.channel.TransceiverContent.install();
         }
-        if (Loader.isModLoaded("gregtech")) {
+        if (ContentMod.GREG_TECH_BLOCKS_ONLY.supportedHost()) {
+            GregTechBlockContent.publish();
+        }
+        if (ContentMod.GREG_TECH.supportedHost()) {
             activeCasings = club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent.prepare();
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet()) {
                 String provider = club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER;
@@ -151,16 +157,18 @@ public final class GtnhHostExtension implements ArchitectHostExtension {
         }
     }
     @Override public void capture(VanillaCaptureAdapter blocks, VanillaEntityCapture entities) {
-        if (Loader.isModLoaded("EnderIO")) {
+        if (ContentMod.ENDER_IO.supportedHost()) {
             club.heiqi.qz_architect.gtnh.forge.content.enderio.conduit.ConduitContent.capture(blocks);
             club.heiqi.qz_architect.gtnh.forge.content.enderio.machine.MachineContent.capture(blocks);
             club.heiqi.qz_architect.gtnh.forge.content.enderio.channel.TransceiverContent.capture(blocks);
         }
-        if (Loader.isModLoaded("gregtech")) {
+        if (ContentMod.gregTechBlocks()) {
+            GregTechBlockContent.capture(blocks);
+        }
+        if (ContentMod.GREG_TECH.supportedHost()) {
             GregTechCaptureAdapter.register(blocks.registry());
             for (java.util.Map.Entry<String, club.heiqi.qz_architect.gtnh.forge.content.GregTechActiveCasingContent> entry : activeCasings.entrySet())
                 blocks.registry().register(entry.getKey(), club.heiqi.qz_architect.gtnh.content.gregtech.GregTechActiveCasingSemantics.PROVIDER, null, entry.getValue()::capture);
-            GregTechBlockContent.capture(blocks);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechPadContent.capture(blocks);
             club.heiqi.qz_architect.gtnh.forge.content.GregTechOreContent.capture(blocks.registry());
             club.heiqi.qz_architect.gtnh.forge.content.GregTechMaterialBlockContent.capture(blocks.registry());

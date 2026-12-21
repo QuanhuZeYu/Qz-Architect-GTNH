@@ -51,8 +51,8 @@ public final class LightingBlocks implements ForgeBlockContent.Adapter, ForgeSou
         LampTags tags = LampTags.valueOf(lamp.name());
         ModContainer mod = mod(lamp);
         if (mod == null) return null;
-        if (!tags.version.equals(mod.getVersion()) && !(mod.getSource() != null
-            && "extrautilities-1.2.12.jar".equals(mod.getSource().getName()) && "1.2.12".equals(tags.version))) {
+        if (!tags.supportsVersion(mod.getVersion()) && !(mod.getSource() != null
+            && "extrautilities-1.2.12.jar".equals(mod.getSource().getName()) && tags.supportsVersion("1.2.12"))) {
             return null;
         }
         Block block = (Block) Block.blockRegistry.getObject(lamp.identity);

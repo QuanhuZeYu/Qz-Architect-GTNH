@@ -46,7 +46,23 @@ final class GregTechCraftingInputCodec {
                 offset.add(SemanticValue.longValue(Math.subtractExact((long) target.getInteger(axis), (long) physical.getInteger(axis))));
             }
         }
-        return slave(source.getBoolean("reverseRecipes"), linked, SemanticValue.list(offset));
+        return slave(reversed(source), linked, SemanticValue.list(offset));
+    }
+
+    private static boolean reversed(NBTTagCompound source) throws IOException {
+        // 新宿主优先读 recipeOrder。蓝图的布尔顺序不能表示随机次序，不能把它默认为正序。
+        String key = source.hasKey("recipeOrder") ? "recipeOrder" : "reverseRecipes";
+        if (!source.hasKey(key)) return false;
+        if (!source.hasKey(key, 1)) throw gap("ME 合成输入代理的配方顺序不是 BYTE");
+        int order = source.getByte(key);
+        if (order != 0 && order != 1) throw gap("ME 合成输入代理只支持正序或逆序配方");
+        return order == 1;
+    }
+
+    static void writeOrder(NBTTagCompound tag, SemanticValue value) {
+        // 两代宿主的加载和原生复制入口都支持 reverseRecipes。先清理优先级更高的现场字段。
+        tag.removeTag("recipeOrder");
+        tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
     }
     static SemanticValue master(boolean sides, boolean optimization, boolean show, boolean sort, boolean filter, boolean limited, String name) {
         return SemanticValue.properties(SemanticValue.property("all_sides", SemanticValue.bool(sides)), SemanticValue.property("optimization_disabled", SemanticValue.bool(optimization)),
@@ -181,7 +197,9 @@ final class GregTechCraftingInputCodec {
                 if (!SemanticFields.flag(value, "linked") && SemanticFields.flag(before, "linked")) throw gap("Slave已有真实链接，未链接目标不能暗清现场关系");
                 GregTechActors.require(tile.getWorldObj(), actor);
                 LinkTarget target = target(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, value);
-                NBTTagCompound copy = new NBTTagCompound(); copy.setString("type", "craftingInputProxy"); copy.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
+                NBTTagCompound copy = new NBTTagCompound();
+                copy.setString("type", "craftingInputProxy");
+                writeOrder(copy, value);
                 if (target != null) {
                     target.verify(tile.getWorldObj());
                     NBTTagCompound position = new NBTTagCompound();

@@ -4,6 +4,7 @@ import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.ForgeVanillaStateCodec;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBeaconEffects;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
@@ -30,7 +31,6 @@ public final class ForgeBeaconReplacement {
     public static final String HOST = "etfuturum:beacon", CONTRACT = "minecraft:beacon";
     private static final String BLOCK = "ganymedes01.etfuturum.blocks.BlockNewBeacon";
     private static final String TILE = "ganymedes01.etfuturum.tileentities.TileEntityNewBeacon";
-    private static final String VERSION = "2.6.65-GTNH";
     private static final String SOURCE_GAP = "来源状态尚未声明完整语义规则";
     private static final Set<String> FIELDS = new HashSet<>(Arrays.asList("id", "x", "y", "z", "Levels", "Primary", "Secondary"));
     private static final Set<String> LEGACY = new HashSet<>(Arrays.asList(
@@ -69,7 +69,7 @@ public final class ForgeBeaconReplacement {
     }
 
     public static String contract(ForgeCaptureSource.Cell cell) throws IOException {
-        return HOST.equals(cell.identity) && BLOCK.equals(cell.implementation) && VERSION.equals(cell.modVersion)
+        return HOST.equals(cell.identity) && BLOCK.equals(cell.implementation) && ContentMod.ET_FUTURUM.supports(cell.modVersion)
             && configuration(cell.metadata, cell.nbt == null ? null : NbtSnapshot.decode(cell.nbt)) ? CONTRACT : cell.identity;
     }
 
@@ -81,7 +81,7 @@ public final class ForgeBeaconReplacement {
         return HOST.equals(SemanticFields.text(source, "identity"))
             && "forge".equals(SemanticFields.text(source, "platform"))
             && "1.7.10".equals(SemanticFields.text(source, "game_version"))
-            && VERSION.equals(SemanticFields.text(source, "mod_version")) && configuration(metadata, data);
+            && ContentMod.ET_FUTURUM.supports(SemanticFields.text(source, "mod_version")) && configuration(metadata, data);
     }
 
     public static ContentRecord project(ContentRecord record, SemanticValue source, NBTTagCompound data) throws IOException {

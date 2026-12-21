@@ -37,10 +37,20 @@ final class GregTechCokeCodec {
     static SemanticValue empty() { return SemanticValue.properties(); }
     static SemanticValue merged(SemanticValue wanted, SemanticValue held) { long delta = GregTechCokeProfile.delta(wanted, held); return delta == 0 ? held == null ? empty() : held : wanted; }
     static final class SourceFacts {
-        final Object prototype; final Class<?> type; final boolean controller; final int id, slots; final String canonical, root;
+        private static final ItemStack[] NO_SLOTS = new ItemStack[0];
+        final Object prototype;
+        final Class<?> type;
+        final boolean controller;
+        final int id, slots, backingSlots;
+        final String canonical, root;
         final Object[] table; final Field registry, inventory, tier; final Method name, real, save, getter;
         SourceFacts(Object prototype) throws ReflectiveOperationException, IOException {
-            this.prototype = prototype; type = prototype.getClass(); controller = COKE.equals(type.getName()); id = controller ? 236 : 237; slots = controller ? 2 : 0;
+            this.prototype = prototype;
+            type = prototype.getClass();
+            controller = COKE.equals(type.getName());
+            id = controller ? 236 : 237;
+            slots = controller ? 2 : 0;
+            backingSlots = controller ? slots : hatchBacking(type);
             canonical = controller ? GregTechCokeProfile.CONTROLLER : GregTechCokeProfile.HATCH; root = controller ? "fluid" : "mFluid";
             if (!GregTechCokeBinding.supported(prototype) || type != nativeClass(type.getName())) throw gap("焦炉exact classSpace变化");
             Class<?> api = nativeClass("gregtech.api.GregTechAPI"); registry = api.getField("METATILEENTITIES"); int flags = registry.getModifiers();
@@ -52,18 +62,50 @@ final class GregTechCokeCodec {
             tier = controller ? null : type.getField("mTier"); if (tier != null && (!tier.getDeclaringClass().getName().equals(TIERED) || tier.getType() != byte.class || !Modifier.isFinal(tier.getModifiers()) || Modifier.isStatic(tier.getModifiers()))) throw gap("焦炉仓固有tier声明变化");
             shape(prototype);
         }
+        private static int hatchBacking(Class<?> type) throws ReflectiveOperationException, IOException {
+            Field count;
+            try {
+                count = staticField(type, "ITEM_SLOTS", HATCH, int.class);
+            } catch (NoSuchFieldException legacy) {
+                return 0;
+            }
+            Field capacity = staticField(type, "FLUID_CAPACITY", HATCH, int.class);
+            if (!Modifier.isFinal(count.getModifiers()) || !Modifier.isFinal(capacity.getModifiers())
+                || count.getInt(null) != 1 || capacity.getInt(null) != 8000) {
+                throw gap("焦炉仓本地缓存布局变化");
+            }
+            return 1;
+        }
+
         void published() throws IOException { if (read(registry, null) != table || id >= table.length || table[id] != prototype) throw gap("焦炉固定原型注册代际变化"); }
         void definition(ForgeGregTechMachines.Definition definition) throws IOException {
             published(); if (definition == null || definition.prototype() != prototype || definition.id != id || definition.pipe || !canonical.equals(definition.nativeCanonical)) throw gap("焦炉Definition不属于固定236/237");
         }
         ItemStack[] shape(Object meta) throws IOException {
             published(); if (meta == null || meta.getClass() != type || !canonical.equals(call(name, meta))) throw gap("焦炉来源exact类/命名变化");
-            Object value = read(inventory, meta); if (!(value instanceof ItemStack[]) || ((ItemStack[]) value).length != slots || call(real, meta) != value || tier != null && ((Byte) read(tier, meta)).intValue() != 0) throw gap("焦炉本地2/0backing变化"); return (ItemStack[]) value;
+            Object value = read(inventory, meta);
+            if (!(value instanceof ItemStack[]) || ((ItemStack[]) value).length != backingSlots || call(real, meta) != value
+                || tier != null && ((Byte) read(tier, meta)).intValue() != 0) throw gap("焦炉本地库存布局变化");
+            ItemStack[] items = (ItemStack[]) value;
+            if (controller || backingSlots == 0) return items;
+            // .279 新增的自动化缓存不属于可补料槽。空仓沿用零槽蓝图，有实物时不允许忽略或覆盖。
+            if (items[0] != null) throw gap("请先清空焦炉仓的物品缓存");
+            return NO_SLOTS;
         }
         NBTTagCompound saved(Object meta) throws IOException { shape(meta); NBTTagCompound tag = new NBTTagCompound(); call(save, meta, tag); return tag; }
         int mode(NBTTagCompound tag) throws IOException {
             if (controller) return -1; if (tag.hasKey("inputMode") && !tag.hasKey("inputMode", 1)) throw gap("焦炉仓inputMode不是BYTE"); int mode = tag.getByte("inputMode"); if (mode < 0 || mode > 2) throw gap("焦炉仓inputMode越界"); return mode;
         }
+        boolean needsSwitch(Object meta, int wanted) throws IOException {
+            NBTTagCompound current = saved(meta);
+            if (mode(current) == wanted) return false;
+            // 新版螺丝刀动作会弹出物品并清空流体。物品已由 shape 核对，持液仓也必须在首写前拒绝。
+            if (!controller && backingSlots != 0 && (current.hasKey(root) || call(getter, meta) != null)) {
+                throw gap("请先排空焦炉仓的流体再切换模式");
+            }
+            return true;
+        }
+
         void source(NBTTagCompound tag, NBTTagCompound physical, int count) throws IOException {
             published(); if (count != slots) throw gap("焦炉来源本地槽数变化");
             if (tag.hasKey("Inventory") && !tag.hasKey("Inventory", 9)) throw gap("焦炉来源Inventory不是LIST");
@@ -91,6 +133,7 @@ final class GregTechCokeCodec {
     }
     static final class OperationFacts {
         final SourceFacts source; final Class<?> carrier; final Method base, baseMeta, baseId, baseType, stackLimit, setFluid, screw, capacity;
+        private final Method coverAtSide, clickable;
         final Method getMap, allRecipes, output; final Field mapField; final Object map; final List<Output> outputs;
         final Item product; final String productName; final int productId, metadata;
         OperationFacts(SourceFacts source) throws ReflectiveOperationException, IOException {
@@ -102,6 +145,14 @@ final class GregTechCokeCodec {
             if (source.controller) { GregTechInventoryAbi.size(type, COMMON); GregTechInventoryAbi.get(type, COMMON); GregTechInventoryAbi.set(type, META); }
             stackLimit = source.controller ? method(type, "getStackSizeLimit", MTE, int.class, int.class, ItemStack.class) : null;
             screw = source.controller ? null : method(type, "onScrewdriverRightClick", HATCH, void.class, ForgeDirection.class, EntityPlayer.class, float.class, float.class, float.class, ItemStack.class);
+            if (!source.controller && source.backingSlots != 0) {
+                Class<?> cover = nativeClass("gregtech.common.covers.Cover");
+                coverAtSide = method(carrier, "getCoverAtSide", "gregtech.api.metatileentity.CoverableTileEntity", cover, ForgeDirection.class);
+                clickable = method(cover, "isGUIClickable", cover.getName(), boolean.class);
+            } else {
+                coverAtSide = null;
+                clickable = null;
+            }
             setFluid = source.controller ? method(type, "setFluid", COKE, void.class, FluidStack.class) : null;
             capacity = source.controller ? method(type, "getCapacity", COKE, int.class) : null;
             if (capacity != null && !Integer.valueOf(64000).equals(call(capacity, source.prototype))) throw gap("焦炉私有流体容量变化");
@@ -119,7 +170,7 @@ final class GregTechCokeCodec {
         void definition(ForgeGregTechMachines.Definition definition) throws IOException { source.definition(definition); ItemStack stack = definition.stack(); if (definition.baseType != metadata || stack.getItem() != product || stack.getItemDamage() != source.id || stack.stackSize != 1 || stack.hasTagCompound()) throw gap("焦炉成品Definition变化"); }
         void shape(Object meta, boolean prototype) throws IOException {
             ItemStack[] items = source.shape(meta); if (productName == null || Item.itemRegistry.getObject(productName) != product || Item.getItemById(productId) != product || ((Byte) call(baseType, meta)).intValue() != metadata) throw gap("焦炉物品注册或metadata变化");
-            // 仓的IInventory为代理；任何角色都不调用它的getSize/getStack/set。
+            // 旧仓代理远端库存，新仓持有内部缓存。普通物品的读写入口只属于控制器。
             if (source.controller) { IInventory local = (IInventory) meta; if (local.getSizeInventory() != 2) throw gap("焦炉控制器普通库存大小变化"); for (int slot = 0; slot < 2; slot++) if (local.getStackInSlot(slot) != items[slot]) throw gap("焦炉普通getter与真实backing变化"); }
             Object linked = call(base, meta); if (linked == null || linked.getClass() != carrier || !(linked instanceof TileEntity) || call(baseMeta, linked) != meta || !Integer.valueOf(source.id).equals(call(baseId, linked))) throw gap("焦炉本地载体身份变化");
             TileEntity tile = (TileEntity) linked; World world = tile.getWorldObj(); if (prototype) { if (meta != source.prototype) throw gap("焦炉原型角色错误"); }
@@ -146,10 +197,26 @@ final class GregTechCokeCodec {
             FluidStack value = definition.fluidFacts().stack(after, GregTechCokeProfile.amount(after)); call(setFluid, meta, value.copy());
             if (!after.equals(source.observe(definition, meta)) || (long) GregTechCokeProfile.amount(after) - GregTechCokeProfile.amount(before) != missing) throw new IOException("焦炉normal setter/getter/save完整流体差量未回证");
         }
+        ForgeDirection switchSide(Object meta) throws IOException {
+            if (coverAtSide == null) return ForgeDirection.UNKNOWN;
+            // 新版原生工具会检查盖板。UNKNOWN 会被当成无盖板，必须选择现场真实可操作的一面。
+            Object tile = call(base, meta);
+            for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+                Object cover = call(coverAtSide, tile, side);
+                if (cover != null && Boolean.TRUE.equals(call(clickable, cover))) return side;
+            }
+            throw gap("焦炉仓没有可用螺丝刀操作的面");
+        }
+
         void applyMode(Object meta, int mode, EntityPlayer actor) throws IOException {
-            shape(meta, false); int old = source.mode(source.saved(meta)); if (old == mode) return;
-            TileEntity tile = (TileEntity) call(base, meta); if (actor == null || actor.isDead || actor.worldObj != tile.getWorldObj()) throw gap("焦炉仓模式变更需要本次真实操作者");
-            int count = (mode - old + 3) % 3; for (int step = 0; step < count; step++) call(screw, meta, ForgeDirection.UNKNOWN, actor, 0.5F, 0.5F, 0.5F, null);
+            shape(meta, false);
+            if (!source.needsSwitch(meta, mode)) return;
+            TileEntity tile = (TileEntity) call(base, meta);
+            if (actor == null || actor.isDead || actor.worldObj != tile.getWorldObj()) throw gap("焦炉仓模式变更需要本次真实操作者");
+            for (int step = 0; step < GregTechCokeProfile.MODES.size() - 1; step++) {
+                if (step > 0 && !source.needsSwitch(meta, mode)) return;
+                call(screw, meta, switchSide(meta), actor, 0.5F, 0.5F, 0.5F, null);
+            }
             if (source.mode(source.saved(meta)) != mode) throw new IOException("焦炉仓正常螺丝刀模式未读回");
         }
     }

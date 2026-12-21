@@ -17,8 +17,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import gregtech.api.enums.ItemList;
 import club.heiqi.qz_architect.core.capture.CaptureJob;
 import club.heiqi.qz_architect.core.capture.CaptureRequest;
@@ -64,7 +63,7 @@ public final class GregTechActiveCasingContent implements ForgeBlockContent.Adap
         Map<String, Builder> builders = new LinkedHashMap<>();
         String problem = ""; Tracker tracker = null;
         try {
-            if (!targetVersion()) throw gap("当前宿主缺少GT5.09.54.265活跃机壳ABI");
+            if (!targetVersion()) throw gap("当前宿主缺少GT活跃机壳ABI");
             tracker = new Tracker();
             for (String identity : GregTechActiveCasingSemantics.identities()) {
                 Object block = Block.blockRegistry.getObject(identity);
@@ -86,13 +85,12 @@ public final class GregTechActiveCasingContent implements ForgeBlockContent.Adap
         for (String identity : GregTechActiveCasingSemantics.identities()) {
             Builder builder = builders.get(identity);
             result.put(identity, new GregTechActiveCasingContent(identity, new Table(builder, tracker,
-                problem.isEmpty() && builder == null ? "当前GT宿主缺少265精确机壳方块" : problem)));
+                problem.isEmpty() && builder == null ? "当前GT宿主缺少精确机壳方块" : problem)));
         }
         return Collections.unmodifiableMap(result);
     }
     public static boolean targetVersion() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
     public static String expectedClass(String identity) {
         return GregTechActiveCasingSemantics.CASING.equals(identity) ? "gregtech.common.blocks.BlockCasings1"
@@ -217,7 +215,7 @@ public final class GregTechActiveCasingContent implements ForgeBlockContent.Adap
         Tracker() throws ReflectiveOperationException, IOException {
             Class<?> type = Class.forName("gregtech.common.data.GTCoilTracker", false, GregTechActiveCasingContent.class.getClassLoader());
             query = type.getMethod("isCoilActive", World.class, int.class, int.class, int.class);
-            if (query.getDeclaringClass() != type || query.getReturnType() != boolean.class || !Modifier.isStatic(query.getModifiers())) throw gap("GT265活跃观测方法ABI不符");
+            if (query.getDeclaringClass() != type || query.getReturnType() != boolean.class || !Modifier.isStatic(query.getModifiers())) throw gap("GT活跃观测方法ABI不符");
         }
         boolean active(World world, int x, int y, int z) throws IOException {
             try { return (Boolean) query.invoke(null, world, x, y, z); }

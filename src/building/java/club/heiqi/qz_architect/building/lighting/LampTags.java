@@ -1,7 +1,9 @@
 package club.heiqi.qz_architect.building.lighting;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.nbt.NBTTagCompound;
@@ -12,11 +14,15 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEnco
 
 /** 只交换灯体字段。电量、光节点、调度时间和现场红石信号均留在各自世界。 */
 enum LampTags {
-    PANEL(Lamp.PANEL, "4.12.50-GTNH", "mrtjp.projectred.illumination.BlockLamp",
+    PANEL(Lamp.PANEL, Arrays.asList("4.10.5-GTNH", "4.11.13-GTNH", "4.12.6-GTNH", "4.12.38-GTNH", "4.12.39-GTNH",
+        "4.12.43-GTNH", "4.12.44-GTNH", "4.12.47-GTNH", "4.12.50-GTNH", "4.12.51-GTNH", "4.12.53-GTNH"),
+        "mrtjp.projectred.illumination.BlockLamp",
         "mrtjp.projectred.illumination.TileLamp", "tile.projectred.illumination.lamp|0", "inv", "pow", "sched"),
     CHANDELIER(Lamp.CHANDELIER, "BlockChandelier"),
     TORCH(Lamp.TORCH, "BlockMagnumTorch"),
-    DISC(Lamp.DISC, "2.10.51", "crazypants.enderio.machine.light.BlockElectricLight",
+    DISC(Lamp.DISC, Arrays.asList("2.8.22", "2.9.26", "2.9.27", "2.9.28", "2.10.30", "2.10.32", "2.10.44", "2.10.46",
+        "2.10.48", "2.10.51", "2.10.55", "2.10.56"),
+        "crazypants.enderio.machine.light.BlockElectricLight",
         "crazypants.enderio.machine.light.TileElectricLight", "blockElectricLightTileEntity",
         "face", "isInverted", "requiresPower", "isWireless", "storedEnergyRF", "lightNodes"),
     STRIP(Lamp.STRIP, true, "SmallElectricFloodlight", "SmallFloodlight", "teRotationState", "Energy", "storageEU"),
@@ -24,28 +30,33 @@ enum LampTags {
     CARBON(Lamp.CARBON, true, "CarbonFloodlight", "CarbonFloodlight", "timeRemaining");
 
     final Lamp lamp;
-    final String version, blockClass, tileClass, id;
+    private final List<String> versions;
+    final String blockClass, tileClass, id;
     private final Set<String> keys = new HashSet<>(Arrays.asList("x", "y", "z", "id"));
 
     LampTags(Lamp lamp, String block) {
-        this(lamp, "1.2.12", "com.rwtema.extrautils.block." + block,
+        this(lamp, Collections.singletonList("1.2.12"), "com.rwtema.extrautils.block." + block,
             "com.rwtema.extrautils.tileentity.TileEntityAntiMobTorch", "TileEntityAntiMobTorch");
     }
 
     LampTags(Lamp lamp, boolean flood, String block, String tile, String... fields) {
-        this(lamp, "1.5.6", "de.keridos.floodlights.block.Block" + block,
+        this(lamp, Arrays.asList("1.4.2", "1.5.4", "1.5.6"), "de.keridos.floodlights.block.Block" + block,
             "de.keridos.floodlights.tileentity.TileEntity" + tile,
             "floodlights:" + lamp.identity.substring(lamp.identity.indexOf(':') + 1), fields);
         keys.addAll(Arrays.asList("teDirection", "teState", "teMode", "inverted", "color", "owner", "Items", "wasActive"));
     }
 
-    LampTags(Lamp lamp, String version, String blockClass, String tileClass, String id, String... fields) {
+    LampTags(Lamp lamp, List<String> versions, String blockClass, String tileClass, String id, String... fields) {
         this.lamp = lamp;
-        this.version = version;
+        this.versions = versions;
         this.blockClass = blockClass;
         this.tileClass = tileClass;
         this.id = id;
         keys.addAll(Arrays.asList(fields));
+    }
+
+    boolean supportsVersion(String version) {
+        return versions.contains(version);
     }
 
     boolean fullFlood() {

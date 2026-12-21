@@ -13,7 +13,7 @@ import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.item.EntityBoat;
@@ -32,9 +32,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 已安装精确替换件的宿主合同；来源owner/train保真保存，装配身份由当前玩家和原模组正常生命周期建立。 */
 public final class ForgeRailcraftCarts {
-    // 精确版本取FML ModContainer.getVersion()；mcmod.info的数值版不能替代宿主实际的GTNH完整版本。
-    static final String RC_VERSION = "9.17.36";
-    private static final String RC = "Railcraft", BOTANIA = "Botania", BOTANIA_VERSION = "1.13.42-GTNH";
+    private static final String RC = "Railcraft";
     private static final String[] SOURCES = { "Boat", "MinecartRideable", "MinecartChest", "MinecartFurnace", "MinecartTNT", "MinecartHopper" };
     private static final Class<?>[] VANILLA = { EntityBoat.class, EntityMinecartEmpty.class, EntityMinecartChest.class,
         EntityMinecartFurnace.class, EntityMinecartTNT.class, EntityMinecartHopper.class };
@@ -60,12 +58,9 @@ public final class ForgeRailcraftCarts {
 
     private ForgeRailcraftCarts() {}
 
-    private static boolean version(String id, String expected) {
-        ModContainer mod = Loader.instance().getIndexedModList().get(id);
-        return mod != null && expected.equals(mod.getVersion());
+    private static boolean railcraft() {
+        return ContentMod.RAILCRAFT.supportedHost();
     }
-
-    private static boolean railcraft() { return version(RC, RC_VERSION); }
     private static int index(String identity) { return VanillaVehicles.IDENTITIES.indexOf(identity); }
 
     /** 注册表和精确实现类共同准入；ModuleCore替换四种原版类，漏斗车仍由原版实现承载同样的扩展资料。 */
@@ -113,7 +108,7 @@ public final class ForgeRailcraftCarts {
             || tag.hasKey("ownerId") && (!tag.hasKey("ownerId", 8) || !uuid(tag.getString("ownerId")))) return false;
         if (tag.hasKey("rcTrainHigh") != tag.hasKey("rcTrainLow")
             || tag.hasKey("rcTrainHigh") && (!tag.hasKey("rcTrainHigh", 4) || !tag.hasKey("rcTrainLow", 4))) return false;
-        return !tag.hasKey("Botania_FloatTicks") || version(BOTANIA, BOTANIA_VERSION)
+        return !tag.hasKey("Botania_FloatTicks") || ContentMod.BOTANIA.supportedHost()
             && tag.hasKey("Botania_FloatTicks", 3) && tag.getInteger("Botania_FloatTicks") == 0;
     }
 

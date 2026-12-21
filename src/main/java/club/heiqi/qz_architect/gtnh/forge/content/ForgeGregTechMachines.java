@@ -39,7 +39,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaState;
 import club.heiqi.qz_architect.core.instance.MaterialContainer;
 import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 
 /** GT加载完成后通过既有内容注册revision发布；每个内容快照共用同一份不可变构造与成品映射。 */
 public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
@@ -112,8 +112,7 @@ public final class ForgeGregTechMachines implements ForgeBlockContent.Adapter {
     }
 
     private static void initializeLocked(GregTechCoverContent.Snapshot table) {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        if (mod == null || !"5.09.54.265".equals(mod.getVersion())) return;
+        if (!ContentMod.GREG_TECH.supportedHost()) return;
         if (published != null) return;
         club.heiqi.qz_architect.core.content.ContentSemantics.installProviders();
 

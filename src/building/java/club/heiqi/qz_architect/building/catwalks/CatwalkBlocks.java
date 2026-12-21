@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.building.catwalks;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -28,7 +29,7 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
 /** 走道与笼梯的照明、胶带、底板由原生方块身份携带，不能只比较元数据。 */
 public final class CatwalkBlocks implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
-    private static final String VERSION = "2.4.2-GTNH";
+    private static final List<String> VERSIONS = Arrays.asList("2.3.2-GTNH", "2.4.0-GTNH", "2.4.1-GTNH", "2.4.2-GTNH");
     private static final String PACKAGE = "com.thecodewarrior.catwalks.";
     private final String identity;
     private final Block nativeBlock;
@@ -52,10 +53,15 @@ public final class CatwalkBlocks implements ForgeBlockContent.Adapter, ForgeSour
     private static boolean supported(ModContainer mod) {
         if (mod == null) return false;
         // 正式实例的 FML 报告 @Mod 的 2.0.4；必须再核实发行元数据或制品名。
-        if (VERSION.equals(mod.getVersion())) return true;
+        if (VERSIONS.contains(mod.getVersion())) return true;
         if (!"2.0.4".equals(mod.getVersion())) return false;
-        if (mod.getMetadata() != null && VERSION.equals(mod.getMetadata().version)) return true;
-        return mod.getSource() != null && ("catwalks-" + VERSION + ".jar").equals(mod.getSource().getName());
+        if (mod.getMetadata() != null && VERSIONS.contains(mod.getMetadata().version)) return true;
+        if (mod.getSource() == null) return false;
+        String file = mod.getSource().getName();
+        for (String version : VERSIONS) {
+            if (("catwalks-" + version + ".jar").equals(file)) return true;
+        }
+        return false;
     }
 
     public static Block block(String identity) {

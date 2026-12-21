@@ -18,6 +18,7 @@ final class GregTechStandardController {
         EXTENDED = GregTechStandardControllerType.EXTENDED;
     final Object prototype;
     private final GregTechStandardControllerType descriptor;
+    private final GregTechStandardControllerType.NativeLayout layout;
     private final Class<?> type;
     private final GregTechMetaFacts.Registry registry;
     private final Method slots, inventory;
@@ -33,9 +34,11 @@ final class GregTechStandardController {
     }
     boolean horizontalAlignment() { return descriptor.horizontalAlignment(); }
     String initialAlignmentOwner() { return GregTechControllerAlignmentDomain.initialOwner(descriptor); }
-    boolean supportsInputSeparation() { return descriptor.inputSeparation; }
+    boolean supportsInputSeparation() {
+        return layout.separated;
+    }
     String inputSeparationOwner() {
-        return descriptor.inputSeparationOwner();
+        return layout.separationOwner();
     }
     String voidingOwner(String name) {
         return descriptor.voidingOwner(name);
@@ -87,7 +90,9 @@ final class GregTechStandardController {
         if (!source.hasKey(key, 99)) throw gap("历史开关不是原生数值类型：" + key);
         return source.getBoolean(key);
     }
-    String configurationOwner(String name) { return descriptor.configurationOwner(name); }
+    String configurationOwner(String name) {
+        return layout.owner(name);
+    }
     boolean hasMachineModes() { return !descriptor.machineModes.isEmpty(); }
     boolean supportsNativeMachineModeSwitch() {
         return descriptor.supportsNativeMachineModeSwitch();
@@ -126,6 +131,7 @@ final class GregTechStandardController {
         if (descriptor == null) throw gap("未声明该精确原型");
         this.prototype = prototype;
         type = prototype.getClass();
+        layout = descriptor.layout(type);
         requireParentChain();
         registry = GregTechMetaFacts.registry(prototype, type.getName(), descriptor.id, descriptor.machine, "标准控制器");
         // 库存接口的部署名为SRG；反射字符串不随生产reobf改写，沿共同库存ABI保留owner和完整签名。
@@ -144,7 +150,11 @@ final class GregTechStandardController {
         shape(prototype);
     }
     private void requireParentChain() throws IOException {
-        if (!descriptor.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
+        if (!layout.parent.equals(type.getSuperclass().getName())) throw gap("精确父链变化");
+        if (layout.directPowerBase) {
+            if (!ENHANCED.equals(type.getSuperclass().getSuperclass().getName())) throw gap("GT++ 扩展电力父链变化");
+            return;
+        }
         if (descriptor.finalWaveController() && !(EXTENDED.equals(descriptor.parent) ? ENHANCED
             : "gregtech.api.metatileentity.implementations.MTETooltipMultiBlockBase").equals(type.getSuperclass().getSuperclass().getName()))
             throw gap("所属六型公共父链变化");
@@ -224,7 +234,7 @@ final class GregTechStandardController {
             : descriptor.itemCallbacksOwner(), void.class, NBTTagCompound.class);
         method(type, "allowCoverOnSide", MULTI, boolean.class, ForgeDirection.class, ItemStack.class);
         method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
-        method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
+        method(type, "loadNBTData", layout.loadOwner, void.class, NBTTagCompound.class);
     }
     private void requireBeamLifecycle() throws ReflectiveOperationException, IOException {
         if (descriptor.beamFamily()) {

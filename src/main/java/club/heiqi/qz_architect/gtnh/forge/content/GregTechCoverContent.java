@@ -22,9 +22,8 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
-import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLModIdMappingEvent;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
@@ -40,7 +39,7 @@ import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechCoverState;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeInventoryMaterialItems;
 
-/** GT265准入仅在loadComplete探测一次；后台新捕获解析保存数据，不调用工厂或接触世界。 */
+/** GT准入仅在loadComplete探测一次；后台新捕获解析保存数据，不调用工厂或接触世界。 */
 public final class GregTechCoverContent {
     private static final String REGISTRY = "gregtech.api.covers.CoverRegistry", COVER = "gregtech.common.covers.Cover", HOST = "gregtech.api.interfaces.tileentity.ICoverable";
     private static long revision;
@@ -128,8 +127,7 @@ public final class GregTechCoverContent {
         Bound(Registration registration, GregTechCoverBindings.Entry entry) { this.registration = registration; this.profile = entry.profile; this.prepared = entry.prepared; }
     }
     public static boolean targetVersion() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
     /** 只供宿主原生表重发，纯profile变更只由fixed capability→rebind取得，不反调Forge。 */
     public static void coordinatePublication(java.util.function.Consumer<Snapshot> publisher) {
@@ -178,7 +176,7 @@ public final class GregTechCoverContent {
             GregTechCoverBindings.Snapshot bindings = GregTechCoverBindings.snapshot();
             Map<String, Registration> registrations = new HashMap<>(); Map<Integer, String> names = new HashMap<>();
             GregTechCoverBindings.markPublished();
-            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT5.09.54.265盖板ABI", bindings, registrations, names, items, fluids));
+            if (!targetVersion()) return remember(compose(profiles, next, mappingGeneration, "当前宿主缺少GT盖板ABI", bindings, registrations, names, items, fluids));
             try {
                 Class<?> registryType = Class.forName(REGISTRY), hostType = Class.forName(HOST);
                 Field defaultPlacer = registryType.getDeclaredField("DEFAULT_COVER_PLACER"); defaultPlacer.setAccessible(true);
@@ -219,7 +217,7 @@ public final class GregTechCoverContent {
                 }
                 return remember(compose(profiles, next, mappingGeneration, "", bindings, registrations, names, items, fluids));
             } catch (ReflectiveOperationException missing) {
-                return remember(compose(profiles, next, mappingGeneration, "GT265盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap(), items, fluids));
+                return remember(compose(profiles, next, mappingGeneration, "GT盖板注册表ABI不可用：" + missing.getClass().getSimpleName(), bindings, Collections.emptyMap(), Collections.emptyMap(), items, fluids));
             }
         }
     }
@@ -1092,7 +1090,7 @@ public final class GregTechCoverContent {
         NBTBase body = binding.prepared.encode(SemanticFields.get(cover, "item"), configuration);
         int interval = SemanticFields.integer(cover, "tick_interval", -1);
         int addition = binding.prepared.encodeAddition(interval, body, configuration);
-        if (addition < 0 || addition > 1200) throw gap("盖板实际调度间隔超出GT265有限精确编码范围");
+        if (addition < 0 || addition > 1200) throw gap("盖板实际调度间隔超出GT有限精确编码范围");
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("tra", addition);
         tag.setTag("d", body);
@@ -1481,12 +1479,12 @@ public final class GregTechCoverContent {
         return false;
     }
     private static Class<?> type(String name) throws IOException {
-        try { return Class.forName(name); } catch (ClassNotFoundException missing) { throw gap("GT265盖板ABI类型缺席：" + name); }
+        try { return Class.forName(name); } catch (ClassNotFoundException missing) { throw gap("GT盖板ABI类型缺席：" + name); }
     }
     static Object invoke(Object target, String name, Class<?>[] arguments, Object... values) throws IOException {
         try { return target.getClass().getMethod(name, arguments).invoke(target, values); }
         catch (java.lang.reflect.InvocationTargetException failure) { throw new IOException("GT盖板公开方法执行失败：" + name, failure.getCause()); }
-        catch (ReflectiveOperationException missing) { throw gap("GT265盖板公开ABI缺席：" + name); }
+        catch (ReflectiveOperationException missing) { throw gap("GT盖板公开ABI缺席：" + name); }
     }
     private static String key(String name, int damage) { return name + "#" + damage; }
     private static void requireAvailable(Snapshot snapshot) throws IOException {

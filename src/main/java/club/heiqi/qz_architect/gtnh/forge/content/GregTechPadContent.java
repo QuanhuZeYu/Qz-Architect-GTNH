@@ -15,8 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
 
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import gregtech.api.enums.ItemList;
 import club.heiqi.qz_architect.core.construction.ConstructionData;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
@@ -30,7 +29,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSemanticNbt;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-/** GT265 薄垫以正式命名种类裁决支撑，原生metadata只在捕获和安装编码边界使用。 */
+/** GT 薄垫以正式命名种类裁决支撑，原生metadata只在捕获和安装编码边界使用。 */
 public final class GregTechPadContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static final String IDENTITY = GregTechPadSemantics.IDENTITY;
     private static final String PROVIDER = GregTechPadSemantics.PROVIDER;
@@ -59,8 +58,7 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
         });
     }
     public static boolean supportedHost() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
     /** loadComplete发布不可变物品/编码快照，已有消费者继续使用原先的表。 */
     public static synchronized void publish() {
@@ -109,7 +107,7 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
         return metadata == 0 ? GregTechPadSemantics.state(GregTechPadSemantics.BOUNCY)
             : metadata == 1 ? GregTechPadSemantics.state(GregTechPadSemantics.STICKY) : SemanticValue.properties(
                 SemanticValue.property("source_variant", SemanticValue.intValue(metadata)),
-                SemanticValue.property("semantic_gap", SemanticValue.text("GT265薄垫未声明该来源metadata")));
+                SemanticValue.property("semantic_gap", SemanticValue.text("GT薄垫未声明该来源metadata")));
     }
     public SemanticValue extras(String identity, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException {
         state = GregTechPadSemantics.defaults(state);
@@ -118,7 +116,7 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
             return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT薄垫来源明确不完整或完整性字段类型不符"));
         if (data != null) return SemanticFields.with(SemanticFields.with(state, "properties", ForgeSemanticNbt.project(data)),
             "semantic_gap", SemanticValue.text("GT薄垫来源含未声明的块实体资料，原始属性已保留"));
-        if (captured && table == null) return SemanticFields.with(state, "semantic_gap", SemanticValue.text("当前捕获缺少GT5.09.54.265薄垫精确ABI快照"));
+        if (captured && table == null) return SemanticFields.with(state, "semantic_gap", SemanticValue.text("当前捕获缺少GT薄垫精确ABI快照"));
         return state;
     }
     public SemanticValue observe(int metadata, NBTTagCompound data) {
@@ -129,14 +127,14 @@ public final class GregTechPadContent implements ForgeBlockContent.Adapter, Forg
     public String appearanceProblem(SemanticValue state) {
         String problem = GregTechPadSemantics.problem(IDENTITY, state);
         if (!problem.isEmpty()) return problem;
-        if (table == null) return "当前宿主缺少GT5.09.54.265薄垫精确块/物品ABI";
+        if (table == null) return "当前宿主缺少GT薄垫精确块/物品ABI";
         return entry(state) == null ? "当前GT宿主未发布该命名薄垫的物品形式" : "";
     }
     public String problem(SemanticValue state) {
         String problem = appearanceProblem(state);
         if (!problem.isEmpty()) return problem;
         return "up".equals(SemanticFields.text(GregTechPadSemantics.defaults(state), "up")) ? ""
-            : "GT265薄垫原生metadata不能编码侧转或倒置的固有上方";
+            : "GT薄垫原生metadata不能编码侧转或倒置的固有上方";
     }
     private Entry entry(SemanticValue state) { return table == null ? null : table.entries.get(SemanticFields.text(state, "variant")); }
     public int encode(SemanticValue state) { return problem(state).isEmpty() ? entry(state).metadata : -1; }

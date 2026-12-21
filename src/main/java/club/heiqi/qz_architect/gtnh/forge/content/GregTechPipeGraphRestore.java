@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
@@ -46,8 +47,7 @@ final class GregTechPipeGraphRestore {
     void requireUpdate(World world, boolean structural) throws IOException {
         if (replacement == null) throw gap(replacementProblem);
         if (world == null || world.isRemote || Boolean.TRUE.equals(call(replacement.dummy, null, world))
-            || !Boolean.TRUE.equals(call(replacement.enabled, null))
-            || structural && !Boolean.TRUE.equals(call(replacement.threadEnabled, null)))
+            || !replacement.accepts(structural))
             throw gap("GT 原生队列当前不接受管线更新通知");
     }
 
@@ -70,15 +70,50 @@ final class GregTechPipeGraphRestore {
 
     private static final class ReplacementAbi {
         final Method dummy, enabled, threadEnabled, cableUpdate, machineUpdate;
+        final Field proxy;
+        final Method manager;
 
         ReplacementAbi(ClassLoader loader) throws ReflectiveOperationException, IOException {
             Class<?> api = nativeClass("gregtech.api.GregTechAPI", loader);
-            Class<?> updates = nativeClass("gregtech.api.threads.RunnableMachineUpdate", loader);
             dummy = staticMethod(api, "isDummyWorld", api.getName(), boolean.class, World.class);
-            enabled = staticMethod(updates, "isEnabled", updates.getName(), boolean.class);
-            threadEnabled = staticMethod(updates, "isCurrentThreadEnabled", updates.getName(), boolean.class);
+            Class<?> updates = updateManager(loader);
+            if (updates == null) {
+                Class<?> queue = nativeClass("gregtech.api.threads.RunnableMachineUpdate", loader);
+                proxy = null;
+                manager = null;
+                enabled = staticMethod(queue, "isEnabled", queue.getName(), boolean.class);
+                threadEnabled = staticMethod(queue, "isCurrentThreadEnabled", queue.getName(), boolean.class);
+            } else {
+                Class<?> mod = nativeClass("gregtech.GTMod", loader);
+                Class<?> side = nativeClass("gregtech.common.GTProxy", loader);
+                proxy = staticField(mod, "proxy", mod.getName(), side);
+                manager = method(side, "getRunnableUpdateManager", side.getName(), updates);
+                enabled = method(updates, "isEnabled", updates.getName(), boolean.class);
+                threadEnabled = method(updates, "isCurrentThreadEnabled", updates.getName(), boolean.class);
+            }
             cableUpdate = staticMethod(api, "causeCableUpdate", api.getName(), boolean.class, World.class, int.class, int.class, int.class);
             machineUpdate = staticMethod(api, "causeMachineUpdate", api.getName(), boolean.class, World.class, int.class, int.class, int.class);
+        }
+
+        private static Class<?> updateManager(ClassLoader loader) {
+            try {
+                return nativeClass("gregtech.api.threads.RunnableUpdateManager", loader);
+            } catch (ClassNotFoundException legacy) {
+                return null;
+            }
+        }
+
+        boolean accepts(boolean structural) throws IOException {
+            // .279 由 GTProxy 持有队列。提交仍走 GregTechAPI，开关必须在每次提交前向同一侧实时查询。
+            Object receiver = null;
+            if (manager != null) {
+                Object side = read(proxy, null);
+                if (side == null) return false;
+                receiver = call(manager, side);
+                if (receiver == null) return false;
+            }
+            return Boolean.TRUE.equals(call(enabled, receiver))
+                && (!structural || Boolean.TRUE.equals(call(threadEnabled, receiver)));
         }
     }
 

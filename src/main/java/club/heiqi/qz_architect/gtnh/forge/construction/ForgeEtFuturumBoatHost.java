@@ -21,7 +21,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumBoats;
 import club.heiqi.qz_architect.content.vanilla.VanillaVehicles;
 import club.heiqi.qz_architect.core.capture.CaptureRequest;
@@ -39,7 +39,7 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
 /** 精确版本的内生空座位属于一艘船；两次宿主受理共享一次计费，部分副作用反馈UNKNOWN。 */
 public final class ForgeEtFuturumBoatHost {
-    public static final String VERSION = "2.6.65-GTNH", BOAT_ID = "etfuturum.new_boat", SEAT_ID = "etfuturum.new_boat_seat",
+    public static final String BOAT_ID = "etfuturum.new_boat", SEAT_ID = "etfuturum.new_boat_seat",
         BOAT_CLASS = "ganymedes01.etfuturum.entities.EntityNewBoat", SEAT_CLASS = "ganymedes01.etfuturum.entities.EntityNewBoatSeat";
     private static volatile Api known;
 
@@ -64,17 +64,12 @@ public final class ForgeEtFuturumBoatHost {
         return known;
     }
 
-    private static boolean version() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("etfuturum");
-        return mod != null && VERSION.equals(mod.getVersion());
-    }
-
     public static boolean accepts(Target target) { return target != null && target.interpretation != null && EtFuturumBoats.BOAT.equals(target.interpretation.identity); }
     public static boolean boat(Entity entity) { return entity != null && BOAT_CLASS.equals(entity.getClass().getName()); }
     private static boolean seat(Entity entity) { return entity != null && SEAT_CLASS.equals(entity.getClass().getName()); }
 
     public static String installationProblem() throws IOException {
-        if (!version()) return "当前宿主未提供已声明版本的Et Futurum双座船";
+        if (!ContentMod.ET_FUTURUM.supportedHost()) return "当前宿主未提供已声明版本的Et Futurum双座船";
         try {
             Api host = api();
             return host.enabled("enableNewBoats") && host.enabled("replaceOldBoats") && host.enabled("newBoatPassengerSeat") ? ""
@@ -84,7 +79,7 @@ public final class ForgeEtFuturumBoatHost {
 
     public static String nativeProblem() throws IOException {
         if (!Loader.isModLoaded("etfuturum")) return "";
-        if (!version()) return "当前Et Futurum版本的原版船替换行为尚未声明";
+        if (!ContentMod.ET_FUTURUM.supportedHost()) return "当前Et Futurum版本的原版船替换行为尚未声明";
         try { return api().enabled("enableNewBoats") && api().enabled("replaceOldBoats")
             ? "当前宿主将原版Boat替换为双座船，请重新捕获为专属船目标" : ""; }
         catch (ReflectiveOperationException failure) { throw new IOException("读取原版船替换配置失败", failure); }

@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.building.shape;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -31,7 +32,7 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 /** 两种发光状态是不同的原生方块，并非形状编号或朝向位。 */
 public final class ShapeBlocks implements ForgeBlockContent.Adapter {
 
-    private static final String VERSION = "1.12.19";
+    private static final List<String> VERSIONS = Arrays.asList("1.10.1", "1.11.5", "1.11.6", "1.12.13", "1.12.14", "1.12.17", "1.12.18", "1.12.19");
     private static final String BLOCK = "gcewing.architecture.common.block.BlockShape";
     private static final String[] IDENTITIES = { ShapeSemantics.CONTRACT, ShapeSemantics.CONTRACT_SE };
     private final String identity;
@@ -66,7 +67,7 @@ public final class ShapeBlocks implements ForgeBlockContent.Adapter {
             if (block == null || !BLOCK.equals(block.getClass().getName()) || registry.provider(identity) != null) {
                 continue;
             }
-            boolean supported = VERSION.equals(mod.getVersion());
+            boolean supported = VERSIONS.contains(mod.getVersion());
             if (supported && (!(ForgeSourceInput.extension(identity) instanceof Source)
                 || !ShapeSemantics.PROVIDER.equals(ForgeBlockContent.provider(identity)))) {
                 continue;
@@ -76,8 +77,8 @@ public final class ShapeBlocks implements ForgeBlockContent.Adapter {
             }
             registry.register(identity, ShapeSemantics.PROVIDER, null, (cell, assembler) -> {
                 SemanticValue state;
-                if (!supported || !VERSION.equals(cell.modVersion) || !BLOCK.equals(cell.implementation)) {
-                    state = Source.gap("建筑工艺异形块来源不是受支持的 1.12.19 实现");
+                if (!supported || !VERSIONS.contains(cell.modVersion) || !BLOCK.equals(cell.implementation)) {
+                    state = Source.gap("建筑工艺异形块来源版本或实现不受支持");
                 } else if (cell.inventorySlots >= 0 || cell.relations != null || cell.observations != null) {
                     state = Source.gap("建筑工艺异形块含未声明的库存、关系或观测");
                 } else {
@@ -99,7 +100,7 @@ public final class ShapeBlocks implements ForgeBlockContent.Adapter {
             return null;
         }
         ModContainer mod = Loader.instance().getIndexedModList().get("ArchitectureCraft");
-        if (mod == null || !VERSION.equals(mod.getVersion())) {
+        if (mod == null || !VERSIONS.contains(mod.getVersion())) {
             return null;
         }
         Block block = material(identity);
@@ -188,7 +189,7 @@ public final class ShapeBlocks implements ForgeBlockContent.Adapter {
         }
         Block block = block(identity);
         if (block == null || !block.hasTileEntity(0)) {
-            return "缺少建筑工艺 1.12.19 异形块：" + identity;
+            return "缺少受支持的建筑工艺异形块：" + identity;
         }
         return ShapeMaterials.problem(block, shape);
     }

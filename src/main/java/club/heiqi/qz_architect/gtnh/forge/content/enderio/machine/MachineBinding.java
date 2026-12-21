@@ -137,7 +137,7 @@ final class MachineBinding {
             || item.getMetadata(metadata) != metadata) {
             return "Ender IO 机器成品绑定不符：" + id;
         }
-        return "";
+        return MachineSettings.problem(machine);
     }
 
     AbstractMachineEntity require(TileEntity tile) throws IOException {

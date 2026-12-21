@@ -12,7 +12,9 @@
 
 ## GregTech 内容合同
 
-先覆盖 GTNH 2.9.0 所选 GregTech 5.09.54.265 的内容，再沿同一职责扩展其他 GTNH 内容。基线源码为 GT5-Unofficial tag `5.09.54.265`（`bb00f3f1023e20d3cce84cf09abb442d22a3a5a5`）。普通方块、方块实体与实体分别按实际注册入口盘点；共享 GT MetaTileEntity 表的实例按通用承载和自身能力评价。GT++、TecTech 等独立 Mod 自有注册内容归各自后续专题。
+默认基线为 GTNH 2.9.3，`-PgtnhVersion=<版本>` 可切换构建依赖。工业扩展在 `ContentMod` 核对各模组的实际发行版本。GTNH 2.9.0-beta-3 至 2.9.3 所带的 GregTech 逐项核对原型、配置和原生操作。2.7.0-beta-4、2.8.0 至 2.8.4、2.9.0-beta-1 和 beta-2 仅启用 GregTech 普通方块及其外观。
+
+普通方块、方块实体与实体分别按实际注册入口盘点。共享 GT MetaTileEntity 表的实例按通用承载和自身能力评价。GT++、TecTech 等独立 Mod 自有注册内容归各自专题。
 
 - Qz-Architect 继续定义自足语义与施工合同。Qz-Architect-Minecraft 维护通用宿主能力。所有 GT 身份、数值映射、版本探测及原生调用归本仓。自有代码 MIT，JDK25 编译 Java8；保留既有 UILib 消费版本。
 - 纯语义模块在缺少 GT／Minecraft 时仍解释内容、变体、方向、关系、配置与资源。原始 NBT 作为来源保真信息，明确的正式状态决定变换、比较、材料和施工。已有 `gregtech:basic_machine` 记录继续解释。

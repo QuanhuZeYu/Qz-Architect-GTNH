@@ -39,7 +39,8 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 
 /** 世界元数据固定为零，方块实体只承载 Binnie 的扩展编号。 */
 public final class BinnieBlocks implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
-    private static final String VERSION = "2.6.51";
+    private static final List<String> VERSIONS = Arrays.asList(
+        "2.4.4", "2.5.22", "2.5.23", "2.5.24", "2.6.32", "2.6.34", "2.6.47", "2.6.48", "2.6.51", "2.6.52", "2.6.54");
     private static final Map<String, BinnieBlocks> INSTALLED = new HashMap<>();
     private static final String TILE = "binnie.core.block.TileEntityMetadata";
     private static final String TILE_ID = "binnie.tile.metadata";
@@ -88,7 +89,7 @@ public final class BinnieBlocks implements ForgeBlockContent.Adapter, ForgeSourc
                 continue;
             }
             ModContainer mod = Loader.instance().getIndexedModList().get(id.substring(0, id.indexOf(':')));
-            if (mod == null || !VERSION.equals(mod.getVersion())) continue;
+            if (mod == null || !VERSIONS.contains(mod.getVersion())) continue;
             BinniePalette palette;
             try {
                 palette = new BinniePalette(id, block);
@@ -110,8 +111,8 @@ public final class BinnieBlocks implements ForgeBlockContent.Adapter, ForgeSourc
             if (source != null && !(source instanceof BinnieBlocks)) continue;
             registry.register(id, BinnieSemantics.PROVIDER, null, (cell, assembler) -> {
                 SemanticValue state;
-                if (source == null || !VERSION.equals(cell.modVersion) || !implementation(id).equals(cell.implementation)) {
-                    state = gap("缺少兼容的 Binnie 2.6.51 注册表：" + id);
+                if (source == null || !VERSIONS.contains(cell.modVersion) || !implementation(id).equals(cell.implementation)) {
+                    state = gap("缺少兼容的 Binnie 注册表：" + id);
                 } else if (cell.inventorySlots >= 0 || cell.relations != null || cell.observations != null) {
                     state = gap("Binnie 装饰块出现未声明的库存、关系或观测");
                 } else {

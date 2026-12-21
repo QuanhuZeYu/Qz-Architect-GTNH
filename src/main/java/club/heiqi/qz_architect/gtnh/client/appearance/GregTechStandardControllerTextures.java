@@ -818,15 +818,16 @@ final class GregTechStandardControllerTextures {
         synchronized Method verify(Class<?> nativeType) {
             if (verifiedType == nativeType) return casingGetter;
             try {
-                ABI.parents(nativeType, type.parent);
-                ABI.method(nativeType, "getTexture", type.textureOwner(), ITexture[].class, IGregTechTileEntity.class,
+                GregTechStandardControllerType.NativeLayout layout = type.layout(nativeType);
+                ABI.parents(nativeType, layout.parent);
+                ABI.method(nativeType, "getTexture", layout.textureOwner, ITexture[].class, IGregTechTileEntity.class,
                     ForgeDirection.class, ForgeDirection.class, int.class, boolean.class, boolean.class);
                 // 旧热解炉与旧燃机直接在getTexture声明底纹；其余型号保留所属机壳getter的精确ABI。
                 Method getter = null;
                 if (casingTextureMethod) {
                     String owner = geometryScope == GeometryScope.DRILLER_BODY
                         ? "gregtech.common.tileentities.machines.multi.MTEDrillerBase"
-                        : body != null ? type.staticBodyCasingOwner() : type.textureOwner();
+                        : body != null ? type.staticBodyCasingOwner() : layout.textureOwner;
                     getter = ABI.method(nativeType, "getCasingTexture", owner, ITexture.class);
                 }
                 if (geometryScope == GeometryScope.MODERN_XL_BODY) {
@@ -841,7 +842,7 @@ final class GregTechStandardControllerTextures {
                             Class.forName("gregtech.api.casing.Casings", false, nativeType.getClassLoader()));
                     else ABI.method(nativeType, "getCasingTextureIndex", type.type, int.class);
                 }
-                if (type.steamFamily() || type.textureOwner().equals(
+                if (type.steamFamily() || layout.textureOwner.equals(
                     "gtPlusPlus.xmod.gregtech.api.metatileentity.implementations.base.GTPPMultiBlockBase")) {
                     // 共同cube只消费叶图标与所属机壳getter；蒸汽机壳ID留在Steam父，压力判定留在叶。
                     for (String name : new String[] {"getActiveOverlay", "getInactiveOverlay"})

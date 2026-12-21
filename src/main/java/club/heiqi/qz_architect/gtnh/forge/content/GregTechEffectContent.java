@@ -14,8 +14,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
 
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import gregtech.api.enums.ItemList;
 import club.heiqi.qz_architect.core.construction.ConstructionData;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
@@ -64,8 +63,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
         });
     }
     public static boolean supportedHost() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
     /** loadComplete 调用；实例替换沿同 provider/replaces，使旧消费者保留旧业务快照。 */
     public static synchronized void publish() {
@@ -142,7 +140,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
 
     public SemanticValue decode(String ignored, int metadata) {
         SemanticValue state = GregTechEffectState.empty(identity);
-        return metadata == 0 ? state : SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT特效仅声明265原生metadata=0"));
+        return metadata == 0 ? state : SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT特效仅声明原生metadata=0"));
     }
     public SemanticValue extras(String ignored, SemanticValue state, NBTTagCompound data, boolean captured, long x, long y, long z) throws IOException {
         if (data == null) return SemanticFields.with(state, "semantic_gap", SemanticValue.text("GT特效缺少实际块实体来源"));
@@ -174,7 +172,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
     public String problem(SemanticValue state) {
         String semantic = GregTechEffectSemantics.problem(identity, state);
         if (!semantic.isEmpty()) return semantic;
-        if (definition == null) return "当前宿主缺少GT5.09.54.265特效块/TE精确ABI";
+        if (definition == null) return "当前宿主缺少GT特效块/TE精确ABI";
         if (GregTechEffectSemantics.WORMHOLE.equals(identity) && dimension(state) == null)
             return "当前GT维度表缺少目标命名维度与缩写的对应项";
         return "";
@@ -183,7 +181,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
     public int encode(SemanticValue state) { return problem(state).isEmpty() ? 0 : -1; }
     public boolean internalTileEntity() { return true; }
     public String installationProblem(Interpretation target, int metadata, boolean provider) {
-        if (metadata != 0 || !provider || !target.tileEntity) return "GT特效安装缺少实际265块实体工厂";
+        if (metadata != 0 || !provider || !target.tileEntity) return "GT特效安装缺少实际块实体工厂";
         return nativeProblem(target.state);
     }
     public List<Material> materials(Interpretation value) throws IOException {
@@ -213,7 +211,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
     }
     private SemanticValue readNative(int metadata, TileEntity tile) throws IOException {
         if (!nativeTile(tile))
-            return SemanticFields.with(GregTechEffectState.empty(identity), "semantic_gap", SemanticValue.text("GT特效现场TE类型不符合265定义"));
+            return SemanticFields.with(GregTechEffectState.empty(identity), "semantic_gap", SemanticValue.text("GT特效现场TE类型不符合目标定义"));
         NBTTagCompound tag = new NBTTagCompound();
         tile.writeToNBT(tag);
         return extras(identity, decode(identity, metadata), tag, true, 0, 0, 0);
@@ -228,8 +226,8 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
         int[] basis = GregTechEffectSemantics.basis(state);
         if ((basis[0] == 1 && basis[1] == 2 && basis[2] == 3) || invisibleWormhole(state)) return "";
         if (GregTechEffectSemantics.LASER.equals(identity))
-            return "GT265激光轴角仅旋转派生光束，板材六面的定向纹理没有对应的原生旋镜编码";
-        return "GT265可见特效使用固定原生绘制基底，目标effect_basis没有等价原生编码";
+            return "GT激光轴角仅旋转派生光束，板材六面的定向纹理没有对应的原生旋镜编码";
+        return "GT可见特效使用固定原生绘制基底，目标effect_basis没有等价原生编码";
     }
     private String readbackProblem(SemanticValue expected, SemanticValue observed) {
         String problem = nativeProblem(expected);
@@ -245,7 +243,7 @@ public final class GregTechEffectContent implements ForgeBlockContent.Adapter, F
         return "";
     }
     public boolean configure(TileEntity tile, NBTTagCompound tag, SemanticValue state, int metadata) throws IOException {
-        if (metadata != 0 || !nativeTile(tile)) throw new ForgeBlockContent.HostEncodingGap("GT特效配置metadata或TE类型不符合265定义");
+        if (metadata != 0 || !nativeTile(tile)) throw new ForgeBlockContent.HostEncodingGap("GT特效配置metadata或TE类型不符合目标定义");
         // 只修改宿主提供的fresh tag；共同安装器负责脱离world后统一readFromNBT与回执。
         write(state, tag);
         return true;

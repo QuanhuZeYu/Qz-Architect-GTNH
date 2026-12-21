@@ -1,9 +1,5 @@
 package club.heiqi.qz_architect.gtnh.forge.construction;
 
-import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
-
-
-
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -19,6 +15,7 @@ import net.minecraftforge.common.IExtendedEntityProperties;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.EntityEvent.EntityConstructing;
 
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
 /** 仅为本次施工明确创建的精确Railcraft TNT管理原生物理编码；外部新车的属性始终惰性。 */
@@ -46,7 +43,7 @@ public final class ForgeRailcraftTntPersistence {
     private static NBTTagCompound marker() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("version", 1);
-        tag.setString("railcraft", ForgeRailcraftCarts.RC_VERSION);
+        tag.setString("railcraft", ContentMod.RAILCRAFT.installedVersion());
         tag.setString("encoding", ENCODING);
         return tag;
     }
@@ -64,8 +61,7 @@ public final class ForgeRailcraftTntPersistence {
             || root.getByte("Primed") != 0 && root.getByte("Primed") != 1 || !root.hasKey("Fuse", 2)) return false;
         NBTTagCompound tag = root.getCompoundTag(KEY);
         return FIELDS.equals(tag.func_150296_c()) && tag.hasKey("version", 3) && tag.getInteger("version") == 1
-            // 当前宿主仍单独严格准入；v1仅承认已核相同native半径编码的两个历史版本。
-            && tag.hasKey("railcraft", 8) && ("9.17.31".equals(tag.getString("railcraft")) || "9.17.36".equals(tag.getString("railcraft")))
+            && tag.hasKey("railcraft", 8) && ContentMod.RAILCRAFT.supports(tag.getString("railcraft"))
             && tag.hasKey("encoding", 8) && ENCODING.equals(tag.getString("encoding"));
     }
 

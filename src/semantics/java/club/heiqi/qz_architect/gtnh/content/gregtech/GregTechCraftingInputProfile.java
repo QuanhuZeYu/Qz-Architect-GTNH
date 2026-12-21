@@ -18,7 +18,8 @@ public final class GregTechCraftingInputProfile implements GregTechMetaProfiles.
     private static final Set<String> SLAVE_KEYS = set("reverse_recipes", "linked", "master_offset");
     private static final Set<String> MASTER_SOURCE = set("additionalConnection", "disablePatternOptimization", "showPattern", "customName", "disableSort", "disableFilter", "disableLimited",
         "internalInventory", "proxy", "recipeMap", "migrationCircuitSlot");
-    private static final Set<String> SLAVE_SOURCE = set("reverseRecipes", "master", "disableSort", "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot");
+    private static final Set<String> SLAVE_SOURCE = set("reverseRecipes", "recipeOrder", "master", "disableSort",
+        "disableFilter", "disableLimited", "recipeMap", "migrationCircuitSlot");
     private final boolean slave;
     private GregTechCraftingInputProfile(boolean slave) { this.slave = slave; }
     public static String machine(int id) { return id == 2714 ? "hatch.crafting_input.me" : id == 2715 ? "hatch.crafting_input.me.item_only" : id == 2716 ? "hatch.crafting_input.proxy" : null; }

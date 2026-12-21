@@ -114,7 +114,15 @@ final class LittleTilesTags {
         return true;
     }
 
-    private static void removePoint(NBTTagCompound part, String prefix) {
+    private static void removePoint(NBTTagCompound part, String prefix) throws HostEncodingGap {
+        // 1.6.63 省略形状，1.6.67 用空复合表示普通箱体。非空形状不能按矩形安装。
+        String shape = prefix + "coordCutout";
+        if (part.hasKey(shape)) {
+            if (!part.hasKey(shape, 10) || !part.getCompoundTag(shape).func_150296_c().isEmpty()) {
+                throw new HostEncodingGap("固定结构引用了非矩形或无效的分件形状");
+            }
+            part.removeTag(shape);
+        }
         for (int i = 0; i < 3; i++) {
             part.removeTag(prefix + "coord" + "XYZ".charAt(i));
             part.removeTag(prefix + "pos" + "xyz".charAt(i));
@@ -204,14 +212,26 @@ final class LittleTilesTags {
         part.setInteger(prefix + "posz", z);
     }
 
-    static List<Material> products(Block block, LittleTilesState state) throws IOException {
+    private static void size(NBTTagCompound tag, String axis, int length, boolean byteSizes) throws HostEncodingGap {
+        // 仅成品尺寸在旧版用 BYTE。角点、边界、颜色和材质仍沿用统一的 INT 编码。
+        if (length <= 0 || byteSizes && length > Byte.MAX_VALUE) {
+            throw new HostEncodingGap("微方块成品尺寸超出宿主可表示范围");
+        }
+        if (byteSizes) {
+            tag.setByte(axis, (byte) length);
+        } else {
+            tag.setInteger(axis, length);
+        }
+    }
+
+    static List<Material> products(Block block, LittleTilesState state, boolean byteSizes) throws IOException {
         List<Material> products = new ArrayList<>(state.boxes.size());
         for (Box box : state.boxes) {
             // 原生 getDrop 保留角点和边界，另写尺寸。不能只按体积或材质抵扣。
             NBTTagCompound tag = tile(box);
-            tag.setInteger("sizex", box.maxX - box.minX);
-            tag.setInteger("sizey", box.maxY - box.minY);
-            tag.setInteger("sizez", box.maxZ - box.minZ);
+            size(tag, "sizex", box.maxX - box.minX, byteSizes);
+            size(tag, "sizey", box.maxY - box.minY, byteSizes);
+            size(tag, "sizez", box.maxZ - box.minZ, byteSizes);
             ItemStack stack = new ItemStack(block, 1, 0);
             stack.setTagCompound(tag);
             MaterialContainer.Key key = ForgeStoredItems.key(stack);

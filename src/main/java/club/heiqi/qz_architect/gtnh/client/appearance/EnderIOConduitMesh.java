@@ -21,8 +21,11 @@ import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitSemantics;
 
 /** 关系决定出臂，端口配置决定颜色。裁层和缺邻格都不应把手动断开的同类管重新画通。 */
 final class EnderIOConduitMesh {
+    // EnderCore 0.4.x 没有公开的 VALUES，预览只在类装载时取一次原生染料表。
+    private static final DyeColor[] DYES = DyeColor.values();
     private static final String[] FLUID = { "", "Advanced", "Ender", "CrystallineEnder",
-        "CrystallinePinkSlimeEnder", "MelodicEnder", "StellarEnder" };
+        "CrystallinePinkSlimeEnder", "MelodicEnder", "StellarEnder", "PrismaticNaquadahEnder", "FluxedEnder",
+        "TranscendentEnder", "CosmicEnder" };
     private static final String[] POWER = { "", "Enhanced", "Ender" };
     private static final String[] ENDERGY = { "Crude", "Iron", "Aluminum", "Gold", "Copper", "Silver", "Electrum",
         "EnergeticSilver", "Crystalline", "CrystallinePinkSlime", "Melodic", "Stellar" };
@@ -89,7 +92,7 @@ final class EnderIOConduitMesh {
     }
 
     private static int color(int dye) {
-        return dye < 0 ? 0xFFFFFF : DyeColor.VALUES[dye].getColor();
+        return dye < 0 ? 0xFFFFFF : DYES[dye].getColor();
     }
 
     /** 相对两面使用同一横截面坐标系，邻格增减其他管种不改变已有管的接点。 */

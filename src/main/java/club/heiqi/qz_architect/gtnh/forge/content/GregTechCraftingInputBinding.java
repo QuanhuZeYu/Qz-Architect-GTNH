@@ -128,12 +128,20 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException { apply(definition, value, meta, null); }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta, EntityPlayer actor) throws IOException { preflight(definition, value, meta); operations(definition).apply(definition, meta, value, actor); }
     @Override public SemanticValue observeConfiguration(ForgeGregTechMachines.Definition definition, Object meta, SemanticValue value) throws IOException { return source(definition).configuration(definition, meta); }
-    @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) { for (String key : slave ? new String[] {"reverseRecipes"} : GregTechCraftingInputCodec.MASTER_CONFIG) tag.removeTag(key); }
+    @Override public void clearSource(GregTechMetaProfiles.Profile profile, NBTTagCompound tag) {
+        if (slave) {
+            tag.removeTag("reverseRecipes");
+            tag.removeTag("recipeOrder");
+        } else {
+            for (String key : GregTechCraftingInputCodec.MASTER_CONFIG) tag.removeTag(key);
+        }
+    }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         preflight(definition, value, null);
         if (slave) {
             if (tag.hasKey("master")) throw GregTechCraftingInputCodec.gap("Slave新机编码不能包含来源绝对关系，链接由正常入口建立");
-            tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes")); return;
+            GregTechCraftingInputCodec.writeOrder(tag, value);
+            return;
         }
         tag.setBoolean("additionalConnection", SemanticFields.flag(value, "all_sides")); tag.setBoolean("disablePatternOptimization", SemanticFields.flag(value, "optimization_disabled")); tag.setBoolean("showPattern", SemanticFields.flag(value, "show_pattern"));
         tag.setBoolean("disableSort", SemanticFields.flag(value, "sort_disabled")); tag.setBoolean("disableFilter", SemanticFields.flag(value, "filter_disabled")); tag.setBoolean("disableLimited", SemanticFields.flag(value, "one_stack_disabled"));
@@ -144,7 +152,7 @@ public final class GregTechCraftingInputBinding implements GregTechMetaBindings.
         preflight(definition, value, null);
         if (!SemanticFields.flag(value, "linked") && tag.hasKey("master")) throw GregTechCraftingInputCodec.gap("Slave未链接目标不能清已有现场关系");
         // fresh关系根保持现场原值；新目标关系只在挂载后经正常入口建立，零槽代理不碰Master资源。
-        tag.setBoolean("reverseRecipes", SemanticFields.flag(value, "reverse_recipes"));
+        GregTechCraftingInputCodec.writeOrder(tag, value);
     }
     @Override public void writeResources(ForgeGregTechMachines.Definition definition, SemanticValue resources, NBTTagCompound tag) throws IOException { if (!slave) resources(definition).writeTag(SemanticFields.get(resources, GregTechCraftingInputProfile.RESOURCE), tag); }
     @Override public ForgeInventoryConstruction.Access localInventory(ForgeGregTechMachines.Definition definition, SemanticValue state, TileEntity tile, Object meta) throws IOException {

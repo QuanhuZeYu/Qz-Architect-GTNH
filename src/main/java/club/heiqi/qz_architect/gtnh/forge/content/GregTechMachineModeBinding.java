@@ -232,7 +232,8 @@ public final class GregTechMachineModeBinding implements GregTechMetaBindings.Bi
             get = method(type, "getMachineMode", multi, int.class);
             set = method(type, "setMachineMode", multi, void.class, int.class);
             save = method(type, "saveNBTData", descriptor.saveOwner, void.class, NBTTagCompound.class);
-            method(type, "loadNBTData", descriptor.loadOwner, void.class, NBTTagCompound.class);
+            // 叶类继承关系随 GT 版本变化，模式存档读取沿用同一份原型布局判定。
+            method(type, "loadNBTData", descriptor.layout(type).loadOwner, void.class, NBTTagCompound.class);
             method(type, "nextMachineMode", modes.nextOwner, int.class);
             method(type, "getMachineModeKey", descriptor.type, String.class);
             recipe = method(type, "getRecipeMap", descriptor.type, map);

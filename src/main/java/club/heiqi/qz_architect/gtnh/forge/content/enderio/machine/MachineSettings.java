@@ -3,6 +3,7 @@ package club.heiqi.qz_architect.gtnh.forge.content.enderio.machine;
 import static club.heiqi.qz_architect.gtnh.content.enderio.machine.MachineSemantics.QUADRANTS;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +32,33 @@ final class MachineSettings {
     private static final List<String> BUFFERS = Arrays.asList("ITEM", "POWER", "OMNI");
     private static final List<String> VOID_MODES = Arrays.asList("ALWAYS", "IF_NOT_CONTAINER", "NEVER");
 
+    private static final Method WEATHER_CONTROL = weatherControl();
+
     private MachineSettings() {}
+
+    // 早期天气方尖碑没有红石触发模式。仅停用这一机型，不能把缺失字段当成关闭。
+    private static Method weatherControl() {
+        try {
+            Method getter = TileWeatherObelisk.class.getMethod("getLaunchOnRedstone");
+            return getter.getReturnType() == boolean.class ? getter : null;
+        } catch (NoSuchMethodException unavailable) {
+            return null;
+        }
+    }
+
+    static String problem(MachineSemantics machine) {
+        return machine == MachineSemantics.WEATHER && WEATHER_CONTROL == null
+            ? "当前 Ender IO 天气方尖碑不支持红石触发模式" : "";
+    }
+
+    private static boolean launchOnRedstone(AbstractMachineEntity tile) throws IOException {
+        if (WEATHER_CONTROL == null) throw new HostEncodingGap(problem(MachineSemantics.WEATHER));
+        try {
+            return (Boolean) WEATHER_CONTROL.invoke(tile);
+        } catch (ReflectiveOperationException failure) {
+            throw new IOException("无法读取天气方尖碑的红石触发模式", failure);
+        }
+    }
 
     private static List<String> variants(MachineSemantics kind) {
         switch (kind) {
@@ -108,7 +135,7 @@ final class MachineSettings {
                 break;
             case WEATHER:
                 boolean launch = tile == null ? flag(tag, "weatherobeliskcontrolmode")
-                    : ((TileWeatherObelisk) tile).getLaunchOnRedstone();
+                    : launchOnRedstone(tile);
                 state.put("launch_on_redstone", SemanticValue.bool(launch));
                 break;
             case MONITOR:

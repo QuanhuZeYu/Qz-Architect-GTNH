@@ -38,8 +38,7 @@ import club.heiqi.qz_architect.platform.forge.construction.ForgeVehicleHosts;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaEntityCapture;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 
 /** GT实体复用宿主正常spawn及Outcome；耗材与派生生命周期分别裁决，现场UNKNOWN由宿主保留预扣。 */
 public final class GregTechEntityContent {
@@ -50,8 +49,7 @@ public final class GregTechEntityContent {
     private GregTechEntityContent() {}
 
     private static boolean targetVersion() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
     public static synchronized void install() {
         // 运行字段来自265精确ABI；同名class不能代替版本准入。
@@ -139,12 +137,12 @@ public final class GregTechEntityContent {
             ItemStack stack = (ItemStack) items.getMethod("get", long.class, Object[].class).invoke(entry, 1L, new Object[0]);
             if (stack == null || stack.getItem() == null || stack.stackSize != 1) throw new ForgeBlockContent.HostEncodingGap("GT火药桶物品形式当前不可用");
             return stack;
-        } catch (ReflectiveOperationException absent) { throw new ForgeBlockContent.HostEncodingGap("GT265火药桶物品ABI当前不可用：" + absent.getClass().getSimpleName()); }
+        } catch (ReflectiveOperationException absent) { throw new ForgeBlockContent.HostEncodingGap("GT火药桶物品ABI当前不可用：" + absent.getClass().getSimpleName()); }
     }
     private static final class Powder implements ForgeEntityHosts.Adapter {
         @Override public String installationProblem(Interpretation target) throws IOException {
             if (!target.semanticComplete) return target.problem;
-            if (source(GregTechEntityRuntime.POWDER_CLASS) == null) return "GT265已点燃火药桶实体当前缺席";
+            if (source(GregTechEntityRuntime.POWDER_CLASS) == null) return "GT已点燃火药桶实体当前缺席";
             double[] velocity = GregTechEntitySemantics.vector(SemanticFields.get(target.state, "velocity"));
             for (double axis : velocity) if (Math.abs(axis) > 10) return "原版实体NBT会裁剪绝对值大于10的速度，保留目标语义";
             double fallDistance = number(SemanticFields.get(target.state, "physics"), "fall_distance");
@@ -182,7 +180,7 @@ public final class GregTechEntityContent {
                     Field field = nativeField(EntityTNTPrimed.class, "tntPlacedBy", "field_94084_b"); field.set(entity, owner);
                 }
                 return entity;
-            } catch (ReflectiveOperationException invalid) { throw new IOException("GT265火药桶候选构造失败", invalid); }
+            } catch (ReflectiveOperationException invalid) { throw new IOException("GT火药桶候选构造失败", invalid); }
         }
         @Override public boolean matches(Entity raw, Interpretation target) throws IOException {
             return matches(raw, target, ForgeVehicleHosts.snapshot());

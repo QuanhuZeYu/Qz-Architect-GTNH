@@ -775,6 +775,40 @@ public final class GregTechStandardControllerType {
         }
     }
 
+    /** 三台 GT++ 控制器保留同一注册名和模式，直接继承扩展电力基类后，配置与外观入口改由叶类提供。 */
+    public final class NativeLayout {
+        final boolean directPowerBase;
+        final boolean separated;
+        final String loadOwner;
+        public final String parent;
+        public final String textureOwner;
+
+        private NativeLayout(Class<?> implementation) {
+            GregTechStandardControllerType model = GregTechStandardControllerType.this;
+            directPowerBase = (model == GTPP_DEHYDRATOR || model == GTPP_ALLOY_BLAST || model == GTPP_ELEMENTAL_DUPLICATOR)
+                && type.equals(implementation.getName()) && EXTENDED.equals(implementation.getSuperclass().getName());
+            parent = directPowerBase ? EXTENDED : model.parent;
+            loadOwner = directPowerBase ? EXTENDED : model.loadOwner;
+            textureOwner = directPowerBase ? type : model.textureOwner();
+            separated = model.inputSeparation || directPowerBase && model == GTPP_DEHYDRATOR;
+        }
+
+        String separationOwner() {
+            return directPowerBase && separated ? type : inputSeparationOwner();
+        }
+
+        String owner(String name) {
+            if (directPowerBase && ("supportsBatchMode".equals(name) || "supportsVoidProtection".equals(name))) {
+                return type;
+            }
+            return configurationOwner(name);
+        }
+    }
+
+    public NativeLayout layout(Class<?> implementation) {
+        return new NativeLayout(implementation);
+    }
+
     public static GregTechStandardControllerType find(Object prototype) {
         return prototype == null ? null : TYPES.get(prototype.getClass().getName());
     }

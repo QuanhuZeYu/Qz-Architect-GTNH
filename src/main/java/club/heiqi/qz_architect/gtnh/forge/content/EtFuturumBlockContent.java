@@ -12,14 +12,13 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.etfuturum.EtFuturumDecorativeBlocks;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.nbt.NBTTagCompound;
 
-/** EtFuturum 2.6.65-GTNH 的各向同性成品表；metadata仅存在于当前宿主边界。 */
+/** Et Futurum 的各向同性成品表。metadata 仅存在于当前宿主边界。 */
 public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static List<String> identities = Collections.emptyList();
     private final String identity;
@@ -34,8 +33,7 @@ public final class EtFuturumBlockContent implements ForgeBlockContent.Adapter, F
     }
     public static List<String> identities() { return identities; }
     public static void install() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("etfuturum");
-        if (mod == null || !"2.6.65-GTNH".equals(mod.getVersion())) return;
+        if (!ContentMod.ET_FUTURUM.supportedHost()) return;
         List<String> active = new ArrayList<>();
         for (String identity : EtFuturumDecorativeBlocks.VARIANTS.keySet()) {
             Object found = Block.blockRegistry.getObject(identity);

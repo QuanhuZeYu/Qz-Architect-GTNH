@@ -23,8 +23,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.StoneType;
@@ -212,11 +211,11 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
             encode = GTOreAdapter.class.getMethod("getBlock", OreInfo.class);
             Class<?> encoded = encode.getReturnType();
             if (!"com.gtnewhorizon.gtnhlib.util.data.ImmutableBlockMeta".equals(encoded.getName()))
-                throw new NoSuchMethodException("GT265 getBlock返回类型不符：" + encoded.getName());
+                throw new NoSuchMethodException("GT getBlock返回类型不符：" + encoded.getName());
             encodedBlock = encoded.getMethod("getBlock");
             encodedMetadata = encoded.getMethod("getBlockMeta");
             if (encodedBlock.getReturnType() != Block.class || encodedMetadata.getReturnType() != int.class)
-                throw new NoSuchMethodException("GT265矿石block/meta访问器返回类型不符");
+                throw new NoSuchMethodException("GT矿石block/meta访问器返回类型不符");
         }
         static OreAbi load() {
             try { return new OreAbi(); }
@@ -225,13 +224,13 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         List<StoneType> stones(Block block) {
             try {
                 Object raw = stones.get(block);
-                if (!(raw instanceof List)) throw new IllegalStateException("GT265 stoneTypes不是List");
+                if (!(raw instanceof List)) throw new IllegalStateException("GT stoneTypes不是List");
                 List<?> source = (List<?>) raw;
-                if (source.size() > 8) throw new IllegalStateException("GT265矿石基底表超过确切八槽编码");
+                if (source.size() > 8) throw new IllegalStateException("GT矿石基底表超过确切八槽编码");
                 List<StoneType> result = new ArrayList<>(source.size());
                 for (Object stone : source) {
                     if (stone != null && !(stone instanceof StoneType))
-                        throw new IllegalStateException("GT265矿石基底不是StoneType");
+                        throw new IllegalStateException("GT矿石基底不是StoneType");
                     result.add((StoneType) stone);
                 }
                 return Collections.unmodifiableList(result);
@@ -251,13 +250,12 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         }
         private static IllegalStateException failed(ReflectiveOperationException failure) {
             Throwable cause = failure instanceof InvocationTargetException ? ((InvocationTargetException) failure).getCause() : failure;
-            return new IllegalStateException("读取GT265矿石确切ABI失败", cause);
+            return new IllegalStateException("读取GT矿石确切ABI失败", cause);
         }
     }
 
     private static boolean supportedHost() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
 
     public static long revision() { return revision; }
@@ -273,9 +271,9 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
         for (String identity : GregTechOreSemantics.identities()) registry.register(identity, GregTechOreSemantics.PROVIDER, null,
             (cell, assembler) -> {
                 Table table = tables.get(identity);
-                SemanticValue state = table == null ? GregTechOreSemantics.gap("捕获缺少GT265矿石命名快照") : table.capture(cell.metadata);
-                if (!"5.09.54.265".equals(cell.modVersion) || !ORE_BLOCK.equals(cell.implementation))
-                    state = GregTechOreSemantics.gap("当前矿石来源不是GT5.09.54.265精确GTBlockOre");
+                SemanticValue state = table == null ? GregTechOreSemantics.gap("捕获缺少GT矿石命名快照") : table.capture(cell.metadata);
+                if (!ContentMod.GREG_TECH.supports(cell.modVersion) || !ORE_BLOCK.equals(cell.implementation))
+                    state = GregTechOreSemantics.gap("当前矿石来源不是受支持的 GTBlockOre");
                 if (cell.nbt != null) state = withGap(state, "GT新矿石来源含未声明块实体，原始资料保留在附件");
                 VanillaCaptureAdapter.remaining(cell, assembler, cell.nbt);
                 return assembler.content(identity, state);
@@ -288,9 +286,9 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
     }
 
     private static SemanticValue legacyCapture(ForgeCaptureSource.Cell cell) throws IOException {
-        if (!"5.09.54.265".equals(cell.modVersion) || cell.nbt == null
+        if (!ContentMod.GREG_TECH.supports(cell.modVersion) || cell.nbt == null
             || !"gregtech.common.blocks.BlockOresLegacy".equals(cell.implementation))
-            return GregTechOreSemantics.gap("旧GT矿石缺少当前265来源与完整TileEntityOres资料");
+            return GregTechOreSemantics.gap("旧GT矿石缺少受支持的来源与完整TileEntityOres资料");
         NBTTagCompound data = NbtSnapshot.decode(cell.nbt);
         String problem = legacyProblem(data);
         if (!problem.isEmpty()) return GregTechOreSemantics.gap(problem);
@@ -348,7 +346,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
     public String problem(SemanticValue state) {
         String problem = GregTechOreSemantics.problem(identity, state);
         if (!problem.isEmpty()) return problem;
-        return table == null ? "当前宿主缺少GT5.09.54.265矿石精确ABI" : table.find(state) == null ? "当前265未发布目标命名矿物与基底组合" : "";
+        return table == null ? "当前宿主缺少GT矿石精确ABI" : table.find(state) == null ? "当前GT未发布目标命名矿物与基底组合" : "";
     }
 
     public Definition definition(SemanticValue state) throws ForgeBlockContent.HostEncodingGap {
@@ -363,7 +361,7 @@ public final class GregTechOreContent implements ForgeBlockContent.Adapter, Forg
 
     public SemanticValue observe(int metadata, NBTTagCompound data) {
         if (data != null) return GregTechOreSemantics.gap("GT新矿石现场含未声明块实体资料");
-        return table == null ? GregTechOreSemantics.gap("当前宿主缺少GT265矿石命名快照") : table.capture(metadata);
+        return table == null ? GregTechOreSemantics.gap("当前宿主缺少GT矿石命名快照") : table.capture(metadata);
     }
 
     public Interpretation observe(ForgeBlockContent content, String hostIdentity, int metadata, TileEntity tile, Interpretation target) throws IOException {

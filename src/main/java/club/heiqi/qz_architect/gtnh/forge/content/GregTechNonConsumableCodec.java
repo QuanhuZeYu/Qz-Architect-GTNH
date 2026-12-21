@@ -136,7 +136,9 @@ final class GregTechNonConsumableCodec {
         field.setAccessible(true); return field;
     }
     static final class Normal {
-        final GregTechNonConsumableCodec source; final Method create, setSize, aeSize, inject, extract, active, allowedWork, equal;
+        final GregTechNonConsumableCodec source;
+        final Method create, setSize, aeSize, inject, extract, allowedWork, equal;
+        final Method hasListeners, hasPendingChanges;
         final Object simulate, modulate; final Field handler, listeners; final Class<?> aeType;
         Normal(GregTechNonConsumableCodec source) throws ReflectiveOperationException, IOException {
             this.source = source; ClassLoader loader = source.type.getClassLoader();
@@ -148,16 +150,38 @@ final class GregTechNonConsumableCodec {
             inject = method(source.type, "injectItems", BASE, iae, iae, action, actor); extract = method(source.type, "extractItems", BASE, iae, iae, action, actor);
             Class<?> nativeHandler = nativeClass("gregtech.crossmod.ae2.MEItemInventoryHandler", loader);
             handler = privateField(nativeClass(BASE, loader), "meInventoryHandler", nativeHandler, Modifier.PRIVATE | Modifier.FINAL);
-            active = method(nativeHandler, "hasActiveMEConnection", nativeHandler.getName(), boolean.class);
-            listeners = privateField(nativeHandler, "listeners", java.util.Map.class, Modifier.PRIVATE | Modifier.FINAL);
+            Method observer;
+            try {
+                observer = method(nativeHandler, "hasListeners", nativeHandler.getName(), boolean.class);
+            } catch (NoSuchMethodException legacy) {
+                observer = null;
+            }
+            hasListeners = observer;
+            if (observer == null) {
+                listeners = privateField(nativeHandler, "listeners", java.util.Map.class, Modifier.PRIVATE | Modifier.FINAL);
+                hasPendingChanges = null;
+            } else {
+                listeners = null;
+                hasPendingChanges = method(nativeHandler, "hasPendingChanges", nativeHandler.getName(), boolean.class);
+            }
             allowedWork = method(source.carrier.carrierType, "isAllowedToWork", GregTechMetaFacts.BASE, boolean.class);
             Class<?> utility = nativeClass("gregtech.api.util.GTUtility", loader); equal = staticMethod(utility, "areStacksEqual", utility.getName(), boolean.class, ItemStack.class, ItemStack.class);
         }
         void safe(Object meta) throws IOException {
             source.shape(meta); source.carrier.live(meta, source.id, source.metadata, meta == source.prototype, "非消耗舱");
-            // hasActiveMEConnection会清理listeners，预检只读Map，不调用该方法。
-            Object attached = read(listeners, read(handler, meta));
-            if (!(attached instanceof java.util.Map) || !((java.util.Map<?, ?>) attached).isEmpty()) throw gap("非消耗舱存在ME监听，资源变更尚未确认安全通知闭环");
+            // hasActiveMEConnection 会清理监听。旧版只读监听表，新版还须排除等待分发的变更。
+            Object inventory = read(handler, meta);
+            if (inventory == null) throw gap("非消耗舱缺少 ME 库存");
+            if (hasListeners != null) {
+                if (Boolean.TRUE.equals(call(hasListeners, inventory)) || Boolean.TRUE.equals(call(hasPendingChanges, inventory))) {
+                    throw gap("非消耗舱存在 ME 监听或待分发的库存变更");
+                }
+            } else {
+                Object attached = read(listeners, inventory);
+                if (!(attached instanceof java.util.Map) || !((java.util.Map<?, ?>) attached).isEmpty()) {
+                    throw gap("非消耗舱存在 ME 监听，暂不能安全变更资源");
+                }
+            }
             if (Boolean.TRUE.equals(call(allowedWork, source.carrier.tile(meta)))) throw gap("非消耗舱资源写入需要先停用原生搬运tick");
         }
         void safeLayout(Object meta, SemanticValue value, boolean work) throws IOException {

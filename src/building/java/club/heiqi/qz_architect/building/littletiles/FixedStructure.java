@@ -10,7 +10,7 @@ import net.minecraft.tileentity.TileEntity;
 
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 
-/** LittleTiles 1.6.63 的固定结构连接。只允许主件按受控的两项表查找，避免从件查找失败时自删。 */
+/** LittleTiles 的固定结构连接。只允许主件按受控的两项表查找，避免从件查找失败时自删。 */
 final class FixedStructure {
     private static final String TYPE = "com.creativemd.littletiles.common.structure.LittleFixedStructure";
 

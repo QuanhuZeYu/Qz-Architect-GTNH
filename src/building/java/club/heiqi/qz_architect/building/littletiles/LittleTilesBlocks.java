@@ -1,6 +1,7 @@
 package club.heiqi.qz_architect.building.littletiles;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.item.Item;
@@ -29,20 +30,36 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, ForgeBlockContent.PairedInstallation {
     private static final String ID = LittleTilesSemantics.BLOCK;
     private static final String PROVIDER = LittleTilesSemantics.PROVIDER;
-    private static final String VERSION = "1.6.63";
+    private static final List<String> BYTE_SIZES = Arrays.asList("1.3.1-GTNH", "1.5.14-GTNH");
+    private static final List<String> INT_SIZES = Arrays.asList(
+        "1.6.28", "1.6.30", "1.6.44", "1.6.53", "1.6.59", "1.6.63", "1.6.67");
     private static final String CARRIER = "com.creativemd.littletiles.common.blocks.BlockTile";
     private final ForgeSourceInput input;
+    private final boolean byteSizes;
 
-    private LittleTilesBlocks(ForgeSourceInput input) {
+    private LittleTilesBlocks(ForgeSourceInput input, boolean byteSizes) {
         this.input = input;
+        this.byteSizes = byteSizes;
+    }
+
+    private static boolean supportsVersion(String version) {
+        return BYTE_SIZES.contains(version) || INT_SIZES.contains(version);
+    }
+
+    private static String installedVersion() {
+        ModContainer mod = Loader.instance().getIndexedModList().get("littletiles");
+        return mod == null ? null : mod.getVersion();
     }
 
     public static synchronized void install() {
-        if (block() == null || ForgeSourceInput.extension(ID) != null || ForgeBlockContent.provider(ID) != null) {
+        String version = installedVersion();
+        if (block(version) == null || ForgeSourceInput.extension(ID) != null || ForgeBlockContent.provider(ID) != null) {
             return;
         }
         ForgeSourceInput.register(ID, PROVIDER, null, new Source());
-        ForgeBlockContent.register(ID, PROVIDER, null, new LittleTilesBlocks(new ForgeSourceInput()));
+        // 跨存档时按目标宿主的原生成品计料，来源版本只参与捕获准入。
+        LittleTilesBlocks adapter = new LittleTilesBlocks(new ForgeSourceInput(), BYTE_SIZES.contains(version));
+        ForgeBlockContent.register(ID, PROVIDER, null, adapter);
     }
 
     public static Block material(String name) {
@@ -54,9 +71,12 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, Forge
     }
 
     public static Block block() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("littletiles");
+        return block(installedVersion());
+    }
+
+    private static Block block(String version) {
         Block block = material(ID);
-        return mod != null && VERSION.equals(mod.getVersion()) && block != null
+        return supportsVersion(version) && block != null
             && CARRIER.equals(block.getClass().getName()) ? block : null;
     }
 
@@ -76,8 +96,8 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, Forge
         }
         registry.register(ID, PROVIDER, null, (cell, assembler) -> {
             SemanticValue state;
-            if (!supported || !VERSION.equals(cell.modVersion) || !CARRIER.equals(cell.implementation)) {
-                state = gap("微方块来源不是受支持的 LittleTiles 1.6.63");
+            if (!supported || !supportsVersion(cell.modVersion) || !CARRIER.equals(cell.implementation)) {
+                state = gap("微方块来源版本或载体不受支持");
             } else if (cell.inventorySlots >= 0 || cell.relations != null || cell.observations != null) {
                 state = gap("微方块含未声明的库存、关系或观测");
             } else if (cell.metadata != 0) {
@@ -122,7 +142,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, Forge
 
     @Override
     public ForgeBlockContent.Adapter snapshot(String identity, ContentSemantics semantics, ForgeSourceInput source) {
-        return new LittleTilesBlocks(source);
+        return new LittleTilesBlocks(source, byteSizes);
     }
 
     @Override
@@ -205,7 +225,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, Forge
         Item product = carrier == null ? null : Item.getItemFromBlock(carrier);
         if (product == null || Block.getBlockFromItem(product) != carrier || !carrier.hasTileEntity(0)
             || !"com.creativemd.littletiles.common.items.ItemBlockTiles".equals(product.getClass().getName())) {
-            throw new HostEncodingGap("缺少 LittleTiles 1.6.63 载体或成品物品");
+            throw new HostEncodingGap("缺少兼容的 LittleTiles 载体或成品物品");
         }
         for (LittleTilesState.Box box : state.boxes) {
             Block base = material(box.block);
@@ -219,7 +239,7 @@ public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, Forge
 
     @Override
     public List<Material> materials(Interpretation value) throws IOException {
-        return LittleTilesTags.products(block(), visual(value.state));
+        return LittleTilesTags.products(block(), visual(value.state), byteSizes);
     }
 
     @Override

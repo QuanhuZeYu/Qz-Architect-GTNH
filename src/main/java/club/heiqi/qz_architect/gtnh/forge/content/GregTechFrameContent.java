@@ -67,14 +67,14 @@ public final class GregTechFrameContent implements ForgeBlockContent.Adapter, Fo
         Block block = null; Item item = null; Abi abi = null; String problem = "";
         Object[] prototypes = null; Materials[] materials = null;
         try {
-            if (!GregTechCoverContent.targetVersion()) throw gap("当前宿主缺少GT5.09.54.265框架ABI");
+            if (!GregTechCoverContent.targetVersion()) throw gap("当前宿主缺少GT框架ABI");
             Object found = Block.blockRegistry.getObject(GregTechFrameSemantics.CONTRACT);
             abi = new Abi(GregTechFrameContent.class.getClassLoader());
             if (!(found instanceof Block) || found.getClass() != abi.blockType || !GregTechFrameSemantics.CONTRACT.equals(Block.blockRegistry.getNameForObject(found)))
                 throw gap("GT现代框架注册身份或精确类型不符");
             block = (Block) found;
             Item rawItem = Item.getItemFromBlock(block);
-            if (rawItem == null || rawItem.getClass() != abi.itemType) throw gap("GT框架没有265精确ItemFrames成品");
+            if (rawItem == null || rawItem.getClass() != abi.itemType) throw gap("GT框架没有精确ItemFrames成品");
             item = rawItem;
             prototypes = (Object[]) abi.registry.get(null); materials = (Materials[]) abi.materials.get(null);
             Map<String, Integer> occurrences = new LinkedHashMap<>();

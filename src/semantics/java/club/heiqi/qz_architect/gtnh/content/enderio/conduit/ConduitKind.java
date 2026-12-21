@@ -6,7 +6,7 @@ import club.heiqi.qz_architect.core.content.SemanticValue;
 /** 材料和族分开命名：普通与末影能源导管占用同一管位，不能在一格重复安装。 */
 public enum ConduitKind {
     ITEM("item", "itemItemConduit", 0),
-    FLUID("fluid", "itemLiquidConduit", 6),
+    FLUID("fluid", "itemLiquidConduit", 10),
     POWER("power", "itemPowerConduit", 2),
     ENDERGY("power", "itemPowerConduitEndergy", 11),
     REDSTONE("redstone", "itemRedstoneConduit", 2),

@@ -27,7 +27,7 @@ import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitKind;
 import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitSemantics;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 
-/** 2.10.51 的独立快照映射。捕获不构造原生导管；安装只向尚未入网的新管件写入逐项生成的配置。 */
+/** Ender IO 导管束的独立快照映射。捕获不构造原生导管；安装只向尚未入网的新管件写入逐项生成的配置。 */
 final class ConduitCodec {
     private static final short VERSION = 1;
     private static final ForgeDirection[] SIDES = ForgeDirection.VALID_DIRECTIONS.clone();

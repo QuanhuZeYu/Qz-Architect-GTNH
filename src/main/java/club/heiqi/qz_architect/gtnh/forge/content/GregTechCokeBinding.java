@@ -78,10 +78,19 @@ public final class GregTechCokeBinding implements GregTechMetaBindings.Binding {
         if (source(definition).controller ? !values.propertyValues().isEmpty() : GregTechCokeProfile.mode(values) < 0) {
             throw GregTechCokeCodec.gap("焦炉marker与成品角色不符");
         }
-        GregTechCokeCodec.OperationFacts fixed = require(definition); if (meta != null) fixed.shape(meta, meta == prototype);
+        GregTechCokeCodec.OperationFacts fixed = require(definition);
+        if (meta != null) {
+            fixed.shape(meta, meta == prototype);
+            if (!source.controller && source.needsSwitch(meta, GregTechCokeProfile.mode(values))) {
+                fixed.switchSide(meta);
+            }
+        }
     }
     @Override public void preflightActor(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta, EntityPlayer actor) throws IOException {
-        preflight(definition, values, meta); if (source.controller) return; int before = meta == null ? 0 : source.mode(source.saved(meta)); if (before == GregTechCokeProfile.mode(values)) return;
+        preflight(definition, values, meta);
+        if (source.controller) return;
+        int before = meta == null ? 0 : source.mode(source.saved(meta));
+        if (before == GregTechCokeProfile.mode(values)) return;
         if (actor == null || actor.isDead || meta != null && actor.worldObj != ((TileEntity) GregTechAbi.call(normal.base, meta)).getWorldObj()) throw GregTechCokeCodec.gap("焦炉仓模式变更需要本次服务端真实玩家");
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue values, Object meta) throws IOException { apply(definition, values, meta, null); }

@@ -13,8 +13,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
 import crazypants.enderio.conduit.IConduit;
 import crazypants.enderio.conduit.IConduitItem;
 
@@ -22,11 +20,11 @@ import club.heiqi.qz_architect.core.content.SemanticFields;
 import club.heiqi.qz_architect.core.content.SemanticValue;
 import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitKind;
 import club.heiqi.qz_architect.gtnh.content.enderio.conduit.ConduitSemantics;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent.HostEncodingGap;
 
 /** 固定版本的原生身份映射。存档里的实现名仅用于查表，绝不作为类加载或反射构造参数。 */
 final class ConduitCatalog {
-    static final String VERSION = "2.10.51";
     static final String TILE_ID = "blockConduitBundleTileEntity";
     private static final String PACKAGE = "crazypants.enderio.conduit.";
     static final String BLOCK = PACKAGE + "BlockConduitBundle";
@@ -36,7 +34,8 @@ final class ConduitCatalog {
         new Binding(ConduitKind.ITEM, "item.", "ItemConduit"),
         new Binding(ConduitKind.FLUID, "liquid.", "LiquidConduit", "AdvancedLiquidConduit", "EnderLiquidConduit",
             "CrystallineEnderLiquidConduit", "CrystallinePinkSlimeEnderLiquidConduit", "MelodicEnderLiquidConduit",
-            "StellarEnderLiquidConduit"),
+            "StellarEnderLiquidConduit", "PrismaticNaquadahEnderLiquidConduit", "FluxedEnderLiquidConduit",
+            "TranscendentEnderLiquidConduit", "CosmicEnderLiquidConduit"),
         new Binding(ConduitKind.POWER, "power.", "PowerConduit"),
         new Binding(ConduitKind.ENDERGY, "power.endergy.", "PowerConduitEndergy"),
         new Binding(ConduitKind.REDSTONE, "redstone.", "RedstoneConduit", "RedstoneSwitch", "InsulatedRedstoneConduit"),
@@ -50,9 +49,8 @@ final class ConduitCatalog {
     private final Map<ConduitKind, Binding> items;
 
     ConduitCatalog() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("EnderIO");
         Object candidate = Block.blockRegistry.getObject(ConduitSemantics.IDENTITY);
-        block = mod != null && VERSION.equals(mod.getVersion()) && candidate instanceof Block
+        block = ContentMod.ENDER_IO.supportedHost() && candidate instanceof Block
             && BLOCK.equals(candidate.getClass().getName()) && ((Block) candidate).hasTileEntity(0)
             && ConduitSemantics.IDENTITY.equals(Block.blockRegistry.getNameForObject(candidate)) ? (Block) candidate : null;
         bundle = block == null ? null : ConduitBundleAccess.bind();
@@ -61,13 +59,24 @@ final class ConduitCatalog {
         if (block != null) {
             for (Binding binding : TYPES) {
                 for (String type : binding.types) {
-                    names.put(type, binding);
+                    if (binding.kind != ConduitKind.FLUID || fluidTypeAvailable(type)) {
+                        names.put(type, binding);
+                    }
                 }
                 if (binding.item != null) registered.put(binding.kind, binding);
             }
         }
         sources = Collections.unmodifiableMap(names);
         items = Collections.unmodifiableMap(registered);
+    }
+
+    // 流体管共用一个物品。旧工厂不认识新增档位，必须在报价前核对本机实际提供的管件类。
+    private static boolean fluidTypeAvailable(String type) {
+        try {
+            return IConduit.class.isAssignableFrom(Class.forName(type, false, ConduitCatalog.class.getClassLoader()));
+        } catch (ClassNotFoundException | LinkageError missing) {
+            return false;
+        }
     }
 
     Binding source(String type) throws HostEncodingGap {
@@ -79,11 +88,16 @@ final class ConduitCatalog {
     String problem(SemanticValue state) {
         String invalid = ConduitSemantics.problem(state);
         if (!invalid.isEmpty()) return invalid;
-        if (block == null) return "当前宿主缺少 Ender IO " + VERSION + " 导管束";
+        if (block == null) return "当前宿主缺少兼容的 Ender IO 导管束";
         if (bundle == null) return "当前宿主缺少固定版本的导管束操作接口";
         for (SemanticValue pipe : SemanticFields.get(state, "conduits").propertyValues().values()) {
             ConduitKind kind = ConduitKind.of(pipe);
-            if (!items.containsKey(kind)) return "当前宿主未启用导管材料：" + kind.item;
+            Binding binding = items.get(kind);
+            if (binding == null) return "当前宿主未启用导管材料：" + kind.item;
+            if (kind == ConduitKind.FLUID) {
+                int damage = SemanticFields.integer(pipe, "damage", -1);
+                if (!sources.containsKey(binding.type(damage))) return "当前 Ender IO 不提供流体导管档位 " + damage;
+            }
         }
         return "";
     }

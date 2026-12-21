@@ -2,6 +2,7 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaEntityCapture;
 
@@ -23,6 +24,7 @@ import club.heiqi.qz_architect.gtnh.forge.construction.ForgeEtFuturumBoatHost;
 
 /** 仅消费本次实时强关联证明；旧双记录来源保持缺口，重新捕获后才形成单船目标。 */
 public final class ForgeEtFuturumBoatInput implements VanillaEntityCapture.Capability {
+    private final String sourceVersion = ContentMod.ET_FUTURUM.installedVersion();
     private static final Set<String> BASE = new HashSet<>(Arrays.asList("id", "Pos", "Motion", "Rotation", "FallDistance", "Fire", "Air",
         "OnGround", "Dimension", "Invulnerable", "PortalCooldown", "UUIDMost", "UUIDLeast"));
 
@@ -65,7 +67,8 @@ public final class ForgeEtFuturumBoatInput implements VanillaEntityCapture.Capab
 
     @Override public boolean interpret(ForgeCaptureSource.EntityCell cell, club.heiqi.qz_architect.core.capture.ContentAssembler assembler) throws IOException {
         SemanticValue source = VanillaEntityCapture.source(cell, cell.nbt);
-        if (!cell.derivedBoat || !ForgeEtFuturumBoatHost.BOAT_ID.equals(cell.identity)
+        if (!cell.derivedBoat || !ContentMod.ET_FUTURUM.supports(sourceVersion)
+            || !ForgeEtFuturumBoatHost.BOAT_ID.equals(cell.identity)
             || !ForgeEtFuturumBoatHost.BOAT_CLASS.equals(cell.sourceClass)) return false;
         NBTTagCompound raw = NbtSnapshot.decode(cell.nbt);
         if (!pair(raw) || raw.getLong("UUIDMost") != cell.source.getMostSignificantBits()
@@ -79,7 +82,7 @@ public final class ForgeEtFuturumBoatInput implements VanillaEntityCapture.Capab
         NBTTagList angles = raw.getTagList("Rotation", 5);
         if (Float.floatToRawIntBits(angles.func_150308_e(0)) != Float.floatToRawIntBits(cell.yaw)
             || Float.floatToRawIntBits(angles.func_150308_e(1)) != Float.floatToRawIntBits(cell.pitch)) return false;
-        source = SemanticFields.with(source, "mod_version", SemanticValue.text(ForgeEtFuturumBoatHost.VERSION));
+        source = SemanticFields.with(source, "mod_version", SemanticValue.text(sourceVersion));
         SemanticValue state = SemanticValue.properties(SemanticValue.property("pose", EntityPose.from(cell.x, cell.y, cell.z, cell.yaw, 0)),
             SemanticValue.property("wood_domain", SemanticValue.text("minecraft")), SemanticValue.property("wood_type", SemanticValue.text("oak")),
             SemanticValue.property("passenger_seat", SemanticValue.bool(true)), SemanticValue.property("source", source));

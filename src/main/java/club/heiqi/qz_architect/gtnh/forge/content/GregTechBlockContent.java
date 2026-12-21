@@ -15,8 +15,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.common.blocks.BlockMetal;
-import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
 import club.heiqi.qz_architect.core.content.ContentRegistry;
@@ -27,7 +26,7 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-/** GT265 普通方块编码。每个适配器固定一份发布快照，数字只存在于宿主边界。 */
+/** GT 普通方块编码。每个适配器固定一份发布快照，数字只存在于宿主边界。 */
 public final class GregTechBlockContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static final String PROVIDER = "qz:gregtech-block";
     private static volatile Map<String, Table> tables = Collections.emptyMap();
@@ -80,8 +79,11 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
                 Materials[] materials = ((BlockMetal) block).mMats;
                 for (int meta = 0; meta < materials.length && meta < 16; meta++) {
                     Materials material = materials[meta];
-                    if (material != null && material.mMetaItemSubID > 0 && material.mHasParentMod)
-                        table.add(meta, "gregtech:" + material.getInternalName());
+                    // 新版 getInternalName() 仍返回 mName，旧宿主只提供这个原始标识。
+                    if (material != null && material.mMetaItemSubID > 0 && material.mHasParentMod
+                        && material.mName != null && !material.mName.isEmpty()) {
+                        table.add(meta, "gregtech:" + material.mName);
+                    }
                 }
             } else if (identity.equals("gregtech:gt.blockstones") || identity.equals("gregtech:gt.blockgranites")
                 || identity.equals("gregtech:gt.blockconcretes")) {
@@ -121,12 +123,13 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         activeNames=Collections.unmodifiableList(new java.util.ArrayList<>(active));
         named.addAll(activeNames);
         namedBlocks = new NamedBlocks(revision, named);
-        GregTechMetaBindings.publishBlockTable();
+        if (ContentMod.GREG_TECH.supportedHost()) {
+            GregTechMetaBindings.publishBlockTable();
+        }
     }
 
     public static boolean supportedHost() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && "5.09.54.265".equals(mod.getVersion());
+        return ContentMod.gregTechBlocks();
     }
     public static boolean supportsBlock(String identity, Block block) {
         return GregTechBlockSemantics.identities().contains(identity) && block != null
@@ -215,7 +218,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         if (problem.isEmpty() && axis != null && !axis.equals("y")) return "GT宿主无法编码该机壳的倾斜固有轴";
         String up = SemanticFields.text(state, "up");
         if (problem.isEmpty() && up != null && !up.equals("up")) return "GT宿主无法编码该方块的倾斜或倒置上方";
-        return !problem.isEmpty() ? problem : table == null ? "当前GT宿主缺少5.09.54.265目标编码或方块ABI"
+        return !problem.isEmpty() ? problem : table == null ? "当前GT宿主缺少目标编码或方块ABI"
             : entry(state) == null ? "当前GT宿主未发布该命名部件或材料" : "";
     }
     private Entry entry(SemanticValue state) {

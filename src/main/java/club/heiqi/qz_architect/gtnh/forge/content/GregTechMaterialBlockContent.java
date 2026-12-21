@@ -20,7 +20,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import cpw.mods.fml.common.Loader;
-import cpw.mods.fml.common.ModContainer;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import gregtech.api.GregTechAPI;
 import gregtech.api.enums.Materials;
 import gregtech.api.enums.OrePrefixes;
@@ -44,10 +44,9 @@ import club.heiqi.qz_architect.platform.forge.content.ForgeSourceInput;
 import club.heiqi.qz_architect.platform.forge.content.NbtSnapshot;
 import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
-/** MIT；GT265动态材料只在loadComplete发布命名表，旧SOURCE保留缺少来源命名事实的缺口。 */
+/** MIT；GT动态材料只在loadComplete发布命名表，旧SOURCE保留缺少来源命名事实的缺口。 */
 public final class GregTechMaterialBlockContent implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static final String PROVIDER = GregTechMaterialBlockSemantics.PROVIDER;
-    private static final String VERSION = "5.09.54.265";
     private static volatile Map<String, Table> current = Collections.emptyMap();
     private static volatile long revision;
     private static boolean installed;
@@ -74,8 +73,7 @@ public final class GregTechMaterialBlockContent implements ForgeBlockContent.Ada
     }
 
     public static boolean supportedHost() {
-        ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
-        return mod != null && VERSION.equals(mod.getVersion());
+        return ContentMod.GREG_TECH.supportedHost();
     }
 
     /** 共同宿主生命周期调用；表和条目无可变ItemStack，已取得用途继续消费原先快照。 */
@@ -90,19 +88,19 @@ public final class GregTechMaterialBlockContent implements ForgeBlockContent.Ada
     }
 
     private static Table build(String identity, Map<Class<?>, TextureAbi> textures) {
-        if (!supportedHost()) return Table.missing("当前宿主缺少GT5.09.54.265材料块版本");
+        if (!supportedHost()) return Table.missing("当前宿主缺少GT材料块版本");
         boolean gt = GregTechMaterialBlockSemantics.GT_SHEET.equals(identity);
         if (!gt && !Loader.isModLoaded("bartworks")) return Table.missing("当前宿主缺少BartWorks材料系统");
         Object candidate = Block.blockRegistry.getObject(identity);
         if (!(candidate instanceof Block) || !identity.equals(Block.blockRegistry.getNameForObject(candidate))
             || !expectedClass(identity).equals(candidate.getClass().getName()))
-            return Table.missing("GT265材料块注册名或确切方块ABI不符：" + identity);
+            return Table.missing("GT材料块注册名或确切方块ABI不符：" + identity);
         Block block = (Block) candidate;
         Item item = Item.getItemFromBlock(block);
         String itemKey = item == null ? null : (String) Item.itemRegistry.getNameForObject(item);
         if (!(item instanceof ItemBlock) || !"gregtech.common.blocks.ItemStorage".equals(item.getClass().getName())
             || Block.getBlockFromItem(item) != block || itemKey == null || Item.itemRegistry.getObject(itemKey) != item)
-            return Table.missing("GT265材料块缺少可往返的确切ItemStorage物品形式：" + identity);
+            return Table.missing("GT材料块缺少可往返的确切ItemStorage物品形式：" + identity);
         TextureAbi texture = textures.get(block.getClass());
         if (texture == null) {
             texture = TextureAbi.resolve(block.getClass());
@@ -151,25 +149,25 @@ public final class GregTechMaterialBlockContent implements ForgeBlockContent.Ada
                 Class<?> type = Class.forName("bartworks.system.material.Werkstoff");
                 Field field = type.getDeclaredField("werkstoffHashMap");
                 if (!Modifier.isPublic(field.getModifiers()) || !Modifier.isStatic(field.getModifiers()))
-                    throw new IllegalStateException("GT265 Werkstoff材料注册表不是public static字段");
+                    throw new IllegalStateException("GT Werkstoff材料注册表不是public static字段");
                 werkstoffType = type;
                 werkstoffRegistry = field;
             }
             Object raw = werkstoffRegistry.get(null);
-            if (!(raw instanceof Map)) throw new IllegalStateException("GT265 Werkstoff材料注册表不是Java Map");
+            if (!(raw instanceof Map)) throw new IllegalStateException("GT Werkstoff材料注册表不是Java Map");
             Map<Integer, IOreMaterial> result = new TreeMap<>();
             for (Map.Entry<?, ?> part : ((Map<?, ?>) raw).entrySet()) {
                 Object key = part.getKey(), value = part.getValue();
-                if (!(key instanceof Short)) throw new IllegalStateException("GT265 Werkstoff材料注册表键不是Short");
+                if (!(key instanceof Short)) throw new IllegalStateException("GT Werkstoff材料注册表键不是Short");
                 if (value == null) continue;
                 if (!(value instanceof IOreMaterial) || !werkstoffType.isInstance(value))
-                    throw new IllegalStateException("GT265 Werkstoff材料注册表值不是实际Werkstoff/IOreMaterial");
+                    throw new IllegalStateException("GT Werkstoff材料注册表值不是实际Werkstoff/IOreMaterial");
                 int metadata = ((Short) key).intValue();
                 if (metadata >= 0 && metadata < Short.MAX_VALUE) result.put(metadata, (IOreMaterial) value);
             }
             return result;
         } catch (ReflectiveOperationException | SecurityException | LinkageError failure) {
-            throw new IllegalStateException("GT265 Werkstoff材料注册表窄ABI读取失败", failure);
+            throw new IllegalStateException("GT Werkstoff材料注册表窄ABI读取失败", failure);
         }
     }
 
@@ -192,7 +190,7 @@ public final class GregTechMaterialBlockContent implements ForgeBlockContent.Ada
             GregTechMaterialBlockContent host = new GregTechMaterialBlockContent(identity, tables.get(identity));
             registry.register(identity, PROVIDER, null, (cell, assembler) -> {
                 NBTTagCompound data = cell.nbt == null ? null : NbtSnapshot.decode(cell.nbt);
-                boolean exact = VERSION.equals(cell.modVersion) && expectedClass(identity).equals(cell.implementation);
+                boolean exact = ContentMod.GREG_TECH.supports(cell.modVersion) && expectedClass(identity).equals(cell.implementation);
                 SemanticValue state = exact ? host.observe(cell.metadata, data)
                     : host.extras(identity, unnamed(cell.metadata, "GT材料块捕获来源版本或确切方块ABI不符"),
                         data, true, cell.x, cell.y, cell.z);
@@ -324,7 +322,7 @@ public final class GregTechMaterialBlockContent implements ForgeBlockContent.Ada
             try {
                 Method getter = type.getDeclaredMethod("getTextures", int.class);
                 if (!"[[Lgregtech.api.interfaces.ITexture;".equals(getter.getReturnType().getName()))
-                    return new TextureAbi(null, "GT材料块getTextures返回类型与265确切ABI不符");
+                    return new TextureAbi(null, "GT材料块getTextures返回类型与目标ABI不符");
                 return new TextureAbi(getter, "");
             } catch (NoSuchMethodException | SecurityException | LinkageError failure) {
                 return new TextureAbi(null, "GT材料块getTextures数据ABI不可用：" + failure.getClass().getSimpleName());
