@@ -575,7 +575,10 @@ public final class GregTechMetaBindings {
             for (Entry entry : entries) {
                 if (!(entry.binding instanceof UseBinding)) { values.add(entry); continue; }
                 Binding binding = java.util.Objects.requireNonNull(((UseBinding) entry.binding).bindUse(prototype, fluids, items));
-                values.add(new Entry(entry.id, binding, entry.profile, entry.declaration, entry.tankDeclaration,
+                // 同一模块既认领资源又执行操作时，现场读取和 NBT 解码必须共用本次绑定。
+                // 被替换的操作仍由原声明核对资源来源。
+                Binding declaration = entry.declaration == entry.binding ? binding : entry.declaration;
+                values.add(new Entry(entry.id, binding, entry.profile, declaration, entry.tankDeclaration,
                     entry.generatorDeclaration, entry.requiresConfiguration, entry.configuration));
             }
             return new Snapshot(values, hostRevision, semantics, hatchContext, machineConfiguration, coverSidePolicy);
