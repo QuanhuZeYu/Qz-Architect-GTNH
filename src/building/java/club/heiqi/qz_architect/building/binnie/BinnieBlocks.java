@@ -40,7 +40,8 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeStoredItems;
 /** 世界元数据固定为零，方块实体只承载 Binnie 的扩展编号。 */
 public final class BinnieBlocks implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
     private static final List<String> VERSIONS = Arrays.asList(
-        "2.4.4", "2.5.22", "2.5.23", "2.5.24", "2.6.32", "2.6.34", "2.6.47", "2.6.48", "2.6.51", "2.6.52", "2.6.54");
+        "2.3.4", "2.4.4", "2.4.7", "2.4.8", "2.5.22", "2.5.23", "2.5.24", "2.6.32",
+        "2.6.34", "2.6.47", "2.6.48", "2.6.51", "2.6.52", "2.6.54");
     private static final Map<String, BinnieBlocks> INSTALLED = new HashMap<>();
     private static final String TILE = "binnie.core.block.TileEntityMetadata";
     private static final String TILE_ID = "binnie.tile.metadata";

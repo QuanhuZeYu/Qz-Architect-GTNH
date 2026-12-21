@@ -30,7 +30,8 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 public final class LittleTilesBlocks implements ForgeBlockContent.Adapter, ForgeBlockContent.PairedInstallation {
     private static final String ID = LittleTilesSemantics.BLOCK;
     private static final String PROVIDER = LittleTilesSemantics.PROVIDER;
-    private static final List<String> BYTE_SIZES = Arrays.asList("1.3.1-GTNH", "1.5.14-GTNH");
+    private static final List<String> BYTE_SIZES = Arrays.asList(
+        "1.3.0-GTNH", "1.3.1-GTNH", "1.4.0-GTNH", "1.5.14-GTNH");
     private static final List<String> INT_SIZES = Arrays.asList(
         "1.6.28", "1.6.30", "1.6.44", "1.6.53", "1.6.59", "1.6.63", "1.6.67");
     private static final String CARRIER = "com.creativemd.littletiles.common.blocks.BlockTile";

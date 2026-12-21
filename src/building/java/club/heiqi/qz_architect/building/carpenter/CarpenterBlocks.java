@@ -32,7 +32,9 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
 /** 木匠方块、坡、楼梯以实体形状为准，世界 metadata 可以被主体覆盖物改写。 */
 public final class CarpenterBlocks implements ForgeBlockContent.Adapter {
-    private static final List<String> VERSIONS = Arrays.asList("3.6.2-GTNH", "3.7.0-GTNH", "3.7.2-GTNH", "3.7.3-GTNH");
+    private static final List<String> VERSIONS = Arrays.asList(
+        "3.5.3-GTNH", "3.5.5-GTNH", "3.6.2-GTNH", "3.6.3-GTNH", "3.6.4-GTNH",
+        "3.7.0-GTNH", "3.7.2-GTNH", "3.7.3-GTNH");
     private static final String[] TYPES = {
         CarpenterSemantics.BLOCK, CarpenterSemantics.SLOPE, CarpenterSemantics.STAIRS };
     private final String identity;

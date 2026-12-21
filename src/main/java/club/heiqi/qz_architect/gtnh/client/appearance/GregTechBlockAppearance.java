@@ -26,7 +26,7 @@ public final class GregTechBlockAppearance {
         Block block = state.block;
         String identity = (String) Block.blockRegistry.getNameForObject(block);
         if (!GregTechBlockContent.supportsBlock(identity, block))
-            throw new VanillaBlockAppearance.Unavailable("GT普通方块宿主类型不符合265定义");
+            throw new VanillaBlockAppearance.Unavailable("GT普通方块与当前宿主发布的类型不符");
         if (!identity.equals("gregtech:gt.blockglass1") && !identity.equals("gregtech:gt.blocktintedglass")
             && !identity.equals("gregtech:gt.block.longdistancepipe") && !identity.startsWith("gregtech:gt.blockcasings")) {
             // 普通块模型与金属围栏邻接均走宿主自有网格；围栏仍按真实栏杆形状连接目标邻格。

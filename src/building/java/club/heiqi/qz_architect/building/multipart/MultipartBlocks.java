@@ -43,7 +43,9 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 public final class MultipartBlocks implements ForgeBlockContent.Adapter {
     private static final String ID = MultipartSemantics.CONTRACT;
     private static final String PROVIDER = MultipartSemantics.PROVIDER;
-    private static final List<String> VERSIONS = Arrays.asList("1.5.0", "1.6.8", "1.7.1", "1.7.2", "1.7.7", "1.7.10", "1.7.12", "1.7.15", "1.7.16", "1.7.18");
+    private static final List<String> VERSIONS = Arrays.asList(
+        "1.4.8", "1.5.0", "1.5.1", "1.6.2", "1.6.8", "1.7.1", "1.7.2",
+        "1.7.7", "1.7.10", "1.7.12", "1.7.15", "1.7.16", "1.7.18");
     private static final String BLOCK = "codechicken.multipart.BlockMultipart";
     private static volatile MultipartNative nativeApi;
     private final ForgeSourceInput input;

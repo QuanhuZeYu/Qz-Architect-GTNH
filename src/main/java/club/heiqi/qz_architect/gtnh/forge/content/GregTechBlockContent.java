@@ -14,7 +14,6 @@ import net.minecraft.nbt.NBTTagCompound;
 
 import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
-import gregtech.common.blocks.BlockMetal;
 import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Interpretation;
 import club.heiqi.qz_architect.core.construction.ConstructionData.Material;
@@ -69,14 +68,18 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     }
     private static void publishNamed(java.util.List<NamedBlock> active) {
         if (!supportedHost()) return;
+        String version = ContentMod.GREG_TECH_BLOCKS_ONLY.installedVersion();
+        boolean legacy = version != null && version.startsWith("5.09.45.");
         Map<String, Mutable> parts = new LinkedHashMap<>();
         for (String identity : GregTechBlockSemantics.identities()) {
             Block block = registered(identity);
-            if (block == null || !supportsBlock(identity, block)) continue;
+            String type = legacy ? legacyClass(identity) : expectedClass(identity);
+            if (block == null || !type.equals(block.getClass().getName())) continue;
             Mutable table = new Mutable(block);
-            if (block instanceof BlockMetal) {
+            if (metal(identity)) {
+                Materials[] materials = metals(block, type);
+                if (materials == null) continue;
                 table.namedParts = false;
-                Materials[] materials = ((BlockMetal) block).mMats;
                 for (int meta = 0; meta < materials.length && meta < 16; meta++) {
                     Materials material = materials[meta];
                     // 新版 getInternalName() 仍返回 mName，旧宿主只提供这个原始标识。
@@ -132,11 +135,45 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         return ContentMod.gregTechBlocks();
     }
     public static boolean supportsBlock(String identity, Block block) {
-        return GregTechBlockSemantics.identities().contains(identity) && block != null
-            && expectedClass(identity).equals(block.getClass().getName());
+        Table table = tables.get(identity);
+        return table != null && table.block == block;
+    }
+
+    private static boolean metal(String identity) {
+        return identity.startsWith("gregtech:gt.blockmetal") || identity.startsWith("gregtech:gt.blockgem");
+    }
+
+    // 两代储存块的类名不同。仅在发布时核对公开数组，避免解析另一代不存在的类。
+    private static Materials[] metals(Block block, String type) {
+        try {
+            return (Materials[]) read(field(block.getClass(), "mMats", type, Materials[].class), block);
+        } catch (ReflectiveOperationException | IOException | LinkageError missing) {
+            expectedFailure(missing);
+            return null;
+        }
+    }
+
+    /** 5.09.45 只有这些方块与当前合同共享注册名及变体含义。 */
+    private static String legacyClass(String identity) {
+        if (metal(identity)) return "gregtech.common.blocks.GT_Block_Metal";
+        switch (identity) {
+            case "gregtech:gt.block.longdistancepipe": return "gregtech.api.items.GT_Block_LongDistancePipe";
+            case "gregtech:gt.blockstones": return "gregtech.common.blocks.GT_Block_Stones";
+            case "gregtech:gt.blockgranites": return "gregtech.common.blocks.GT_Block_Granites";
+            case "gregtech:gt.blockconcretes": return "gregtech.common.blocks.GT_Block_Concretes";
+            case "gregtech:gt.blockreinforced": return "gregtech.common.blocks.GT_Block_Reinforced";
+            case "gregtech:gt.blockcasings2": return "gregtech.common.blocks.GT_Block_Casings2";
+            case "gregtech:gt.blockcasings3": return "gregtech.common.blocks.GT_Block_Casings3";
+            case "gregtech:gt.blockcasings4": return "gregtech.common.blocks.GT_Block_Casings4";
+            case "gregtech:gt.blockcasings6": return "gregtech.common.blocks.GT_Block_Casings6";
+            case "gregtech:gt.blockcasings8": return "gregtech.common.blocks.GT_Block_Casings8";
+            case "gregtech:gt.blockcasings9": return "gregtech.common.blocks.GT_Block_Casings9";
+            case "gregtech:gt.blockcasings.cyclotron_coils": return "gregtech.common.blocks.GT_Cyclotron_Coils";
+            default: return "";
+        }
     }
     private static String expectedClass(String identity) {
-        if (identity.matches("gregtech:gt.block(?:metal|gem)[0-9]+")) return "gregtech.common.blocks.BlockMetal";
+        if (metal(identity)) return "gregtech.common.blocks.BlockMetal";
         switch (identity) {
             case "gregtech:gt.blockglass1": return "gregtech.common.blocks.BlockGlass1";
             case "gregtech:gt.blocktintedglass": return "gregtech.common.blocks.BlockTintedIndustrialGlass";

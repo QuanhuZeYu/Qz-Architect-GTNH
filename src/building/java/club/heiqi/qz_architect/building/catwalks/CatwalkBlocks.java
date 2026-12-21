@@ -29,7 +29,8 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 
 /** 走道与笼梯的照明、胶带、底板由原生方块身份携带，不能只比较元数据。 */
 public final class CatwalkBlocks implements ForgeBlockContent.Adapter, ForgeSourceInput.SourceAdapter {
-    private static final List<String> VERSIONS = Arrays.asList("2.3.2-GTNH", "2.4.0-GTNH", "2.4.1-GTNH", "2.4.2-GTNH");
+    private static final List<String> VERSIONS = Arrays.asList(
+        "2.2.1-GTNH", "2.2.2-GTNH", "2.3.2-GTNH", "2.4.0-GTNH", "2.4.1-GTNH", "2.4.2-GTNH");
     private static final String PACKAGE = "com.thecodewarrior.catwalks.";
     private final String identity;
     private final Block nativeBlock;

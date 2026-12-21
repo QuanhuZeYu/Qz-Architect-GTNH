@@ -2,7 +2,7 @@
 
 为建筑师增加工业设备、管线、建材和装饰支持。工业与建筑扩展可以单独安装，也可以一起使用。
 
-当前源码为 GTNH 2.9.0 至 2.9.3 共用同一套扩展。旧整合包按已安装的内容提供可用子集。跨存档施工时，缺少机型、管件档位或配置能力的项目会在扣料前提示。
+当前源码在 GTNH 2.6.0 至 2.9.3 的正式版和 [Qz-GTNH](https://github.com/QuanhuZeYu/Qz-GTNH) 列出的预览版上共用一套扩展。2.9.0-beta-3 之前，GregTech 支持已识别的普通方块。从 beta-3 起还支持下文列出的机器、管线和矿石。目标端缺少机型、管件档位或配置能力时，会在扣料前提示。
 
 [下载扩展](https://github.com/QuanhuZeYu/Qz-Architect-GTNH/releases) · [主模组安装说明](https://github.com/QuanhuZeYu/Qz-Architect-Minecraft#安装) · [0.1.0-beta2 更新说明](.changelogs/0.1.0-beta2.md) · [工业设备](#工业设备) · [建筑装饰](#建筑装饰)
 

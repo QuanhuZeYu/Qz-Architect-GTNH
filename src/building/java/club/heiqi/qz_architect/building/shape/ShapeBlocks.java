@@ -32,7 +32,9 @@ import club.heiqi.qz_architect.platform.forge.content.VanillaCaptureAdapter;
 /** 两种发光状态是不同的原生方块，并非形状编号或朝向位。 */
 public final class ShapeBlocks implements ForgeBlockContent.Adapter {
 
-    private static final List<String> VERSIONS = Arrays.asList("1.10.1", "1.11.5", "1.11.6", "1.12.13", "1.12.14", "1.12.17", "1.12.18", "1.12.19");
+    private static final List<String> VERSIONS = Arrays.asList(
+        "1.9.5", "1.10.1", "1.10.2", "1.11.5", "1.11.6", "1.12.13",
+        "1.12.14", "1.12.17", "1.12.18", "1.12.19");
     private static final String BLOCK = "gcewing.architecture.common.block.BlockShape";
     private static final String[] IDENTITIES = { ShapeSemantics.CONTRACT, ShapeSemantics.CONTRACT_SE };
     private final String identity;
