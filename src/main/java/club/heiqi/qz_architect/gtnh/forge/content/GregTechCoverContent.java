@@ -55,6 +55,7 @@ public final class GregTechCoverContent {
         private final GregTechCoverBindings.Snapshot bindings;
         private final Map<String, Registration> registrations;
         private final Map<String, Bound> entries;
+        private final Map<String, String> unavailable;
         private final Map<Integer, String> names;
         // 同次FML数字映射发布闭包：机器与盖板共同固定此表，不限于盖板物品。
         private final GregTechItemNames itemNames;
@@ -62,24 +63,42 @@ public final class GregTechCoverContent {
         private final GregTechFluidFacts fluidFacts;
         GregTechFluidFacts fluidFacts() { return fluidFacts; }
         private Snapshot(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
-            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries, Map<Integer, String> names, GregTechItemNames items, GregTechFluidFacts fluids) {
+            GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<String, Bound> entries,
+            Map<String, String> unavailable, Map<Integer, String> names, GregTechItemNames items, GregTechFluidFacts fluids) {
             this.profiles = profiles; this.nativeRevision = nativeRevision; this.mappingGeneration = generation; this.problem = problem;
             this.bindings = bindings; this.revision = Math.addExact(nativeRevision, bindings.revision());
             this.itemNames = java.util.Objects.requireNonNull(items);
             this.fluidFacts = java.util.Objects.requireNonNull(fluids);
             this.registrations = Collections.unmodifiableMap(new HashMap<>(registrations));
+            this.unavailable = Collections.unmodifiableMap(new HashMap<>(unavailable));
             this.entries = Collections.unmodifiableMap(new HashMap<>(entries)); this.names = Collections.unmodifiableMap(new HashMap<>(names));
         }
         private Snapshot(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) {
             this.profiles = profiles; this.nativeRevision = previous.nativeRevision; this.revision = previous.revision;
             this.mappingGeneration = previous.mappingGeneration; this.problem = previous.problem; this.bindings = previous.bindings;
+            this.unavailable = previous.unavailable;
             this.registrations = previous.registrations; this.entries = previous.entries; this.names = previous.names; this.itemNames = previous.itemNames; this.fluidFacts = previous.fluidFacts;
         }
-        private Bound find(String name, int damage) {
+        private String registrationKey(String name, int damage) {
             String exact = key(name, damage);
-            return entries.containsKey(exact) ? entries.get(exact) : entries.get(key(name, 32767));
+            return entries.containsKey(exact) ? exact : key(name, 32767);
         }
-        private Bound find(int id) { return find(names.get(id & 65535), id >>> 16); }
+        // 调查和采集只访问可用绑定。正式解码、计料和原生拆换均须保留单件缺口。
+        private Bound available(int id) {
+            return entries.get(registrationKey(names.get(id & 65535), id >>> 16));
+        }
+        private Bound find(String name, int damage) throws ForgeBlockContent.HostEncodingGap {
+            String selected = registrationKey(name, damage);
+            Bound bound = entries.get(selected);
+            if (bound == null) {
+                String problem = unavailable.get(selected);
+                if (problem != null) throw gap(problem);
+            }
+            return bound;
+        }
+        private Bound find(int id) throws ForgeBlockContent.HostEncodingGap {
+            return find(names.get(id & 65535), id >>> 16);
+        }
 
         @Override public ForgeCaptureSource.Connections open(WorldServer world, CaptureRequest request) {
             return new GregTechChannelSurvey(this, world, request);
@@ -90,7 +109,7 @@ public final class GregTechCoverContent {
         }
 
         String channelProfile(int id) {
-            Bound bound = find(id);
+            Bound bound = available(id);
             return bound == null || GregTechChannel.network(bound.profile) == null ? null : bound.profile;
         }
 
@@ -224,13 +243,22 @@ public final class GregTechCoverContent {
     private static Snapshot compose(GregTechCoverProfiles.Snapshot profiles, long nativeRevision, long generation, String problem,
         GregTechCoverBindings.Snapshot bindings, Map<String, Registration> registrations, Map<Integer, String> names, GregTechItemNames items, GregTechFluidFacts fluids) throws IOException {
         Map<String, Bound> entries = new HashMap<>();
+        Map<String, String> unavailable = new HashMap<>();
         for (Map.Entry<String, Registration> raw : registrations.entrySet()) {
-            Registration registration = raw.getValue(); entries.put(raw.getKey(), null);
+            Registration registration = raw.getValue();
+            entries.put(raw.getKey(), null);
             if (registration.facts == null) continue;
-            GregTechCoverBindings.Entry prepared = bindings.prepare(registration.facts.withResources(items, fluids));
-            if (prepared != null) entries.put(raw.getKey(), new Bound(registration, prepared));
+            try {
+                GregTechCoverBindings.Entry prepared = bindings.prepare(registration.facts.withResources(items, fluids));
+                if (prepared != null) entries.put(raw.getKey(), new Bound(registration, prepared));
+            } catch (ForgeBlockContent.HostEncodingGap | LinkageError missing) {
+                // 保留精确键，不能让通配成品接管。重发时仍从原生事实重新准备该件。
+                expectedFailure(missing);
+                unavailable.put(raw.getKey(), "GT盖板不可用：" + raw.getKey() + "，" + missing.getMessage());
+            }
         }
-        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, names, items, fluids);
+        return new Snapshot(profiles, nativeRevision, generation, problem, bindings, registrations, entries, unavailable,
+            names, items, fluids);
     }
     /** 无锁、无发布副作用；旧Job和事件基表都不会被纯profile更新污染。 */
     public static Snapshot rebind(Snapshot previous, GregTechCoverProfiles.Snapshot profiles) { return new Snapshot(previous, profiles); }
@@ -284,7 +312,7 @@ public final class GregTechCoverContent {
         for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
             Object cover = validCoverAt(tile, side);
             if (cover == null) continue;
-            Bound bound = snapshot.find(readNativeId(cover));
+            Bound bound = snapshot.available(readNativeId(cover));
             if (bound == null || !bound.prepared.requiresInstanceFacts()) continue;
             try {
                 preflightObservedBinding(tile, cover, bound, "现场盖板确切实现偏离固定注册");

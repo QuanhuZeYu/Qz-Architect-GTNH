@@ -269,7 +269,12 @@ final class GregTechTecTechCoverBindings {
             meta = nativeClass(META, loader);
             gtHost = nativeClass(GT_HOST, loader);
             base = method(meta, "getBaseMetaTileEntity", META, gtHost);
-            frequency = method(type, "getFrequency", Kind.ENDER.type, String.class);
+            try {
+                frequency = method(type, "getFrequency", Kind.ENDER.type, String.class);
+            } catch (NoSuchMethodException missing) {
+                // 早期版本按整格流体宿主保存地址，拆盖还会注销它。不能把缺失字段当成空频率。
+                throw gap("当前 TecTech 末影流体盖板未按面保存频率，无法安全迁移频道", missing);
+            }
             privateChannel = method(type, "isPrivateChannel", Kind.ENDER.type, boolean.class);
             owner = staticMethod(type, "getOwner", Kind.ENDER.type, UUID.class, Object.class);
             checkedLegacy = type.getDeclaredField("checkedLegacyBinding");
