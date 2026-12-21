@@ -205,7 +205,8 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.UseBin
         if (!automatic) {
             SemanticValue[] templates = GregTechMEInputCodec.templates(value);
             for (int slot = 0; slot < templates.length; slot++) {
-                Object desired = codec.template(item, templates[slot]), actual = call(facts.getConfig, meta, slot);
+                Object desired = codec.template(item, templates[slot]);
+                Object actual = facts.templates.get(meta, slot);
                 boolean equal = item ? ItemStack.areItemStacksEqual((ItemStack) actual, (ItemStack) desired)
                     : actual == null ? desired == null : desired != null && ((FluidStack) actual).isFluidEqual((FluidStack) desired);
                 if (!equal) call(facts.setConfig, meta, slot, desired);
@@ -277,10 +278,55 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.UseBin
         }
     }
 
+    private interface TemplateReader {
+        Object get(Object meta, int slot) throws IOException;
+        default void requireLayout(Object meta) throws IOException {}
+    }
+
+    /** 早期 ME 输入仓只有 setter。只读原生配置副本，不接触抽取数量和网络镜像。 */
+    private static final class SlotTemplates implements TemplateReader {
+        private final Field slots, config;
+        private final Class<?> slotType;
+
+        SlotTemplates(Class<?> type, Class<?> template) throws ReflectiveOperationException, IOException {
+            slotType = nativeClass(type.getName() + "$Slot", type.getClassLoader());
+            slots = type.getDeclaredField("slots");
+            int flags = slots.getModifiers();
+            if (slotType.getDeclaringClass() != type || slots.getType().getComponentType() != slotType
+                || !Modifier.isProtected(flags) || !Modifier.isFinal(flags) || Modifier.isStatic(flags))
+                throw gap("ME输入模板槽声明变化");
+            config = field(slotType, "config", slotType.getName(), template);
+            if (!Modifier.isFinal(config.getModifiers())) throw gap("ME输入模板不是固定配置");
+            slots.setAccessible(true);
+        }
+
+        private Object[] entries(Object meta) throws IOException {
+            Object value = read(slots, meta);
+            if (value == null || value.getClass() != slots.getType()
+                || ((Object[]) value).length != GregTechMEInputProfile.TEMPLATE_SLOTS) throw gap("ME输入模板数组布局变化");
+            return (Object[]) value;
+        }
+
+        @Override public void requireLayout(Object meta) throws IOException {
+            entries(meta);
+        }
+
+        @Override public Object get(Object meta, int slot) throws IOException {
+            Object[] entries = entries(meta);
+            if (slot < 0 || slot >= entries.length || entries[slot] == null) return null;
+            Object entry = entries[slot];
+            if (entry.getClass() != slotType) throw gap("ME输入模板槽实际类型变化");
+            Object value = read(config, entry);
+            if (value == null) return null;
+            return config.getType() == ItemStack.class ? ((ItemStack) value).copy() : ((FluidStack) value).copy();
+        }
+    }
+
     private static final class Facts extends AppearanceFacts {
         final Field fluid; final Class<?> baseType; final int localSlots;
         final Method real, base, baseMeta, baseId, energy, steam, put;
-        final Method getMinimum, setMinimum, getRefresh, setRefresh, getAutomatic, setAutomatic, getAllSides, setAllSides, getConfig, setConfig;
+        final Method getMinimum, setMinimum, getRefresh, setRefresh, getAutomatic, setAutomatic, getAllSides, setAllSides, setConfig;
+        final TemplateReader templates;
         Facts(AppearanceFacts fixed) throws ReflectiveOperationException, IOException {
             super(fixed); ClassLoader loader = type.getClassLoader(); String owner = item ? ITEM_TYPE : FLUID_TYPE;
             localSlots = item ? 2 : 1;
@@ -312,11 +358,21 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.UseBin
             setAutomatic = method(type, item ? "setAutoPullItemList" : "setAutoPullFluidList", owner, void.class, boolean.class);
             getAllSides = method(type, "connectsToAllSides", owner, boolean.class); setAllSides = method(type, "setConnectsToAllSides", owner, void.class, boolean.class);
             Class<?> template = item ? ItemStack.class : FluidStack.class;
-            getConfig = method(type, "getSlotConfig", owner, template, int.class); setConfig = method(type, "setSlotConfig", owner, void.class, int.class, template);
+            setConfig = method(type, "setSlotConfig", owner, void.class, int.class, template);
+            templates = templateReader(owner, template);
             shape(prototype, true);
+        }
+        private TemplateReader templateReader(String owner, Class<?> template) throws ReflectiveOperationException, IOException {
+            try {
+                Method getter = method(type, "getSlotConfig", owner, template, int.class);
+                return (meta, slot) -> call(getter, meta, slot);
+            } catch (NoSuchMethodException absent) {
+                return new SlotTemplates(type, template);
+            }
         }
         ItemStack[] shape(Object meta, boolean detached) throws IOException {
             identity(meta);
+            templates.requireLayout(meta);
             ItemStack[] slots = (ItemStack[]) call(real, meta);
             if (slots == null || slots.length != localSlots) throw gap("ME真实本地backing布局变化");
             Object carrier = call(base, meta);
@@ -339,7 +395,8 @@ public final class GregTechMEInputBinding implements GregTechMetaBindings.UseBin
         SemanticValue configuration(GregTechMEInputProfile profile, Object meta, GregTechMEInputCodec codec) throws IOException {
             boolean automatic = (Boolean) call(getAutomatic, meta); List<SemanticValue> templates = new ArrayList<>();
             if (!automatic) for (int slot = 0; slot < GregTechMEInputProfile.TEMPLATE_SLOTS; slot++) {
-                Object config = call(getConfig, meta, slot); if (config == null) continue;
+                Object config = this.templates.get(meta, slot);
+                if (config == null) continue;
                 NBTTagCompound tag = new NBTTagCompound();
                 if (item) ((ItemStack) config).writeToNBT(tag); else ((FluidStack) config).writeToNBT(tag);
                 templates.add(GregTechMEInputProfile.entry(slot, item ? codec.item(tag) : codec.fluid(tag)));

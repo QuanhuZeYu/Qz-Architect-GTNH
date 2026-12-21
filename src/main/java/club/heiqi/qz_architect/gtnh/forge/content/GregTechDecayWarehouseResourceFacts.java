@@ -3,10 +3,11 @@ package club.heiqi.qz_architect.gtnh.forge.content;
 import static club.heiqi.qz_architect.gtnh.forge.content.GregTechAbi.*;
 import java.io.IOException;
 import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.Method;
-import java.util.Collection;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -72,8 +73,17 @@ final class GregTechDecayWarehouseResourceFacts {
             isotope = privateField(type, "isotope", ItemStack.class, false); product = privateField(type, "product", ItemStack.class, false);
             storedIsotope = privateField(type, "storedIsotope", double.class, false); storedProduct = privateField(type, "storedProduct", double.class, false);
             pending = privateField(type, "pendingInputs", ArrayList.class, true);
-            saveItems = staticMethod(nativeClass("gregtech.api.util.GTUtility"), "saveItemList", "gregtech.api.util.GTUtility", NBTTagList.class, Collection.class);
+            saveItems = saveItemList(type.getClassLoader());
             method(type, "saveNBTData", TYPE, void.class, NBTTagCompound.class);
+        }
+        private static Method saveItemList(ClassLoader loader) throws ReflectiveOperationException, IOException {
+            Class<?> utility = nativeClass("gregtech.api.util.GTUtility", loader);
+            try {
+                return staticMethod(utility, "saveItemList", utility.getName(), NBTTagList.class, Collection.class);
+            } catch (NoSuchMethodException absent) {
+                // 早期版本按 List 保存。现场仍须是同一 ArrayList，读回时原生会向队列追加。
+                return staticMethod(utility, "saveItemList", utility.getName(), NBTTagList.class, List.class);
+            }
         }
         void require(ForgeGregTechMachines.Definition definition, Object meta) throws IOException {
             registry.published("衰变仓");

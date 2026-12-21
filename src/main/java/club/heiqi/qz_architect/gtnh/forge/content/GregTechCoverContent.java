@@ -99,6 +99,13 @@ public final class GregTechCoverContent {
         private Bound find(int id) throws ForgeBlockContent.HostEncodingGap {
             return find(names.get(id & 65535), id >>> 16);
         }
+        private Bound findOnCarrier(int id, Object cover) throws ForgeBlockContent.HostEncodingGap {
+            Bound bound = find(id);
+            // 第三方绑定可能未接管这件盖板，现场仍可能持有会随拆盖注销的整格流体地址。
+            if (bound == null && GregTechTecTechCoverBindings.isEnderFluidLink(cover.getClass()))
+                throw gap("现场 TecTech 末影流体盖板缺少频道迁移绑定，须保留原载体");
+            return bound;
+        }
 
         @Override public ForgeCaptureSource.Connections open(WorldServer world, CaptureRequest request) {
             return new GregTechChannelSurvey(this, world, request);
@@ -734,7 +741,7 @@ public final class GregTechCoverContent {
             boolean positionState = GregTechMetricsCoverBinding.isMetricsType(cover.getClass())
                 || GregTechWirelessCoverBindings.publishesSignal(cover.getClass())
                 || "gtPlusPlus.xmod.gregtech.common.covers.CoverToggleVisual".equals(cover.getClass().getName());
-            Bound bound = snapshot.find(readNativeId(cover));
+            Bound bound = snapshot.findOnCarrier(readNativeId(cover), cover);
             // 写后回调按目标adapter分派；跨适配器替换不能仅凭旧方声明放行注销义务。
             if (bound != null && bound.prepared.hasNativeRemoval()
                 && (context.content.adapter(context.target.semanticIdentity) != owner || !isCarrier(context.replacement)))
@@ -804,7 +811,7 @@ public final class GregTechCoverContent {
             if (cover == null) continue;
             requireEmptyChest(cover);
             int id = readNativeId(cover), index = side.ordinal();
-            Bound bound = snapshot.find(id);
+            Bound bound = snapshot.findOnCarrier(id, cover);
             if (bound == null) continue;
             if (GregTechMetricsCoverBinding.isMetricsType(cover.getClass()))
                 throw gap("原位原生重载须保留指标发射器的现场频率，请走同载体配置");
@@ -1028,7 +1035,7 @@ public final class GregTechCoverContent {
             Object cover = validCoverAt(host, ForgeDirection.getOrientation(side));
             if (cover == null) continue;
             requireEmptyChest(cover);
-            Bound bound = snapshot.find(readNativeId(cover));
+            Bound bound = snapshot.findOnCarrier(readNativeId(cover), cover);
             if (bound == null) continue; // 未知实现仍沿原有完整恢复能力判定，不在此增设通用准入。
             preflightObservedBinding(host, cover, bound, "保留盖板确切实现偏离固定注册");
             retained = SemanticFields.with(retained, GregTechCoverState.SIDES.get(side),

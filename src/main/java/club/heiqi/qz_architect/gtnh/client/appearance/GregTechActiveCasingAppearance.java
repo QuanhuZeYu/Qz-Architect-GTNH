@@ -11,6 +11,8 @@ import net.minecraft.util.IIcon;
 import net.minecraftforge.common.util.ForgeDirection;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import gregtech.api.render.TextureFactory;
+import gregtech.common.render.GTBlockTextureBuilder;
 import club.heiqi.qz_architect.client.PreviewPart;
 import club.heiqi.qz_architect.client.appearance.AppearanceMesh;
 import club.heiqi.qz_architect.client.appearance.AppearanceTransforms;
@@ -85,14 +87,7 @@ public final class GregTechActiveCasingAppearance {
         String invalid = host.appearanceProblem(value.state);
         if (!invalid.isEmpty()) throw gap(invalid);
         if (GregTechActiveCasingSemantics.COIL.equals(value.identity)) GregTechActiveCasingResources.requireAvailable();
-        int metadata = host.appearanceMetadata(value.state);
-        if (host.needsActive(value.state)) {
-            // 正式观测随localState保存，不从当前世界、原始NBT或缺省值回洗。
-            Boolean active = GregTechActiveCasingSemantics.active(value.localState);
-            if (active == null) throw gap("缺少已保存的gregtech:coil_active观测，无法确定真实活跃材质");
-            if (active) metadata += 16;
-        }
-        Object[] nativeFaces = textures(host, metadata);
+        Object[] nativeFaces = textures(host, value);
         if (nativeFaces.length != 6) throw gap("原生材质缺少六面定义");
         @SuppressWarnings("unchecked") List<GregTechMachineTextures.Layer>[] faces = (List<GregTechMachineTextures.Layer>[]) new List<?>[6];
         long count = 0;
@@ -105,18 +100,44 @@ public final class GregTechActiveCasingAppearance {
         if (resources != GregTechMachineResources.revision() || options != GregTechActiveCasingResources.revision()) throw gap("准备期间资源或线圈选项变化");
         return new Prepared(host.block(), faces, basis(GregTechActiveCasingSemantics.defaults(value.identity, value.state)), resources, options);
     }
-    private static Object[] textures(GregTechActiveCasingContent host, int metadata) {
-        try {
+    private static Method textureMethod(GregTechActiveCasingContent host) throws NoSuchMethodException {
+        synchronized (TEXTURES) {
+            if (TEXTURES.containsKey(host)) return TEXTURES.get(host);
+            Class<?> type = host.block().getClass();
+            if (!type.getName().equals(GregTechActiveCasingContent.expectedClass(host.identity()))) throw gap("原生机壳精确类不符");
             Method method;
-            synchronized (TEXTURES) {
-                method = TEXTURES.get(host);
-                if (method == null) {
-                    Class<?> type = host.block().getClass();
-                    if (!type.getName().equals(GregTechActiveCasingContent.expectedClass(host.identity()))) throw gap("原生机壳精确类不符");
-                    method = type.getMethod("getTextures", int.class);
-                    if (method.getDeclaringClass() != type || !method.getReturnType().getName().equals("[[Lgregtech.api.interfaces.ITexture;")) throw gap("原生getTextures声明或返回型不符");
-                    TEXTURES.put(host, method);
-                }
+            try {
+                method = type.getMethod("getTextures", int.class);
+                if (method.getDeclaringClass() != type || !method.getReturnType().getName().equals("[[Lgregtech.api.interfaces.ITexture;"))
+                    throw gap("原生getTextures声明或返回型不符");
+            } catch (NoSuchMethodException absent) {
+                if (!GregTechActiveCasingSemantics.CASING.equals(host.identity())) throw absent;
+                method = null;
+            }
+            TEXTURES.put(host, method);
+            return method;
+        }
+    }
+    private static Object[][] staticFaces(Block block, int metadata) {
+        // 旧 BlockCasings1 逐面复制基础图标，向 getIcon 传活跃偏移会误取钢壳。
+        if (metadata < 0 || metadata > 15) throw gap("静态机壳基础metadata越界");
+        GTBlockTextureBuilder builder = TextureFactory.blockBuilder().setFromBlock(block, metadata).noWorldCoord();
+        Object[][] faces = new Object[6][1];
+        for (ForgeDirection side : ForgeDirection.VALID_DIRECTIONS) {
+            faces[side.ordinal()][0] = builder.setFromSide(side).build();
+        }
+        return faces;
+    }
+    private static Object[] textures(GregTechActiveCasingContent host, Interpretation value) {
+        int metadata = host.appearanceMetadata(value.state);
+        try {
+            Method method = textureMethod(host);
+            if (method == null) return staticFaces(host.block(), metadata);
+            if (GregTechActiveCasingContent.sensitive(host.identity(), metadata)) {
+                // 正式观测随localState保存，不从当前世界、原始NBT或缺省值回洗。
+                Boolean active = GregTechActiveCasingSemantics.active(value.localState);
+                if (active == null) throw gap("缺少已保存的gregtech:coil_active观测，无法确定真实活跃材质");
+                if (active) metadata += 16;
             }
             Object faces = method.invoke(host.block(), metadata);
             if (!(faces instanceof Object[])) throw gap("原生机壳没有有效六面材质");

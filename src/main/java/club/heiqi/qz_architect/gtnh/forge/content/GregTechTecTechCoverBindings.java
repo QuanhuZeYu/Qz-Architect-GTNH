@@ -58,6 +58,7 @@ final class GregTechTecTechCoverBindings {
     static GregTechCoverBindings.Binding teslaCoil() { return binding(Kind.TESLA_NORMAL); }
     static GregTechCoverBindings.Binding teslaCoilUltimate() { return binding(Kind.TESLA_ULTIMATE); }
     static GregTechCoverBindings.Binding enderFluidLink() { return binding(Kind.ENDER); }
+    static boolean isEnderFluidLink(Class<?> type) { return Kind.ENDER.type.equals(type.getName()); }
     static GregTechCoverBindings.Binding powerPassUpgrade() { return binding(Kind.POWER_PASS); }
 
     private static GregTechCoverBindings.Binding binding(Kind kind) {

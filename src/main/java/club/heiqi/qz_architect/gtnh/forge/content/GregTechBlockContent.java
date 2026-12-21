@@ -68,13 +68,12 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
     }
     private static void publishNamed(java.util.List<NamedBlock> active) {
         if (!supportedHost()) return;
-        String version = ContentMod.GREG_TECH_BLOCKS_ONLY.installedVersion();
-        boolean legacy = version != null && version.startsWith("5.09.45.");
         Map<String, Mutable> parts = new LinkedHashMap<>();
         for (String identity : GregTechBlockSemantics.identities()) {
             Block block = registered(identity);
-            String type = legacy ? legacyClass(identity) : expectedClass(identity);
-            if (block == null || !type.equals(block.getClass().getName())) continue;
+            if (block == null) continue;
+            String type = block.getClass().getName();
+            if (!type.equals(expectedClass(identity)) && !type.equals(legacyClass(identity))) continue;
             Mutable table = new Mutable(block);
             if (metal(identity)) {
                 Materials[] materials = metals(block, type);
@@ -153,7 +152,7 @@ public final class GregTechBlockContent implements ForgeBlockContent.Adapter, Fo
         }
     }
 
-    /** 5.09.45 只有这些方块与当前合同共享注册名及变体含义。 */
+    /** 旧版 GT 只有这些方块与当前合同共享注册名及变体含义。 */
     private static String legacyClass(String identity) {
         if (metal(identity)) return "gregtech.common.blocks.GT_Block_Metal";
         switch (identity) {
