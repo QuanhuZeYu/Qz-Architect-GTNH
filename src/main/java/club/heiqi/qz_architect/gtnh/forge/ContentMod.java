@@ -74,4 +74,9 @@ public enum ContentMod {
         String version = GREG_TECH.installedVersion();
         return gregTechOres(version) && !"5.09.52.594".equals(version);
     }
+
+    public static boolean fixedMeOutputRefresh() {
+        String version = GREG_TECH.installedVersion();
+        return "5.09.54.133".equals(version) || "5.09.54.183".equals(version);
+    }
 }

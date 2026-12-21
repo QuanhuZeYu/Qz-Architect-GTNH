@@ -23,6 +23,7 @@ import club.heiqi.qz_architect.platform.forge.instance.ForgeMaterialItems;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMEOutputProfile;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaProfiles;
 import club.heiqi.qz_architect.gtnh.content.gregtech.GregTechMetaResources;
+import club.heiqi.qz_architect.gtnh.forge.ContentMod;
 import club.heiqi.qz_architect.platform.forge.construction.ForgeInventoryConstruction;
 import club.heiqi.qz_architect.platform.forge.content.ForgeBlockContent;
 
@@ -152,10 +153,12 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
     }
     @Override public String localConfigurationProblem(ForgeGregTechMachines.Definition definition, SemanticValue state) {
         try {
-            facts(definition); GregTechMEOutputStore store = resourceStore(definition);
+            Facts facts = facts(definition);
+            GregTechMEOutputStore store = resourceStore(definition);
             // 初始内容投影可以省略cache目标；缺席保持现场，显式资源仍由所属Store完整校验。
             if (store.resource(state) != null) store.require(state);
-            String problem = profile.validate(GregTechMetaProfiles.values(state, profile.id())); if (!problem.isEmpty()) return problem;
+            String problem = facts.codec.configurationProblem(GregTechMetaProfiles.values(state, profile.id()));
+            if (!problem.isEmpty()) return problem;
             SemanticValue inventory = SemanticFields.get(state, "inventory");
             if (inventory != null && SemanticFields.integer(inventory, "slots", -1) != 1) return "ME输出只声明原生唯一drive槽";
             SemanticValue fluids = GregTechMetaResources.resource(state, "fluids");
@@ -199,19 +202,29 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
         };
     }
     @Override public SemanticValue capture(ForgeGregTechMachines.Definition definition, NBTTagCompound source, NBTTagCompound physical, int slots) throws IOException {
-        facts(definition); if (slots != 1) throw gap("ME输出捕获缺固定drive布局");
+        Facts facts = facts(definition);
+        if (slots != 1) throw gap("ME输出捕获缺固定drive布局");
         // 缺口由配置捕获交付；资源owner已先交付cache及公共本地实物报价。
         if (source.hasKey("mFluid")) throw gap("ME输出继承mFluid缺少正常本地恢复入口");
         for (String key : new String[] {"mStoredEnergy", "mStoredSteam"})
             if (source.hasKey(key) && (!source.hasKey(key, 4) || source.getLong(key) != 0)) throw gap("ME输出raw能源缺少正常恢复入口：" + key);
-        return GregTechMEOutputCodec.read(item, source);
+        return facts.codec.read(source);
     }
     @Override public void preflight(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
-        Facts facts = facts(definition); String problem = profile.validate(value); if (!problem.isEmpty()) throw gap(problem);
-        Object target = meta == null ? definition.prototype() : meta; facts.shape(target, meta == null); facts.inheritedResources(target);
+        checkedFacts(definition, value, meta);
+    }
+    private Facts checkedFacts(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
+        Facts facts = facts(definition);
+        String problem = facts.codec.configurationProblem(value);
+        if (!problem.isEmpty()) throw gap(problem);
+        Object target = meta == null ? definition.prototype() : meta;
+        facts.shape(target, meta == null);
+        facts.inheritedResources(target);
+        return facts;
     }
     @Override public void apply(ForgeGregTechMachines.Definition definition, SemanticValue value, Object meta) throws IOException {
-        preflight(definition, value, meta); Facts facts = facts(definition); facts.shape(meta, false);
+        Facts facts = checkedFacts(definition, value, meta);
+        if (meta == null) throw gap("ME 输出配置缺少现场设备");
         Object provider = facts.provider(meta); LocalGuard guard = new LocalGuard(facts, meta);
         GregTechMEOutputStore.Guard resourceGuard = resourceStore(definition).guard(meta);
         SemanticValue current = facts.configuration(meta);
@@ -221,7 +234,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
             call(facts.setCheck, provider, SemanticFields.flag(value, "check_enabled"));
         if (SemanticFields.integer(current, "priority", 0) != SemanticFields.integer(value, "priority", 0))
             call(facts.setPriority, provider, SemanticFields.integer(value, "priority", 0));
-        if (SemanticFields.integer(current, "refresh_ticks", -1) != SemanticFields.integer(value, "refresh_ticks", -1))
+        if (facts.setRefresh != null && SemanticFields.integer(current, "refresh_ticks", -1) != SemanticFields.integer(value, "refresh_ticks", -1))
             call(facts.setRefresh, provider, SemanticFields.integer(value, "refresh_ticks", -1));
         if (SemanticFields.flag(current, "all_sides") != SemanticFields.flag(value, "all_sides"))
             call(facts.setAllSides, provider, SemanticFields.flag(value, "all_sides"));
@@ -232,7 +245,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
         // 新建由共同清源骨架负责；原位保原配置，after.apply才触发正常setter生命周期。
     }
     @Override public void write(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
-        preflight(definition, value, null); GregTechMEOutputCodec.write(value, tag);
+        checkedFacts(definition, value, null).codec.write(value, tag);
     }
     @Override public void writeExisting(ForgeGregTechMachines.Definition definition, SemanticValue value, NBTTagCompound tag) throws IOException {
         // 同TE原生load会新建provider；保留fresh缓存供其加载，目标正差在所属finishRestore中补齐。
@@ -287,6 +300,7 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
     }
 
     static final class Facts extends AppearanceFacts {
+        final GregTechMEOutputCodec codec;
         final Field providerField, environment, fluid; final Class<?> baseType, providerType;
         final Method real, base, baseMeta, baseId, getProvider, getCell, energy, steam, accepts;
         final Method getCache, setCache, getCheck, setCheck, getPriority, setPriority, getRefresh, setRefresh, getAllSides, setAllSides;
@@ -313,7 +327,23 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
             getCache = method(providerBase, "getCacheMode", PROVIDER, boolean.class); setCache = method(providerBase, "setCacheMode", PROVIDER, void.class, boolean.class);
             getCheck = method(providerBase, "getCheckMode", PROVIDER, boolean.class); setCheck = method(providerBase, "setCheckMode", PROVIDER, void.class, boolean.class);
             getPriority = method(providerBase, "getPriority", PROVIDER, int.class); setPriority = method(providerBase, "setPriority", PROVIDER, void.class, int.class);
-            getRefresh = method(providerBase, "getRefreshTime", PROVIDER, int.class); setRefresh = method(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
+            if (ContentMod.fixedMeOutputRefresh()) {
+                // 只接受已核对的固定间隔实现。缺失半套读写方法不能当作正常的旧宿主。
+                for (Method member : providerBase.getMethods()) {
+                    if ("getRefreshTime".equals(member.getName()) || "setRefreshTime".equals(member.getName())) {
+                        throw gap("ME 输出刷新接口与固定间隔版本不符");
+                    }
+                }
+                for (Field field : providerBase.getDeclaredFields()) {
+                    if ("refreshTime".equals(field.getName())) throw gap("固定间隔的 ME 输出存在额外刷新字段");
+                }
+                getRefresh = null;
+                setRefresh = null;
+            } else {
+                getRefresh = method(providerBase, "getRefreshTime", PROVIDER, int.class);
+                setRefresh = method(providerBase, "setRefreshTime", PROVIDER, void.class, int.class);
+            }
+            codec = new GregTechMEOutputCodec(item, getRefresh == null);
             getAllSides = method(providerBase, "getAdditionalConnection", PROVIDER, boolean.class); setAllSides = method(providerBase, "setAdditionalConnection", PROVIDER, void.class, boolean.class);
             shape(prototype, true);
         }
@@ -339,8 +369,9 @@ public final class GregTechMEOutputBinding implements GregTechMetaBindings.UseBi
         }
         SemanticValue configuration(Object meta) throws IOException {
             Object provider = provider(meta);
-            return GregTechMEOutputCodec.value(item, (Boolean) call(getCache, provider), (Boolean) call(getCheck, provider),
-                (Integer) call(getPriority, provider), (Integer) call(getRefresh, provider), (Boolean) call(getAllSides, provider));
+            int refresh = getRefresh == null ? GregTechMEOutputCodec.FIXED_REFRESH_TICKS : (Integer) call(getRefresh, provider);
+            return codec.value((Boolean) call(getCache, provider), (Boolean) call(getCheck, provider),
+                (Integer) call(getPriority, provider), refresh, (Boolean) call(getAllSides, provider));
         }
         void inheritedResources(Object meta) throws IOException {
             try {
